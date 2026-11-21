@@ -5,19 +5,21 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
+import pytest
 from sqlmodel import select
 
 from app.modules.audit.models import AuditEvent
 from app.modules.config.models import AppConfig
 from app.modules.config.router import set_config
-from tests.audit_test_helpers import _sync_session
+from tests.audit_test_helpers import _session
 
 
 ACTOR = {"id": "actor-1", "name": "Auditor de teste", "is_superuser": True}
 
 
-def test_config_update_records_change_without_storing_value() -> None:
-    engine, session = _sync_session(AppConfig.__table__)
+@pytest.mark.asyncio
+async def test_config_update_records_change_without_storing_value() -> None:
+    engine, session = await _session(AppConfig.__table__)
     try:
         request = SimpleNamespace(
             state=SimpleNamespace(
@@ -27,7 +29,7 @@ def test_config_update_records_change_without_storing_value() -> None:
                 deployment_sha="sha-config-1",
             )
         )
-        set_config(
+        await set_config(
             request,
             AppConfig(
                 key="commission_percent",
@@ -37,9 +39,11 @@ def test_config_update_records_change_without_storing_value() -> None:
             session,
         )
 
-        event = session.exec(
-            select(AuditEvent).where(AuditEvent.action == "configuration.updated")
-        ).one()
+        event = (
+            await session.execute(
+                select(AuditEvent).where(AuditEvent.action == "configuration.updated")
+            )
+        ).scalar_one()
         assert event.company_id == 1
         assert event.actor_id == "actor-1"
         assert event.request_id == "request-config-1"
@@ -48,7 +52,7 @@ def test_config_update_records_change_without_storing_value() -> None:
         assert "Comissão usada" not in (event.changes_json or "")
         assert "value" in (event.changes_json or "")
 
-        set_config(
+        await set_config(
             request,
             AppConfig(
                 key="commission_percent",
@@ -57,11 +61,13 @@ def test_config_update_records_change_without_storing_value() -> None:
             ),
             session,
         )
-        events = session.exec(
-            select(AuditEvent)
-            .where(AuditEvent.action == "configuration.updated")
-            .order_by(AuditEvent.id)
-        ).all()
+        events = (
+            await session.execute(
+                select(AuditEvent)
+                .where(AuditEvent.action == "configuration.updated")
+                .order_by(AuditEvent.id)
+            )
+        ).scalars().all()
         updated = json.loads(events[-1].changes_json or "{}")
         assert updated["changed_fields"] == ["value", "description"]
         assert updated["description_present_before"] is True
@@ -69,5 +75,5 @@ def test_config_update_records_change_without_storing_value() -> None:
         assert "13.25" not in (events[-1].changes_json or "")
         assert "Nova descrição" not in (events[-1].changes_json or "")
     finally:
-        session.close()
-        engine.dispose()
+        await session.close()
+        await engine.dispose()

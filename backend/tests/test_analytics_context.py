@@ -7,8 +7,6 @@ from typing import Any, List
 from app.modules.sales.analytics_context import (
     AnalyticsContext,
     get_financial_configs,
-    get_inventory_indexes,
-    get_tax_credits,
 )
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.image_cache import load_sku_to_image_map, register_product_image

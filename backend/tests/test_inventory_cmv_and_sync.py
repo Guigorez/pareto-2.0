@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import json
-from datetime import date, datetime
+from datetime import date
 from types import SimpleNamespace
 
 import polars as pl
 import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlmodel import Session, SQLModel, create_engine
 
 from app.core.sync_engine import (
     _build_sales_query,
@@ -29,21 +28,26 @@ from app.modules.inventory.models import Inventory, InventoryHistory, InventoryI
 from app.modules.inventory.product_profile_service import ProductProfileService
 from app.modules.inventory.router import get_inventory_analytics
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
-from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem, DailySummary, Sale, SaleItem
+from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem, Sale, SaleItem
 
 
-def test_virtual_kit_and_hidden_skus_excluded_from_inventory_analytics() -> None:
-    engine = create_engine("sqlite:///:memory:")
-    Inventory.__table__.create(engine)
-    ProductProfile.__table__.create(engine)
-    Sale.__table__.create(engine)
-    AdsProductGroup.__table__.create(engine)
-    AdsProductGroupItem.__table__.create(engine)
-    ImportOperation.__table__.create(engine)
-    PurchaseOrder.__table__.create(engine)
-    PurchaseItem.__table__.create(engine)
+@pytest.mark.asyncio
+async def test_virtual_kit_and_hidden_skus_excluded_from_inventory_analytics() -> None:
+    from app.core.database import run_sync_sqlmodel
 
-    with Session(engine) as session:
+    engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+    async with engine.begin() as conn:
+        await conn.run_sync(Inventory.__table__.create)
+        await conn.run_sync(ProductProfile.__table__.create)
+        await conn.run_sync(Sale.__table__.create)
+        await conn.run_sync(AdsProductGroup.__table__.create)
+        await conn.run_sync(AdsProductGroupItem.__table__.create)
+        await conn.run_sync(ImportOperation.__table__.create)
+        await conn.run_sync(PurchaseOrder.__table__.create)
+        await conn.run_sync(PurchaseItem.__table__.create)
+
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with session_factory() as session:
         session.add_all([
             Inventory(company_id=2, material_id=416, product_name="Air Fryer 12L", sku="5000", quantity=10, cost_price=228.0),
             Inventory(company_id=2, material_id=553, product_name="Kit 12L + Mixer", sku="5020", quantity=10, cost_price=363.69),
@@ -63,20 +67,25 @@ def test_virtual_kit_and_hidden_skus_excluded_from_inventory_analytics() -> None
                 items="[]",
             ),
         ])
-        session.commit()
+        await session.commit()
 
-        assert get_virtual_kit_skus(session, 2) == {"5020"}
-        assert get_non_physical_stock_skus(session, 2) == {"5020", "590"}
+        assert await run_sync_sqlmodel(session, lambda sync_s: get_virtual_kit_skus(sync_s, 2)) == {"5020"}
+        assert await run_sync_sqlmodel(
+            session, lambda sync_s: get_non_physical_stock_skus(sync_s, 2)
+        ) == {"5020", "590"}
 
-        catalog = ProductProfileService.list_catalog(session, company_id=2, include_hidden=True)
+        catalog = await run_sync_sqlmodel(
+            session, lambda sync_s: ProductProfileService.list_catalog(sync_s, company_id=2, include_hidden=True)
+        )
         by_sku = {item.product_sku: item for item in catalog}
         assert by_sku["5000"].is_virtual_kit is False
         assert by_sku["5020"].is_virtual_kit is True
         assert by_sku["590"].is_hidden is True
 
         req = SimpleNamespace(state=SimpleNamespace(company={"id": 2}))
-        analytics = get_inventory_analytics(req, session=session)
+        analytics = await get_inventory_analytics(req, session=session)
         assert analytics.total_invested == 2280.0
+    await engine.dispose()
 
 
 @pytest.mark.asyncio

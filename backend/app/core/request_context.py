@@ -9,8 +9,9 @@ import time
 import uuid
 
 import structlog
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.datastructures import Headers, MutableHeaders
 from starlette.requests import Request
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 try:
     import sentry_sdk
@@ -116,8 +117,73 @@ def _deployment_sha() -> str | None:
     return None
 
 
-class RequestContextMiddleware(BaseHTTPMiddleware):
-    """Bind safe request metadata to structlog and expose a response id."""
+class RequestContextMiddleware:
+    """Bind safe request metadata to structlog and expose a response id (pure ASGI)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        headers = Headers(scope=scope)
+        request_id = resolve_request_id(
+            headers.get("rndr-id") or headers.get("x-request-id")
+        )
+        state = scope.setdefault("state", {})
+        deployment_sha = _deployment_sha()
+        state["request_id"] = request_id
+        state["deployment_sha"] = deployment_sha
+        context_token = set_request_context(request_id, deployment_sha)
+        started = time.perf_counter()
+        status_code = 500
+        method = scope.get("method", "GET")
+        path = scope.get("path", "/")
+
+        if sentry_sdk:
+            sentry_sdk.set_tag("request_id", request_id)
+            if deployment_sha:
+                sentry_sdk.set_tag("deployment_sha", deployment_sha)
+
+        structlog.contextvars.clear_contextvars()
+        structlog.contextvars.bind_contextvars(
+            request_id=request_id,
+            method=method,
+            path=path,
+            **({"deployment_sha": deployment_sha} if deployment_sha else {}),
+        )
+
+        async def send_wrapper(message: Message) -> None:
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message["status"]
+                mutable_headers = MutableHeaders(scope=message)
+                mutable_headers.setdefault("X-Request-ID", request_id)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+            if status_code == 403:
+                await _record_access_denied(Request(scope))
+        except Exception:
+            logger.exception(
+                "api.request_failed",
+                duration_ms=round((time.perf_counter() - started) * 1000, 2),
+            )
+            raise
+        finally:
+            user = state.get("user") if isinstance(state, dict) else None
+            actor_id = user.get("id") if isinstance(user, dict) else None
+            logger.info(
+                "api.request_completed",
+                status_code=status_code,
+                duration_ms=round((time.perf_counter() - started) * 1000, 2),
+                **({"actor_id": str(actor_id)} if actor_id else {}),
+            )
+            structlog.contextvars.clear_contextvars()
+            reset_request_context(context_token)
 
     async def dispatch(self, request: Request, call_next):
         request_id = resolve_request_id(

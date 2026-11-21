@@ -1,6 +1,3 @@
-import io
-import pandas as pd
-import pytest
 from app.modules.finance.marketplace.processors.site import SiteProcessor
 from app.modules.finance.marketplace.services import MarketplaceService
 

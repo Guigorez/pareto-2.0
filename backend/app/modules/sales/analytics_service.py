@@ -1,15 +1,14 @@
 import json
 import re
 import unicodedata
-from collections import OrderedDict, defaultdict
+from collections import defaultdict
 from datetime import date, timedelta
-from threading import Lock
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
-from sqlalchemy import and_, func, text
+from sqlalchemy import inspect as sa_inspect, text
 from sqlmodel import Session, select
 
-from app.modules.config.models import AppConfig
+from app.core.cache import TTLCache
 from app.modules.sales.models import Sale, SaleItem
 from app.modules.sales.product_filters import is_excluded_product_name
 from app.modules.sales.schemas import (
@@ -25,16 +24,11 @@ from app.modules.sales.schemas import (
 )
 
 
-import time
-
 from app.modules.sales.margin_engine import (
-    CHANNEL_CONFIG_MAP,
-    EXCLUDED_SALE_STATUSES,
     is_valid_sale_status as _is_valid_sale_status,
     normalize_channel_for_config as _normalize_channel_for_config,
 )
 from app.modules.sales.analytics_context import AnalyticsContext, get_financial_configs
-from app.modules.sales.image_cache import register_product_image
 
 
 def _normalize_search_text(text: str) -> str:
@@ -57,45 +51,22 @@ class AnalyticsService:
         return float(order_total or 0.0) * item_ratio
 
     # Cache em memória (TTL default: 5 min, customizável por entrada)
-    _cache: OrderedDict[str, Tuple[float, Any, float]] = OrderedDict()
-    _cache_lock = Lock()
     CACHE_TTL = 300  # segundos
     CACHE_MAX_ENTRIES = 100
+    _cache: TTLCache[str, Any] = TTLCache(maxsize=CACHE_MAX_ENTRIES, default_ttl=float(CACHE_TTL))
 
     @classmethod
     def _get_cached(cls, key: str) -> Optional[Any]:
-        with cls._cache_lock:
-            cached_entry = cls._cache.pop(key, None)
-            if cached_entry is None:
-                return None
-
-            if len(cached_entry) == 3:
-                timestamp, data, ttl = cached_entry
-            else:
-                timestamp, data = cached_entry  # type: ignore[assignment]
-                ttl = float(cls.CACHE_TTL)
-
-            if time.time() - timestamp < ttl:
-                cls._cache[key] = cached_entry
-                return data
-
-        return None
+        return cls._cache.get(key)
 
     @classmethod
     def clear_cache(cls):
         """Clears the analytics cache manually."""
-        with cls._cache_lock:
-            cls._cache.clear()
+        cls._cache.clear()
 
     @classmethod
     def _set_cached(cls, key: str, data: Any, ttl: Optional[float] = None):
-        # Evict only the least recently used item instead of flushing all data.
-        with cls._cache_lock:
-            cls._cache.pop(key, None)
-            while len(cls._cache) >= cls.CACHE_MAX_ENTRIES:
-                cls._cache.popitem(last=False)
-            effective_ttl = float(ttl) if ttl is not None else float(cls.CACHE_TTL)
-            cls._cache[key] = (time.time(), data, effective_ttl)
+        cls._cache.set(key, data, ttl=ttl)
 
     @classmethod
     def get_dashboard_cache_key(
@@ -366,14 +337,13 @@ class AnalyticsService:
 
         """
         High-performance fetch for large datasets.
-        Returns tuples (issue_date, items_json) instead of Pydantic models,
+        Returns tuples (issue_date, items_json) using normalized sale_items
+        when populated and falling back to Sale.items for legacy fixtures,
         excluding terminal sales statuses just like the ORM analytics queries.
-        Bypasses ORM overhead while keeping inventory velocity metrics free of
-        cancelled, refunded, returned, and pending orders.
         """
         statement = text(
             """
-            SELECT issue_date, items
+            SELECT id, issue_date, items
             FROM sales
             WHERE company_id = :company_id
               AND issue_date >= :start_date
@@ -387,8 +357,49 @@ class AnalyticsService:
               AND UPPER(TRIM(COALESCE(status, ''))) NOT IN ('NOTFOUND', 'TO_CONFIRM')
             """
         )
-        result = session.execute(statement, {"company_id": company_id, "start_date": start_date, "end_date": end_date})
-        return result.fetchall()
+        rows = session.execute(statement, {"company_id": company_id, "start_date": start_date, "end_date": end_date}).fetchall()
+        if not rows:
+            return []
+
+        items_by_sale_id: Dict[int, List[Dict[str, Any]]] = {}
+        try:
+            conn_fn = getattr(session, "connection", None)
+            conn = conn_fn() if callable(conn_fn) else None
+            if conn is not None and sa_inspect(conn).has_table("sale_items"):
+                sale_ids = [row[0] for row in rows]
+                for i in range(0, len(sale_ids), 500):
+                    chunk = sale_ids[i : i + 500]
+                    item_rows = session.execute(
+                        select(
+                            SaleItem.sale_id,
+                            SaleItem.code,
+                            SaleItem.name,
+                            SaleItem.quantity,
+                            SaleItem.price,
+                            SaleItem.cost,
+                        ).where(
+                            SaleItem.company_id == company_id,
+                            SaleItem.sale_id.in_(chunk),
+                        )
+                    ).all()
+                    for s_id, code, name, qty, price, cost in item_rows:
+                        items_by_sale_id.setdefault(s_id, []).append(
+                            {
+                                "code": code,
+                                "name": name,
+                                "quantity": float(qty or 0),
+                                "price": float(price or 0),
+                                "cost": float(cost or 0),
+                            }
+                        )
+        except Exception:
+            items_by_sale_id = {}
+
+        output: List[Tuple[Any, ...]] = []
+        for s_id, issue_date, raw_items in rows:
+            norm_items = items_by_sale_id.get(s_id)
+            output.append((issue_date, json.dumps(norm_items) if norm_items else raw_items))
+        return output
 
 
     @staticmethod
@@ -1069,16 +1080,45 @@ class AnalyticsService:
         """
         if not sale_ids:
             return {}
-        rows = session.execute(
-            select(SaleItem).where(
-                SaleItem.sale_id.in_(sale_ids),  # type: ignore[attr-defined]
-                SaleItem.company_id == company_id,
-            )
-        ).scalars().all()
+        conn_fn = getattr(session, "connection", None)
+        if not callable(conn_fn):
+            return {}
+        conn = conn_fn()
+        if conn is None or not sa_inspect(conn).has_table("sale_items"):
+            return {}
         result: Dict[int, List[SaleItem]] = defaultdict(list)
-        for row in rows:
-            result[row.sale_id].append(row)
+        for i in range(0, len(sale_ids), 500):
+            chunk = sale_ids[i : i + 500]
+            rows = session.execute(
+                select(SaleItem).where(
+                    SaleItem.sale_id.in_(chunk),  # type: ignore[attr-defined]
+                    SaleItem.company_id == company_id,
+                )
+            ).scalars().all()
+            for row in rows:
+                result[row.sale_id].append(row)
         return result
+
+    @staticmethod
+    def _resolve_sale_items(
+        sale: Sale, sale_items_map: Dict[int, List[SaleItem]]
+    ) -> List[Dict[str, Any]]:
+        """Return normalized SaleItem dicts when available, falling back to legacy Sale.items JSON."""
+        normalized_items = sale_items_map.get(sale.id or 0, [])
+        if normalized_items:
+            return [
+                {
+                    "code": item.code,
+                    "name": item.name,
+                    "quantity": float(item.quantity or 0),
+                    "price": float(item.price or 0),
+                    "cost": float(item.cost or 0),
+                    "cost_price": float(item.cost or 0),
+                    "total": float(item.price or 0) * float(item.quantity or 0),
+                }
+                for item in normalized_items
+            ]
+        return AnalyticsService._parse_sale_items(sale)
 
     @staticmethod
     def get_product_trends(

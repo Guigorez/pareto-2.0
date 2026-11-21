@@ -1,4 +1,4 @@
-﻿"""Semantic contracts for ADS Guidance and Decision Signals (L1-06).
+"""Semantic contracts for ADS Guidance and Decision Signals (L1-06).
 ===================================================================
 
 Provides verifiable operational guidance connecting:
@@ -13,7 +13,7 @@ from __future__ import annotations
 import dataclasses
 from datetime import datetime
 from enum import Enum
-from typing import Any, Optional, Sequence
+from typing import Any, Optional
 
 
 class AdsGuidanceState(str, Enum):

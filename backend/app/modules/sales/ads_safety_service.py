@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 import logging
 from typing import Dict, List, Optional
 
@@ -72,6 +72,9 @@ class AdsSafetyService:
                 Sale.issue_date <= end_date,
             )
         ).scalars().all()
+        sale_items_map = AnalyticsService._get_sale_items_map(
+            session, [s.id for s in sales if s.id is not None], company_id
+        )
 
         stats: Dict[str, Dict[str, float | set[int]]] = defaultdict(
             lambda: {
@@ -84,7 +87,7 @@ class AdsSafetyService:
 
         for sale in sales:
             is_cancelled = AdsSnapshotService._is_cancelled_status(sale.status)
-            items = AnalyticsService._parse_sale_items(sale)
+            items = AnalyticsService._resolve_sale_items(sale, sale_items_map)
             seen_skus = set()
 
             for item in items:

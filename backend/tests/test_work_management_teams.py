@@ -15,11 +15,17 @@ def _result(values: list[object]) -> MagicMock:
     return result
 
 
+def _rows_result(rows: list[tuple[object, ...]]) -> MagicMock:
+    result = MagicMock()
+    result.all.return_value = rows
+    return result
+
+
 @pytest.mark.asyncio
 async def test_member_team_picker_is_limited_by_membership_and_company() -> None:
     team = Team(id=7, name="Marketing", description="Campanhas")
     db = AsyncMock()
-    db.execute.side_effect = [_result([team]), _result([object(), object()])]
+    db.execute.side_effect = [_result([team]), _rows_result([(7, 2)])]
     request = SimpleNamespace(state=SimpleNamespace(company={"id": 42}))
 
     response = await list_my_teams(
@@ -43,7 +49,7 @@ async def test_member_team_picker_is_limited_by_membership_and_company() -> None
 async def test_admin_team_picker_lists_company_teams_without_membership_filter() -> None:
     team = Team(id=3, name="Financeiro")
     db = AsyncMock()
-    db.execute.side_effect = [_result([team]), _result([])]
+    db.execute.side_effect = [_result([team]), _rows_result([])]
     request = SimpleNamespace(state=SimpleNamespace(company={"id": 9}))
 
     response = await list_my_teams(

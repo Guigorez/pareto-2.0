@@ -6,8 +6,9 @@ Specialist in Sales Planning, Pricing, Pacing, S&OP & Inventory/Purchases Alignm
 
 from datetime import date
 from typing import Any, Dict, Optional
-from sqlmodel import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import run_sync_sqlmodel
 from app.modules.guilhermina.agents.base_agent import BaseAgent
 from app.modules.guilhermina.context.luneta_context_builder import LunetaContextBuilder
 from app.modules.guilhermina.core.llm_client import GuilherminaLLMClient
@@ -84,7 +85,7 @@ class LunetaAgent(BaseAgent):
 
     async def analyze(
         self,
-        session: Session,
+        session: AsyncSession,
         company_id: int,
         year: Optional[int] = None,
         month: Optional[int] = None,
@@ -96,12 +97,15 @@ class LunetaAgent(BaseAgent):
         ref_month = month or ref_date.month
 
         # 1. Build Pre-calculated Context
-        context_data = LunetaContextBuilder.build_context(
-            session=session,
-            year=ref_year,
-            month=ref_month,
-            company_id=company_id,
-            target_date=ref_date,
+        context_data = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: LunetaContextBuilder.build_context(
+                session=sync_s,
+                year=ref_year,
+                month=ref_month,
+                company_id=company_id,
+                target_date=ref_date,
+            ),
         )
 
         # If no products configured in Luneta for this cycle, return empty structured response

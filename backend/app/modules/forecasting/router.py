@@ -31,7 +31,6 @@ from .api_schemas import (
     GeneratePurchaseOperationResponse,
     InventoryAlertResponse,
     InventoryScanResponse,
-    PlannedPromotionPayload,
     PriceElasticityResponse,
     PromotionalScenarioPeriodDetail,
     PromotionalScenarioRequest,

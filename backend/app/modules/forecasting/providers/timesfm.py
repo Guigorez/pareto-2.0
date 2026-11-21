@@ -137,7 +137,6 @@ class TimesFMProvider(ForecastProvider):
                 "manufacture synthetic distribution."
             )
 
-        residuals = history - float(np.mean(history))
         return ForecastResult(
             provider=self.name,
             model_version=self.version,

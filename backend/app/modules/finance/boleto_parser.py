@@ -1,19 +1,13 @@
 from __future__ import annotations
 
-import ctypes
 import io
-import json
-import os
 import re
 import unicodedata
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from PIL import Image
-
-_RUST_LIB = None
-_RUST_LIB_TRIED = False
 
 
 def _obter_motor_rust():
@@ -83,28 +77,6 @@ try:
 except ImportError:
     HAS_ZXING = False
 
-try:
-    import numpy as np
-    from numba import njit
-
-    @njit(fastmath=True)
-    def _modulo10_jit(digits: np.ndarray) -> int:
-        soma = 0
-        mult = 2
-        n = len(digits)
-        for i in range(n - 1, -1, -1):
-            prod = digits[i] * mult
-            soma += (prod // 10 + prod % 10) if prod > 9 else prod
-            mult = 1 if mult == 2 else 2
-        resto = soma % 10
-        return 0 if resto == 0 else 10 - resto
-
-    # Warmup na carga do módulo
-    _modulo10_jit(np.array([0, 1, 2, 3, 4], dtype=np.int32))
-    HAS_NUMBA = True
-except Exception:
-    HAS_NUMBA = False
-
 
 BRAZILIAN_BANKS: Dict[str, str] = {
     "001": "Banco do Brasil",
@@ -158,15 +130,9 @@ GLYPH_FIXES = {
 
 
 def modulo10(bloco: str) -> int:
-    """Calcula o dígito verificador Módulo 10 para um bloco de números (acelerado por LLVM se numba estiver disponível)."""
+    """Calcula o dígito verificador Módulo 10 para um bloco de números."""
     if not bloco:
         return 0
-    if HAS_NUMBA:
-        try:
-            arr = np.fromiter((int(c) for c in bloco), dtype=np.int32, count=len(bloco))
-            return int(_modulo10_jit(arr))
-        except Exception:
-            pass
 
     soma = 0
     multiplicador = 2

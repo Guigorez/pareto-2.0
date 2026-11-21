@@ -11,18 +11,11 @@ from datetime import date
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fastapi import HTTPException, UploadFile
-from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
 from app.modules.sales.ads_service import AdsService
 from app.modules.sales.schemas import (
     AdSpendCreate,
-    ShopeeUploadConfirmResponse,
-    ShopeeUploadPreviewAggregateItem,
-    ShopeeUploadPreviewMatchItem,
-    ShopeeUploadPreviewResponse,
-    ShopeeUploadPreviewUnmappedItem,
-    ShopeeUploadSummary,
 )
 
 
@@ -1388,6 +1381,7 @@ class AdsUploadService:
         id_key: str,
         group_field: str,
         auto_prefix: str,
+        commit: bool = True,
     ) -> Dict[str, Any]:
         """Executa a gravação segura e atômica no banco a partir de uma inspeção classificada."""
         target_date: Optional[date] = inspection.get("target_date")
@@ -1602,7 +1596,10 @@ class AdsUploadService:
                 )
 
             if ad_spends:
-                AdsService.upsert_batch(session, company_id, ad_spends)
+                if commit:
+                    AdsService.upsert_batch(session, company_id, ad_spends)
+                else:
+                    AdsService.upsert_batch(session, company_id, ad_spends, commit=False)
 
             return {
                 "success": True,
@@ -1621,7 +1618,8 @@ class AdsUploadService:
                 "inserted_skus": sorted(set(inspection.get("inserted_skus", []))),
             }
         except Exception:
-            session.rollback()
+            if commit:
+                session.rollback()
             raise
 
     @staticmethod
@@ -1840,6 +1838,7 @@ class AdsUploadService:
         filename: str = "",
         spend_date: Optional[date] = None,
         replace_policy: str = "upsert",
+        commit: bool = True,
     ) -> Dict[str, Any]:
         """Executa a ingestão segura e atômica dos registros TikTok Ads no banco via upsert."""
         inspection = AdsUploadService._inspect_and_classify_tiktok_file(
@@ -1857,6 +1856,7 @@ class AdsUploadService:
             id_key="tiktok_product_id",
             group_field="tiktok_product_id",
             auto_prefix="TT",
+            commit=commit,
         )
 
     @staticmethod

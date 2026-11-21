@@ -22,7 +22,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_async_session, read_erp_polars
 from app.core.time import utcnow
-from app.modules.inventory.cost_overrides import get_cost_for_sku
 
 # Structured logger for sync operations
 log = structlog.get_logger("sync")
@@ -660,13 +659,13 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                     total_cost += (actual_cost * qty)
                     processed_items.append(item)
                 
-                items_json = json.dumps(processed_items)
+                items_json = "[]"
             else:
                 items_json = "[]"
                 total_cost = float(record["total_cost"] or 0)
         except Exception as e:
             log.warning("sales_sync_item_process_error", error=str(e), order_id=record["erp_order_id"])
-            items_json = items_raw if isinstance(items_raw, str) else "[]"
+            items_json = "[]"
             total_cost = float(record["total_cost"] or 0)
             processed_items = []
 
@@ -707,67 +706,83 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
         # Determine DB dialect
         db_url = str(db.get_bind().url) if hasattr(db, "get_bind") else ""
         is_postgres = "postgresql" in db_url
-        
-        # Batch upsert to avoid SQLite parameter limits (~32k params, or 999 host variables)
-        # Using 50 to stay safely under the 999 total variables limit (50 * 16 cols = 800)
-        BATCH_SIZE = 50
+
+        # SQLite caps bound host parameters at ~999 (50 * 17 cols = 850); Postgres handles 500+ easily.
+        BATCH_SIZE = 500 if is_postgres else 50
         total_upserted = 0
-        
+
+        from sqlalchemy import bindparam, func as sa_func
+        from sqlalchemy.dialects.postgresql import insert as pg_insert
+        from app.modules.sales.models import Sale
+
+        upsert_sales_sql = """
+            INSERT INTO sales (company_id, erp_order_id, issue_date, order_hour, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, difal_amount, marketplace_order_id, synced_at)
+            VALUES (:company_id, :erp_order_id, :issue_date, :order_hour, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :difal_amount, :marketplace_order_id, :synced_at)
+            ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
+                issue_date = :issue_date,
+                order_hour = :order_hour,
+                total_value = :total_value,
+                total_cost = :total_cost,
+                status = :status,
+                channel = :channel,
+                items_count = :items_count,
+                items = :items,
+                uf = :uf,
+                city = :city,
+                gender = :gender,
+                freight_value = :freight_value,
+                difal_amount = :difal_amount,
+                marketplace_order_id = COALESCE(:marketplace_order_id, sales.marketplace_order_id),
+                synced_at = :synced_at
+        """
+
         for i in range(0, len(params_list), BATCH_SIZE):
             batch_params = params_list[i:i + BATCH_SIZE]
-            
-            # Use SQLite/Postgres compatible upsert
-            await db.execute(
-                text("""
-                    INSERT INTO sales (company_id, erp_order_id, issue_date, order_hour, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, difal_amount, marketplace_order_id, synced_at)
-                    VALUES (:company_id, :erp_order_id, :issue_date, :order_hour, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :difal_amount, :marketplace_order_id, :synced_at)
-                    ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
-                        issue_date = :issue_date,
-                        order_hour = :order_hour,
-                        total_value = :total_value,
-                        total_cost = :total_cost,
-                        status = :status,
-                        channel = :channel,
-                        items_count = :items_count,
-                        items = :items,
-                        uf = :uf,
-                        city = :city,
-                        gender = :gender,
-                        freight_value = :freight_value,
-                        difal_amount = :difal_amount,
-                        marketplace_order_id = COALESCE(:marketplace_order_id, sales.marketplace_order_id),
-                        synced_at = :synced_at
-                """),batch_params)
-
-            # Fetch the sale IDs just upserted so we can upsert sale_items
             erp_ids = [p["erp_order_id"] for p in batch_params]
-            
-            from sqlalchemy import bindparam
-            
+
             if is_postgres:
-                id_rows = (await db.execute(
-                    text(
-                        "SELECT id, erp_order_id FROM sales "
-                        "WHERE company_id = :company_id AND erp_order_id = ANY(:ids)"
-                    ),
-                    {"company_id": company_id, "ids": erp_ids}
-                )).fetchall()
+                pg_stmt = pg_insert(Sale).values(batch_params)
+                pg_stmt = pg_stmt.on_conflict_do_update(
+                    index_elements=["company_id", "erp_order_id"],
+                    set_={
+                        "issue_date": pg_stmt.excluded.issue_date,
+                        "order_hour": pg_stmt.excluded.order_hour,
+                        "total_value": pg_stmt.excluded.total_value,
+                        "total_cost": pg_stmt.excluded.total_cost,
+                        "status": pg_stmt.excluded.status,
+                        "channel": pg_stmt.excluded.channel,
+                        "items_count": pg_stmt.excluded.items_count,
+                        "items": pg_stmt.excluded["items"],
+                        "uf": pg_stmt.excluded.uf,
+                        "city": pg_stmt.excluded.city,
+                        "gender": pg_stmt.excluded.gender,
+                        "freight_value": pg_stmt.excluded.freight_value,
+                        "difal_amount": pg_stmt.excluded.difal_amount,
+                        "marketplace_order_id": sa_func.coalesce(
+                            pg_stmt.excluded.marketplace_order_id,
+                            Sale.marketplace_order_id,
+                        ),
+                        "synced_at": pg_stmt.excluded.synced_at,
+                    },
+                ).returning(Sale.id, Sale.erp_order_id)
+                id_rows = (await db.execute(pg_stmt)).fetchall()
             else:
+                await db.execute(text(upsert_sales_sql), batch_params)
                 stmt = text(
                     "SELECT id, erp_order_id FROM sales "
                     "WHERE company_id = :company_id AND erp_order_id IN :ids"
                 ).bindparams(bindparam("ids", expanding=True))
-                
-                id_rows = (await db.execute(
-                    stmt,
-                    {"company_id": company_id, "ids": erp_ids}
-                )).fetchall()
+                id_rows = (
+                    await db.execute(stmt, {"company_id": company_id, "ids": erp_ids})
+                ).fetchall()
 
             sale_id_map = {row[1]: row[0] for row in id_rows}
             # Gather items for this batch
             batch_items_by_order = {erp_id: items_by_order[erp_id] for erp_id in erp_ids}
-            await _upsert_sale_items(db, company_id, sale_id_map, batch_items_by_order, now)
-            
+            await _upsert_sale_items(
+                db, company_id, sale_id_map, batch_items_by_order, now, is_postgres=is_postgres
+            )
+
             total_upserted += len(batch_params)
 
     return len(params_list)
@@ -779,6 +794,8 @@ async def _upsert_sale_items(
     sale_id_map: dict,
     items_by_order: dict,
     now: datetime,
+    *,
+    is_postgres: bool | None = None,
 ) -> None:
     """
     Upsert sale_items for all synced sales.
@@ -821,11 +838,15 @@ async def _upsert_sale_items(
     if not item_params:
         return
 
+    if is_postgres is None:
+        db_url = str(db.get_bind().url) if hasattr(db, "get_bind") else ""
+        is_postgres = "postgresql" in db_url
+
     # Upsert in batches to stay within SQLite/PostgreSQL parameter limits.
     # ON CONFLICT targets the unique index uq_sale_items_sale_code (sale_id, code).
     # Fields belonging to the consolidation flow (real_commission, consolidated_at,
     # consolidation_upload_id) are never touched by this upsert.
-    ITEM_BATCH_SIZE = 100
+    ITEM_BATCH_SIZE = 500 if is_postgres else 100
     for i in range(0, len(item_params), ITEM_BATCH_SIZE):
         batch = item_params[i:i + ITEM_BATCH_SIZE]
         await db.execute(

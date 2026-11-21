@@ -1,4 +1,4 @@
-﻿"""Authorization helpers for procurement and import operations."""
+"""Authorization helpers for procurement and import operations."""
 
 from fastapi import Request
 from sqlalchemy.ext.asyncio import AsyncSession

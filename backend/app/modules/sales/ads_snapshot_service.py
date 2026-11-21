@@ -4,6 +4,7 @@ from collections import defaultdict
 from datetime import date, datetime, timedelta
 from typing import Dict, Iterable, List, Optional, Tuple
 
+import structlog
 from sqlalchemy import func, text as sa_text
 from sqlmodel import Session, select
 
@@ -11,6 +12,8 @@ from app.core.time import utcnow
 from app.modules.inventory.models import Inventory
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.models import AdSpend, AdsDailySnapshot, AdsSafetyProfile, Sale
+
+log = structlog.get_logger("ads_snapshot")
 
 
 SNAPSHOT_CHANNEL = "GLOBAL"
@@ -104,12 +107,8 @@ class AdsSnapshotService:
                 session, company_id, start_date, end_date, product_sku, channel, commit=commit
             )
         except Exception as e:
-            import traceback
-            error_msg = f"Error in rebuild_daily_snapshots: {type(e).__name__}: {e}\n{traceback.format_exc()}"
-            print(error_msg)
-            with open("ads_rebuild_error.log", "w") as f:
-                f.write(error_msg)
-            raise e
+            log.exception("ads_snapshot.rebuild_failed", company_id=company_id, error=str(e))
+            raise
 
     @staticmethod
     def _rebuild_daily_snapshots_impl(
@@ -448,6 +447,7 @@ class AdsSnapshotService:
         sku_filter: Optional[str],
         end_date: date,
         window_days: int,
+        sale_items_map: Optional[Dict[int, List[object]]] = None,
     ) -> Dict[str, float]:
         start_window = end_date - timedelta(days=max(window_days - 1, 0))
         stats: Dict[str, Dict[str, float | set[int]]] = defaultdict(
@@ -465,7 +465,11 @@ class AdsSnapshotService:
                 continue
 
             is_cancelled = AdsSnapshotService._is_cancelled_status(sale.status)
-            sale_items = AnalyticsService._parse_sale_items(sale)
+            sale_items = (
+                AnalyticsService._resolve_sale_items(sale, sale_items_map)
+                if sale_items_map is not None
+                else AnalyticsService._parse_sale_items(sale)
+            )
             seen_skus = set()
             for item in sale_items:
                 canonical_sku = AdsSnapshotService._extract_canonical_sku(

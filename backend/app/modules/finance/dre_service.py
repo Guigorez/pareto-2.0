@@ -11,7 +11,7 @@ Aggregates data from multiple sources to build the income statement:
 from __future__ import annotations
 
 import calendar
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from typing import Dict, List, Optional, Tuple
 
@@ -281,10 +281,34 @@ class DREService:
             Sale.issue_date <= last_day,
         )
         sales_period = (await session.execute(sales_stmt_full)).scalars().all()
+        items_by_sale: Dict[int, List[Dict]] = {}
+        if sales_period:
+            sale_item_rows = (
+                await session.execute(
+                    select(SaleItem)
+                    .join(Sale, Sale.id == SaleItem.sale_id)
+                    .where(
+                        Sale.company_id == company_id,
+                        Sale.issue_date >= first_day,
+                        Sale.issue_date <= last_day,
+                        SaleItem.company_id == company_id,
+                    )
+                )
+            ).scalars().all()
+            for si in sale_item_rows:
+                items_by_sale.setdefault(si.sale_id, []).append(
+                    {
+                        "code": si.code,
+                        "name": si.name,
+                        "quantity": float(si.quantity or 0),
+                        "price": float(si.price or 0),
+                        "cost": float(si.cost or 0),
+                    }
+                )
 
         prepared_sales: List[Dict] = []
         for sale in sales_period:
-            items = parse_items(sale.items)
+            items = items_by_sale.get(sale.id) or parse_items(sale.items)
             if exclude_air_fryer:
                 items = filter_items_excluding_products(items)
                 if not items:
@@ -395,23 +419,39 @@ class DREService:
 
         if year and month:
             marketplace_month_label = MONTH_NAMES_PT[month]
-            actual_marketplace_stmt = select(MarketplaceSalesRecord).where(
+            base_filters = (
                 MarketplaceSalesRecord.company_id == company_id,
                 MarketplaceSalesRecord.ano == year,
                 MarketplaceSalesRecord.mes == marketplace_month_label,
             )
-            actual_marketplace_rows = (await session.execute(actual_marketplace_stmt)).scalars().all()
             if exclude_air_fryer:
-                actual_marketplace_rows = [
-                    row for row in actual_marketplace_rows if not is_excluded_product_name(row.product_name or "")
-                ]
-            taxas_marketplace_actual = sum(abs(float(row.comissoes or 0.0)) for row in actual_marketplace_rows)
-            frete_actual = sum(abs(float(row.frete or 0.0)) for row in actual_marketplace_rows)
+                actual_marketplace_stmt = (
+                    select(
+                        MarketplaceSalesRecord.product_name,
+                        func.coalesce(func.sum(func.abs(func.coalesce(MarketplaceSalesRecord.comissoes, 0.0))), 0.0),
+                        func.coalesce(func.sum(func.abs(func.coalesce(MarketplaceSalesRecord.frete, 0.0))), 0.0),
+                    )
+                    .where(*base_filters)
+                    .group_by(MarketplaceSalesRecord.product_name)
+                )
+                for prod_name, com_sum, frete_sum in (await session.execute(actual_marketplace_stmt)).all():
+                    if not is_excluded_product_name(prod_name or ""):
+                        taxas_marketplace_actual += float(com_sum or 0.0)
+                        frete_actual += float(frete_sum or 0.0)
+            else:
+                actual_marketplace_stmt = select(
+                    func.coalesce(func.sum(func.abs(func.coalesce(MarketplaceSalesRecord.comissoes, 0.0))), 0.0),
+                    func.coalesce(func.sum(func.abs(func.coalesce(MarketplaceSalesRecord.frete, 0.0))), 0.0),
+                ).where(*base_filters)
+                com_sum, frete_sum = (await session.execute(actual_marketplace_stmt)).one()
+                taxas_marketplace_actual = float(com_sum or 0.0)
+                frete_actual = float(frete_sum or 0.0)
 
         sale_ids = [item["sale"].id for item in prepared_sales if item["sale"].id is not None]
 
         sale_items_by_sale: Dict[int, List] = {}
-        if sale_ids:
+        for i in range(0, len(sale_ids), 500):
+            chunk_ids = sale_ids[i : i + 500]
             sale_items_stmt = select(
                 SaleItem.sale_id,
                 SaleItem.quantity,
@@ -419,7 +459,7 @@ class DREService:
                 SaleItem.real_commission,
             ).where(
                 SaleItem.company_id == company_id,
-                SaleItem.sale_id.in_(sale_ids),
+                SaleItem.sale_id.in_(chunk_ids),
             )
             for item_row in (await session.execute(sale_items_stmt)).all():
                 sale_items_by_sale.setdefault(item_row.sale_id, []).append(item_row)

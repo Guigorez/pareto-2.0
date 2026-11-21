@@ -1,5 +1,4 @@
-﻿import pytest
-from datetime import date, datetime
+﻿from datetime import date, datetime
 import json
 from sqlmodel import Session, create_engine
 from sqlmodel.pool import StaticPool
@@ -10,7 +9,6 @@ from app.modules.finance.marketplace.models import MarketplaceSalesUpload
 from app.modules.sales.models import AdSpend, AdsProductGroup, AdsProductGroupItem, Sale, SaleItem, DailySummary
 from app.modules.sales.dashboard_service import DashboardService, _dashboard_cache
 from app.modules.sales.analytics_service import AnalyticsService
-from app.modules.sales.schemas import DashboardResponse
 
 
 def test_dashboard_reconciliation_symmetric_margins_with_daily_summary_present():

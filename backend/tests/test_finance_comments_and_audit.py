@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from datetime import datetime, date
+from datetime import date
 from decimal import Decimal
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -11,7 +11,6 @@ from sqlmodel import SQLModel
 from app.core.company import Company
 from app.modules.finance.models import (
     FinancialPosting,
-    FinancialPostingComment,
     PostingType,
     PostingStatus,
 )

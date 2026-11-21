@@ -1,10 +1,8 @@
 import io
-import pytest
 import pandas as pd
 
 from app.modules.finance.marketplace.processors.base import MarketplaceProcessor
 from app.modules.finance.marketplace.processors.shopee import ShopeeProcessor
-from app.modules.finance.marketplace.processors.mercado_livre import MercadoLivreProcessor
 from app.modules.finance.marketplace.services import MarketplaceService
 
 

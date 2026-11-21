@@ -51,35 +51,53 @@ async def list_my_teams(
     result = await db.execute(stmt)
     teams = result.scalars().all()
 
-    response = []
-    for team in teams:
-        count_stmt = select(TeamMember).where(TeamMember.team_id == team.id)
-        count_result = await db.execute(count_stmt)
-        response.append({
+    team_ids = [team.id for team in teams if team.id is not None]
+    counts_by_team: dict[int, int] = {}
+    if team_ids:
+        from sqlalchemy import func
+        count_stmt = (
+            select(TeamMember.team_id, func.count(TeamMember.id))
+            .where(TeamMember.team_id.in_(team_ids))
+            .group_by(TeamMember.team_id)
+        )
+        counts_by_team = {row[0]: int(row[1]) for row in (await db.execute(count_stmt)).all()}
+
+    return [
+        {
             "id": team.id,
             "name": team.name,
             "description": team.description,
-            "member_count": len(count_result.scalars().all()),
-        })
-    return response
+            "member_count": counts_by_team.get(team.id, 0),
+        }
+        for team in teams
+    ]
 
 @router.get("/", response_model=List[TeamResponse])
 async def list_teams(db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view"))):
     stmt = select(Team)
     result = await db.execute(stmt)
     teams = result.scalars().all()
-    
-    response = []
-    for t in teams:
-        count_stmt = select(TeamMember).where(TeamMember.team_id == t.id)
-        count_res = await db.execute(count_stmt)
-        response.append({
+
+    team_ids = [t.id for t in teams if t.id is not None]
+    counts_by_team: dict[int, int] = {}
+    if team_ids:
+        from sqlalchemy import func
+        count_stmt = (
+            select(TeamMember.team_id, func.count(TeamMember.id))
+            .where(TeamMember.team_id.in_(team_ids))
+            .group_by(TeamMember.team_id)
+        )
+        counts_by_team = {row[0]: int(row[1]) for row in (await db.execute(count_stmt)).all()}
+
+    return [
+        {
             "id": t.id,
             "name": t.name,
             "description": t.description,
-            "member_count": len(count_res.scalars().all())
-        })
-    return response
+            "member_count": counts_by_team.get(t.id, 0),
+        }
+        for t in teams
+    ]
 
 @router.post("/", response_model=TeamResponse)
 async def create_team(

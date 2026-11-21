@@ -1,7 +1,7 @@
 """Tests for Task Execution Context, Operational Resource Links and Financial Reading Adapter."""
 
 import asyncio
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 from decimal import Decimal
 import pytest
 from unittest.mock import patch
@@ -17,10 +17,8 @@ from app.modules.purchase.models import ImportOperation, PurchaseOrder
 from app.modules.tasks.adapters.finance_adapter import (
     actor_can_view_finance,
     resolve_financial_period,
-    resolve_financial_posting,
 )
 from app.modules.tasks.adapters.procurement_adapter import (
-    actor_can_view_purchases,
     resolve_purchase_operation,
 )
 from app.modules.tasks.execution_schemas import TaskResourceLinkCreate
@@ -724,7 +722,6 @@ async def _r04_global_focus_state_consistency() -> None:
             )
             session.add(active_sess)
             await session.commit()
-            task_id = task.id
 
         async with session_factory() as session:
             state = await get_focus_state(session, 1, actor, date.today())

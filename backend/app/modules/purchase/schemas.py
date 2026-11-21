@@ -55,16 +55,14 @@ class ImportCostUpdate(BaseModel):
 class ImportCostResponse(ImportCostBase):
     id: int
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- Siscomex Fee Scale ---
 class SiscomexTaxResponse(BaseModel):
     num_ncms: int
     value: float
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- Purchase Item Variant ---
 class PurchaseItemVariantCreate(BaseModel):
@@ -87,8 +85,7 @@ class PurchaseItemVariantResponse(PurchaseItemVariantCreate):
     margin_no_difal: float = 0.0
     margin_no_difal_percent: float = 0.0
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- Purchase Item ---
 class PurchaseItemBase(BaseModel):
@@ -318,8 +315,7 @@ class PurchaseItemResponse(PurchaseItemBase):
     # Voltage Variants
     variants: List[PurchaseItemVariantResponse] = []
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- Purchase Order (Container) ---
 class PurchaseOrderBase(BaseModel):
@@ -364,8 +360,7 @@ class PurchaseOrderResponse(PurchaseOrderBase):
     
     items: List[PurchaseItemResponse] = []
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- Operation Note ---
 class DeleteDocumentResponse(BaseModel):
@@ -567,8 +562,7 @@ class ImportOperationResponse(ImportOperationBase):
     containers: List[PurchaseOrderResponse] = []
     items: List[PurchaseItemResponse] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 class OperationSubmitReviewRequest(BaseModel):
     notes: Optional[str] = Field(default=None, max_length=2000, description="Observações do solicitante para a revisão.")
@@ -639,8 +633,7 @@ class SupplierFactoryResponse(SupplierFactoryBase):
     created_at: datetime
     updated_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 # --- Mold Factory ---
 class MoldFactoryBase(BaseModel):
@@ -677,5 +670,4 @@ class MoldFactoryUpdate(MoldFactoryBase):
 class MoldFactoryResponse(MoldFactoryBase):
     id: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

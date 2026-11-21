@@ -1,4 +1,4 @@
-﻿"""Decision Invalidator for Operational Workflow (L1-05).
+"""Decision Invalidator for Operational Workflow (L1-05).
 ======================================================
 
 Deterministic invalidation of downstream decisions, recommendations, and

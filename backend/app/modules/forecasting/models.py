@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import Index, Text
+from sqlalchemy import Index, Numeric, Text
 from sqlmodel import Field, SQLModel
 
 from app.core.time import utcnow
@@ -103,8 +103,8 @@ class ForecastDecisionRecord(SQLModel, table=True):
     reorder_point: Optional[float] = None
     target_stock: Optional[float] = None
     economic_order_quantity: Optional[float] = None
-    cost_price: Optional[float] = None
-    estimated_order_value: Optional[float] = None
+    cost_price: Optional[float] = Field(default=None, sa_type=Numeric(14, 4, asdecimal=False))
+    estimated_order_value: Optional[float] = Field(default=None, sa_type=Numeric(14, 2, asdecimal=False))
     supplier_id: Optional[str] = None
     supplier_name: Optional[str] = None
     requires_approval: bool = Field(default=True)
@@ -145,12 +145,12 @@ class ForecastAlertRecord(SQLModel, table=True):
     coverage_days: float
     lead_time_days: int
     stockout_date: Optional[date] = None
-    financial_impact: float = 0.0
+    financial_impact: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
     # Explicit financial bases. ``financial_impact`` remains a compatibility
     # sorting field; these columns tell agents what was actually estimated.
-    revenue_at_risk: float = 0.0
-    margin_at_risk: Optional[float] = None
-    capital_at_risk: float = 0.0
+    revenue_at_risk: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
+    margin_at_risk: Optional[float] = Field(default=None, sa_type=Numeric(14, 2, asdecimal=False))
+    capital_at_risk: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
     price_source: Optional[str] = Field(default=None, max_length=64)
     data_confidence: Optional[str] = Field(default=None, max_length=16)
     suggested_action: str = Field(sa_type=Text)

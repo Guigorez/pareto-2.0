@@ -9,7 +9,7 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, ORJSONResponse
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
@@ -41,39 +41,26 @@ if sentry_sdk and settings.SENTRY_DSN:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from app.core.http_client import close_http_client, init_http_client
+
+    init_http_client()
     # Startup
     try:
         await init_db()
-    except Exception as e:
-        import traceback
-        print(f"[STARTUP ERROR] init_db failed: {e}")
-        traceback.print_exc()
-
-    try:
-        from app.core.database import async_session_factory
-        from app.modules.organization.capabilities import ensure_default_capabilities
-
-        async with async_session_factory() as session:
-            try:
-                await ensure_default_capabilities(session)
-                await session.commit()
-            except Exception as e:
-                await session.rollback()
-                print(f"[STARTUP ERROR] Could not ensure default capabilities: {e}")
-    except Exception as e:
-        import traceback
-        print(f"[STARTUP ERROR] org administration setup failed: {e}")
-        traceback.print_exc()
+    except Exception:
+        logger.exception("api.startup.init_db_failed")
 
     async with AsyncExitStack() as stack:
         mcp_subapp = getattr(app.state, "mcp_subapp", None)
         if mcp_subapp is not None:
             await stack.enter_async_context(mcp_subapp.router.lifespan_context(mcp_subapp))
 
-        print("[STARTUP] Application started. Ready to accept connections.")
-        yield
-        # Shutdown
-        print("[SHUTDOWN] Application stopped.")
+        logger.info("api.startup.ready")
+        try:
+            yield
+        finally:
+            await close_http_client()
+            logger.info("api.shutdown.stopped")
 
 
 is_prod = getattr(settings, "ENV", "development") == "production"
@@ -88,6 +75,7 @@ limiter = Limiter(key_func=get_remote_address, default_limits=["100/minute"])
 app = FastAPI(
     title="Pareto 2.0 API",
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
+    default_response_class=ORJSONResponse,
     lifespan=lifespan,
 )
 
@@ -155,40 +143,49 @@ async def global_exception_handler(request: Request, exc: Exception):
         content={"message": "Erro interno do servidor", "path": request.url.path},
     )
 
-# 5. Custom timing header (Outermost - for observability)
-@app.middleware("http")
-async def add_process_time_header(request: Request, call_next):
-    start_time = time.perf_counter()
-    response = None
-    try:
-        response = await call_next(request)
-    except Exception:
-        process_time = time.perf_counter() - start_time
-        company = getattr(request.state, "company", None)
-        company_id = company.get("id") if isinstance(company, dict) else None
-        http_metrics.record(
-            company_id=int(company_id) if company_id is not None else None,
-            method=request.method,
-            path=request.url.path,
-            status_code=500,
-            duration_ms=process_time * 1_000,
-            route_template=getattr(request.scope.get("route"), "path", None),
-        )
-        raise
+# 5. Custom timing header (Outermost - for observability, pure ASGI)
+class ProcessTimeMiddleware:
+    def __init__(self, app) -> None:
+        self.app = app
 
-    process_time = time.perf_counter() - start_time
-    response.headers["X-Process-Time"] = str(process_time)
-    company = getattr(request.state, "company", None)
-    company_id = company.get("id") if isinstance(company, dict) else None
-    http_metrics.record(
-        company_id=int(company_id) if company_id is not None else None,
-        method=request.method,
-        path=request.url.path,
-        status_code=response.status_code,
-        duration_ms=process_time * 1_000,
-        route_template=getattr(request.scope.get("route"), "path", None),
-    )
-    return response
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        start_time = time.perf_counter()
+        status_code = 500
+        method = scope.get("method", "GET")
+        path = scope.get("path", "/")
+
+        async def send_wrapper(message) -> None:
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message["status"]
+                elapsed = time.perf_counter() - start_time
+                headers = list(message.get("headers", []))
+                headers.append((b"x-process-time", str(elapsed).encode("latin-1")))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_wrapper)
+        finally:
+            process_time = time.perf_counter() - start_time
+            state = scope.get("state") or {}
+            company = state.get("company") if isinstance(state, dict) else None
+            company_id = company.get("id") if isinstance(company, dict) else None
+            http_metrics.record(
+                company_id=int(company_id) if company_id is not None else None,
+                method=method,
+                path=path,
+                status_code=status_code,
+                duration_ms=process_time * 1_000,
+                route_template=getattr(scope.get("route"), "path", None),
+            )
+
+
+app.add_middleware(ProcessTimeMiddleware)
 
 
 # --- ROUTERS ---

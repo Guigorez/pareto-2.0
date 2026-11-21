@@ -16,7 +16,7 @@ from sqlmodel import Session
 
 from app.modules.inventory.hidden_filter import get_hidden_material_ids
 from app.modules.inventory.models import Inventory, ProductProfile
-from app.modules.sales.image_cache import load_sku_to_image_map, register_product_image
+from app.modules.sales.image_cache import load_sku_to_image_map
 from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
 
 

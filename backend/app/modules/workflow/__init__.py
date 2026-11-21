@@ -1,4 +1,4 @@
-﻿"""Workflow module for persistent events, operational cases, and tasks integration (L1-05)."""
+"""Workflow module for persistent events, operational cases, and tasks integration (L1-05)."""
 
 from app.modules.workflow.contracts import (
     AffectedEntity,

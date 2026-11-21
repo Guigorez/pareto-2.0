@@ -343,7 +343,10 @@ class ForecastService:
             raise ValueError(
                 f"no demand history found for company {company_id} and SKU {normalized_sku!r}"
             ) from exc
-        return self.forecast_series(
+        import asyncio
+
+        return await asyncio.to_thread(
+            self.forecast_series,
             series,
             horizon,
             provider=provider,
@@ -376,6 +379,7 @@ class ForecastService:
         uncensor_stockouts: bool = True,
     ) -> ForecastComparisonRun:
         """Load one tenant/SKU series and compare its requested providers."""
+        import asyncio
 
         if not str(sku).strip():
             raise ValueError("sku cannot be empty")
@@ -397,7 +401,8 @@ class ForecastService:
             raise ValueError(
                 f"no demand history found for company {company_id} and SKU {normalized_sku!r}"
             ) from exc
-        return self.compare_series(
+        return await asyncio.to_thread(
+            self.compare_series,
             series,
             horizon,
             providers=providers,

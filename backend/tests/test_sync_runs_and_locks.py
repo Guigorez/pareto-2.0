@@ -2,13 +2,12 @@
 ============================================================
 """
 
-from datetime import datetime, timedelta, timezone
-from unittest.mock import AsyncMock, patch
+from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlmodel import SQLModel
 
 from app.core.sync_lock import (
     SyncLockAcquisitionError,

@@ -32,20 +32,20 @@ PURCHASE_UPLOAD_DIR = Path("uploads/purchase")
 PURCHASE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
+from ._common import require_company_operation
+
+
 async def _require_company_operation(
     db: AsyncSession,
     operation_id: int,
     company_id: int,
 ) -> ImportOperation:
-    stmt = select(ImportOperation).where(
-        ImportOperation.id == operation_id,
-        ImportOperation.company_id == company_id,
+    return await require_company_operation(
+        db,
+        operation_id,
+        company_id,
+        not_found_detail="Operação não encontrada.",
     )
-    res = await db.execute(stmt)
-    op = res.scalars().first()
-    if not op:
-        raise HTTPException(status_code=404, detail="Operação não encontrada.")
-    return op
 
 
 # --- Definitive Costs ---

@@ -10,8 +10,7 @@ Demonstrates and verifies:
 
 from __future__ import annotations
 
-import asyncio
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 import pytest
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -19,14 +18,11 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Session as SqlModelSession, select
 
 from app.core.company import Company
-from app.core.time import utcnow
 from app.modules.forecasting.consultative import (
-    DemandForecastContract,
     ForecastReadinessStatus,
     ForecastingConsultativeAdapter,
 )
 from app.modules.inventory.availability.luneta_adapter import LunetaAvailabilityAdapter
-from app.modules.guilhermina.context.luneta_context_builder import LunetaContextBuilder
 from app.modules.inventory.availability.contracts import (
     CoverageState,
     DemandPeriod,
@@ -34,11 +30,8 @@ from app.modules.inventory.availability.contracts import (
     InboundEntry,
     PhysicalStockPosition,
     ReadingContext,
-    ReadingState,
-    StockLevelState,
 )
 from app.modules.inventory.availability.engine import (
-    compute_cumulative_availability,
     project_availability,
 )
 from app.modules.inventory.models import Inventory
@@ -49,9 +42,7 @@ from app.modules.refunds.consultative import (
     RefundFinancialDimension,
     RefundFinancialSettlement,
     RefundPhysicalDimension,
-    RefundProvenance,
     RefundSignalContract,
-    RefundSummary,
 )
 from app.modules.sales.ads_guidance.contracts import (
     ActionType,
@@ -60,10 +51,8 @@ from app.modules.sales.ads_guidance.contracts import (
 from app.modules.sales.ads_guidance.service import AdsGuidanceService
 from app.modules.tasks.models import Task
 from app.modules.workflow.contracts import (
-    CaseCategory,
     CaseStatus,
     EventProcessingState,
-    OperationalCaseContract,
 )
 from app.modules.workflow.invalidation import DecisionInvalidator
 from app.modules.workflow.models import (

@@ -1,8 +1,7 @@
 """Procurement domain reading adapter for task execution context and deterministic checks."""
 
-from datetime import datetime
 import hashlib
-from typing import Any, Dict, List, Optional, Tuple
+from typing import List, Optional, Tuple
 
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select

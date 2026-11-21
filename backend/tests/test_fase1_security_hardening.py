@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
 
 from app.core.deps import get_current_user as deps_get_current_user, get_current_active_superuser
 from app.core.superuser import is_explicit_superuser_email
@@ -18,7 +17,6 @@ from tests.audit_test_helpers import _session
 
 def test_superuser_identity_cannot_be_spoofed_from_unverified_header():
     """Ensure explicit superuser check is only applied to verified claims from JWT, not headers."""
-    unverified_header = "guilherme.andrade@animoshop.com.br"
     jwt_email_regular = "user@animoshop.com.br"
 
     # Attacker sets X-User-Email to the admin email, but JWT has a regular email
@@ -189,7 +187,7 @@ async def test_company_middleware_allows_auth_me_companies_without_company():
 # Hardening Regression Suite: Strict Identity & Middleware Boundaries
 # =====================================================================
 import time
-from unittest.mock import AsyncMock, patch, MagicMock
+from unittest.mock import patch
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 from sqlalchemy import text
@@ -311,7 +309,9 @@ async def test_spoofed_user_email_header_is_ignored():
         async def dummy_next(r):
             return JSONResponse({"status": "ok"})
 
-        with patch("app.core.auth_middleware.SessionLocal", session_factory),              patch("app.core.auth_middleware._get_signing_key_resilient", return_value=DummyKey()),              patch("app.core.auth_middleware._fetch_clerk_verified_email", new=AsyncMock(return_value=None)),              patch("jwt.decode", return_value={"sub": "attacker_sub", "iss": "https://moving-katydid-89.clerk.accounts.dev"}):
+        with patch("app.core.auth_middleware.SessionLocal", session_factory), \
+             patch("app.core.auth_middleware._get_signing_key_resilient", return_value=DummyKey()), \
+             patch("jwt.decode", return_value={"sub": "attacker_sub", "iss": "https://moving-katydid-89.clerk.accounts.dev"}):
             resp = await middleware.dispatch(req, dummy_next)
 
         # Must NOT succeed with admin identity; must be 401 or 403
@@ -352,7 +352,9 @@ async def test_attempt_to_inherit_account_by_email_rejected():
         async def dummy_next(r):
             return JSONResponse({"status": "ok"})
 
-        with patch("app.core.auth_middleware.SessionLocal", session_factory),              patch("app.core.auth_middleware._get_signing_key_resilient", return_value=DummyKey()),              patch("jwt.decode", return_value={"sub": "new_unlinked_sub", "iss": "https://moving-katydid-89.clerk.accounts.dev", "email": "victim@example.com"}):
+        with patch("app.core.auth_middleware.SessionLocal", session_factory), \
+             patch("app.core.auth_middleware._get_signing_key_resilient", return_value=DummyKey()), \
+             patch("jwt.decode", return_value={"sub": "new_unlinked_sub", "iss": "https://moving-katydid-89.clerk.accounts.dev", "email": "victim@example.com"}):
             resp = await middleware.dispatch(req, dummy_next)
 
         # Rejection: automatic binding by email is blocked
@@ -388,7 +390,9 @@ async def test_missing_or_failed_authoritative_resolution_fails_closed():
         async def dummy_next(r):
             return JSONResponse({"status": "ok"})
 
-        with patch("app.core.auth_middleware.SessionLocal", session_factory),              patch("app.core.auth_middleware._get_signing_key_resilient", return_value=DummyKey()),              patch("app.core.auth_middleware._fetch_clerk_verified_email", new=AsyncMock(return_value=None)),              patch("jwt.decode", return_value={"sub": "unlinked_sub", "iss": "https://moving-katydid-89.clerk.accounts.dev"}):
+        with patch("app.core.auth_middleware.SessionLocal", session_factory), \
+             patch("app.core.auth_middleware._get_signing_key_resilient", return_value=DummyKey()), \
+             patch("jwt.decode", return_value={"sub": "unlinked_sub", "iss": "https://moving-katydid-89.clerk.accounts.dev"}):
             resp = await middleware.dispatch(req, dummy_next)
 
         assert resp.status_code in (401, 403)
@@ -419,7 +423,9 @@ async def test_no_partial_user_or_account_creation_on_rejection():
         async def dummy_next(r):
             return JSONResponse({"status": "ok"})
 
-        with patch("app.core.auth_middleware.SessionLocal", session_factory),              patch("app.core.auth_middleware._get_signing_key_resilient", return_value=DummyKey()),              patch("app.core.auth_middleware._fetch_clerk_verified_email", new=AsyncMock(return_value=None)),              patch("jwt.decode", return_value={"sub": "random_sub", "iss": "https://moving-katydid-89.clerk.accounts.dev"}):
+        with patch("app.core.auth_middleware.SessionLocal", session_factory), \
+             patch("app.core.auth_middleware._get_signing_key_resilient", return_value=DummyKey()), \
+             patch("jwt.decode", return_value={"sub": "random_sub", "iss": "https://moving-katydid-89.clerk.accounts.dev"}):
             resp = await middleware.dispatch(req, dummy_next)
 
         assert resp.status_code in (401, 403)

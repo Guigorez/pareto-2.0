@@ -1,5 +1,4 @@
 import uuid
-from datetime import datetime
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -42,17 +41,6 @@ class MemberUpdate(BaseModel):
     nickname: Optional[str] = None
     email: Optional[EmailStr] = None
     avatar_base64: Optional[str] = None
-
-@router.on_event("startup")
-async def ensure_columns():
-    """Ensure the user table has the necessary columns."""
-    from app.core.database import async_engine
-    async with async_engine.connect() as conn:
-        try:
-            await conn.execute(text('ALTER TABLE "user" ADD COLUMN IF NOT EXISTS nickname TEXT'))
-            await conn.commit()
-        except Exception as e:
-            print(f"Error ensuring columns: {e}")
 
 @router.get("/me")
 async def get_me(

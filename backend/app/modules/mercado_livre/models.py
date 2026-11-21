@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Optional
+from sqlalchemy import Numeric
 from sqlmodel import Field, SQLModel
 
 from app.core.time import utcnow
@@ -37,9 +38,9 @@ class MercadoLivreOrder(SQLModel, table=True):
     status: str
     
     # Financial fields
-    total_amount: float = Field(default=0.0)
-    total_shipping_cost: float = Field(default=0.0) # Frete pago pelo seller
-    buyer_shipping_cost: float = Field(default=0.0) # Frete pago pelo buyer
+    total_amount: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
+    total_shipping_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False)) # Frete pago pelo seller
+    buyer_shipping_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False)) # Frete pago pelo buyer
     
     # Payload raw para eventual necessidade
     raw_data: Optional[str] = Field(default=None)
@@ -57,8 +58,8 @@ class MercadoLivreOrderItem(SQLModel, table=True):
     ml_item_id: str
     title: str
     quantity: int
-    unit_price: float
-    full_unit_price: float
+    unit_price: float = Field(sa_type=Numeric(14, 2, asdecimal=False))
+    full_unit_price: float = Field(sa_type=Numeric(14, 2, asdecimal=False))
     
     # Commission fees
-    sale_fee: float = Field(default=0.0)
+    sale_fee: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))

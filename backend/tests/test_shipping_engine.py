@@ -168,7 +168,7 @@ async def test_get_quote_fallback_to_purchase_item():
     purchase_result = MagicMock()
     purchase_result.scalars.return_value.first.return_value = mock_purchase_item
 
-    mock_session.execute.side_effect = [profile_result, purchase_result]
+    mock_session.execute = AsyncMock(side_effect=[profile_result, purchase_result])
 
     with patch(
         "app.modules.shipping.shipping_service.lookup_cep_online",

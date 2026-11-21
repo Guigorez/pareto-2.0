@@ -6,7 +6,7 @@ Abstract base class for all Nala specialist procurement and COMEX agents.
 
 from abc import ABC, abstractmethod
 from typing import Any, Dict
-from sqlmodel import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class BaseNalaAgent(ABC):
@@ -21,7 +21,7 @@ class BaseNalaAgent(ABC):
     @abstractmethod
     async def analyze(
         self,
-        session: Session,
+        session: AsyncSession,
         company_id: int,
         **kwargs: Any,
     ) -> Dict[str, Any]:

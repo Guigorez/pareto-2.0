@@ -5,10 +5,10 @@ Tests for Monthly Retrospective Service & Heatmap Generation
 from datetime import date, datetime
 import json
 import pytest
-from sqlmodel import Session, SQLModel, create_engine
+from sqlmodel import Session, create_engine
 from sqlalchemy.pool import StaticPool
 
-from app.modules.sales.models import Sale, SmartGoal, AdSpend
+from app.modules.sales.models import Sale, SmartGoal
 from app.modules.sales.retrospective_service import MonthlyRetrospectiveService
 from app.modules.mercado_livre.models import MercadoLivreOrder
 

@@ -2,10 +2,13 @@
 
 from types import SimpleNamespace
 
+import pytest
+
 from app.modules.config import router
 
 
-def test_superuser_can_write_configuration_without_organization_grant() -> None:
+@pytest.mark.asyncio
+async def test_superuser_can_write_configuration_without_organization_grant() -> None:
     request = SimpleNamespace(
         state=SimpleNamespace(
             user={"id": "guilherme", "is_superuser": True},
@@ -13,10 +16,11 @@ def test_superuser_can_write_configuration_without_organization_grant() -> None:
         )
     )
 
-    assert router._require_config_manage(request, object()) == request.state.user
+    assert await router._require_config_manage(request, object()) == request.state.user
 
 
-def test_regular_configuration_writer_uses_modern_capability_guard(monkeypatch) -> None:
+@pytest.mark.asyncio
+async def test_regular_configuration_writer_uses_modern_capability_guard(monkeypatch) -> None:
     request = SimpleNamespace(
         state=SimpleNamespace(
             user={"id": "operator", "is_superuser": False},
@@ -25,7 +29,7 @@ def test_regular_configuration_writer_uses_modern_capability_guard(monkeypatch) 
     )
     calls = {}
 
-    def fake_guard(request_arg, session_arg, capability, **kwargs):
+    async def fake_guard(request_arg, session_arg, capability, **kwargs):
         calls.update(
             request=request_arg,
             session=session_arg,
@@ -34,10 +38,10 @@ def test_regular_configuration_writer_uses_modern_capability_guard(monkeypatch) 
         )
         return {"id": "operator"}
 
-    monkeypatch.setattr(router, "require_capability_sync", fake_guard)
+    monkeypatch.setattr(router, "require_capability", fake_guard)
     session = object()
 
-    assert router._require_config_manage(request, session) == {"id": "operator"}
+    assert await router._require_config_manage(request, session) == {"id": "operator"}
     assert calls == {
         "request": request,
         "session": session,

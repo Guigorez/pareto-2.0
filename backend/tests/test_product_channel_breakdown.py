@@ -9,18 +9,16 @@ Tests:
 """
 
 import json
-from datetime import date, datetime
-from typing import List
+from datetime import date
 import pytest
 from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine, select
+from sqlmodel import Session, create_engine, select
 
 from app.modules.config.models import AppConfig
 from app.modules.inventory.models import Inventory, ProductProfile
 from app.modules.finance.marketplace.models import MarketplaceSalesUpload
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.models import AdSpend, AdsProductGroup, AdsProductGroupItem, Sale, SaleItem
-from app.modules.sales.schemas import DashboardResponse, StatePerformance
 from app.modules.sales.services import SalesAnalyticsService
 
 
@@ -264,7 +262,6 @@ def test_state_performance_integral_base_calculation(sales_db):
     assert rj.share_percent == round((240.0 / 510.0) * 100, 2)
 
     # City performance includes uf
-    cities = {c.city_name: c for c in metrics.city_performance}
     assert any("SP" in (c.uf or "") for c in metrics.city_performance if c.uf)
 
 

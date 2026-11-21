@@ -194,7 +194,7 @@ async def delete_operation_item(
         changes={**snapshot, "keep_in_catalog": keep_in_catalog},
         **audit_request_context(request),
     )
-    deleted = await service.delete_purchase_item(
+    await service.delete_purchase_item(
         db, item_id, operation_id=operation_id, keep_in_catalog=keep_in_catalog
     )
     return None

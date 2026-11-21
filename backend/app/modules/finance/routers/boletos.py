@@ -110,15 +110,17 @@ async def parse_boleto(
         url=f"{settings.API_V1_STR}/finance/uploads/{company_id}/{filename}",
     )
 
+    import asyncio
+
     parsed_boleto_dict = None
     if ext == ".pdf":
         try:
-            parsed_boleto_dict = extrair_dados_boleto_de_pdf(bytes(content_bytes))
+            parsed_boleto_dict = await asyncio.to_thread(extrair_dados_boleto_de_pdf, bytes(content_bytes))
         except Exception:
             parsed_boleto_dict = None
     elif ext in {".png", ".jpg", ".jpeg"}:
         try:
-            parsed_boleto_dict = extrair_dados_boleto_de_imagem(bytes(content_bytes))
+            parsed_boleto_dict = await asyncio.to_thread(extrair_dados_boleto_de_imagem, bytes(content_bytes))
         except Exception:
             parsed_boleto_dict = None
 

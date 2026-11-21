@@ -221,8 +221,7 @@ class MarketplaceService:
                     pass
         else:
             try:
-                import polars as pl
-                df = pl.read_excel(io.BytesIO(file_bytes), read_options={"n_rows": 15}).to_pandas()
+                df = pd.read_excel(io.BytesIO(file_bytes), nrows=15, engine="calamine")
             except Exception:
                 try:
                     df = pd.read_excel(io.BytesIO(file_bytes), nrows=15)
@@ -308,9 +307,11 @@ class MarketplaceService:
         Raises ValueError para marketplace invalido.
         Raises RuntimeError se o processamento falhar.
         """
+        import asyncio
+
         if marketplace == "auto":
-            marketplace = MarketplaceService.detect_marketplace(file_bytes, filename)
-            
+            marketplace = await asyncio.to_thread(MarketplaceService.detect_marketplace, file_bytes, filename)
+
         if marketplace not in _PROCESSOR_MAP:
             raise ValueError(f"Marketplace '{marketplace}' invalido. Opcoes: {list(_PROCESSOR_MAP)}")
 
@@ -318,7 +319,7 @@ class MarketplaceService:
         processor = processor_cls()
 
         try:
-            df = processor.process_file(file_bytes, filename)
+            df = await asyncio.to_thread(processor.process_file, file_bytes, filename)
         except Exception as exc:
             raise RuntimeError(f"Erro ao processar arquivo: {exc}") from exc
 
@@ -967,7 +968,6 @@ class MarketplaceService:
         Only writes to sales/items the user explicitly accepted.
         Preserves existing real_commission values already consolidated by a prior upload.
         """
-        from datetime import datetime
 
         # Re-run preview to get the match data (source of truth)
         preview = await MarketplaceService.get_consolidation_preview(
@@ -983,18 +983,43 @@ class MarketplaceService:
 
         now = utcnow()
 
-        for match in preview.matched:
-            if match.sale_id not in accepted_ids:
-                continue
+        accepted_matches = [m for m in preview.matched if m.sale_id in accepted_ids]
+        accepted_sale_ids = [m.sale_id for m in accepted_matches]
+        accepted_item_ids = [
+            im.sale_item_id for m in accepted_matches for im in m.items
+        ]
+        all_sale_ids = list({*accepted_sale_ids, *payload.cancel_sale_ids})
 
-            # Update Sale.real_freight + consolidated_at
-            sale_result = await session.execute(
-                select(Sale).where(
-                    Sale.id == match.sale_id,
-                    Sale.company_id == company_id,
+        sales_by_id: dict[int, Sale] = {}
+        for i in range(0, len(all_sale_ids), 500):
+            chunk = all_sale_ids[i : i + 500]
+            rows = (
+                await session.execute(
+                    select(Sale).where(
+                        Sale.id.in_(chunk),
+                        Sale.company_id == company_id,
+                    )
                 )
-            )
-            sale = sale_result.scalars().first()
+            ).scalars().all()
+            for s in rows:
+                sales_by_id[s.id] = s
+
+        items_by_id: dict[int, SaleItem] = {}
+        for i in range(0, len(accepted_item_ids), 500):
+            chunk = accepted_item_ids[i : i + 500]
+            rows = (
+                await session.execute(
+                    select(SaleItem).where(
+                        SaleItem.id.in_(chunk),
+                        SaleItem.company_id == company_id,
+                    )
+                )
+            ).scalars().all()
+            for si in rows:
+                items_by_id[si.id] = si
+
+        for match in accepted_matches:
+            sale = sales_by_id.get(match.sale_id)
             if not sale:
                 errors.append(f"Sale {match.sale_id} nao encontrada.")
                 continue
@@ -1003,15 +1028,8 @@ class MarketplaceService:
             sale.consolidated_at = now
             session.add(sale)
 
-            # Update SaleItems.real_commission
             for item_match in match.items:
-                item_result = await session.execute(
-                    select(SaleItem).where(
-                        SaleItem.id == item_match.sale_item_id,
-                        SaleItem.company_id == company_id,
-                    )
-                )
-                si = item_result.scalars().first()
+                si = items_by_id.get(item_match.sale_item_id)
                 if not si:
                     errors.append(f"SaleItem {item_match.sale_item_id} nao encontrado.")
                     continue
@@ -1026,13 +1044,7 @@ class MarketplaceService:
         # Mark ghost sales as cancelled
         cancelled = 0
         for sale_id in payload.cancel_sale_ids:
-            sale_result = await session.execute(
-                select(Sale).where(
-                    Sale.id == sale_id,
-                    Sale.company_id == company_id,
-                )
-            )
-            sale = sale_result.scalars().first()
+            sale = sales_by_id.get(sale_id)
             if not sale:
                 errors.append(f"Sale {sale_id} para cancelamento nao encontrada.")
                 continue

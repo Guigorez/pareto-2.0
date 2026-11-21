@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, HTTPException, status, Request, UploadFi
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.company import Company
 from app.core.dependencies import get_tenant_db as get_async_session
 from app.modules.purchase.access import require_procurement_capability
 from app.modules.audit.service import audit_request_context, record_audit_event
@@ -458,7 +457,7 @@ async def delete_item(request: Request, order_id: int, item_id: int, keep_in_cat
         changes={**item_snapshot, "keep_in_catalog": keep_in_catalog},
         **audit_request_context(request),
     )
-    deleted = await service.delete_purchase_item(
+    await service.delete_purchase_item(
         db,
         item_id=item_id,
         order_id=order_id,
@@ -620,9 +619,11 @@ async def extract_pdf(
     if not file.filename.endswith(".pdf"):
         raise HTTPException(status_code=400, detail="O arquivo deve ser um PDF")
         
+    import asyncio
+
     contents = await file.read()
     try:
-        data = extract_import_costs_from_pdf(contents)
+        data = await asyncio.to_thread(extract_import_costs_from_pdf, contents)
         return {"status": "success", "data": data}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro na extração: {str(e)}")

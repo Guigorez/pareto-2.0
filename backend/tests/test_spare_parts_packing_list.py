@@ -1,10 +1,7 @@
 import io
 import json
-import pytest
 import openpyxl
-from httpx import AsyncClient, ASGITransport
 
-from app.main import app
 from app.modules.reports.xlsx_service import generate_packing_list_xlsx, generate_spare_parts_xlsx
 
 

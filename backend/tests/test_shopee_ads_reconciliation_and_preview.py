@@ -1200,7 +1200,6 @@ def test_shopee_legitimate_update_same_report_different_hours_both_orders(sqlite
          e preservação integral dos dados consolidados das 22h no banco.
     """
     session = sqlite_db_session
-    t_date = datetime.date(2026, 10, 15)
 
     session.add(ProductProfile(company_id=1, product_sku="MIXER-PRO", shopee_product_id="77777777"))
     session.add(ProductProfile(company_id=2, product_sku="MIXER-PRO", shopee_product_id="77777777"))

@@ -6,7 +6,7 @@ Abstract interface for domain specialist agents under Guilhermina (and future Na
 
 from abc import ABC, abstractmethod
 from typing import Any, Dict
-from sqlmodel import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 
 class BaseAgent(ABC):
@@ -19,7 +19,7 @@ class BaseAgent(ABC):
         self.role = role
 
     @abstractmethod
-    async def analyze(self, session: Session, company_id: int, **kwargs) -> Dict[str, Any]:
+    async def analyze(self, session: AsyncSession, company_id: int, **kwargs) -> Dict[str, Any]:
         """
         Executes domain analysis and returns a structured dictionary result.
         """

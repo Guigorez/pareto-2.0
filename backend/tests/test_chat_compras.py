@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from datetime import timedelta
-import json
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
@@ -13,7 +12,7 @@ from unittest.mock import patch
 import pytest
 from fastapi import HTTPException, Response
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.core.company import Company
 from app.modules.auth.models import Team, TeamCompany, TeamMember
@@ -760,8 +759,7 @@ async def test_websocket_watchdog_revocation_with_ping_traffic() -> None:
     with patch("app.modules.purchase.routers.notes._websocket_origin_allowed", return_value=True):
         with patch("app.modules.purchase.routers.notes.async_session_factory", session_factory):
             with patch("app.modules.purchase.routers.notes.ACCESS_REVALIDATION_INTERVAL_SECONDS", 0.05):
-                import app.modules.purchase.router_operation as ro
-                orig_ws = ro.operation_notes_websocket
+                from app.modules.purchase.routers.notes import operation_notes_websocket as orig_ws
 
                 # Start background revocation trigger after connection
                 revocation_task = asyncio.create_task(run_test())

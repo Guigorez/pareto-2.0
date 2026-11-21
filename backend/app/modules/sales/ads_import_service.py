@@ -286,7 +286,16 @@ class AdsImportService:
         return AdsImportService._response(AdsImportService._plan(session, company_id, content, filename, resolution, distinct), resolution)
 
     @staticmethod
-    def confirm(session: Session, company_id: int, content: bytes, filename: str, resolution: str, expected_token: str, distinct: bool = False):
+    def confirm(
+        session: Session,
+        company_id: int,
+        content: bytes,
+        filename: str,
+        resolution: str,
+        expected_token: str,
+        distinct: bool = False,
+        commit: bool = True,
+    ):
         # Serialize a company's Shopee imports, including first inserts. The token
         # is recomputed under this transaction lock; a stale preview never writes.
         conn = session.connection()
@@ -347,7 +356,8 @@ class AdsImportService:
                 contribution.batch_id = batch.id
                 session.add(contribution)
             session.flush()
-            session.commit()
+            if commit:
+                session.commit()
             return {"success": True, "period": str(plan["day"]), "report_type": plan["inspection"]["report_type"],
                     "inserted_count": sum(op["old"] is None for op in plan["operations"]),
                     "updated_count": sum(op["old"] is not None for op in plan["operations"]),
@@ -358,5 +368,6 @@ class AdsImportService:
                     "updated_skus": sorted({op["sku"] for op in plan["operations"] if op["old"] is not None}),
                     "inserted_skus": sorted({op["sku"] for op in plan["operations"] if op["old"] is None})}
         except Exception:
-            session.rollback()
+            if commit:
+                session.rollback()
             raise

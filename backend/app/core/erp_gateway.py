@@ -62,19 +62,32 @@ class ERPConnectionPool:
         key = self._get_key(creds)
         conn = None
 
-        with self._lock:
-            pool = self._pools.setdefault(key, [])
-            now = time.time()
-            while pool:
-                candidate, last_used = pool.pop()
-                if now - last_used < self.idle_timeout and self._is_healthy(candidate):
-                    conn = candidate
-                    break
-                else:
+        while True:
+            candidate = None
+            with self._lock:
+                pool = self._pools.setdefault(key, [])
+                now = time.time()
+                while pool:
+                    item, last_used = pool.pop()
+                    if now - last_used < self.idle_timeout:
+                        candidate = item
+                        break
                     try:
-                        candidate.close()
+                        item.close()
                     except Exception:
                         pass
+
+            if candidate is None:
+                break
+
+            if self._is_healthy(candidate):
+                conn = candidate
+                break
+
+            try:
+                candidate.close()
+            except Exception:
+                pass
 
         if conn is None:
             conn = self._create_connection(creds)

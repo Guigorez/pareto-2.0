@@ -1,5 +1,4 @@
 import json
-from datetime import datetime
 from typing import Any, Dict, List, Optional, Sequence
 
 from sqlmodel import Session, desc, select
@@ -236,6 +235,9 @@ class GoalsService:
         end_date = date(prev_year, prev_month, last_day)
         
         sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
+        sale_items_map = AnalyticsService._get_sale_items_map(
+            session, [s.id for s in sales if s.id is not None], company_id
+        )
 
         from sqlmodel import select
         from app.modules.inventory.models import Inventory
@@ -250,7 +252,7 @@ class GoalsService:
             if status == "cancelada":
                 continue
                 
-            items = AnalyticsService._parse_sale_items(sale)
+            items = GoalsService._get_goal_sale_items(sale, sale_items_map)
             for item in items:
                 raw_code = str(item.get("code") or item.get("sku") or "").strip()
                 if not raw_code:
@@ -627,7 +629,6 @@ class GoalsService:
             
             order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
             item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
-            items = AnalyticsService._parse_sale_items(sale)
             sale_total_val = sum((float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))) for i in items)
             for item in items:
                 raw_code = str(item.get("code") or item.get("sku") or "").strip()

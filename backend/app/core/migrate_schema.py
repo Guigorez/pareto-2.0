@@ -9,9 +9,7 @@ Usage:
 from __future__ import annotations
 
 import asyncio
-import os
-import sys
-
+import structlog
 from sqlalchemy import text
 from sqlmodel import SQLModel, select
 
@@ -22,16 +20,18 @@ from app.core.database import (
     create_company_schema,
     register_sqlmodel_metadata,
 )
-from app.core.company import Company, UserCompany
+from app.core.company import Company
 from app.modules.organization.capabilities import ensure_default_capabilities
+
+log = structlog.get_logger("migrate_schema")
 
 
 async def run_schema_sync() -> None:
     """Execute complete schema synchronization and inline DDL migrations."""
-    print("[MIGRATE] Registering SQLModel metadata...")
+    log.info("migrate_schema.register_metadata")
     register_sqlmodel_metadata()
 
-    print("[MIGRATE] Running table creation and column migrations...")
+    log.info("migrate_schema.sync_tables")
     async with async_engine.begin() as conn:
         if settings.DATABASE_URL.startswith("postgresql"):
             await conn.execute(text("SET search_path TO public"))
@@ -52,6 +52,7 @@ async def run_schema_sync() -> None:
             await conn.execute(text("UPDATE sales SET channel = TRIM(channel) WHERE channel != TRIM(channel)"))
 
             pg_extra_cols = [
+                ('"user"', "nickname", "TEXT"),
                 ("ad_spend", "ads_consolidated_at", "TIMESTAMP"),
                 ("ad_spend", "ads_group_id", "INTEGER"),
                 ("ad_spend", "add_to_cart", "INTEGER DEFAULT 0"),
@@ -74,10 +75,10 @@ async def run_schema_sync() -> None:
                 try:
                     await conn.execute(text(f"ALTER TABLE {tbl} ADD COLUMN IF NOT EXISTS {col} {col_type}"))
                 except Exception as exc:
-                    print(f"[MIGRATE] Notice adding {tbl}.{col}: {exc}")
+                    log.warning("migrate_schema.column_notice", table=tbl, column=col, error=str(exc))
 
             await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_tasks_board_id ON tasks (board_id)"))
-            print("[MIGRATE] Core PostgreSQL table columns ensured.")
+            log.info("migrate_schema.core_columns_ensured")
 
     async with async_session_factory() as session:
         # Keep capabilities updated
@@ -91,7 +92,7 @@ async def run_schema_sync() -> None:
         schemas_to_sync = ["public"] + [c.schema_name for c in active_companies if c.schema_name and c.schema_name != "public"]
         for schema in set(schemas_to_sync):
             if schema != "public":
-                print(f"[MIGRATE] Ensuring schema {schema} is up to date...")
+                log.info("migrate_schema.sync_company_schema", schema=schema)
                 await create_company_schema(schema)
 
             if settings.DATABASE_URL.startswith("postgresql"):
@@ -113,7 +114,7 @@ async def run_schema_sync() -> None:
                         except Exception:
                             pass
 
-    print("[MIGRATE] Schema migration and capability sync completed successfully.")
+    log.info("migrate_schema.completed")
 
 
 def main() -> None:

@@ -13,18 +13,16 @@ from __future__ import annotations
 import asyncio
 import json
 from types import SimpleNamespace
-from typing import Any, Dict, List
 
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlmodel import SQLModel, select
+from sqlmodel import select
 
-from app.core.time import utcnow
 from app.core.company import Company
-from app.modules.home.models import UserDashboardPreference, get_default_layout_for_role
+from app.modules.home.models import UserDashboardPreference
 from app.modules.home.router import (
     _extract_auth_context,
     get_home_preferences,
@@ -32,8 +30,6 @@ from app.modules.home.router import (
     update_home_preferences,
 )
 from app.modules.home.schemas import (
-    PreferenceUpdateResponse,
-    UserDashboardPreferenceResponse,
     UserDashboardPreferenceUpdate,
     WidgetConfigItem,
 )
@@ -230,7 +226,7 @@ async def test_concurrent_put_on_existing_row(session_factory):
         )
         async with session_factory() as session:
             try:
-                res = await update_home_preferences(payload, req, session)
+                await update_home_preferences(payload, req, session)
                 return {"status": "success", "worker_id": worker_id}
             except Exception as exc:
                 return {"status": "error", "worker_id": worker_id, "error": str(exc)}

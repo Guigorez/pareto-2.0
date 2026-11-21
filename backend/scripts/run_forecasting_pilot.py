@@ -16,7 +16,6 @@ from __future__ import annotations
 import argparse
 import asyncio
 from datetime import date, timedelta
-import json
 import os
 import sys
 from typing import Any
@@ -29,14 +28,11 @@ from sqlmodel import func, select
 
 from app.core.database import async_session_factory
 from app.modules.forecasting import (
-    ForecastEngine,
     ForecastService,
     InventoryPolicy,
-    compare_providers,
     future_periods,
     load_demand_series,
 )
-from app.modules.forecasting.series import is_terminal_sale_status
 from app.modules.inventory.models import Inventory
 from app.modules.sales.models import Sale, SaleItem
 

@@ -1,6 +1,5 @@
 ﻿"""Tests for purchase import operation dispatch fields persistence and schemas."""
 
-import pytest
 from app.modules.purchase.schemas import (
     ImportOperationBase,
     ImportOperationUpdate,

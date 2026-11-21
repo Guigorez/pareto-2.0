@@ -4,7 +4,6 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import HTTPException
 
-from app.core.capability_guard import require_capability
 from app.modules.finance.access import require_finance_capability
 from app.modules.organization.authorization import CapabilityGrant, EffectiveAccess
 

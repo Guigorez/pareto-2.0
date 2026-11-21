@@ -409,8 +409,6 @@ def test_caso_6_empty_valid_vs_sql_failure(test_db_session):
 
     Estados diferentes e propagados ao adapter consumidor.
     """
-    ref_date = date(2026, 6, 1)
-
     # 1. Consulta vazia válida (SKU não possui compras cadastradas)
     inbound_state, inbounds = AvailabilityService.get_inbound_entries(
         test_db_session,

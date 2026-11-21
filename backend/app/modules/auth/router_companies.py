@@ -1,4 +1,4 @@
-
+import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +8,7 @@ from app.core.company import Company, UserCompany
 from app.modules.auth.models import TeamMember, TeamCompany
 
 router = APIRouter()
+log = structlog.get_logger("auth.companies")
 
 @router.get("/me/companies")
 async def get_my_companies(request: Request, db: AsyncSession = Depends(get_db)):
@@ -17,8 +18,8 @@ async def get_my_companies(request: Request, db: AsyncSession = Depends(get_db))
     Considera os acessos diretos e os acessos via time.
     """
     user = getattr(request.state, "user", None)
-    user_id = user.get("id") if user else "Nenhum"
-    print(f"[AUTH] get_my_companies - user_id: {user_id}")
+    user_id = user.get("id") if user else None
+    log.debug("auth.get_my_companies", user_id=user_id)
     
     if not user:
         raise HTTPException(status_code=401, detail="Não autenticado.")

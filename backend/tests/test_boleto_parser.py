@@ -1,17 +1,11 @@
 import pytest
-from datetime import date
-from decimal import Decimal
 
 from app.modules.finance.boleto_parser import (
     modulo10,
-    modulo11_bancario,
     decodificar_boleto_bancario,
     decodificar_concessionaria,
-    decodificar_linha_digitavel,
-    converter_codigo_barras_44_em_linha_digitavel,
     extrair_linhas_digitaveis_do_texto,
     extrair_beneficiario,
-    calcular_data_vencimento_fator,
 )
 
 

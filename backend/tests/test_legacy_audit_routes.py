@@ -18,7 +18,7 @@ from app.modules.refunds.schemas import RefundCreate
 from app.modules.rma.models import RmaTicket
 from app.modules.rma.router import create_ticket
 from app.modules.rma.schemas import RmaTicketCreate
-from tests.audit_test_helpers import _session, _sync_session
+from tests.audit_test_helpers import _session
 
 
 ACTOR = {"id": "actor-1", "name": "Auditor de teste", "is_superuser": True}
@@ -114,13 +114,14 @@ async def test_refund_creation_records_audit_event_without_customer_text() -> No
         await engine.dispose()
 
 
-def test_rma_creation_records_audit_event_without_free_form_text() -> None:
-    engine, session = _sync_session(RmaTicket.__table__)
+@pytest.mark.asyncio
+async def test_rma_creation_records_audit_event_without_free_form_text() -> None:
+    engine, session = await _session(RmaTicket.__table__)
     try:
         request = SimpleNamespace(
             state=SimpleNamespace(company={"id": 1}, user=ACTOR)
         )
-        create_ticket(
+        await create_ticket(
             RmaTicketCreate(
                 product_sku="SKU-RMA-1",
                 product_name="Produto com defeito",
@@ -130,12 +131,14 @@ def test_rma_creation_records_audit_event_without_free_form_text() -> None:
             request,
             session,
         )
-        event = session.exec(
-            select(AuditEvent).where(AuditEvent.action == "rma.ticket_created")
-        ).one()
+        event = (
+            await session.execute(
+                select(AuditEvent).where(AuditEvent.action == "rma.ticket_created")
+            )
+        ).scalar_one()
         assert event.company_id == 1
         assert "Cliente reservado" not in (event.changes_json or "")
         assert "Nota interna que não deve ir para a auditoria" not in (event.changes_json or "")
     finally:
-        session.close()
-        engine.dispose()
+        await session.close()
+        await engine.dispose()

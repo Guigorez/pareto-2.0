@@ -16,9 +16,7 @@ import numpy as np
 import pytest
 
 from app.modules.forecasting.consultative import (
-    BacktestQualitySummary,
     DemandForecastContract,
-    DemandObservationType,
     ForecastReadinessStatus,
     ForecastingConsultativeAdapter,
     QuantileDistribution,

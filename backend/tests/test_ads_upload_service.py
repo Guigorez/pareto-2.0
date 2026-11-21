@@ -353,7 +353,6 @@ async def test_process_shopee_csv_campaign_flow():
     from fastapi import UploadFile
     from app.modules.sales.ads_service import AdsService
     from app.modules.inventory.models import ProductProfile
-    from app.modules.sales.models import AdsProductGroup
 
     # CSV de Campanha (tem Nome do Produto, mas NÃO Nome do Anúncio, e tem linha de total com "-")
     csv_content = """Período: 05/09/2026 - 05/09/2026

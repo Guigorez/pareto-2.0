@@ -1,11 +1,11 @@
 import math
 import re
-from typing import Dict, Optional, Tuple
+from typing import Optional, Tuple
 
-import httpx
-from sqlmodel import Session, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import select
 
-from app.modules.inventory.models import Inventory, ProductProfile
+from app.modules.inventory.models import ProductProfile
 from app.modules.purchase.models import PurchaseItem
 from .schemas import (
     ShippingQuoteRequest,
@@ -180,22 +180,23 @@ def resolve_uf_by_cep_prefix(cep_clean: str) -> Tuple[str, str]:
 
 async def lookup_cep_online(cep_clean: str) -> Tuple[str, Optional[str]]:
     """Tenta enriquecer cidade e UF usando BrasilAPI ou ViaCEP com timeout rápido (1.5s)."""
+    from app.core.http_client import get_http_client
+
+    client = get_http_client()
     try:
-        async with httpx.AsyncClient(timeout=1.5) as client:
-            resp = await client.get(f"https://brasilapi.com.br/api/cep/v1/{cep_clean}")
-            if resp.status_code == 200:
-                data = resp.json()
-                return str(data.get("state", "")).upper(), str(data.get("city", ""))
+        resp = await client.get(f"https://brasilapi.com.br/api/cep/v1/{cep_clean}", timeout=1.5)
+        if resp.status_code == 200:
+            data = resp.json()
+            return str(data.get("state", "")).upper(), str(data.get("city", ""))
     except Exception:
         pass
 
     try:
-        async with httpx.AsyncClient(timeout=1.5) as client:
-            resp = await client.get(f"https://viacep.com.br/ws/{cep_clean}/json/")
-            if resp.status_code == 200:
-                data = resp.json()
-                if "erro" not in data:
-                    return str(data.get("uf", "")).upper(), str(data.get("localidade", ""))
+        resp = await client.get(f"https://viacep.com.br/ws/{cep_clean}/json/", timeout=1.5)
+        if resp.status_code == 200:
+            data = resp.json()
+            if "erro" not in data:
+                return str(data.get("uf", "")).upper(), str(data.get("localidade", ""))
     except Exception:
         pass
 
@@ -236,7 +237,7 @@ class ShippingService:
 
     @staticmethod
     async def get_quote(
-        session: Session,
+        session: AsyncSession,
         company_id: int,
         request: ShippingQuoteRequest,
     ) -> ShippingQuoteResponse:
@@ -251,10 +252,12 @@ class ShippingService:
 
         if request.product_sku and (not weight_kg or not length_cm or not width_cm or not height_cm):
             sku_clean = request.product_sku.strip()
-            profile = session.execute(
-                select(ProductProfile)
-                .where(ProductProfile.company_id == company_id)
-                .where(ProductProfile.product_sku == sku_clean)
+            profile = (
+                await session.execute(
+                    select(ProductProfile)
+                    .where(ProductProfile.company_id == company_id)
+                    .where(ProductProfile.product_sku == sku_clean)
+                )
             ).scalars().first()
 
             if profile:
@@ -265,11 +268,13 @@ class ShippingService:
 
             # Fallback para o Catálogo oficial de Compras (PurchaseItem)
             if not weight_kg or not length_cm or not width_cm or not height_cm:
-                p_item = session.execute(
-                    select(PurchaseItem)
-                    .where(PurchaseItem.company_id == company_id)
-                    .where(PurchaseItem.product_sku == sku_clean)
-                    .order_by(PurchaseItem.id.desc())
+                p_item = (
+                    await session.execute(
+                        select(PurchaseItem)
+                        .where(PurchaseItem.company_id == company_id)
+                        .where(PurchaseItem.product_sku == sku_clean)
+                        .order_by(PurchaseItem.id.desc())
+                    )
                 ).scalars().first()
 
                 if p_item:

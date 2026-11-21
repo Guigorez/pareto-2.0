@@ -156,7 +156,7 @@ class AmazonProcessor(MarketplaceProcessor):
                 if mes_num:
                     try: 
                         return pd.Timestamp(year=ano, month=mes_num, day=dia)
-                    except: 
+                    except (ValueError, TypeError): 
                         return pd.NaT
 
             if s[:4].isdigit() and "-" in s[:5]:

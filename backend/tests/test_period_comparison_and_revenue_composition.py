@@ -1,5 +1,5 @@
 ﻿import json
-from datetime import date, datetime
+from datetime import date
 from typing import Generator
 import pytest
 from sqlmodel import Session, create_engine

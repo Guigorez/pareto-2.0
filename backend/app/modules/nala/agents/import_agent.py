@@ -5,8 +5,9 @@ Specialist in Import Operations, Container Logistics, Freight Audit & NCM Taxati
 """
 
 from typing import Any, Dict, Optional
-from sqlmodel import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import run_sync_sqlmodel
 from app.modules.nala.agents.base_agent import BaseNalaAgent
 from app.modules.nala.context.purchase_context_builder import PurchaseContextBuilder
 from app.modules.nala.core.llm_client import NalaLLMClient
@@ -67,7 +68,7 @@ class ImportAgent(BaseNalaAgent):
 
     async def analyze(
         self,
-        session: Session,
+        session: AsyncSession,
         company_id: int,
         operation_id: Optional[int] = None,
         **kwargs: Any,
@@ -89,10 +90,13 @@ class ImportAgent(BaseNalaAgent):
             }
 
         # 1. Build Pre-calculated Context
-        ctx = PurchaseContextBuilder.build_operation_context(
-            session=session,
-            operation_id=operation_id,
-            company_id=company_id,
+        ctx = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: PurchaseContextBuilder.build_operation_context(
+                session=sync_s,
+                operation_id=operation_id,
+                company_id=company_id,
+            ),
         )
 
         if not ctx or not ctx.get("operation"):

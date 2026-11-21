@@ -5,7 +5,7 @@ and online Microsoft Teams meeting creation.
 """
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -72,26 +72,29 @@ class MicrosoftGraphService:
             "scope": " ".join(SCOPES),
         }
 
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            resp = await client.post(token_url, data=data)
-            if resp.status_code != 200:
-                raise ValueError(f"Falha na autenticação Microsoft: {resp.text}")
-            
-            token_data = resp.json()
-            access_token = token_data["access_token"]
-            refresh_token = token_data.get("refresh_token")
-            expires_in = token_data.get("expires_in", 3600)
-            token_expires_at = datetime.now(timezone.utc) + timedelta(seconds=expires_in - 120)
+        from app.core.http_client import get_http_client
 
-            # Retrieve user profile email from Graph API
-            profile_resp = await client.get(
-                f"{GRAPH_BASE_URL}/me",
-                headers={"Authorization": f"Bearer {access_token}"},
-            )
-            email = None
-            if profile_resp.status_code == 200:
-                profile_data = profile_resp.json()
-                email = profile_data.get("mail") or profile_data.get("userPrincipalName")
+        client = get_http_client()
+        resp = await client.post(token_url, data=data, timeout=20.0)
+        if resp.status_code != 200:
+            raise ValueError(f"Falha na autenticação Microsoft: {resp.text}")
+        
+        token_data = resp.json()
+        access_token = token_data["access_token"]
+        refresh_token = token_data.get("refresh_token")
+        expires_in = token_data.get("expires_in", 3600)
+        token_expires_at = datetime.now(timezone.utc) + timedelta(seconds=expires_in - 120)
+
+        # Retrieve user profile email from Graph API
+        profile_resp = await client.get(
+            f"{GRAPH_BASE_URL}/me",
+            headers={"Authorization": f"Bearer {access_token}"},
+            timeout=20.0,
+        )
+        email = None
+        if profile_resp.status_code == 200:
+            profile_data = profile_resp.json()
+            email = profile_data.get("mail") or profile_data.get("userPrincipalName")
 
         # Find existing or create new integration record
         stmt = select(MicrosoftIntegration).where(
@@ -158,21 +161,23 @@ class MicrosoftGraphService:
                 "scope": " ".join(SCOPES),
             }
 
-            async with httpx.AsyncClient(timeout=20.0) as client:
-                resp = await client.post(token_url, data=data)
-                if resp.status_code != 200:
-                    integration.is_active = False
-                    await db.commit()
-                    raise ValueError(f"Falha ao renovar token da Microsoft: {resp.text}")
-                
-                token_data = resp.json()
-                integration.access_token = token_data["access_token"]
-                if "refresh_token" in token_data:
-                    integration.refresh_token = token_data["refresh_token"]
-                expires_in = token_data.get("expires_in", 3600)
-                integration.token_expires_at = now_utc + timedelta(seconds=expires_in - 120)
-                integration.updated_at = now_utc
+            from app.core.http_client import get_http_client
+
+            client = get_http_client()
+            resp = await client.post(token_url, data=data, timeout=20.0)
+            if resp.status_code != 200:
+                integration.is_active = False
                 await db.commit()
+                raise ValueError(f"Falha ao renovar token da Microsoft: {resp.text}")
+            
+            token_data = resp.json()
+            integration.access_token = token_data["access_token"]
+            if "refresh_token" in token_data:
+                integration.refresh_token = token_data["refresh_token"]
+            expires_in = token_data.get("expires_in", 3600)
+            integration.token_expires_at = now_utc + timedelta(seconds=expires_in - 120)
+            integration.updated_at = now_utc
+            await db.commit()
 
         return integration.access_token
 
@@ -199,17 +204,20 @@ class MicrosoftGraphService:
             "$select": "id,subject,bodyPreview,start,end,isAllDay,onlineMeeting,isCancelled,location,webLink",
         }
 
-        async with httpx.AsyncClient(timeout=30.0) as client:
-            resp = await client.get(
-                url,
-                params=params,
-                headers={"Authorization": f"Bearer {token}", "Prefer": 'outlook.timezone="America/Sao_Paulo"'},
-            )
-            if resp.status_code != 200:
-                raise ValueError(f"Erro ao buscar reuniões do Microsoft Graph: {resp.text}")
-            
-            data = resp.json()
-            events_data = data.get("value", [])
+        from app.core.http_client import get_http_client
+
+        client = get_http_client()
+        resp = await client.get(
+            url,
+            params=params,
+            headers={"Authorization": f"Bearer {token}", "Prefer": 'outlook.timezone="America/Sao_Paulo"'},
+            timeout=30.0,
+        )
+        if resp.status_code != 200:
+            raise ValueError(f"Erro ao buscar reuniões do Microsoft Graph: {resp.text}")
+        
+        data = resp.json()
+        events_data = data.get("value", [])
 
         synced_count = 0
         now = datetime.now(timezone.utc)
@@ -308,18 +316,21 @@ class MicrosoftGraphService:
             "subject": subject,
         }
 
-        async with httpx.AsyncClient(timeout=25.0) as client:
-            resp = await client.post(
-                f"{GRAPH_BASE_URL}/me/onlineMeetings",
-                json=payload,
-                headers={"Authorization": f"Bearer {token}"},
-            )
-            if resp.status_code not in (200, 201):
-                raise ValueError(f"Erro ao criar reunião no Teams: {resp.text}")
-            
-            result = resp.json()
-            join_url = result.get("joinWebUrl") or ""
-            meeting_id = result.get("id") or ""
+        from app.core.http_client import get_http_client
+
+        client = get_http_client()
+        resp = await client.post(
+            f"{GRAPH_BASE_URL}/me/onlineMeetings",
+            json=payload,
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=25.0,
+        )
+        if resp.status_code not in (200, 201):
+            raise ValueError(f"Erro ao criar reunião no Teams: {resp.text}")
+        
+        result = resp.json()
+        join_url = result.get("joinWebUrl") or ""
+        meeting_id = result.get("id") or ""
 
         # Persist event in calendar
         now = datetime.now(timezone.utc)

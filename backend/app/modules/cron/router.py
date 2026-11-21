@@ -8,17 +8,20 @@ They are protected by a secret API key to prevent unauthorized triggering.
 Authentication: Header `X-Cron-Secret: <CRON_SECRET env var>`
 """
 
+import hmac
 import os
 from fastapi import APIRouter, Header, HTTPException, BackgroundTasks, Query
 from typing import Optional
+import structlog
 
 router = APIRouter()
+log = structlog.get_logger("cron")
 
 CRON_SECRET = os.getenv("CRON_SECRET", "")
 
 
 def _require_cron_secret(x_cron_secret: Optional[str]):
-    """Validate the cron secret header."""
+    """Validate the cron secret header using constant-time comparison."""
     cron_secret = os.getenv("CRON_SECRET") or CRON_SECRET
     if not cron_secret:
         raise HTTPException(
@@ -30,9 +33,8 @@ def _require_cron_secret(x_cron_secret: Optional[str]):
             status_code=403,
             detail="Forbidden. X-Cron-Secret header is missing."
         )
-    if x_cron_secret != cron_secret:
-        # For security, we don't show the expected secret, but we show the lengths in internal logs
-        print(f"[Cron] Secret mismatch. Header length: {len(x_cron_secret)}, Expected length: {len(cron_secret)}")
+    if not hmac.compare_digest(x_cron_secret, cron_secret):
+        log.warning("cron.invalid_secret")
         raise HTTPException(
             status_code=403,
             detail="Forbidden. Invalid X-Cron-Secret header value."
@@ -215,16 +217,20 @@ async def trigger_guilhermina_daily_report(
     _require_cron_secret(x_cron_secret)
 
     from datetime import date
-    from sqlmodel import Session
-    from app.core.database import engine
+    from app.core.database import async_session_factory
     from app.modules.sales.ads_agent.whatsapp_dispatch import dispatch_guilhermina_report
 
     async def run():
         today = date.today()
-        with Session(engine) as db:
+        async with async_session_factory() as db:
             ok, msg = await dispatch_guilhermina_report(db, today, company_id)
-            status = "sent" if ok else f"failed ({msg})"
-            print(f"[Guilhermina] WhatsApp dispatch {status} for {today} (company {company_id})")
+            log.info(
+                "cron.guilhermina_whatsapp_dispatch",
+                ok=ok,
+                detail=msg,
+                date=str(today),
+                company_id=company_id,
+            )
 
     background_tasks.add_task(run)
 

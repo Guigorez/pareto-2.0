@@ -3,12 +3,11 @@ from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import Session
 
-from app.core.capability_guard import require_capability_sync
-from app.core.database import get_async_session
-from app.core.dependencies import get_tenant_db_sync
-from app.modules.audit.service import audit_request_context, record_audit_event_sync
+from app.core.capability_guard import require_capability
+from app.core.database import get_async_session, run_sync_sqlmodel
+from app.core.dependencies import get_tenant_db
+from app.modules.audit.service import audit_request_context, record_audit_event
 from app.modules.sales.schemas import (
     AdSpendBatchCreate,
     AdSpendWeeklyCreate,
@@ -35,7 +34,7 @@ from app.modules.sales.ads_import_service import AdsImportService
 from app.modules.sales.ads_snapshot_service import AdsSnapshotService
 from app.modules.sales.ads_safety_service import AdsSafetyService
 from app.modules.sales.ads_upload_service import AdsUploadService
-from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem, AdSpend
+from app.modules.sales.models import AdSpend
 
 router = APIRouter(tags=["ADS / Marketing"])
 
@@ -45,29 +44,13 @@ def _audit_sync_context(request: Request) -> dict:
 
 
 def _group_audit_snapshot(group) -> Optional[dict]:
-    if not group:
-        return None
-    return {
-        "code": group.code,
-        "name": group.name,
-        "channel": group.channel,
-        "marketplace": group.marketplace,
-        "allocation_rule": group.allocation_rule,
-        "status": group.status,
-        "shopee_product_id": group.shopee_product_id,
-        "tiktok_product_id": group.tiktok_product_id,
-    }
+    from app.modules.sales.ads_group_audit import group_audit_snapshot
+    return group_audit_snapshot(group, include_tiktok=True)
 
 
 def _group_item_audit_snapshot(item) -> Optional[dict]:
-    if not item:
-        return None
-    return {
-        "group_id": item.group_id,
-        "product_sku": item.product_sku,
-        "allocation_weight": item.allocation_weight,
-        "is_primary": item.is_primary,
-    }
+    from app.modules.sales.ads_group_audit import group_item_audit_snapshot
+    return group_item_audit_snapshot(item)
 
 
 def _spend_entry_summary(entries) -> dict:
@@ -98,14 +81,14 @@ def _validate_ads_upload_extension(filename: str) -> str:
 
 def _record_ads_preview_audit(
     request: Request,
-    session: Session,
+    session: AsyncSession,
     company_id: int,
     filename: str,
     ext: str,
     provider: str,
     result: dict,
 ) -> None:
-    record_audit_event_sync(
+    record_audit_event(
         session,
         company_id=company_id,
         action="sales.ads_file_previewed",
@@ -125,7 +108,7 @@ def _record_ads_preview_audit(
 
 def _record_ads_upload_audit(
     request: Request,
-    session: Session,
+    session: AsyncSession,
     company_id: int,
     filename: str,
     ext: str,
@@ -133,7 +116,7 @@ def _record_ads_upload_audit(
     replace_policy: str,
     result: dict,
 ) -> None:
-    record_audit_event_sync(
+    record_audit_event(
         session,
         company_id=company_id,
         action="sales.ads_csv_uploaded",
@@ -161,26 +144,30 @@ async def preview_shopee_upload(
     file: UploadFile = File(...),
     resolution: str = Query("update", pattern="^(update|merge|replace)$"),
     distinct: bool = Query(False),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
+    await require_capability(request, session, "marketing.ads_import", allow_any_active_team=True)
     company_id = request.state.company["id"]
     filename = file.filename or "upload"
     ext = _validate_ads_upload_extension(filename)
 
     content = await file.read()
     try:
-        result = AdsImportService.preview(
-            session=session,
-            company_id=company_id,
-            content=content,
-            filename=filename,
-            resolution=resolution,
-            distinct=distinct,
+        result = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: AdsImportService.preview(
+                session=sync_s,
+                company_id=company_id,
+                content=content,
+                filename=filename,
+                resolution=resolution,
+                distinct=distinct,
+            ),
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     _record_ads_preview_audit(request, session, company_id, filename, ext, "shopee", result)
+    await session.commit()
     return result
 
 
@@ -196,9 +183,9 @@ async def upload_shopee_file(
     resolution: Optional[str] = Query(None, pattern="^(update|merge|replace)$"),
     preview_token: Optional[str] = Query(None),
     distinct: bool = Query(False),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
+    await require_capability(request, session, "marketing.ads_import", allow_any_active_team=True)
     company_id = request.state.company["id"]
     filename = file.filename or "upload"
     ext = _validate_ads_upload_extension(filename)
@@ -206,14 +193,18 @@ async def upload_shopee_file(
     content = await file.read()
     effective_resolution = resolution or (replace_policy if replace_policy in {"update", "merge", "replace"} else "update")
     try:
-        result = AdsImportService.confirm(
-            session=session,
-            company_id=company_id,
-            content=content,
-            filename=filename,
-            resolution=effective_resolution,
-            expected_token=preview_token or "",
-            distinct=distinct,
+        result = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: AdsImportService.confirm(
+                session=sync_s,
+                company_id=company_id,
+                content=content,
+                filename=filename,
+                resolution=effective_resolution,
+                expected_token=preview_token or "",
+                distinct=distinct,
+                commit=False,
+            ),
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
@@ -227,6 +218,7 @@ async def upload_shopee_file(
         effective_resolution,
         result,
     )
+    await session.commit()
     return result
 
 
@@ -239,25 +231,29 @@ async def preview_tiktok_upload(
     request: Request,
     file: UploadFile = File(...),
     spend_date: Optional[date] = Query(None, description="Data manual opcional caso o nome do arquivo não contenha data"),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
+    await require_capability(request, session, "marketing.ads_import", allow_any_active_team=True)
     company_id = request.state.company["id"]
     filename = file.filename or "tiktok_upload.xlsx"
     ext = _validate_ads_upload_extension(filename)
 
     content = await file.read()
     try:
-        result = AdsUploadService.preview_tiktok_file(
-            session=session,
-            company_id=company_id,
-            content=content,
-            filename=filename,
-            spend_date=spend_date,
+        result = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: AdsUploadService.preview_tiktok_file(
+                session=sync_s,
+                company_id=company_id,
+                content=content,
+                filename=filename,
+                spend_date=spend_date,
+            ),
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     _record_ads_preview_audit(request, session, company_id, filename, ext, "tiktok", result)
+    await session.commit()
     return result
 
 
@@ -271,26 +267,31 @@ async def upload_tiktok_file(
     file: UploadFile = File(...),
     spend_date: Optional[date] = Query(None, description="Data manual opcional caso o nome do arquivo não contenha data"),
     replace_policy: str = Query("upsert"),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_import", allow_any_active_team=True)
+    await require_capability(request, session, "marketing.ads_import", allow_any_active_team=True)
     company_id = request.state.company["id"]
     filename = file.filename or "tiktok_upload.xlsx"
     ext = _validate_ads_upload_extension(filename)
 
     content = await file.read()
     try:
-        result = AdsUploadService.process_tiktok_file(
-            session=session,
-            company_id=company_id,
-            content=content,
-            filename=filename,
-            spend_date=spend_date,
-            replace_policy=replace_policy,
+        result = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: AdsUploadService.process_tiktok_file(
+                session=sync_s,
+                company_id=company_id,
+                content=content,
+                filename=filename,
+                spend_date=spend_date,
+                replace_policy=replace_policy,
+                commit=False,
+            ),
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     _record_ads_upload_audit(request, session, company_id, filename, ext, "tiktok", replace_policy, result)
+    await session.commit()
     return result
 
 
@@ -300,226 +301,189 @@ def get_default_date_range(start: Optional[date] = None, end: Optional[date] = N
 
 
 @router.get("/groups", response_model=List[AdsProductGroupResponse])
-def list_ads_groups(
+async def list_ads_groups(
     request: Request,
     channel: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     company_id = request.state.company["id"]
-    return AdsGroupService.list_groups(session, company_id, channel=channel, status=status)
+    return await run_sync_sqlmodel(
+        session,
+        lambda sync_s: AdsGroupService.list_groups(
+            sync_s, company_id, channel=channel, status=status
+        ),
+    )
 
 
 @router.post("/groups", response_model=AdsProductGroupResponse)
-def create_ads_group(
+async def create_ads_group(
     request: Request,
     payload: AdsProductGroupCreate,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    try:
-        group = AdsGroupService.create_group(session, company_id, payload, commit=False)
-        record_audit_event_sync(
-            session,
-            company_id=company_id,
-            action="sales.ads_group_created",
-            entity_type="ads_product_group",
-            entity_id=group.id,
-            entity_label_snapshot=group.code,
-            changes={"after": _group_audit_snapshot(group)},
-            **_audit_sync_context(request),
-        )
-        return group
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    from app.modules.sales.ads_group_audit import create_group_audited_async
+
+    await require_capability(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
+    return await create_group_audited_async(
+        request,
+        session,
+        company_id=request.state.company["id"],
+        payload=payload,
+        action="sales.ads_group_created",
+        include_tiktok_snapshot=True,
+    )
 
 
 @router.patch("/groups/{group_id}", response_model=AdsProductGroupResponse)
-def update_ads_group(
+async def update_ads_group(
     request: Request,
     group_id: int,
     payload: AdsProductGroupUpdate,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    before = _group_audit_snapshot(session.get(AdsProductGroup, group_id))
-    try:
-        group = AdsGroupService.update_group(
-            session, company_id, group_id, payload, commit=False
-        )
-        record_audit_event_sync(
-            session,
-            company_id=company_id,
-            action="sales.ads_group_updated",
-            entity_type="ads_product_group",
-            entity_id=group.id,
-            entity_label_snapshot=group.code,
-            changes={
-                "fields": sorted(payload.model_fields_set),
-                "before": before,
-                "after": _group_audit_snapshot(group),
-            },
-            **_audit_sync_context(request),
-        )
-        return group
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    from app.modules.sales.ads_group_audit import update_group_audited_async
 
+    await require_capability(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
+    return await update_group_audited_async(
+        request,
+        session,
+        company_id=request.state.company["id"],
+        group_id=group_id,
+        payload=payload,
+        action="sales.ads_group_updated",
+        include_tiktok_snapshot=True,
+    )
 
 
 @router.delete("/groups/{group_id}")
-def delete_ads_group(
+async def delete_ads_group(
     request: Request,
     group_id: int,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    before_obj = session.get(AdsProductGroup, group_id)
-    before = _group_audit_snapshot(before_obj)
-    deleted = AdsGroupService.delete_group(session, company_id, group_id, commit=False)
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Grupo ADS não encontrado")
-    record_audit_event_sync(
+    from app.modules.sales.ads_group_audit import delete_group_audited_async
+
+    await require_capability(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
+    return await delete_group_audited_async(
+        request,
         session,
-        company_id=company_id,
+        company_id=request.state.company["id"],
+        group_id=group_id,
         action="sales.ads_group_deleted",
-        entity_type="ads_product_group",
-        entity_id=group_id,
-        entity_label_snapshot=before_obj.code if before_obj else None,
-        changes={"before": before},
-        **_audit_sync_context(request),
+        not_found_detail="Grupo ADS não encontrado",
+        include_tiktok_snapshot=True,
     )
-    return {"ok": True}
+
 
 @router.get("/groups/{group_id}/items", response_model=List[AdsProductGroupItemResponse])
-def list_ads_group_items(
+async def list_ads_group_items(
     request: Request,
     group_id: int,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     company_id = request.state.company["id"]
-    return AdsGroupService.list_group_items(session, company_id, group_id)
+    return await run_sync_sqlmodel(
+        session, lambda sync_s: AdsGroupService.list_group_items(sync_s, company_id, group_id)
+    )
 
 
 @router.post("/groups/{group_id}/items", response_model=AdsProductGroupItemResponse)
-def add_ads_group_item(
+async def add_ads_group_item(
     request: Request,
     group_id: int,
     payload: AdsProductGroupItemCreate,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    try:
-        item = AdsGroupService.add_group_item(
-            session, company_id, group_id, payload, commit=False
-        )
-        record_audit_event_sync(
-            session,
-            company_id=company_id,
-            action="sales.ads_group_item_created",
-            entity_type="ads_product_group_item",
-            entity_id=item.id,
-            entity_label_snapshot=item.product_sku,
-            changes={"after": _group_item_audit_snapshot(item)},
-            **_audit_sync_context(request),
-        )
-        return item
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    from app.modules.sales.ads_group_audit import add_group_item_audited_async
+
+    await require_capability(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
+    return await add_group_item_audited_async(
+        request,
+        session,
+        company_id=request.state.company["id"],
+        group_id=group_id,
+        payload=payload,
+        action="sales.ads_group_item_created",
+    )
 
 
 @router.patch("/groups/items/{item_id}", response_model=AdsProductGroupItemResponse)
-def update_ads_group_item(
+async def update_ads_group_item(
     request: Request,
     item_id: int,
     payload: AdsProductGroupItemUpdate,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    before = _group_item_audit_snapshot(session.get(AdsProductGroupItem, item_id))
-    try:
-        item = AdsGroupService.update_group_item(
-            session, company_id, item_id, payload, commit=False
-        )
-        record_audit_event_sync(
-            session,
-            company_id=company_id,
-            action="sales.ads_group_item_updated",
-            entity_type="ads_product_group_item",
-            entity_id=item.id,
-            entity_label_snapshot=item.product_sku,
-            changes={
-                "fields": sorted(payload.model_fields_set),
-                "before": before,
-                "after": _group_item_audit_snapshot(item),
-            },
-            **_audit_sync_context(request),
-        )
-        return item
-    except ValueError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
+    from app.modules.sales.ads_group_audit import update_group_item_audited_async
+
+    await require_capability(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
+    return await update_group_item_audited_async(
+        request,
+        session,
+        company_id=request.state.company["id"],
+        item_id=item_id,
+        payload=payload,
+        action="sales.ads_group_item_updated",
+        fields_first=True,
+    )
 
 
 @router.delete("/groups/items/{item_id}")
-def delete_ads_group_item(
+async def delete_ads_group_item(
     request: Request,
     item_id: int,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    before = session.get(AdsProductGroupItem, item_id)
-    deleted = AdsGroupService.delete_group_item(
-        session, company_id, item_id, commit=False
-    )
-    if not deleted:
-        raise HTTPException(status_code=404, detail="Item do grupo ADS nao encontrado")
-    record_audit_event_sync(
+    from app.modules.sales.ads_group_audit import delete_group_item_audited_async
+
+    await require_capability(request, session, "marketing.ads_groups_manage", allow_any_active_team=True)
+    return await delete_group_item_audited_async(
+        request,
         session,
-        company_id=company_id,
+        company_id=request.state.company["id"],
+        item_id=item_id,
         action="sales.ads_group_item_deleted",
-        entity_type="ads_product_group_item",
-        entity_id=item_id,
-        entity_label_snapshot=before.product_sku if before else None,
-        changes={"before": _group_item_audit_snapshot(before)},
-        **_audit_sync_context(request),
+        not_found_detail="Item do grupo ADS nao encontrado",
     )
-    return {"ok": True}
 
 
 @router.get("/spend", response_model=List[AdSpendResponse])
-def list_ad_spend(
+async def list_ad_spend(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
     product_sku: Optional[str] = Query(None),
     channel: Optional[str] = Query(None),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     company_id = request.state.company["id"]
-    return AdsService.get_spend_list(session, company_id, start_date, end_date, product_sku, channel)
+    return await run_sync_sqlmodel(
+        session,
+        lambda sync_s: AdsService.get_spend_list(
+            sync_s, company_id, start_date, end_date, product_sku, channel
+        ),
+    )
 
 
 @router.post("/spend/batch", response_model=List[AdSpendResponse])
-def batch_upsert_ad_spend(
+async def batch_upsert_ad_spend(
     request: Request,
     payload: AdSpendBatchCreate,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
+    await require_capability(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     try:
-        results = AdsService.upsert_batch(
-            session, company_id, payload.entries, commit=False
+        results = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: AdsService.upsert_batch(
+                sync_s, company_id, payload.entries, commit=False
+            ),
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    record_audit_event_sync(
+    record_audit_event(
         session,
         company_id=company_id,
         action="sales.ad_spend_batch_upserted",
@@ -527,25 +491,29 @@ def batch_upsert_ad_spend(
         changes=_spend_entry_summary(payload.entries),
         **_audit_sync_context(request),
     )
+    await session.commit()
     return results
 
 
 @router.post("/spend/weekly", response_model=List[AdSpendResponse])
-def batch_upsert_weekly(
+async def batch_upsert_weekly(
     request: Request,
     entry: AdSpendWeeklyCreate,
-    session: Session = Depends(get_tenant_db_sync)
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     """
     Creates/Updates 7 daily records from a single weekly budget.
     """
-    require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
+    await require_capability(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     try:
-        results = AdsService.upsert_weekly(session, company_id, entry, commit=False)
+        results = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: AdsService.upsert_weekly(sync_s, company_id, entry, commit=False),
+        )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    record_audit_event_sync(
+    record_audit_event(
         session,
         company_id=company_id,
         action="sales.ad_spend_week_updated",
@@ -563,38 +531,42 @@ def batch_upsert_weekly(
         },
         **_audit_sync_context(request),
     )
+    await session.commit()
     return results
 
 
 @router.delete("/spend/weekly")
-def delete_weekly_spend(
+async def delete_weekly_spend(
     request: Request,
     product_sku: str = Query(...),
     channel: str = Query(...),
     week_start_date: str = Query(...),
     ads_group_id: Optional[int] = Query(None),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     """
     Deletes all 7 daily records for a given SKU, channel and week.
     """
-    require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
+    await require_capability(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
     try:
         ws_date = date.fromisoformat(week_start_date)
     except ValueError:
         raise HTTPException(status_code=400, detail="Data inválida. Use YYYY-MM-DD")
 
-    count = AdsService.delete_weekly(
+    count = await run_sync_sqlmodel(
         session,
-        company_id,
-        product_sku.strip(),
-        channel,
-        ws_date,
-        ads_group_id=ads_group_id,
-        commit=False,
+        lambda sync_s: AdsService.delete_weekly(
+            sync_s,
+            company_id,
+            product_sku.strip(),
+            channel,
+            ws_date,
+            ads_group_id=ads_group_id,
+            commit=False,
+        ),
     )
-    record_audit_event_sync(
+    record_audit_event(
         session,
         company_id=company_id,
         action="sales.ad_spend_week_deleted",
@@ -609,15 +581,16 @@ def delete_weekly_spend(
         },
         **_audit_sync_context(request),
     )
+    await session.commit()
     return {"ok": True, "deleted_count": count}
 
 
 @router.get("/spend/weekly-grid", response_model=List[AdSpendWeeklyGrid])
-def get_ads_weekly_grid(
+async def get_ads_weekly_grid(
     request: Request,
     week_start_date: str,
     product_sku: Optional[str] = Query(None),
-    session: Session = Depends(get_tenant_db_sync)
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     """
     Returns a weekly grid (7 columns) for the UI.
@@ -628,18 +601,20 @@ def get_ads_weekly_grid(
         ws_date = date.fromisoformat(week_start_date)
     except ValueError:
         raise HTTPException(status_code=400, detail="Data inválida. Use YYYY-MM-DD")
-        
+
     sku = product_sku.strip() if product_sku else None
-    return AdsService.get_weekly_grid(session, company_id, ws_date, sku)
+    return await run_sync_sqlmodel(
+        session, lambda sync_s: AdsService.get_weekly_grid(sync_s, company_id, ws_date, sku)
+    )
 
 
 @router.get("/spend/weekly-grid/range", response_model=List[AdSpendWeeklyGrid])
-def get_ads_weekly_grid_range(
+async def get_ads_weekly_grid_range(
     request: Request,
     start_date: date = Query(...),
     end_date: date = Query(...),
     product_sku: Optional[str] = Query(None),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     """Return weekly grid rows for every week overlapping a date range."""
     if start_date > end_date:
@@ -647,28 +622,33 @@ def get_ads_weekly_grid_range(
 
     company_id = request.state.company["id"]
     sku = product_sku.strip() if product_sku else None
-    return AdsService.get_weekly_grid_range(
+    return await run_sync_sqlmodel(
         session,
-        company_id,
-        start_date,
-        end_date,
-        sku,
+        lambda sync_s: AdsService.get_weekly_grid_range(
+            sync_s,
+            company_id,
+            start_date,
+            end_date,
+            sku,
+        ),
     )
 
 
 @router.delete("/spend/{spend_id}")
-def delete_ad_spend(
+async def delete_ad_spend(
     request: Request,
     spend_id: int,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
+    await require_capability(request, session, "marketing.ads_spend_manage", allow_any_active_team=True)
     company_id = request.state.company["id"]
-    before = session.get(AdSpend, spend_id)
-    success = AdsService.delete_spend(session, company_id, spend_id, commit=False)
+    before = await session.get(AdSpend, spend_id)
+    success = await run_sync_sqlmodel(
+        session, lambda sync_s: AdsService.delete_spend(sync_s, company_id, spend_id, commit=False)
+    )
     if not success:
         raise HTTPException(status_code=404, detail="Registro não encontrado")
-    record_audit_event_sync(
+    record_audit_event(
         session,
         company_id=company_id,
         action="sales.ad_spend_deleted",
@@ -686,131 +666,167 @@ def delete_ad_spend(
         },
         **_audit_sync_context(request),
     )
+    await session.commit()
     return {"ok": True}
 
 
 @router.get("/dashboard", response_model=AdsDashboardKPIs)
-def get_ads_dashboard(
+async def get_ads_dashboard(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     company_id = request.state.company["id"]
     sd, ed = get_default_date_range(start_date, end_date)
-    return AdsService.get_dashboard(session, company_id, sd, ed)
+    return await run_sync_sqlmodel(
+        session, lambda sync_s: AdsService.get_dashboard(sync_s, company_id, sd, ed)
+    )
 
 
 @router.get("/snapshots/daily", response_model=List[AdsDailySnapshotResponse])
-def get_ads_daily_snapshots(
+async def get_ads_daily_snapshots(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
     product_sku: Optional[str] = Query(None),
     channel: Optional[str] = Query(None),
     refresh: bool = Query(False),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     company_id = request.state.company["id"]
     sd, ed = get_default_date_range(start_date, end_date)
-    return AdsSnapshotService.list_daily_snapshots(
-        session=session,
-        company_id=company_id,
-        start_date=sd,
-        end_date=ed,
-        product_sku=product_sku,
-        channel=channel,
-        refresh=refresh,
+    records = await run_sync_sqlmodel(
+        session,
+        lambda sync_s: AdsSnapshotService.list_daily_snapshots(
+            session=sync_s,
+            company_id=company_id,
+            start_date=sd,
+            end_date=ed,
+            product_sku=product_sku,
+            channel=channel,
+            refresh=refresh,
+            commit=False,
+        ),
     )
+    await session.commit()
+    return records
 
 
 @router.post("/reprocess/range", response_model=List[AdsDailySnapshotResponse])
-def reprocess_ads_snapshot_range(
+async def reprocess_ads_snapshot_range(
     request: Request,
     start_date: date = Query(...),
     end_date: date = Query(...),
     product_sku: Optional[str] = Query(None),
     channel: Optional[str] = Query(None),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_reprocess", allow_any_active_team=True)
+    await require_capability(request, session, "marketing.ads_reprocess", allow_any_active_team=True)
     if start_date > end_date:
         raise HTTPException(status_code=400, detail="start_date deve ser anterior ou igual a end_date")
 
     company_id = request.state.company["id"]
-    return AdsSnapshotService.rebuild_daily_snapshots(
-        session=session,
-        company_id=company_id,
-        start_date=start_date,
-        end_date=end_date,
-        product_sku=product_sku,
-        channel=channel,
+    records = await run_sync_sqlmodel(
+        session,
+        lambda sync_s: AdsSnapshotService.rebuild_daily_snapshots(
+            session=sync_s,
+            company_id=company_id,
+            start_date=start_date,
+            end_date=end_date,
+            product_sku=product_sku,
+            channel=channel,
+            commit=False,
+        ),
     )
+    await session.commit()
+    return records
 
 
 @router.get("/safety-profile", response_model=List[AdsSafetyProfileResponse])
-def get_ads_safety_profiles(
+async def get_ads_safety_profiles(
     request: Request,
     window_days: int = Query(90, ge=7, le=365),
     product_sku: Optional[str] = Query(None),
     channel: Optional[str] = Query(None),
     refresh: bool = Query(False),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     company_id = request.state.company["id"]
     if refresh:
-        require_capability_sync(request, session, "marketing.ads_safety_manage", allow_any_active_team=True)
+        await require_capability(
+            request, session, "marketing.ads_safety_manage", allow_any_active_team=True
+        )
         reference_date = end_date or date.today()
-        return AdsSafetyService.rebuild_profiles(
-            session=session,
+        records = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: AdsSafetyService.rebuild_profiles(
+                session=sync_s,
+                company_id=company_id,
+                end_date=reference_date,
+                window_days=window_days,
+                product_sku=product_sku,
+                channel=channel,
+                commit=False,
+            ),
+        )
+        await session.commit()
+        return records
+
+    return await run_sync_sqlmodel(
+        session,
+        lambda sync_s: AdsSafetyService.list_profiles(
+            session=sync_s,
             company_id=company_id,
-            end_date=reference_date,
             window_days=window_days,
             product_sku=product_sku,
             channel=channel,
-        )
-
-    return AdsSafetyService.list_profiles(
-        session=session,
-        company_id=company_id,
-        window_days=window_days,
-        product_sku=product_sku,
-        channel=channel,
+        ),
     )
 
 
 @router.post("/safety-profile/rebuild", response_model=List[AdsSafetyProfileResponse])
-def rebuild_ads_safety_profiles(
+async def rebuild_ads_safety_profiles(
     request: Request,
     end_date: Optional[date] = Query(None),
     window_days: int = Query(90, ge=7, le=365),
     product_sku: Optional[str] = Query(None),
     channel: Optional[str] = Query(None),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
-    require_capability_sync(request, session, "marketing.ads_safety_manage", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    return AdsSafetyService.rebuild_profiles(
-        session=session,
-        company_id=company_id,
-        end_date=end_date or date.today(),
-        window_days=window_days,
-        product_sku=product_sku,
-        channel=channel,
+    await require_capability(
+        request, session, "marketing.ads_safety_manage", allow_any_active_team=True
     )
+    company_id = request.state.company["id"]
+    records = await run_sync_sqlmodel(
+        session,
+        lambda sync_s: AdsSafetyService.rebuild_profiles(
+            session=sync_s,
+            company_id=company_id,
+            end_date=end_date or date.today(),
+            window_days=window_days,
+            product_sku=product_sku,
+            channel=channel,
+            commit=False,
+        ),
+    )
+    await session.commit()
+    return records
 
 
 @router.get("/by-product", response_model=List[AdSpendByProduct])
-def get_ads_by_product(
+async def get_ads_by_product(
     request: Request,
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     company_id = request.state.company["id"]
     start, end = get_default_date_range(start_date, end_date)
-    return AdsService.get_by_product(session, company_id, start, end)
+    return await run_sync_sqlmodel(
+        session, lambda sync_s: AdsService.get_by_product(sync_s, company_id, start, end)
+    )
 
 
 @router.get("/guidance", summary="Obter orientações operacionais de ADS por SKU")

@@ -11,7 +11,7 @@ from app.core.realtime import (
 )
 from app.core.time import utcnow
 from app.modules.purchase.models import OperationNote
-from app.modules.purchase.router_operation import _operation_note_response
+from app.modules.purchase.routers.notes import _operation_note_response
 from app.modules.purchase.schemas import OperationNoteCreate
 
 

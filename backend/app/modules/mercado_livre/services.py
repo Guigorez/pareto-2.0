@@ -1,10 +1,10 @@
-import httpx
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Optional, Dict, Any
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.config import settings
+from app.core.http_client import get_http_client
 from app.core.time import utcnow
 from .models import MercadoLivreAuth
 
@@ -30,20 +30,20 @@ class MercadoLivreService:
 
     async def exchange_code_for_token(self, code: str, company_id: int) -> MercadoLivreAuth:
         """Exchanges the authorization code for an access and refresh token."""
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                f"{ML_API_BASE}/oauth/token",
-                headers={"accept": "application/json", "content-type": "application/x-www-form-urlencoded"},
-                data={
-                    "grant_type": "authorization_code",
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                    "code": code,
-                    "redirect_uri": self.redirect_uri
-                }
-            )
-            response.raise_for_status()
-            data = response.json()
+        client = get_http_client()
+        response = await client.post(
+            f"{ML_API_BASE}/oauth/token",
+            headers={"accept": "application/json", "content-type": "application/x-www-form-urlencoded"},
+            data={
+                "grant_type": "authorization_code",
+                "client_id": self.client_id,
+                "client_secret": self.client_secret,
+                "code": code,
+                "redirect_uri": self.redirect_uri
+            }
+        )
+        response.raise_for_status()
+        data = response.json()
 
         # Check if auth already exists for company
         statement = select(MercadoLivreAuth).where(MercadoLivreAuth.company_id == company_id)
@@ -74,19 +74,19 @@ class MercadoLivreService:
 
     async def refresh_token(self, auth: MercadoLivreAuth) -> str:
         """Refreshes the access token using the refresh token."""
-        async with httpx.AsyncClient() as client:
-            response = await client.post(
-                f"{ML_API_BASE}/oauth/token",
-                headers={"accept": "application/json", "content-type": "application/x-www-form-urlencoded"},
-                data={
-                    "grant_type": "refresh_token",
-                    "client_id": self.client_id,
-                    "client_secret": self.client_secret,
-                    "refresh_token": auth.refresh_token
-                }
-            )
-            response.raise_for_status()
-            data = response.json()
+        client = get_http_client()
+        response = await client.post(
+            f"{ML_API_BASE}/oauth/token",
+            headers={"accept": "application/json", "content-type": "application/x-www-form-urlencoded"},
+            data={
+                "grant_type": "refresh_token",
+                "client_id": self.client_id,
+                "client_secret": self.client_secret,
+                "refresh_token": auth.refresh_token
+            }
+        )
+        response.raise_for_status()
+        data = response.json()
 
         auth.access_token = data["access_token"]
         auth.refresh_token = data["refresh_token"]
@@ -117,13 +117,13 @@ class MercadoLivreService:
         if not token:
             raise ValueError("Mercado Livre not authenticated for this company")
             
-        async with httpx.AsyncClient() as client:
-            response = await client.get(
-                f"{ML_API_BASE}/users/me",
-                headers={"Authorization": f"Bearer {token}"}
-            )
-            response.raise_for_status()
-            return response.json()
+        client = get_http_client()
+        response = await client.get(
+            f"{ML_API_BASE}/users/me",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        response.raise_for_status()
+        return response.json()
 
     async def get_sales_orders(self, company_id: int) -> Dict[str, Any]:
         """Fetch Recent Orders for the authenticated user."""
@@ -134,13 +134,13 @@ class MercadoLivreService:
         user_info = await self.get_user_info(company_id)
         seller_id = user_info["id"]
 
-        async with httpx.AsyncClient() as client:
-            response = await client.get(
-                f"{ML_API_BASE}/orders/search?seller={seller_id}",
-                headers={"Authorization": f"Bearer {token}"}
-            )
-            response.raise_for_status()
-            return response.json()
+        client = get_http_client()
+        response = await client.get(
+            f"{ML_API_BASE}/orders/search?seller={seller_id}",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        response.raise_for_status()
+        return response.json()
 
     async def get_product_ads_campaigns(self, company_id: int) -> Dict[str, Any]:
         """Fetch Product Ads Campaigns for the authenticated user using the correct URL."""
@@ -151,10 +151,10 @@ class MercadoLivreService:
         user_info = await self.get_user_info(company_id)
         advertiser_id = user_info["id"]
 
-        async with httpx.AsyncClient() as client:
-            response = await client.get(
-                f"{ML_API_BASE}/advertising/advertisers/{advertiser_id}/product_ads/campaigns",
-                headers={"Authorization": f"Bearer {token}"}
-            )
-            response.raise_for_status()
-            return response.json()
+        client = get_http_client()
+        response = await client.get(
+            f"{ML_API_BASE}/advertising/advertisers/{advertiser_id}/product_ads/campaigns",
+            headers={"Authorization": f"Bearer {token}"}
+        )
+        response.raise_for_status()
+        return response.json()

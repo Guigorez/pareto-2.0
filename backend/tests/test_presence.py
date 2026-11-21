@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import asyncio
 from datetime import timedelta
 
 import pytest
 from starlette.requests import Request
 
-from app.core.presence import PresenceManager, UserPresence
+from app.core.presence import PresenceManager
 from app.core.time import utcnow
 from app.modules.presence.router import (
     PresenceHeartbeatRequest,

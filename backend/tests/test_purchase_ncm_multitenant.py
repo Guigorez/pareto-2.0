@@ -26,7 +26,7 @@ async def test_ncm_tenant_isolation(isolated_purchase_sessions):
         await session.commit()
 
         # 1. Create NCM in Company 1
-        ncm_c1 = await service.create_ncm_tax(
+        await service.create_ncm_tax(
             session,
             NcmTaxCreate(
                 ncm_code=test_code_a,
@@ -49,7 +49,7 @@ async def test_ncm_tenant_isolation(isolated_purchase_sessions):
         assert not any(n.ncm_code == test_code_a for n in c2_list)
 
         # 2. Company 2 can create the SAME NCM code with completely different tax rates
-        ncm_c2 = await service.create_ncm_tax(
+        await service.create_ncm_tax(
             session,
             NcmTaxCreate(
                 ncm_code=test_code_a,

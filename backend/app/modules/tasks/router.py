@@ -4,7 +4,7 @@ Task and Calendar Event Router
 FastAPI endpoints for task and calendar event CRUD operations.
 """
 
-from datetime import datetime
+from contextlib import contextmanager
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -44,6 +44,20 @@ from app.modules.tasks.schemas import (
 )
 
 router = APIRouter()
+
+
+@contextmanager
+def _handle_task_domain_errors(value_error_status: int = 400):
+    try:
+        yield
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except RuntimeError as exc:
+        raise HTTPException(status_code=423, detail=str(exc)) from exc
+    except (service.TaskVersionConflict, service.TaskWorkflowConflict) as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=value_error_status, detail=str(exc)) from exc
 
 
 def _audit_request_context(request: Request) -> dict:
@@ -120,7 +134,7 @@ async def create_board(
     """Create a new task board."""
     actor = await resolve_task_actor(request, db)
     _require_task_capability(actor, "tasks.boards_manage")
-    try:
+    with _handle_task_domain_errors():
         board = await service.create_board(
             db,
             request.state.company["id"],
@@ -128,21 +142,17 @@ async def create_board(
             actor_role=actor["role"],
             organization_access=actor.get("organization_access"),
         )
-        record_audit_event(
-            db,
-            company_id=request.state.company["id"],
-            action="task.board_created",
-            entity_type="task_board",
-            entity_id=board.id,
-            entity_label_snapshot=board.name,
-            changes=_board_audit_snapshot(board),
-            **_audit_request_context(request),
-        )
-        return board
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.board_created",
+        entity_type="task_board",
+        entity_id=board.id,
+        entity_label_snapshot=board.name,
+        changes=_board_audit_snapshot(board),
+        **_audit_request_context(request),
+    )
+    return board
 
 
 def _assert_team_access(actor: dict, team_id: Optional[str]) -> None:
@@ -299,7 +309,7 @@ async def create_task_tag(
     """Create a colored label for the active company."""
     actor = await resolve_task_actor(request, db)
     _require_task_capability(actor, "tasks.tags_manage")
-    try:
+    with _handle_task_domain_errors():
         tag = await service.create_task_tag(
             db,
             request.state.company["id"],
@@ -307,21 +317,17 @@ async def create_task_tag(
             actor_role=actor["role"],
             organization_access=actor.get("organization_access"),
         )
-        record_audit_event(
-            db,
-            company_id=request.state.company["id"],
-            action="task.tag_created",
-            entity_type="task_tag",
-            entity_id=tag.id,
-            entity_label_snapshot=tag.title,
-            changes=_tag_audit_snapshot(tag),
-            **_audit_request_context(request),
-        )
-        return tag
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+    record_audit_event(
+        db,
+        company_id=request.state.company["id"],
+        action="task.tag_created",
+        entity_type="task_tag",
+        entity_id=tag.id,
+        entity_label_snapshot=tag.title,
+        changes=_tag_audit_snapshot(tag),
+        **_audit_request_context(request),
+    )
+    return tag
 
 @router.get("/tasks")
 async def list_tasks(
@@ -397,7 +403,7 @@ async def submit_task_review(
         organization_access=actor.get("organization_access"),
     ):
         raise HTTPException(status_code=404, detail="Task not found")
-    try:
+    with _handle_task_domain_errors(value_error_status=409):
         task = await service.submit_task_for_review(
             db,
             task_id,
@@ -408,10 +414,6 @@ async def submit_task_review(
             actor_is_superuser=actor.get("is_superuser", False),
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     record_audit_event(
@@ -448,7 +450,7 @@ async def register_task_evidence(
         organization_access=actor.get("organization_access"),
     ):
         raise HTTPException(status_code=404, detail="Task not found")
-    try:
+    with _handle_task_domain_errors(value_error_status=409):
         task = await service.register_task_evidence(
             db,
             task_id,
@@ -461,10 +463,6 @@ async def register_task_evidence(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     record_audit_event(
@@ -482,6 +480,7 @@ async def register_task_evidence(
         **_audit_request_context(request),
     )
     return service.task_to_response(task)
+
 
 @router.post("/tasks/{task_id}/approval", response_model=TaskResponse)
 async def decide_task_approval(
@@ -502,7 +501,7 @@ async def decide_task_approval(
         organization_access=actor.get("organization_access"),
     ):
         raise HTTPException(status_code=404, detail="Task not found")
-    try:
+    with _handle_task_domain_errors(value_error_status=409):
         task = await service.decide_task_approval(
             db,
             task_id,
@@ -514,10 +513,6 @@ async def decide_task_approval(
             actor_is_superuser=actor.get("is_superuser", False),
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     record_audit_event(
@@ -545,7 +540,7 @@ async def create_task(
 ):
     """Create a new task."""
     actor = await resolve_task_actor(request, db)
-    try:
+    with _handle_task_domain_errors():
         task = await service.create_task(
             db,
             request.state.company["id"],
@@ -555,10 +550,6 @@ async def create_task(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
     record_audit_event(
         db,
         company_id=request.state.company["id"],
@@ -582,7 +573,7 @@ async def update_task(
 ):
     """Update an existing task."""
     actor = await resolve_task_actor(request, db)
-    try:
+    with _handle_task_domain_errors():
         task = await service.update_task(
             db,
             task_id,
@@ -594,16 +585,6 @@ async def update_task(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=423, detail=str(exc))
-    except service.TaskVersionConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except service.TaskWorkflowConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     record_audit_event(
@@ -627,7 +608,7 @@ async def lock_task(
 ):
     """Lock a task for editing by current user."""
     actor = await resolve_task_actor(request, db)
-    try:
+    with _handle_task_domain_errors():
         task = await service.update_task(
             db,
             task_id,
@@ -639,10 +620,6 @@ async def lock_task(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=423, detail=str(exc))
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     return service.task_to_response(task)
@@ -680,7 +657,7 @@ async def delete_task(
     task_title = task.title if task else None
     task_status = task.status if task else None
     task_priority = task.priority if task else None
-    try:
+    with _handle_task_domain_errors():
         deleted = await service.delete_task(
             db,
             task_id,
@@ -691,10 +668,6 @@ async def delete_task(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=423, detail=str(exc))
     if not deleted:
         raise HTTPException(status_code=404, detail="Task not found")
     record_audit_event(
@@ -721,7 +694,7 @@ async def restore_task(
 ):
     """Restore an archived task for the current actor."""
     actor = await resolve_task_actor(request, db)
-    try:
+    with _handle_task_domain_errors():
         task = await service.restore_task(
             db,
             task_id,
@@ -732,10 +705,6 @@ async def restore_task(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=423, detail=str(exc))
     if not task:
         raise HTTPException(status_code=404, detail="Archived task not found")
     record_audit_event(
@@ -787,7 +756,7 @@ async def add_task_checklist_item(
     """Add a checklist criterion to a task."""
 
     actor = await resolve_task_actor(request, db)
-    try:
+    with _handle_task_domain_errors():
         item = await service.create_task_checklist_item(
             db,
             request.state.company["id"],
@@ -798,16 +767,6 @@ async def add_task_checklist_item(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=423, detail=str(exc))
-    except service.TaskVersionConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except service.TaskWorkflowConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
     if not item:
         raise HTTPException(status_code=404, detail="Task not found")
     record_audit_event(
@@ -834,7 +793,7 @@ async def edit_task_checklist_item(
     """Edit or complete one task checklist criterion."""
 
     actor = await resolve_task_actor(request, db)
-    try:
+    with _handle_task_domain_errors():
         item = await service.update_task_checklist_item(
             db,
             request.state.company["id"],
@@ -846,16 +805,6 @@ async def edit_task_checklist_item(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=423, detail=str(exc))
-    except service.TaskVersionConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except service.TaskWorkflowConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
     if not item:
         raise HTTPException(status_code=404, detail="Checklist item not found")
     record_audit_event(
@@ -882,7 +831,7 @@ async def remove_task_checklist_item(
     """Remove one checklist criterion without deleting the task."""
 
     actor = await resolve_task_actor(request, db)
-    try:
+    with _handle_task_domain_errors():
         removed = await service.delete_task_checklist_item(
             db,
             request.state.company["id"],
@@ -894,14 +843,6 @@ async def remove_task_checklist_item(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=423, detail=str(exc))
-    except service.TaskVersionConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except service.TaskWorkflowConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
     if not removed:
         raise HTTPException(status_code=404, detail="Checklist item not found")
     return None
@@ -955,7 +896,7 @@ async def add_task_dependency(
     """Declare a prerequisite task that blocks completion."""
 
     actor = await resolve_task_actor(request, db)
-    try:
+    with _handle_task_domain_errors():
         dependency = await service.create_task_dependency(
             db,
             request.state.company["id"],
@@ -966,16 +907,6 @@ async def add_task_dependency(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=423, detail=str(exc))
-    except service.TaskVersionConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except service.TaskWorkflowConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
     if not dependency:
         raise HTTPException(status_code=404, detail="Task not found")
     record_audit_event(
@@ -1002,7 +933,7 @@ async def remove_task_dependency(
     """Remove a prerequisite relationship."""
 
     actor = await resolve_task_actor(request, db)
-    try:
+    with _handle_task_domain_errors():
         removed = await service.delete_task_dependency(
             db,
             request.state.company["id"],
@@ -1014,14 +945,6 @@ async def remove_task_dependency(
             actor_teams=actor["team_ids"],
             organization_access=actor.get("organization_access"),
         )
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=423, detail=str(exc))
-    except service.TaskVersionConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
-    except service.TaskWorkflowConflict as exc:
-        raise HTTPException(status_code=409, detail=str(exc))
     if not removed:
         raise HTTPException(status_code=404, detail="Dependency not found")
     return None

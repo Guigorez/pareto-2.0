@@ -4,10 +4,13 @@ Pode ser chamado manualmente ou pelo cron diário.
 """
 import json
 from datetime import date
+import structlog
 from sqlalchemy.orm import Session
 
 from app.modules.sales.ads_agent.agent_service import run_daily_analysis
 from app.modules.ai_agent.whatsapp_service import WhatsAppService
+
+log = structlog.get_logger("whatsapp_dispatch")
 
 
 def _parse_report(raw: str) -> dict | None:
@@ -20,11 +23,10 @@ def _parse_report(raw: str) -> dict | None:
             try:
                 return json.loads(json_str)
             except Exception as e:
-                print(f"JSON Parse Error: {e}")
-                print(f"JSON STR:\n{json_str[:100]}...\n...\n{json_str[-100:]}")
+                log.warning("whatsapp.report_json_parse_error", error=str(e), preview=json_str[:100])
         return None
     except Exception as e:
-        print(f"Unexpected error in _parse_report: {e}")
+        log.warning("whatsapp.report_parse_unexpected_error", error=str(e))
         return None
 
 
@@ -97,7 +99,7 @@ async def dispatch_guilhermina_report(db: Session, target_date: date, company_id
     # Fail fast if destination number/group is not configured to avoid waiting 45s for LLM analysis
     if not svc.to_number:
         msg = "WHATSAPP_TO não configurado no arquivo .env."
-        print(f"[WhatsApp Dispatch] {msg}")
+        log.warning("whatsapp.missing_destination", message=msg)
         return False, msg
 
     if pre_generated_report:
@@ -114,24 +116,39 @@ async def dispatch_guilhermina_report(db: Session, target_date: date, company_id
 
     svc = WhatsAppService(to_number=to_number)
 
-    # 1. Tenta gerar e enviar o print visual do dashboard (Diário: apenas a data alvo)
     try:
         from app.modules.sales.ads_agent.dashboard_img_generator import generate_dashboard_print
         from app.core.company import Company
-        comp = db.get(Company, company_id)
+        from app.core.database import run_sync_sqlmodel
+        from sqlalchemy.ext.asyncio import AsyncSession
+
+        if isinstance(db, AsyncSession):
+            comp = await db.get(Company, company_id)
+        else:
+            comp = db.get(Company, company_id)
         comp_name = comp.name if comp else f"Empresa #{company_id}"
 
         start_date = target_date
-        print(f"[WhatsApp Dispatch] Gerando print DIÁRIO da tela de vendas ({start_date.strftime('%d/%m/%Y')} - {comp_name})...")
-        img_bytes = generate_dashboard_print(db, company_id, start_date, target_date)
+        log.info(
+            "whatsapp.generating_dashboard_print",
+            target_date=start_date.strftime("%d/%m/%Y"),
+            company_name=comp_name,
+        )
+        import asyncio
+        if isinstance(db, AsyncSession):
+            img_bytes = await run_sync_sqlmodel(
+                db, lambda sync_s: generate_dashboard_print(sync_s, company_id, start_date, target_date)
+            )
+        else:
+            img_bytes = await asyncio.to_thread(generate_dashboard_print, db, company_id, start_date, target_date)
         if img_bytes:
             caption = f"📊 *Dashboard de Vendas — {comp_name}*\n📅 Período Diário: {start_date.strftime('%d/%m/%Y')}\n\n🤖 *Central do Zap — Guilhermina Megatron*"
             await svc.send_image(img_bytes, caption=caption, filename=f"dashboard_{target_date.strftime('%Y%m%d')}.png")
-            print("[WhatsApp Dispatch] Print do dashboard enviado com sucesso!")
+            log.info("whatsapp.dashboard_print_sent", company_id=company_id)
         else:
-            print("[WhatsApp Dispatch] Falha ou retorno vazio ao gerar print do dashboard.")
+            log.warning("whatsapp.dashboard_print_empty", company_id=company_id)
     except Exception as e:
-        print(f"[WhatsApp Dispatch] Erro ao enviar print do dashboard: {e}")
+        log.warning("whatsapp.dashboard_print_error", company_id=company_id, error=str(e))
 
     # 4. Envia o texto da mensagem
     success, svc_msg = await svc.send_message_detailed(message)
@@ -145,6 +162,6 @@ async def dispatch_guilhermina_report(db: Session, target_date: date, company_id
             filename=doc_filename
         )
         if not doc_success:
-            print(f"[WhatsApp] Falha ao anexar planilha: {doc_msg}")
+            log.warning("whatsapp.document_attach_failed", error=doc_msg)
 
     return success, svc_msg

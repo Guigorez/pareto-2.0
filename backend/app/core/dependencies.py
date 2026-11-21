@@ -1,8 +1,8 @@
-from typing import AsyncGenerator, Generator
+from typing import AsyncGenerator
 
 from fastapi import HTTPException, Request, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import Session, select
+from sqlmodel import select
 
 from app.core.database import get_tenant_session
 from app.core.permissions import PERMISSION_ALIASES
@@ -20,32 +20,6 @@ async def get_tenant_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
 
     async for session in get_tenant_session(schema_name):
         yield session
-
-
-def get_tenant_db_sync(request: Request) -> Generator[Session, None, None]:
-    """
-    FastAPI Dependency to get a synchronous Session bound to the current user's active company.
-    Used for legacy synchronous routes that haven't been migrated to async yet.
-    """
-    from app.core.database import _sync_engine
-    from app.core.config import settings
-
-    company = getattr(request.state, "company", None)
-    if not company:
-        raise HTTPException(status_code=400, detail="Contexto de empresa não fornecido.")
-
-    schema_name = company.get("schema_name") or "public"
-
-    with Session(_sync_engine) as session:
-        try:
-            if settings.DATABASE_URL.startswith("postgresql") and schema_name and schema_name != "public":
-                from sqlalchemy import text
-                session.execute(text(f"SET search_path TO {schema_name}, public"))
-            yield session
-            session.commit()
-        except Exception:
-            session.rollback()
-            raise
 
 
 def get_erp_connection(request: Request) -> dict:
@@ -89,6 +63,14 @@ async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
     if not actor_id:
         raise HTTPException(status_code=401, detail="Identidade do usuário não fornecida.")
 
+    cached = getattr(request.state, "_task_actor", None)
+    if (
+        isinstance(cached, dict)
+        and cached.get("id") == str(actor_id)
+        and cached.get("_company_id") == company["id"]
+    ):
+        return cached
+
     role_name = user.get("role")
 
     normalized_role = str(role_name or "user").strip().lower()
@@ -121,13 +103,16 @@ async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
     )
     team_ids = sorted(set(team_ids).union(organization_access.team_ids))
 
-    return {
+    actor = {
         "id": str(actor_id),
         "role": normalized_role,
         "team_ids": team_ids,
         "is_superuser": bool(user.get("is_superuser")),
         "organization_access": organization_access,
+        "_company_id": company["id"],
     }
+    request.state._task_actor = actor
+    return actor
 
 class RequirePermission:
     """

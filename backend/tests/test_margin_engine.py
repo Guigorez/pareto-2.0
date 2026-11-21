@@ -6,8 +6,6 @@ from app.modules.sales.margin_engine import (
     resolve_commission,
     resolve_freight,
     resolve_logistics,
-    resolve_taxes,
-    resolve_difal,
     compute_item_economics,
     estimate_marketplace_target_price,
 )

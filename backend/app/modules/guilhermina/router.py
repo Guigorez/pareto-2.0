@@ -7,9 +7,9 @@ Exposes endpoints for Guilhermina Megatron and her specialist agents.
 from datetime import date
 from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlmodel import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_tenant_db_sync
+from app.core.dependencies import get_tenant_db
 from app.modules.guilhermina.service import GuilherminaService
 
 router = APIRouter(prefix="/guilhermina", tags=["Guilhermina Megatron AI"])
@@ -46,7 +46,7 @@ async def get_luneta_insights(
     period: Optional[str] = Query(None, description="Formato YYYY-MM, ex: 2026-08"),
     force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
     target_date: Optional[str] = Query(None, description="Formato YYYY-MM-DD"),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ) -> Dict[str, Any]:
     """
     Retorna o diagnóstico da Luneta.
@@ -79,8 +79,19 @@ async def get_luneta_insights(
 
 
 @router.post("/cron/daily-8am")
-async def trigger_daily_8am_report():
+async def trigger_daily_8am_report(
+    request: Request,
+):
     """
     Gera o relatório diário das 8h da manhã para todas as empresas ativas.
     """
+    import hmac
+    import os
+
+    cron_secret = os.getenv("CRON_SECRET", "")
+    x_cron_secret = request.headers.get("x-cron-secret")
+    user = getattr(request.state, "user", None) or {}
+    has_valid_cron = bool(cron_secret and x_cron_secret and hmac.compare_digest(x_cron_secret, cron_secret))
+    if not user.get("is_superuser") and not has_valid_cron:
+        raise HTTPException(status_code=403, detail="Acesso restrito a administradores ou cron autorizado.")
     return await GuilherminaService.run_daily_8am_cron_all_companies()

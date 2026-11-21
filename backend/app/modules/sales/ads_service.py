@@ -25,7 +25,6 @@ from app.modules.sales.schemas import (
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.margin_engine import (
     is_sale_status_valid,
-    is_valid_sale_status,
     normalize_channel_for_config,
 )
 
@@ -277,32 +276,40 @@ class AdsService:
         allow_import_managed: bool = False,
     ) -> List[AdSpendResponse]:
         results = []
+        prepared_entries = []
         for entry in entries:
-            # Ensure spend_date is a date object (SQLite requirement)
             d = entry.spend_date
             if isinstance(d, str):
                 d = date.fromisoformat(d[:10])
-
-            # Persist the original voltage SKU. Consolidation belongs to the read
-            # model; redirecting 220V into 127V would overwrite the other source.
             clean_sku = (entry.product_sku or "").strip() or AdsService._resolve_group_primary_sku(
                 session, company_id, entry.ads_group_id, entry.product_sku,
             )
-
             channel = AdsService._resolve_channel(entry.marketplace, entry.channel)
             marketplace = AdsService._normalize_marketplace(entry.marketplace) or channel
+            prepared_entries.append((entry, d, clean_sku, channel, marketplace))
 
-            existing = session.execute(
+        existing_map: dict[tuple[str, date, str], AdSpend] = {}
+        if prepared_entries:
+            unique_skus = list({sku for _, _, sku, _, _ in prepared_entries})
+            unique_dates = list({d for _, d, _, _, _ in prepared_entries})
+            unique_channels = list({ch for _, _, _, ch, _ in prepared_entries})
+            existing_rows = session.execute(
                 select(AdSpend).where(
                     and_(
                         AdSpend.company_id == company_id,
-                        func.trim(AdSpend.product_sku) == clean_sku,
-                        AdSpend.spend_date == d,
-                        AdSpend.channel == channel
+                        func.trim(AdSpend.product_sku).in_(unique_skus),
+                        AdSpend.spend_date.in_(unique_dates),
+                        AdSpend.channel.in_(unique_channels),
                     )
                 )
-            ).scalar_one_or_none()
-            
+            ).scalars().all()
+            for row in existing_rows:
+                existing_map[((row.product_sku or "").strip(), row.spend_date, row.channel)] = row
+
+        for entry, d, clean_sku, channel, marketplace in prepared_entries:
+            key = (clean_sku, d, channel)
+            existing = existing_map.get(key)
+
             if existing:
                 if existing.import_managed and not allow_import_managed:
                     metric_fields = ("spent", "revenue", "orders_with_ads", "total_orders", "impressions", "clicks", "items_sold", "add_to_cart")
@@ -364,6 +371,7 @@ class AdsService:
                 )
                 session.add(new_record)
                 session.flush()
+                existing_map[key] = new_record
                 results.append(new_record)
             
             # Apply ads cost to sales if orders_with_ads is present and > 0
@@ -422,16 +430,18 @@ class AdsService:
         if not target_skus:
             target_skus = [product_sku.strip()]
 
-        # 2. Map each target SKU to its material_id for matching against Sale.items JSON
-        target_mat_ids: Dict[str, Optional[str]] = {}
-        for sku in target_skus:
-            inv_row = session.execute(
-                select(Inventory.material_id).where(
+        # 2. Map each target SKU to its material_id in a single batch query
+        target_mat_ids: Dict[str, Optional[str]] = {sku: None for sku in target_skus}
+        if target_skus:
+            inv_rows = session.execute(
+                select(func.trim(Inventory.sku), Inventory.material_id).where(
                     Inventory.company_id == company_id,
-                    func.trim(Inventory.sku) == sku
+                    func.trim(Inventory.sku).in_(target_skus),
                 )
-            ).scalars().first()
-            target_mat_ids[sku] = str(inv_row) if inv_row is not None else None
+            ).all()
+            for sku_val, mat_id in inv_rows:
+                if sku_val and mat_id is not None:
+                    target_mat_ids[sku_val] = str(mat_id)
 
         # Build a set of all matchable codes (SKUs + material_ids)
         all_matchable_codes = set(target_skus)
@@ -457,10 +467,16 @@ class AdsService:
         if not sales:
             return 0
 
+        sale_items_map = AnalyticsService._get_sale_items_map(
+            session, [s.id for s in sales if s.id is not None], company_id
+        )
+        sales_by_id = {s.id: s for s in sales if s.id is not None}
+
         # 4. RESET real_ads_cost for ALL sales containing ANY member SKU on this day
         # This prevents duplication if the user updates the spend values
+        matching_sales = []
         for sale in sales:
-            items = AnalyticsService._parse_sale_items(sale)
+            items = AnalyticsService._resolve_sale_items(sale, sale_items_map)
             has_product = any(
                 str(item.get("code") or "").strip() in all_matchable_codes
                 for item in items
@@ -468,16 +484,7 @@ class AdsService:
             if has_product:
                 sale.real_ads_cost = 0.0
                 session.add(sale)
-
-        # 5. Find matching sales to distribute cost (any member SKU matches)
-        matching_sales = []
-        for sale in sales:
-            items = AnalyticsService._parse_sale_items(sale)
-            for item in items:
-                code_str = str(item.get("code") or "").strip()
-                if code_str in all_matchable_codes:
-                    matching_sales.append(sale.id)
-                    break
+                matching_sales.append(sale.id)
 
         if not matching_sales or orders_with_ads <= 0:
             return 0
@@ -488,7 +495,7 @@ class AdsService:
 
         updated_count = 0
         for sale_id in matching_sales[:orders_with_ads]:
-            sale = session.get(Sale, sale_id)
+            sale = sales_by_id.get(sale_id)
             if sale:
                 sale.real_ads_cost = cost_per_order
                 sale.ads_consolidated_at = consolidated_at
@@ -654,12 +661,15 @@ class AdsService:
             tracked_member_skus = sorted({sku for members, _ in spend_groups for sku in members})
             mat_id_to_sku = AdsService._material_id_to_sku_map(session, company_id, tracked_member_skus)
 
+        sale_items_map = AnalyticsService._get_sale_items_map(
+            session, [s.id for s in sales if s.id is not None], company_id
+        )
         valid_sku_orders = defaultdict(set)
         valid_sku_revenue = defaultdict(float)
 
         for sale in sales:
             is_valid = is_sale_status_valid(sale.status)
-            items = AnalyticsService._parse_sale_items(sale)
+            items = AnalyticsService._resolve_sale_items(sale, sale_items_map)
             raw_item_vals = [
                 float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))
                 for i in items
@@ -831,6 +841,9 @@ class AdsService:
             Sale.issue_date <= end_date,
         )
         sales = session.execute(sales_query).scalars().all()
+        sale_items_map = AnalyticsService._get_sale_items_map(
+            session, [s.id for s in sales if s.id is not None], company_id
+        )
 
         # Aggregate revenue by sku+channel
         product_data: Dict[Tuple[str, str], Dict] = defaultdict(
@@ -843,7 +856,7 @@ class AdsService:
             comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
             freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
-            items = AnalyticsService._parse_sale_items(sale)
+            items = AnalyticsService._resolve_sale_items(sale, sale_items_map)
             raw_item_vals = [
                 float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))
                 for i in items
@@ -955,22 +968,25 @@ class AdsService:
         ws_date = entry.week_start_date
         if isinstance(ws_date, str):
             ws_date = date.fromisoformat(ws_date[:10])
-            
+        we_date = ws_date + timedelta(days=6)
+
+        existing_rows = session.execute(
+            select(AdSpend).where(
+                and_(
+                    AdSpend.company_id == company_id,
+                    func.trim(AdSpend.product_sku) == clean_sku,
+                    AdSpend.channel == channel,
+                    AdSpend.spend_date >= ws_date,
+                    AdSpend.spend_date <= we_date,
+                )
+            )
+        ).scalars().all()
+        existing_by_date = {row.spend_date: row for row in existing_rows}
+
         daily_entries = []
         for i in range(7):
             current_date = ws_date + timedelta(days=i)
-            
-            # Fetch existing to preserve 'spent' if it exists
-            existing = session.execute(
-                select(AdSpend).where(
-                    and_(
-                        AdSpend.company_id == company_id,
-                        func.trim(AdSpend.product_sku) == clean_sku,
-                        AdSpend.channel == channel,
-                        AdSpend.spend_date == current_date,
-                    )
-                )
-            ).scalar_one_or_none()
+            existing = existing_by_date.get(current_date)
 
             spent = existing.spent if existing else 0.0
             budget = existing.budget if existing else 0.0
@@ -1071,13 +1087,16 @@ class AdsService:
                 Sale.issue_date <= week_end,
             )
         ).scalars().all()
+        sale_items_map = AnalyticsService._get_sale_items_map(
+            session, [s.id for s in sales if s.id is not None], company_id
+        )
         for sale in sales:
             try:
                 is_valid = is_sale_status_valid(sale.status)
                 actual_date = AdsService._normalize_sale_date(sale.issue_date)
 
                 sale_marketplace = AdsService._normalize_marketplace(sale.channel) or "GLOBAL"
-                items = AnalyticsService._parse_sale_items(sale)
+                items = AnalyticsService._resolve_sale_items(sale, sale_items_map)
                 raw_item_vals = [
                     float(it.get("total") or 0)
                     or (float(it.get("price") or 0) * (float(it.get("quantity") or 0) or 1.0))
@@ -1275,7 +1294,6 @@ class AdsService:
             if weekly_target_margin is not None and weekly_tacos is not None:
                 weekly_real_margin = weekly_target_margin - weekly_tacos
 
-            ads_category = row.get("ads_category", "DIARIO")
             final_product_name = str(row["product_name"] or name_map.get(primary_sku) or primary_sku)
 
             results.append(AdSpendWeeklyGrid(

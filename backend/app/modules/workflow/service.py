@@ -1,4 +1,4 @@
-﻿"""Workflow Service for Operational Events, Cases, and Tasks (L1-05).
+"""Workflow Service for Operational Events, Cases, and Tasks (L1-05).
 ===================================================================
 
 Implements:
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 import logging
-from typing import Any, Optional, Sequence
+from typing import Any, Optional
 import uuid
 
 from sqlalchemy import or_

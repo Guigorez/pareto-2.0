@@ -14,14 +14,13 @@ Consolidates monthly business metrics into a presentation-ready data structure:
 
 import calendar
 import hashlib
-import json
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlmodel import Session, select
 from sqlalchemy import func
 
-from app.modules.sales.models import AdSpend, DailySummary, Sale, SaleItem, SmartGoal
+from app.modules.sales.models import AdSpend, Sale, SmartGoal
 from app.modules.sales.retrospective_schemas import (
     AdsMetrics,
     BestDayInfo,
@@ -579,10 +578,15 @@ class MonthlyRetrospectiveService:
         prev_valid_sales: List[Sale],
     ) -> List[SkuPodiumItem]:
         """Calculates SKU champions: Revenue, Volume, Gross Margin, and Rising Star."""
+        from app.modules.sales.analytics_service import AnalyticsService
+
+        all_sale_ids = [s.id for s in (*valid_sales, *prev_valid_sales) if s.id is not None]
+        sale_items_map = AnalyticsService._get_sale_items_map(session, all_sale_ids, company_id)
+
         # Aggregate items for current month
         sku_stats: Dict[str, Dict[str, Any]] = {}
         for s in valid_sales:
-            items = cls._extract_items_from_sale(s)
+            items = AnalyticsService._resolve_sale_items(s, sale_items_map)
             for item in items:
                 sku = str(item.get("code") or item.get("sku") or "OUTRO").strip()
                 name = str(item.get("name") or sku).strip()
@@ -608,7 +612,7 @@ class MonthlyRetrospectiveService:
         # Aggregate items for previous month
         prev_sku_stats: Dict[str, float] = {}
         for s in prev_valid_sales:
-            items = cls._extract_items_from_sale(s)
+            items = AnalyticsService._resolve_sale_items(s, sale_items_map)
             for item in items:
                 sku = str(item.get("code") or item.get("sku") or "OUTRO").strip()
                 qty = float(item.get("quantity") or 1)
@@ -684,19 +688,6 @@ class MonthlyRetrospectiveService:
             )
 
         return podium
-
-    @classmethod
-    def _extract_items_from_sale(cls, sale: Sale) -> List[Dict[str, Any]]:
-        """Safely parses items from sale.items JSON string."""
-        if not sale.items:
-            return []
-        try:
-            parsed = json.loads(sale.items)
-            if isinstance(parsed, list):
-                return parsed
-            return []
-        except Exception:
-            return []
 
     @classmethod
     def _compute_channels(cls, valid_sales: List[Sale]) -> List[ChannelBreakdownItem]:

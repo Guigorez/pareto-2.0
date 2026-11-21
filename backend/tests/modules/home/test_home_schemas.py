@@ -9,7 +9,6 @@ from pydantic import ValidationError
 
 from app.modules.home.schemas import (
     HomeHubResponse,
-    PreferenceUpdateResponse,
     UserDashboardPreferenceResponse,
     UserDashboardPreferenceUpdate,
     WidgetConfigItem,

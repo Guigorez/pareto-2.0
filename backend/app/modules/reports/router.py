@@ -7,6 +7,8 @@ GET /api/v1/reports/operations/{id}/packing-list → Packing List
 GET /api/v1/reports/operations/{id}/unit-cost    → Custo Unitário
 """
 
+import asyncio
+
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy import select, text
@@ -14,9 +16,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.dependencies import get_tenant_db
+from app.core.http_client import get_http_client
 from app.modules.purchase.access import require_procurement_capability
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
 from app.modules.reports.xlsx_service import (
+    _prefetched_images_ctx,
     generate_commercial_invoice_xlsx,
     generate_mold_invoice_xlsx,
     generate_operation_summary_xlsx,
@@ -24,6 +28,7 @@ from app.modules.reports.xlsx_service import (
     generate_proforma_invoice_xlsx,
     generate_spare_parts_xlsx,
     generate_unit_cost_xlsx,
+    is_safe_public_url,
 )
 
 router = APIRouter()
@@ -32,6 +37,50 @@ XLSX_HEADERS = {
     "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "Content-Disposition": "attachment",
 }
+
+
+async def _prefetch_operation_images(containers: list[dict]) -> dict[str, bytes]:
+    """Fetch remote HTTP(S) product photos concurrently with SSRF checks."""
+    urls = {
+        str(item.get("photo_url"))
+        for c in containers
+        for item in c.get("items", [])
+        if isinstance(item.get("photo_url"), str)
+        and item["photo_url"].startswith(("http://", "https://"))
+    }
+    if not urls:
+        return {}
+
+    client = get_http_client()
+
+    async def _fetch_one(url: str) -> tuple[str, bytes | None]:
+        if not await asyncio.to_thread(is_safe_public_url, url):
+            return url, None
+        try:
+            resp = await client.get(
+                url,
+                headers={"User-Agent": "Mozilla/5.0"},
+                timeout=5.0,
+                follow_redirects=False,
+            )
+            if resp.status_code == 200 and resp.content:
+                return url, resp.content
+        except Exception:
+            pass
+        return url, None
+
+    pairs = await asyncio.gather(*(_fetch_one(u) for u in urls))
+    return {u: data for u, data in pairs if data is not None}
+
+
+async def _render_xlsx(containers: list[dict], builder, *args, **kwargs) -> bytes:
+    """Prefetch remote photos on the event loop and render XLSX inside a worker thread."""
+    prefetched = await _prefetch_operation_images(containers)
+    token = _prefetched_images_ctx.set(prefetched)
+    try:
+        return await asyncio.to_thread(builder, *args, **kwargs)
+    finally:
+        _prefetched_images_ctx.reset(token)
 
 
 async def _load_operation_data(
@@ -106,13 +155,22 @@ async def _load_operation_data(
 
         return item_dict
 
-    # Fetch items per container
+    # Batch-fetch items for all containers in a single query
+    container_ids = [c.id for c in containers_orm if c.id is not None]
+    items_by_order_id: dict[int, list] = {}
+    if container_ids:
+        it_stmt = (
+            select(PurchaseItem)
+            .where(PurchaseItem.order_id.in_(container_ids))
+            .options(selectinload(PurchaseItem.variants))
+        )
+        it_result = await db.execute(it_stmt)
+        for item in it_result.scalars().all():
+            items_by_order_id.setdefault(item.order_id, []).append(item)
+
     containers = []
     for c in containers_orm:
-        it_stmt = select(PurchaseItem).where(PurchaseItem.order_id == c.id).options(selectinload(PurchaseItem.variants))
-        it_result = await db.execute(it_stmt)
-        items_orm = it_result.scalars().all()
-
+        items_orm = items_by_order_id.get(c.id, [])
         container_dict = c.model_dump() if hasattr(c, "model_dump") else dict(c.__dict__)
         container_dict.pop("_sa_instance_state", None)
         container_dict["items"] = [_serialize_item(i) for i in items_orm]
@@ -141,12 +199,40 @@ async def _load_operation_data(
     op_dict = operation.model_dump() if hasattr(operation, "model_dump") else dict(operation.__dict__)
     op_dict.pop("_sa_instance_state", None)
 
+    from app.modules.purchase.models import MoldFactory, SupplierFactory
+
+    op_company_id = getattr(operation, "company_id", None)
+    all_suppliers: list = []
+    all_molds: list = []
+    if op_company_id is not None:
+        all_suppliers = (
+            await db.execute(select(SupplierFactory).where(SupplierFactory.company_id == op_company_id))
+        ).scalars().all()
+        all_molds = (
+            await db.execute(select(MoldFactory).where(MoldFactory.company_id == op_company_id))
+        ).scalars().all()
+
+    def _serialize_factory(orm_obj) -> dict:
+        data = orm_obj.model_dump() if hasattr(orm_obj, "model_dump") else dict(orm_obj.__dict__)
+        data.pop("_sa_instance_state", None)
+        return data
+
+    def _match_factory(rows: list, needle: str | None) -> dict | None:
+        if not rows:
+            return None
+        if needle:
+            needle_lower = needle.strip().lower()
+            for row in rows:
+                if needle_lower in (getattr(row, "name", None) or "").lower():
+                    return _serialize_factory(row)
+        return _serialize_factory(rows[0])
+
     for container_dict in containers:
         supplier_name = None
         mold_supplier = None
         if container_dict.get("supplier"):
             supplier_name = container_dict.get("supplier")
-        
+
         if container_dict.get("items"):
             for item in container_dict["items"]:
                 if not supplier_name:
@@ -154,45 +240,18 @@ async def _load_operation_data(
                         supplier_name = item.get("supplier")
                     elif item.get("exporter"):
                         supplier_name = item.get("exporter")
-                
+
                 if not mold_supplier and item.get("mold_supplier"):
                     mold_supplier = item.get("mold_supplier")
-                    
-        from app.modules.purchase.models import SupplierFactory, MoldFactory
-        supplier_orm = None
-        if supplier_name:
-            sup_stmt = select(SupplierFactory).where(
-                SupplierFactory.name.ilike(f"%{supplier_name.strip()}%"),
-                SupplierFactory.company_id == operation.company_id,
-            )
-            sup_result = await db.execute(sup_stmt)
-            supplier_orm = sup_result.scalars().first()
-        if not supplier_orm and getattr(operation, "company_id", None):
-            sup_stmt = select(SupplierFactory).where(SupplierFactory.company_id == operation.company_id).limit(1)
-            sup_result = await db.execute(sup_stmt)
-            supplier_orm = sup_result.scalars().first()
-        if supplier_orm:
-            supplier_dict = supplier_orm.model_dump() if hasattr(supplier_orm, "model_dump") else dict(supplier_orm.__dict__)
-            supplier_dict.pop("_sa_instance_state", None)
+
+        supplier_dict = _match_factory(all_suppliers, supplier_name)
+        if supplier_dict:
             container_dict["factory_data"] = supplier_dict
             if not op_dict.get("factory_data"):
                 op_dict["factory_data"] = supplier_dict
 
-        mold_orm = None
-        if mold_supplier:
-            mold_stmt = select(MoldFactory).where(
-                MoldFactory.name.ilike(f"%{mold_supplier.strip()}%"),
-                MoldFactory.company_id == operation.company_id,
-            )
-            mold_result = await db.execute(mold_stmt)
-            mold_orm = mold_result.scalars().first()
-        if not mold_orm and getattr(operation, "company_id", None):
-            mold_stmt = select(MoldFactory).where(MoldFactory.company_id == operation.company_id).limit(1)
-            mold_result = await db.execute(mold_stmt)
-            mold_orm = mold_result.scalars().first()
-        if mold_orm:
-            mold_dict = mold_orm.model_dump() if hasattr(mold_orm, "model_dump") else dict(mold_orm.__dict__)
-            mold_dict.pop("_sa_instance_state", None)
+        mold_dict = _match_factory(all_molds, mold_supplier)
+        if mold_dict:
             container_dict["mold_factory_data"] = mold_dict
             if not op_dict.get("mold_factory_data"):
                 op_dict["mold_factory_data"] = mold_dict
@@ -210,7 +269,7 @@ async def report_summary(
     await require_procurement_capability(request, db, "procurement.reports_export")
     company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
     op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
-    xlsx_bytes = generate_operation_summary_xlsx(op, containers)
+    xlsx_bytes = await _render_xlsx(containers, generate_operation_summary_xlsx, op, containers)
     filename = f"resumo_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
@@ -228,7 +287,7 @@ async def report_proforma(
     op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     doc_overrides = op.get("document_overrides") or {}
     prof_ov = doc_overrides.get("proforma") if isinstance(doc_overrides.get("proforma"), dict) else doc_overrides
-    xlsx_bytes = generate_proforma_invoice_xlsx(op, containers, overrides=prof_ov)
+    xlsx_bytes = await _render_xlsx(containers, generate_proforma_invoice_xlsx, op, containers, overrides=prof_ov)
     filename = f"proforma_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
@@ -250,7 +309,9 @@ async def report_proforma_custom(
     effective_overrides = dict(base_ov or {})
     if overrides:
         effective_overrides.update(overrides)
-    xlsx_bytes = generate_proforma_invoice_xlsx(op, containers, overrides=effective_overrides)
+    xlsx_bytes = await _render_xlsx(
+        containers, generate_proforma_invoice_xlsx, op, containers, overrides=effective_overrides
+    )
     filename = f"proforma_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
@@ -268,7 +329,7 @@ async def report_mold(
     op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
     doc_overrides = op.get("document_overrides") or {}
     mold_ov = doc_overrides.get("mold") if isinstance(doc_overrides.get("mold"), dict) else doc_overrides
-    xlsx_bytes = generate_mold_invoice_xlsx(op, containers, overrides=mold_ov)
+    xlsx_bytes = await _render_xlsx(containers, generate_mold_invoice_xlsx, op, containers, overrides=mold_ov)
     filename = f"proforma_mold_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
@@ -289,7 +350,9 @@ async def report_mold_custom(
     effective_overrides = dict(doc_overrides.get("mold") if isinstance(doc_overrides.get("mold"), dict) else doc_overrides)
     if overrides:
         effective_overrides.update(overrides)
-    xlsx_bytes = generate_mold_invoice_xlsx(op, containers, overrides=effective_overrides)
+    xlsx_bytes = await _render_xlsx(
+        containers, generate_mold_invoice_xlsx, op, containers, overrides=effective_overrides
+    )
     filename = f"proforma_mold_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
@@ -305,7 +368,7 @@ async def report_commercial_invoice(
     await require_procurement_capability(request, db, "procurement.reports_export")
     company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
     op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
-    xlsx_bytes = generate_commercial_invoice_xlsx(op, containers)
+    xlsx_bytes = await _render_xlsx(containers, generate_commercial_invoice_xlsx, op, containers)
     filename = f"commercial_invoice_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
@@ -321,7 +384,7 @@ async def report_packing_list(
     await require_procurement_capability(request, db, "procurement.reports_export")
     company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
     op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
-    xlsx_bytes = generate_packing_list_xlsx(op, containers)
+    xlsx_bytes = await _render_xlsx(containers, generate_packing_list_xlsx, op, containers)
     filename = f"packing_list_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
@@ -337,7 +400,7 @@ async def report_spare_parts(
     await require_procurement_capability(request, db, "procurement.reports_export")
     company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
     op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
-    xlsx_bytes = generate_spare_parts_xlsx(op, containers)
+    xlsx_bytes = await _render_xlsx(containers, generate_spare_parts_xlsx, op, containers)
     filename = f"spare_parts_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)
@@ -353,7 +416,7 @@ async def report_unit_cost(
     await require_procurement_capability(request, db, "procurement.reports_export")
     company_id = request.state.company.get("id") if getattr(request.state, "company", None) else None
     op, containers = await _load_operation_data(operation_id, db, company_id=company_id)
-    xlsx_bytes = generate_unit_cost_xlsx(op, containers)
+    xlsx_bytes = await _render_xlsx(containers, generate_unit_cost_xlsx, op, containers)
     filename = f"custo_unitario_{op.get('name', operation_id)}.xlsx".replace(" ", "_")
     headers = {**XLSX_HEADERS, "Content-Disposition": f"attachment; filename={filename}"}
     return Response(content=xlsx_bytes, media_type=XLSX_HEADERS["Content-Type"], headers=headers)

@@ -17,7 +17,6 @@ from app.modules.tasks.adapters.finance_adapter import (
     resolve_financial_posting,
 )
 from app.modules.tasks.adapters.procurement_adapter import (
-    actor_can_view_purchases,
     resolve_purchase_operation,
 )
 from app.modules.tasks.execution_schemas import (
@@ -31,7 +30,7 @@ from app.modules.tasks.execution_schemas import (
     TaskResourceLinkCreate,
     TaskResourceLinkResponse,
 )
-from app.modules.tasks.focus_models import TaskActivity, TaskFocusPlan
+from app.modules.tasks.focus_models import TaskActivity
 from app.modules.tasks.focus_service import (
     _actor_can_edit,
     _context_checklist,
@@ -40,7 +39,7 @@ from app.modules.tasks.focus_service import (
     _get_visible_task,
 )
 from app.modules.tasks.models import Task, TaskChecklistItem, TaskDependency, TaskResourceLink
-from app.modules.tasks.workflow_models import ApprovalDecision, ApprovalRequest
+from app.modules.tasks.workflow_models import ApprovalRequest
 
 
 ALLOWED_RESOURCE_TYPES = {"financial_period", "financial_posting", "purchase_operation"}

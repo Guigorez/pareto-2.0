@@ -1,4 +1,4 @@
-﻿"""ADS Guidance and Decision Signals module (L1-06)."""
+"""ADS Guidance and Decision Signals module (L1-06)."""
 
 from app.modules.sales.ads_guidance.contracts import (
     ActionType,

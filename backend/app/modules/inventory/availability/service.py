@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date
-from typing import Any, Optional, Sequence
+from typing import Optional, Sequence
 
 from sqlalchemy.exc import SQLAlchemyError
 from sqlmodel import Session, select

@@ -23,15 +23,12 @@ from app.modules.sales.analytics_service import AnalyticsService, _normalize_sea
 from app.modules.sales.models import DailySummary, Sale
 from app.modules.sales.schemas import (
     ChannelPerformance,
-    CityPerformance,
     DailyMetricPoint,
     DashboardComparison,
     DashboardGoalComparison,
     DashboardKPIs,
     DashboardResponse,
     KPISeries,
-    PeriodComparisonResponse,
-    ProductPerformance,
 )
 from app.modules.sales.goals_service import GoalsService
 from app.modules.sales.services import SalesAnalyticsService
@@ -514,11 +511,25 @@ class DashboardService:
             final_sales = filtered_sales
             final_series_sales = filtered_series_sales
 
-        current_sale_costs = SalesAnalyticsService.calculate_sale_costs(final_sales, inv_costs)
+        missing_cost_ids = [
+            s.id
+            for s in (*final_sales, *final_series_sales)
+            if getattr(s, "id", None) is not None and (getattr(s, "total_cost", 0.0) or 0.0) <= 0
+        ]
+        fallback_items_map = (
+            AnalyticsService._get_sale_items_map(session, list(set(missing_cost_ids)), company_id)
+            if missing_cost_ids
+            else None
+        )
+        current_sale_costs = SalesAnalyticsService.calculate_sale_costs(
+            final_sales, inv_costs, sale_items_map=fallback_items_map
+        )
         series_sale_costs = (
             current_sale_costs
             if final_series_sales is final_sales
-            else SalesAnalyticsService.calculate_sale_costs(final_series_sales, inv_costs)
+            else SalesAnalyticsService.calculate_sale_costs(
+                final_series_sales, inv_costs, sale_items_map=fallback_items_map
+            )
         )
 
         kpi_series = SalesAnalyticsService.build_kpi_series(
@@ -561,7 +572,9 @@ class DashboardService:
         if has_chan:
             chan_perf = SalesAnalyticsService.calculate_channel_performance(
                 filtered_sales,
-                computed_costs=SalesAnalyticsService.calculate_sale_costs(filtered_sales, inv_costs),
+                computed_costs=SalesAnalyticsService.calculate_sale_costs(
+                    filtered_sales, inv_costs, sale_items_map=fallback_items_map
+                ),
             )
         else:
             chan_perf = metrics.channel_performance
@@ -710,10 +723,22 @@ class DashboardService:
                 filtered_sales = sales_data
                 filtered_series_sales = series_sales_data
 
+            missing_cost_ids = [
+                s.id
+                for s in (*filtered_sales, *filtered_series_sales)
+                if getattr(s, "id", None) is not None and (getattr(s, "total_cost", 0.0) or 0.0) <= 0
+            ]
+            fallback_items_map = (
+                AnalyticsService._get_sale_items_map(session, list(set(missing_cost_ids)), company_id)
+                if missing_cost_ids
+                else None
+            )
             if has_channel_filter:
                 base_channel_performance = SalesAnalyticsService.calculate_channel_performance(
                     filtered_sales,
-                    computed_costs=SalesAnalyticsService.calculate_sale_costs(filtered_sales, inv_costs),
+                    computed_costs=SalesAnalyticsService.calculate_sale_costs(
+                        filtered_sales, inv_costs, sale_items_map=fallback_items_map
+                    ),
                 )
                 channel_filtered_sales = cls._filter_sales_by_channel(filtered_sales, parsed_channels)
                 channel_filtered_series_sales = (
@@ -726,11 +751,15 @@ class DashboardService:
                 channel_filtered_sales = filtered_sales
                 channel_filtered_series_sales = filtered_series_sales
 
-            current_sale_costs = SalesAnalyticsService.calculate_sale_costs(channel_filtered_sales, inv_costs)
+            current_sale_costs = SalesAnalyticsService.calculate_sale_costs(
+                channel_filtered_sales, inv_costs, sale_items_map=fallback_items_map
+            )
             series_sale_costs = (
                 current_sale_costs
                 if channel_filtered_series_sales is channel_filtered_sales
-                else SalesAnalyticsService.calculate_sale_costs(channel_filtered_series_sales, inv_costs)
+                else SalesAnalyticsService.calculate_sale_costs(
+                    channel_filtered_series_sales, inv_costs, sale_items_map=fallback_items_map
+                )
             )
 
             kpi_series = SalesAnalyticsService.build_kpi_series(

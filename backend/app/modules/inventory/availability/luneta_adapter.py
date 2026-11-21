@@ -17,7 +17,6 @@ from .contracts import (
     AvailabilityProjectionResult,
     CoverageState,
     DemandPeriod,
-    ReadingState,
 )
 from .service import AvailabilityService
 

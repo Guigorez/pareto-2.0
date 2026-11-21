@@ -1,5 +1,4 @@
 """Processador TikTok Shop - processamento em memoria para Pareto."""
-import re
 from typing import Optional
 
 import pandas as pd

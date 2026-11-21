@@ -2,10 +2,13 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 from sqlalchemy import exists, or_, select, text
+import asyncio
+from collections import OrderedDict
 import os
 import jwt
 from jwt import PyJWKClient
-from typing import Dict, Tuple
+import structlog
+from typing import Tuple
 
 from app.core.database import async_session_factory as SessionLocal
 from app.core.company import Company, UserCompany
@@ -14,75 +17,68 @@ from app.core.config import settings
 from app.core.superuser import is_explicit_superuser_email
 from app.modules.auth.models import TeamCompany, TeamMember
 
-# Configuracao JWKS e Emissor do Clerk
-DEFAULT_JWKS = "https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json"
-JWKS_URL = (os.environ.get("CLERK_JWKS_URL") or DEFAULT_JWKS).strip().strip('"').strip("'")
-jwks_client = PyJWKClient(JWKS_URL, cache_keys=True)
+log = structlog.get_logger("auth_middleware")
 
+# Configuracao JWKS e Emissor do Clerk (fallback apenas fora de producao)
+DEFAULT_JWKS = "https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json"
 DEFAULT_CLERK_ISSUER = "https://moving-katydid-89.clerk.accounts.dev"
-CLERK_ISSUER = (os.environ.get("CLERK_ISSUER") or DEFAULT_CLERK_ISSUER).strip().strip('"').strip("'")
+
+_raw_jwks = (settings.CLERK_JWKS_URL or os.environ.get("CLERK_JWKS_URL") or "").strip().strip('"').strip("'")
+_raw_issuer = (settings.CLERK_ISSUER or os.environ.get("CLERK_ISSUER") or "").strip().strip('"').strip("'")
+if settings.ENV == "production" and (not _raw_jwks or not _raw_issuer):
+    raise RuntimeError("CLERK_JWKS_URL and CLERK_ISSUER must be configured in production.")
+
+JWKS_URL = _raw_jwks or DEFAULT_JWKS
+CLERK_ISSUER = _raw_issuer or DEFAULT_CLERK_ISSUER
+jwks_client = PyJWKClient(JWKS_URL, cache_keys=True, lifespan=300)
 
 
 def _get_signing_key_resilient(token: str):
-    global jwks_client
     try:
         return jwks_client.get_signing_key_from_jwt(token)
     except Exception as exc:
-        print(f"[Auth] Falha no jwks_client ({type(exc).__name__}: {exc}). Tentando fallback para DEFAULT_JWKS...")
-        fallback_client = PyJWKClient(DEFAULT_JWKS, cache_keys=False)
-        key = fallback_client.get_signing_key_from_jwt(token)
-        jwks_client = fallback_client
-        return key
+        if settings.ENV == "production":
+            raise
+        log.warning("auth.jwks_fallback", error=f"{type(exc).__name__}: {exc}")
+        fallback_client = PyJWKClient(DEFAULT_JWKS, cache_keys=True, lifespan=300)
+        return fallback_client.get_signing_key_from_jwt(token)
+
+
+class _BoundedAuthCache(OrderedDict):
+    """Dict-compatible bounded LRU cache preventing unbounded memory growth."""
+
+    def __init__(self, maxsize: int = 2000):
+        super().__init__()
+        self.maxsize = maxsize
+
+    def __getitem__(self, key: str) -> Tuple[float, dict]:
+        val = super().__getitem__(key)
+        self.move_to_end(key)
+        return val
+
+    def get(self, key: str, default=None):
+        if key in self:
+            self.move_to_end(key)
+            return super().__getitem__(key)
+        return default
+
+    def __setitem__(self, key: str, value: Tuple[float, dict]) -> None:
+        if key in self:
+            del self[key]
+        elif len(self) >= self.maxsize:
+            self.popitem(last=False)
+        super().__setitem__(key, value)
 
 
 # Cache de Curto Prazo (60 segundos) para evitar N+1 queries no banco de dados
 CACHE_TTL = 60
-_user_auth_cache: Dict[str, Tuple[float, dict]] = {}
-_company_auth_cache: Dict[str, Tuple[float, dict]] = {}
-_clerk_email_cache: Dict[str, Tuple[float, str | None]] = {}
-_clerk_key_warned = False
-
-
-async def _fetch_clerk_verified_email(clerk_user_id: str) -> str | None:
-    """Consulta autoritativa server-to-server na Clerk Backend API (quando configurada)."""
-    import time as _time
-    import httpx
-
-    secret = settings.CLERK_SECRET_KEY or os.environ.get("CLERK_SECRET_KEY", "")
-    if not secret or not clerk_user_id:
-        return None
-
-    cached = _clerk_email_cache.get(clerk_user_id)
-    if cached and (_time.time() - cached[0]) < 600:
-        return cached[1]
-
-    email: str | None = None
-    try:
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get(
-                f"https://api.clerk.com/v1/users/{clerk_user_id}",
-                headers={"Authorization": f"Bearer {secret}"},
-            )
-        if resp.status_code == 200:
-            data = resp.json()
-            primary_id = data.get("primary_email_address_id")
-            for addr in data.get("email_addresses") or []:
-                verified = (addr.get("verification") or {}).get("status") == "verified"
-                if addr.get("id") == primary_id and verified:
-                    email = addr.get("email_address")
-                    break
-    except Exception as exc:
-        print(f"[Auth] Falha ao consultar Clerk API: {type(exc).__name__}")
-        return None
-
-    _clerk_email_cache[clerk_user_id] = (_time.time(), email)
-    return email
+_user_auth_cache: _BoundedAuthCache = _BoundedAuthCache(maxsize=2000)
+_company_auth_cache: _BoundedAuthCache = _BoundedAuthCache(maxsize=2000)
 
 
 class CompanyMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         import time
-        start_time = time.time()
 
         # 1. Bypass para rotas publicas, health, cron e discovery/endpoint MCP (que possuem auth propria)
         if (
@@ -122,7 +118,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
         else:
             token = auth_header.split(" ", 1)[1].strip()
             try:
-                signing_key = _get_signing_key_resilient(token)
+                signing_key = await asyncio.to_thread(_get_signing_key_resilient, token)
                 payload = jwt.decode(
                     token,
                     signing_key.key,
@@ -133,7 +129,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                 )
             except Exception as e:
                 # Falha estrita de token: expirado, assinatura invalida ou emissor nao autorizado
-                print(f"[Auth] Token invalido ou rejeitado: {type(e).__name__}: {e}")
+                log.warning("auth.token_rejected", error_type=type(e).__name__)
                 return JSONResponse(
                     status_code=401,
                     content={"detail": "Nao autorizado. Token de autenticacao invalido ou expirado."}
@@ -141,7 +137,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
 
             # Validacao explicita e estrita do emissor (iss)
             if payload.get("iss") != CLERK_ISSUER:
-                print(f"[Auth] Emissor nao autorizado: {payload.get('iss')}")
+                log.warning("auth.untrusted_issuer", issuer=payload.get("iss"))
                 return JSONResponse(
                     status_code=401,
                     content={"detail": "Nao autorizado. Emissor do token nao confiavel."}
@@ -229,7 +225,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         content={"detail": "x-company-slug explícito é obrigatório."},
                     )
 
-            token_name = payload.get("name") or "Usu?rio"
+            token_name = payload.get("name") or "Usuário"
             current_time = time.time()
             cached_user_entry = _user_auth_cache.get(user_id)
 
@@ -262,7 +258,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
 
                     if len(rows) > 1:
                         # Multiplos vinculos conflitantes: rejeita fail-closed sem escolher conta arbitraria
-                        print(f"[Auth] Acesso rejeitado: Sub '{user_id}' possui multiplos vinculos conflitantes ({len(rows)} encontrados).")
+                        log.warning("auth.conflicting_account_links", sub=user_id, count=len(rows))
                         return JSONResponse(
                             status_code=403,
                             content={"detail": "Acesso nao autorizado. Conta nao provisionada ou nao vinculada ao provedor de autenticacao."}
@@ -276,7 +272,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                         rows_direct = res_direct.fetchall()
 
                         if len(rows_direct) > 1:
-                            print(f"[Auth] Acesso rejeitado: Sub '{user_id}' possui multiplos usuarios com mesmo ID ({len(rows_direct)} encontrados).")
+                            log.warning("auth.duplicate_user_ids", sub=user_id, count=len(rows_direct))
                             return JSONResponse(
                                 status_code=403,
                                 content={"detail": "Acesso nao autorizado. Conta nao provisionada ou nao vinculada ao provedor de autenticacao."}
@@ -285,7 +281,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                             row = rows_direct[0]
                         else:
                             # Falha de resolucao confiavel: rejeita sem fallback inseguro nem auto-provisionamento
-                            print(f"[Auth] Acesso rejeitado: Sub '{user_id}' nao possui vinculo de conta estabelecido.")
+                            log.warning("auth.unlinked_account", sub=user_id)
                             return JSONResponse(
                                 status_code=403,
                                 content={"detail": "Acesso nao autorizado. Conta nao provisionada ou nao vinculada ao provedor de autenticacao."}
@@ -296,7 +292,7 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     resolved_nickname = row[2]
                     resolved_image = row[3]
                     resolved_email = row[4]
-                    if db_name and resolved_name == "Usu?rio":
+                    if db_name and resolved_name == "Usuário":
                         resolved_name = db_name
 
                     # Superusuario determinado EXCLUSIVAMENTE pelo email registrado no banco local
@@ -416,8 +412,8 @@ class CompanyMiddleware(BaseHTTPMiddleware):
                     status_code=403,
                     content={"detail": "Empresa nao encontrada ou nao autorizada."},
                 )
-        except Exception as e:
-            print(f"[CompanyMiddleware] Erro ao buscar empresa: {e}")
+        except Exception:
+            log.exception("company_middleware.load_failed")
             return JSONResponse(
                 status_code=503,
                 content={"detail": "Nao foi possivel carregar o contexto da empresa."},
@@ -430,5 +426,3 @@ class CompanyMiddleware(BaseHTTPMiddleware):
             return response
         finally:
             company_context.reset(context_token)
-            end_time = time.time()
-            print(f"[Performance] Requisi??o {request.method} {request.url.path} levou {(end_time - start_time) * 1000:.2f} ms")

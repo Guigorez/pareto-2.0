@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import Index
+from sqlalchemy import Index, Numeric
 from sqlmodel import Field, SQLModel, Text, UniqueConstraint
 
 from app.core.time import utcnow
@@ -20,8 +20,8 @@ class Sale(SQLModel, table=True):
 
     issue_date: date = Field(index=True)
     order_hour: Optional[int] = Field(default=None, index=True)
-    total_value: float
-    total_cost: float = Field(default=0.0)
+    total_value: float = Field(sa_type=Numeric(14, 2, asdecimal=False))
+    total_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
     channel: str = Field(index=True)
     status: str
     items_count: int = Field(default=0)
@@ -32,18 +32,18 @@ class Sale(SQLModel, table=True):
     uf: Optional[str] = Field(default=None, index=True)
     city: Optional[str] = Field(default=None)
     gender: Optional[str] = Field(default=None)
-    freight_value: float = Field(default=0.0)
-    difal_amount: Optional[float] = Field(default=0.0)
+    freight_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
+    difal_amount: Optional[float] = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
 
     # Real values from marketplace spreadsheet (None = not consolidated yet, use estimates)
-    real_freight: Optional[float] = Field(default=None)
+    real_freight: Optional[float] = Field(default=None, sa_type=Numeric(14, 2, asdecimal=False))
     # marketplace_order_id: populated once we discover the ERP column (Phase 8)
     marketplace_order_id: Optional[str] = Field(default=None, index=True)
     # Consolidation metadata
     consolidated_at: Optional[datetime] = Field(default=None)
     
     # Real ads cost from Ads module - allocated from AdSpend per product per day
-    real_ads_cost: Optional[float] = Field(default=None)
+    real_ads_cost: Optional[float] = Field(default=None, sa_type=Numeric(14, 2, asdecimal=False))
     ads_consolidated_at: Optional[datetime] = Field(default=None)
 
     # Metadata
@@ -70,18 +70,19 @@ class SaleItem(SQLModel, table=True):
     code: Optional[str] = Field(default=None, index=True)   # CODID / material_id
     name: Optional[str] = Field(default=None)
     quantity: float = Field(default=0.0)
-    price: float = Field(default=0.0)    # unit price
-    cost: float = Field(default=0.0)     # unit cost
+    price: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))    # unit price
+    cost: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False))     # unit cost
 
     # Real financial values from marketplace spreadsheet
     # NULL means "not consolidated yet — use estimated rates from AppConfig"
-    real_commission: Optional[float] = Field(default=None)
+    real_commission: Optional[float] = Field(default=None, sa_type=Numeric(14, 2, asdecimal=False))
 
     # Consolidation traceability
     consolidated_at: Optional[datetime] = Field(default=None)
     consolidation_upload_id: Optional[int] = Field(
         default=None,
-        foreign_key="marketplace_sales_uploads.id"
+        foreign_key="marketplace_sales_uploads.id",
+        index=True,
     )
 
 
@@ -100,12 +101,12 @@ class DailySummary(SQLModel, table=True):
     company_id: int = Field(index=True)
     summary_date: date = Field(index=True)  # Renamed from 'date' to avoid conflict
 
-    total_revenue: float = Field(default=0)
+    total_revenue: float = Field(default=0, sa_type=Numeric(14, 2, asdecimal=False))
     total_orders: int = Field(default=0)
     total_items: int = Field(default=0)
-    total_cmv: float = Field(default=0.0)
-    total_difal: float = Field(default=0.0)
-    avg_ticket: float = Field(default=0)
+    total_cmv: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
+    total_difal: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
+    avg_ticket: float = Field(default=0, sa_type=Numeric(14, 2, asdecimal=False))
     # Channel breakdown stored as JSON string: {channel: {revenue: float, volume: int}}
     channel_breakdown: str = Field(default="{}", sa_type=Text)
     synced_at: datetime = Field(default_factory=utcnow)
@@ -126,7 +127,7 @@ class SmartGoal(SQLModel, table=True):
     year: int = Field(index=True)
     month: int = Field(index=True)
 
-    target_revenue: float = Field(default=0.0)
+    target_revenue: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
     target_orders: int = Field(default=0)
     target_items: int = Field(default=0)
     status: str = Field(default="draft") # draft, active, completed
@@ -201,15 +202,15 @@ class AdSpend(SQLModel, table=True):
     ads_category: str = Field(default="DIARIO", index=True)
     import_managed: bool = Field(default=False)
 
-    budget: float = Field(default=0.0)
-    spent: float = Field(default=0.0)
+    budget: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
+    spent: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
     orders_with_ads: int = Field(default=0)
     total_orders: int = Field(default=0)
     
     # Funnel metrics
     impressions: int = Field(default=0)
     clicks: int = Field(default=0)
-    revenue: float = Field(default=0.0)
+    revenue: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
     items_sold: int = Field(default=0)
     add_to_cart: int = Field(default=0)
 
@@ -242,7 +243,7 @@ class AdsPlan(SQLModel, table=True):
     period_type: str = Field(default="weekly", index=True)
     period_start: date = Field(index=True)
     period_end: date = Field(index=True)
-    budget_amount: float = Field(default=0.0)
+    budget_amount: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
     target_acos: Optional[float] = Field(default=None)
     target_tacos: Optional[float] = Field(default=None)
     status: str = Field(default="active", index=True)
@@ -271,19 +272,19 @@ class AdsDailySnapshot(SQLModel, table=True):
     channel: str = Field(default="GLOBAL", index=True)
     marketplace: Optional[str] = Field(default=None, index=True)
 
-    budget_amount: float = Field(default=0.0)
-    spent_amount: float = Field(default=0.0)
+    budget_amount: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
+    spent_amount: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
 
     gross_orders: int = Field(default=0)
     gross_orders_with_ads: int = Field(default=0)
-    gross_revenue: float = Field(default=0.0)
+    gross_revenue: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
 
     valid_orders: int = Field(default=0)
     valid_orders_with_ads: int = Field(default=0)
-    valid_revenue: float = Field(default=0.0)
+    valid_revenue: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
 
     cancelled_orders: int = Field(default=0)
-    cancelled_revenue: float = Field(default=0.0)
+    cancelled_revenue: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
 
     acos_gross: Optional[float] = Field(default=None)
     acos_valid: Optional[float] = Field(default=None)
@@ -321,8 +322,8 @@ class AdsAllocationAudit(SQLModel, table=True):
     product_sku: str = Field(index=True)
     sale_id: int = Field(foreign_key="sales.id", index=True)
     allocation_method: str = Field(default="uniform")
-    allocated_ads_cost: float = Field(default=0.0)
-    source_spent: float = Field(default=0.0)
+    allocated_ads_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
+    source_spent: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -423,7 +424,7 @@ class SOPTarget(SQLModel, table=True):
     year: int = Field(index=True)
     month: int = Field(index=True)
     target_qty: int = Field(default=0)
-    target_price: float = Field(default=0.0)
+    target_price: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False))
     planned_purchase_qty: int = Field(default=0)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
@@ -531,7 +532,7 @@ class AdsImportContribution(SQLModel, table=True):
     external_id: str
     product_sku: str
     ad_spend_id: int = Field(foreign_key="ad_spend.id", index=True)
-    batch_id: Optional[int] = Field(default=None, foreign_key="ads_import_batches.id")
+    batch_id: Optional[int] = Field(default=None, foreign_key="ads_import_batches.id", index=True)
     report_type: str
     revision: int = 1
     metrics_json: str = Field(sa_type=Text)

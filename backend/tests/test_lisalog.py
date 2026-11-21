@@ -6,8 +6,6 @@ import pytest
 
 from app.modules.finance.lisalog.services import (
     _extract_pdf_text,
-    LisaLogService,
-    parse_lisalog_invoice,
 )
 
 

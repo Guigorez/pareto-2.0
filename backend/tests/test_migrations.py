@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-ALEMBIC_HEAD = "20261119160000"
+ALEMBIC_HEAD = "20261120170000"
 
 
 def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:

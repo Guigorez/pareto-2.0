@@ -1,5 +1,4 @@
 """Processador Magalu - logica identica ao magalu_as.py original."""
-import io
 from typing import Optional
 
 import pandas as pd

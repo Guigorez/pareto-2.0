@@ -1,4 +1,4 @@
-﻿"""
+"""
 Scheduler Module - ERP Sync Wrappers
 =====================================
 
@@ -18,9 +18,7 @@ from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import text
-from sqlmodel import Session
 
-from app.core.config import settings
 from app.core.database import get_async_session
 from app.core.context import company_context
 
@@ -92,7 +90,7 @@ async def sync_sales_all_companies(
 
             async for db in get_async_session():
                 try:
-                    result = await db.execute(text("SELECT * FROM companies"))
+                    result = await db.execute(text("SELECT * FROM companies WHERE is_active = true"))
                     companies = result.fetchall()
                     columns = result.keys()
                     company_dicts = [dict(zip(columns, row)) for row in companies]
@@ -178,7 +176,7 @@ async def resync_recent_all_companies(months: int = 2, triggered_by: str = "sche
 
             async for db in get_async_session():
                 try:
-                    result = await db.execute(text("SELECT * FROM companies"))
+                    result = await db.execute(text("SELECT * FROM companies WHERE is_active = true"))
                     companies = result.fetchall()
                     columns = result.keys()
                     company_dicts = [dict(zip(columns, row)) for row in companies]
@@ -240,7 +238,7 @@ async def sync_inventory_all_companies():
     async for db in get_async_session():
         try:
             # Get all active companies
-            result = await db.execute(text("SELECT * FROM companies"))
+            result = await db.execute(text("SELECT * FROM companies WHERE is_active = true"))
             companies = result.fetchall()
             
             columns = result.keys()
@@ -266,7 +264,7 @@ async def rebuild_ads_safety_profiles_all_companies(
     target_date: Optional[date] = None,
     window_days: int = 90,
 ):
-    from app.core.database import _sync_engine
+    from app.core.database import get_tenant_session, run_sync_sqlmodel
     from app.modules.sales.ads_safety_service import AdsSafetyService
 
     log.info(
@@ -278,29 +276,27 @@ async def rebuild_ads_safety_profiles_all_companies(
 
     async for db in get_async_session():
         try:
-            result = await db.execute(text("SELECT * FROM companies"))
+            result = await db.execute(text("SELECT * FROM companies WHERE is_active = true"))
             companies = result.fetchall()
             columns = result.keys()
             company_dicts = [dict(zip(columns, row)) for row in companies]
 
-            if _sync_engine is None:
-                log.error("rebuild_ads_safety_engine_missing", task="ads_safety")
-                return
-
             for company in company_dicts:
                 token = company_context.set(company)
                 try:
-                    with Session(_sync_engine) as sync_session:
-                        if settings.DATABASE_URL.startswith("postgresql"):
-                            schema_name = company.get("schema_name") or "public"
-                            sync_session.execute(text(f"SET search_path TO {schema_name}, public"))
-
-                        AdsSafetyService.rebuild_profiles(
-                            session=sync_session,
-                            company_id=company["id"],
-                            end_date=target_date or date.today(),
-                            window_days=window_days,
+                    schema_name = company.get("schema_name") or "public"
+                    async for tenant_session in get_tenant_session(schema_name):
+                        await run_sync_sqlmodel(
+                            tenant_session,
+                            lambda sync_s: AdsSafetyService.rebuild_profiles(
+                                session=sync_s,
+                                company_id=company["id"],
+                                end_date=target_date or date.today(),
+                                window_days=window_days,
+                                commit=False,
+                            ),
                         )
+                        await tenant_session.commit()
                     log.info(
                         "rebuild_ads_safety_company_complete",
                         task="ads_safety",

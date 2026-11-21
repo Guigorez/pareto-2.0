@@ -7,7 +7,6 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
-from sqlmodel import SQLModel
 
 from app.core.company import Company  # noqa: F401
 from app.modules.home.models import UserDashboardPreference
@@ -200,9 +199,6 @@ async def test_corrupted_layout_fallback(test_session: AsyncSession):
 
 @pytest.mark.anyio
 async def test_put_preferences_rejects_duplicate_widgets(test_session: AsyncSession):
-    req = SimpleNamespace(
-        state=SimpleNamespace(user={"id": "user-dup", "role": "admin"}, company={"id": 1})
-    )
     # Testing that duplicate widget IDs are caught
     from pydantic import ValidationError
     with pytest.raises(ValidationError) as exc:

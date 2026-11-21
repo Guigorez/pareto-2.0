@@ -159,37 +159,10 @@ def _websocket_origin_allowed(websocket: WebSocket) -> bool:
     }
 
 
-async def _require_company_operation(
-    db: AsyncSession,
-    operation_id: int,
-    company_id: int,
-) -> ImportOperation:
-    result = await db.execute(
-        select(ImportOperation).where(
-            ImportOperation.id == operation_id,
-            ImportOperation.company_id == company_id,
-        )
-    )
-    operation = result.scalars().first()
-    if not operation:
-        raise HTTPException(status_code=404, detail="Operation not found")
-    return operation
-
-
-async def _get_company_user_ids(db: AsyncSession, company_id: int) -> set[str]:
-    try:
-        query = text("""
-            SELECT uc.user_id FROM user_companies uc WHERE uc.company_id = :company_id
-            UNION
-            SELECT tm.user_id FROM team_members tm
-            JOIN team_companies tc ON tc.team_id = tm.team_id
-            WHERE tc.company_id = :company_id
-        """)
-        result = await db.execute(query, {"company_id": company_id})
-        return {str(row[0]) for row in result.fetchall() if row[0]}
-    except Exception as e:
-        logger.warning(f"Error querying company user IDs: {e}")
-        return set()
+from ._common import (
+    get_company_user_ids as _get_company_user_ids,
+    require_company_operation as _require_company_operation,
+)
 
 
 async def check_user_operation_access(

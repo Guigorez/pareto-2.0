@@ -5,12 +5,11 @@ Tests fast-path DailySummary calculation, fallback to Sale table,
 multi-period comparisons, and TTLCache integration.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date
 import pytest
 from sqlmodel import SQLModel, Session, create_engine
 from sqlalchemy.pool import StaticPool
 
-from app.core.cache import TTLCache
 from app.modules.sales.dashboard_service import DashboardService, _dashboard_cache
 from app.modules.sales.models import DailySummary, Sale
 from app.modules.sales.schemas import DashboardResponse
@@ -23,7 +22,6 @@ def test_db():
         connect_args={"check_same_thread": False},
         poolclass=StaticPool,
     )
-    from app.modules.config.models import AppConfig
     from app.core.database import register_sqlmodel_metadata
     register_sqlmodel_metadata()
     SQLModel.metadata.create_all(engine)

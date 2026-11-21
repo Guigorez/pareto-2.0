@@ -6,8 +6,9 @@ Specialist in S&OP Demand Planning, Stockout Prevention, Safety Stock & Purchase
 
 from typing import Any, Dict, List, Optional
 from datetime import date
-from sqlmodel import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import run_sync_sqlmodel
 from app.modules.nala.agents.base_agent import BaseNalaAgent
 from app.modules.nala.core.llm_client import NalaLLMClient
 from app.modules.nala.core.persona import NALA_BASE_PERSONA
@@ -62,7 +63,7 @@ class ProcurementAgent(BaseNalaAgent):
 
     async def analyze(
         self,
-        session: Session,
+        session: AsyncSession,
         company_id: int,
         year: Optional[int] = None,
         month: Optional[int] = None,
@@ -73,12 +74,15 @@ class ProcurementAgent(BaseNalaAgent):
         ref_month = month or today.month
 
         # Use LunetaContextBuilder to get pre-calculated sales, coverage, and stock
-        context_data = LunetaContextBuilder.build_context(
-            session=session,
-            year=ref_year,
-            month=ref_month,
-            company_id=company_id,
-            target_date=today,
+        context_data = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: LunetaContextBuilder.build_context(
+                session=sync_s,
+                year=ref_year,
+                month=ref_month,
+                company_id=company_id,
+                target_date=today,
+            ),
         )
 
         skus = context_data.get("skus", [])

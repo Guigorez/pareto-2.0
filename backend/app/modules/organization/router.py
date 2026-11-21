@@ -1,33 +1,24 @@
 """Administrative API for organization context and capability access."""
 
-import json
-from datetime import datetime, timezone
-from typing import Iterable, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import delete, select, text, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.company import UserCompany
 from app.core.database import get_db
 from app.core.dependencies import RequirePermission, get_current_user
 from app.core.permissions import PermissionsRegistry
-from app.core.superuser import is_explicit_superuser_email
 from app.core.time import utcnow
-from app.modules.audit.service import record_audit_event
-from app.modules.audit.sanitizer import dumps_sanitized, sanitize_value
-from app.modules.auth.models import Team, TeamCompany, TeamMember
+from app.modules.auth.models import TeamMember
 from app.modules.organization.access_service import resolve_effective_access
 from app.modules.organization.capabilities import is_capability_implemented
 from app.modules.organization.models import (
     AccessCapability,
     AccessRole,
-    AccessRoleCapability,
     CoverageAssignment,
     CoveragePlan,
     OperationalResponsibility,
-    OrganizationAuditEvent,
     OrganizationFunction,
     OrganizationTeamMembership,
     UserAccessRoleAssignment,
@@ -51,7 +42,6 @@ from app.modules.organization.schemas import (
     OrganizationFunctionUpdate,
     OrganizationOverviewResponse,
     ResponsibilityAssignmentCreate,
-    ResponsibilityAssignmentResponse,
     ResponsibilityCreate,
     ResponsibilityResponse,
     ResponsibilityUpdate,
@@ -67,202 +57,23 @@ from app.modules.tasks.schemas import (
 )
 
 
+from app.modules.organization.admin_service import (
+    assert_team_in_company as _assert_team_in_company,
+    assert_user_in_company as _assert_user_in_company,
+    build_organization_overview,
+    company_id_from_request as _company_id,
+    is_legacy_admin as _is_legacy_admin,
+    naive_utc as _naive_utc,
+    normalize_ids as _normalize_ids,
+    replace_responsibility_capabilities as _replace_responsibility_capabilities,
+    replace_role_capabilities as _replace_role_capabilities,
+    responsibility_capability_ids as _responsibility_capability_ids,
+    role_capability_ids as _role_capability_ids,
+    validate_capability_ids as _validate_capability_ids,
+    write_org_audit as _write_audit,
+)
+
 router = APIRouter()
-
-
-def _company_id(request: Request) -> int:
-    company = getattr(request.state, "company", None)
-    if not company or not company.get("id"):
-        raise HTTPException(status_code=400, detail="Contexto de empresa não fornecido.")
-    return int(company["id"])
-
-
-def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value
-    return value.astimezone(timezone.utc).replace(tzinfo=None)
-
-
-def _normalize_ids(values: Iterable[int]) -> list[int]:
-    return sorted({int(value) for value in values})
-
-
-async def _assert_user_in_company(db: AsyncSession, *, company_id: int, user_id: str) -> None:
-    """Keep assignments tenant-scoped even though Better Auth owns identities."""
-
-    result = await db.execute(
-        select(UserCompany.user_id).where(
-            UserCompany.company_id == company_id,
-            UserCompany.user_id == str(user_id),
-        )
-    )
-    if result.scalar_one_or_none() is None:
-        raise HTTPException(status_code=404, detail="Pessoa não encontrada nesta empresa.")
-
-
-async def _assert_team_in_company(db: AsyncSession, *, company_id: int, team_id: Optional[int]) -> None:
-    if team_id is None:
-        return
-    result = await db.execute(
-        select(Team.id)
-        .join(TeamCompany, TeamCompany.team_id == Team.id)
-        .where(Team.id == team_id, TeamCompany.company_id == company_id)
-    )
-    if result.scalar_one_or_none() is None:
-        raise HTTPException(status_code=404, detail="Equipe não encontrada nesta empresa.")
-
-
-async def _is_legacy_admin(db: AsyncSession, *, company_id: int, user_id: str) -> bool:
-    """Bridge the existing RBAC administrator into the new access resolver.
-
-    The Better Auth user table is intentionally not mapped as a SQLModel entity
-    in this module, so this compatibility check uses a small read-only query.
-    It is removed once all administrators are represented by access roles.
-    """
-
-    result = await db.execute(
-        text(
-            """
-            SELECT u.email
-            FROM "user" AS u
-            JOIN user_companies AS uc
-              ON uc.user_id = u.id AND uc.company_id = :company_id
-            WHERE u.id = :user_id
-            """
-        ),
-        {"company_id": company_id, "user_id": str(user_id)},
-    )
-    return is_explicit_superuser_email(result.scalar_one_or_none())
-
-
-async def _validate_capability_ids(db: AsyncSession, capability_ids: Iterable[int]) -> list[int]:
-    normalized = _normalize_ids(capability_ids)
-    if not normalized:
-        return []
-    result = await db.execute(
-        select(AccessCapability.id, AccessCapability.key).where(
-            AccessCapability.id.in_(normalized)
-        )
-    )
-    rows = result.all()
-    found = {int(capability_id) for capability_id, _ in rows}
-    missing = [value for value in normalized if value not in found]
-    if missing:
-        raise HTTPException(status_code=400, detail=f"Capacidades inexistentes: {missing}")
-
-    planned = [
-        int(capability_id)
-        for capability_id, key in rows
-        if not is_capability_implemented(str(key))
-    ]
-    if planned:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Estas capacidades ainda estão em planejamento e não podem "
-                f"ser atribuídas: {planned}"
-            ),
-        )
-    return normalized
-
-
-async def _write_audit(
-    db: AsyncSession,
-    *,
-    company_id: int,
-    actor_user_id: str,
-    event_type: str,
-    subject_user_id: Optional[str] = None,
-    resource_type: Optional[str] = None,
-    resource_id: Optional[str] = None,
-    reason: Optional[str] = None,
-    after_state: Optional[str] = None,
-) -> None:
-    try:
-        decoded_after_state = json.loads(after_state) if after_state else None
-    except (TypeError, json.JSONDecodeError):
-        decoded_after_state = after_state
-
-    db.add(
-        OrganizationAuditEvent(
-            company_id=company_id,
-            actor_user_id=str(actor_user_id),
-            subject_user_id=str(subject_user_id) if subject_user_id else None,
-            event_type=event_type,
-            resource_type=resource_type,
-            resource_id=resource_id,
-            reason=sanitize_value(reason),
-            after_state=(
-                dumps_sanitized(decoded_after_state)
-                if decoded_after_state is not None
-                else None
-            ),
-        )
-    )
-
-    record_audit_event(
-        db,
-        company_id=company_id,
-        actor_type="user",
-        actor_id=actor_user_id,
-        action=event_type if "." in event_type else f"organization.{event_type}",
-        entity_type=resource_type or "organization",
-        entity_id=resource_id,
-        outcome="success",
-        reason=reason,
-        changes={"after": decoded_after_state} if decoded_after_state is not None else None,
-        metadata={"subject_user_id": subject_user_id} if subject_user_id else None,
-        source_client="web",
-    )
-
-
-async def _role_capability_ids(db: AsyncSession, role_id: int) -> list[int]:
-    result = await db.execute(
-        select(AccessRoleCapability.capability_id)
-        .where(AccessRoleCapability.role_id == role_id)
-        .order_by(AccessRoleCapability.capability_id)
-    )
-    return [int(value) for value in result.scalars().all()]
-
-
-async def _responsibility_capability_ids(db: AsyncSession, responsibility_id: int) -> list[int]:
-    from app.modules.organization.models import ResponsibilityCapability
-
-    result = await db.execute(
-        select(ResponsibilityCapability.capability_id)
-        .where(ResponsibilityCapability.responsibility_id == responsibility_id)
-        .order_by(ResponsibilityCapability.capability_id)
-    )
-    return [int(value) for value in result.scalars().all()]
-
-
-async def _replace_role_capabilities(db: AsyncSession, role_id: int, capability_ids: Iterable[int]) -> None:
-    await db.execute(delete(AccessRoleCapability).where(AccessRoleCapability.role_id == role_id))
-    for capability_id in _normalize_ids(capability_ids):
-        db.add(AccessRoleCapability(role_id=role_id, capability_id=capability_id))
-
-
-async def _replace_responsibility_capabilities(
-    db: AsyncSession,
-    responsibility_id: int,
-    capability_ids: Iterable[int],
-) -> None:
-    from app.modules.organization.models import ResponsibilityCapability
-
-    await db.execute(
-        delete(ResponsibilityCapability).where(
-            ResponsibilityCapability.responsibility_id == responsibility_id
-        )
-    )
-    for capability_id in _normalize_ids(capability_ids):
-        db.add(
-            ResponsibilityCapability(
-                responsibility_id=responsibility_id,
-                capability_id=capability_id,
-            )
-        )
 
 
 @router.get("/capabilities", response_model=list[CapabilityResponse])
@@ -297,46 +108,7 @@ async def get_organization_overview(
     _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view")),
 ):
     """Return all active team memberships, function assignments, and responsibility assignments for the active company."""
-    company_id = _company_id(request)
-
-    teams_stmt = (
-        select(OrganizationTeamMembership)
-        .where(
-            OrganizationTeamMembership.company_id == company_id,
-            OrganizationTeamMembership.is_active.is_(True),
-        )
-        .order_by(OrganizationTeamMembership.created_at)
-    )
-    teams_result = await db.execute(teams_stmt)
-    team_memberships = teams_result.scalars().all()
-
-    functions_stmt = (
-        select(UserFunctionAssignment)
-        .where(
-            UserFunctionAssignment.company_id == company_id,
-            UserFunctionAssignment.is_active.is_(True),
-        )
-        .order_by(UserFunctionAssignment.created_at)
-    )
-    functions_result = await db.execute(functions_stmt)
-    function_assignments = functions_result.scalars().all()
-
-    resp_stmt = (
-        select(UserResponsibilityAssignment)
-        .where(
-            UserResponsibilityAssignment.company_id == company_id,
-            UserResponsibilityAssignment.is_active.is_(True),
-        )
-        .order_by(UserResponsibilityAssignment.created_at)
-    )
-    resp_result = await db.execute(resp_stmt)
-    responsibility_assignments = resp_result.scalars().all()
-
-    return {
-        "team_memberships": team_memberships,
-        "function_assignments": function_assignments,
-        "responsibility_assignments": responsibility_assignments,
-    }
+    return await build_organization_overview(db, _company_id(request))
 
 
 @router.get("/functions", response_model=list[OrganizationFunctionResponse])

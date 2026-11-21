@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import io
 import re
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Tuple
 
 try:
     import pymupdf as fitz  # PyMuPDF

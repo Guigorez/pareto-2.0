@@ -11,7 +11,7 @@ import dataclasses
 import math
 from datetime import date
 from enum import Enum
-from typing import Any, Optional, Sequence
+from typing import Any, Optional
 
 
 class ReadingState(str, Enum):

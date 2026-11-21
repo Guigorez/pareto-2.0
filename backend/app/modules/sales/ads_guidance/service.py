@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta
 import logging
-from typing import Any, Optional, Sequence
+from typing import Any, Optional
 
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import Session, select
+from sqlmodel import select
 
 from app.core.time import utcnow
 from app.modules.inventory.models import Inventory

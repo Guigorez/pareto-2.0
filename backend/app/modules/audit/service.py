@@ -92,16 +92,3 @@ def record_audit_event(
     )
     db.add(event)
     return event
-
-
-def record_audit_event_sync(
-    db: Session,
-    **kwargs: Any,
-) -> AuditEvent:
-    """Add an audit event to a legacy synchronous request transaction.
-
-    The event is deliberately not committed here.  The route/dependency owns
-    the transaction, just like the async helper above.
-    """
-
-    return record_audit_event(db, **kwargs)

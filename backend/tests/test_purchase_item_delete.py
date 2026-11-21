@@ -7,7 +7,6 @@ import pytest
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.modules.purchase import service
-from app.modules.purchase.models import PurchaseItem
 
 
 class _MockResult:

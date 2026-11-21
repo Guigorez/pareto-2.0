@@ -8,9 +8,10 @@ from datetime import date, datetime
 import json
 import logging
 from typing import Any, Dict, Optional
-from sqlmodel import Session, desc, select
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import desc, select
 
-from app.core.database import _sync_engine
+from app.core.database import async_session_factory
 from app.modules.guilhermina.models import GuilherminaReport
 from app.modules.guilhermina.agents.luneta_agent import LunetaAgent
 
@@ -24,16 +25,13 @@ class GuilherminaService:
 
     @classmethod
     def ensure_tables(cls):
-        """Ensures guilhermina_reports table exists in the database."""
-        try:
-            GuilherminaReport.metadata.create_all(_sync_engine)
-        except Exception as e:
-            logger.warning(f"[GuilherminaService] Table create check: {e}")
+        """Table creation is handled by Alembic migrations and init_db."""
+        return None
 
     @classmethod
     async def get_or_generate_luneta_report(
         cls,
-        session: Session,
+        session: AsyncSession,
         company_id: int,
         year: int,
         month: int,
@@ -45,7 +43,6 @@ class GuilherminaService:
         Retrieves the latest cached report from the database (cost = $0),
         or triggers Gemini 3.8 Flash if force_refresh=True or no report exists yet.
         """
-        cls.ensure_tables()
         period_str = f"{year:04d}-{month:02d}"
 
         # 1. If not forcing refresh, check for cached report in DB
@@ -60,7 +57,7 @@ class GuilherminaService:
                 .order_by(desc(GuilherminaReport.updated_at))
                 .limit(1)
             )
-            cached_report = session.exec(stmt).first()
+            cached_report = (await session.execute(stmt)).scalars().first()
 
             if cached_report:
                 macro = cached_report.get_macro()
@@ -77,7 +74,9 @@ class GuilherminaService:
                 }
 
         # 2. Trigger Gemini 3.8 Flash analysis
-        logger.info(f"[GuilherminaService] Generating fresh Luneta report for Company {company_id}, Period {period_str} (by: {generated_by})")
+        logger.info(
+            f"[GuilherminaService] Generating fresh Luneta report for Company {company_id}, Period {period_str} (by: {generated_by})"
+        )
         agent = LunetaAgent()
         fresh_data = await agent.analyze(
             session=session,
@@ -101,7 +100,7 @@ class GuilherminaService:
             )
             .limit(1)
         )
-        existing = session.exec(stmt).first()
+        existing = (await session.execute(stmt)).scalars().first()
 
         if existing:
             existing.macro_json = macro_str
@@ -109,8 +108,8 @@ class GuilherminaService:
             existing.generated_by = generated_by
             existing.updated_at = now
             session.add(existing)
-            session.commit()
-            session.refresh(existing)
+            await session.commit()
+            await session.refresh(existing)
             report_id = existing.id
         else:
             new_report = GuilherminaReport(
@@ -124,8 +123,8 @@ class GuilherminaService:
                 updated_at=now,
             )
             session.add(new_report)
-            session.commit()
-            session.refresh(new_report)
+            await session.commit()
+            await session.refresh(new_report)
             report_id = new_report.id
 
         fresh_data["metadata"] = {
@@ -143,19 +142,24 @@ class GuilherminaService:
         Executed automatically at 08:00 AM every day.
         Generates fresh Luneta reports for all active companies for the current month.
         """
-        cls.ensure_tables()
         today = date.today()
         year, month = today.year, today.month
         period_str = f"{year:04d}-{month:02d}"
 
-        logger.info(f"[GuilherminaCron] Starting 08:00 AM daily analysis for period {period_str} across all companies...")
-        
+        logger.info(
+            f"[GuilherminaCron] Starting 08:00 AM daily analysis for period {period_str} across all companies..."
+        )
+
         results = []
-        with Session(_sync_engine) as session:
-            # Fetch active companies
+        async with async_session_factory() as session:
             from sqlalchemy import text
-            comp_rows = session.execute(text("SELECT id, name, slug FROM companies")).fetchall()
-            
+
+            comp_rows = (
+                await session.execute(
+                    text("SELECT id, name, slug FROM companies WHERE is_active = true")
+                )
+            ).fetchall()
+
             for row in comp_rows:
                 comp_id = row[0]
                 comp_name = row[1]

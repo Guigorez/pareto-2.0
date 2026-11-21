@@ -170,13 +170,27 @@ class MarketplaceProcessor(ABC):
 
     @staticmethod
     def _read_excel_bytes(file_bytes: bytes, header: int = 0, engine: str = "openpyxl") -> Optional[pd.DataFrame]:
-        # Fast path com Polars (fastexcel / calamine em Rust): 10x-50x mais rápido com fração de RAM
-        if pl is not None:
-            try:
-                pldf = pl.read_excel(io.BytesIO(file_bytes), read_options={"header_row": header})
-                return pldf.to_pandas()
-            except Exception:
-                pass
+        # Fast path com python-calamine (Rust): lê .xlsx e .xls 5x-15x mais rápido preservando tipos nativos
+        try:
+            from python_calamine import CalamineWorkbook
+
+            wb = CalamineWorkbook.from_object(io.BytesIO(file_bytes))
+            rows = wb.get_sheet_by_index(0).to_python(skip_empty_area=False)
+            if rows and len(rows) > header:
+                header_row = rows[header]
+                cols = [
+                    str(c).strip() if c is not None and str(c).strip() != "" else f"col_{i}"
+                    for i, c in enumerate(header_row)
+                ]
+                if len(cols) > 1:
+                    width = len(cols)
+                    data_rows = [
+                        list(r[:width]) + [None] * max(0, width - len(r))
+                        for r in rows[header + 1 :]
+                    ]
+                    return pd.DataFrame(data_rows, columns=cols)
+        except Exception:
+            pass
 
         # Leitura direta com openpyxl (evita bug de read_only=True do pandas que corta colunas de planilhas como TikTok)
         try:
@@ -192,15 +206,10 @@ class MarketplaceProcessor(ABC):
         except Exception:
             pass
 
-        # Fallback legado seguro com pandas/openpyxl/xlrd
+        # Fallback legado seguro com pandas
         try:
             return pd.read_excel(io.BytesIO(file_bytes), sheet_name=0, header=header, engine=engine)
         except Exception:
-            if engine == "openpyxl":
-                try:
-                    return pd.read_excel(io.BytesIO(file_bytes), sheet_name=0, header=header, engine="xlrd")
-                except Exception:
-                    pass
             return None
 
     @staticmethod
@@ -209,7 +218,7 @@ class MarketplaceProcessor(ABC):
         encoding: str = "utf-8-sig",
         sep: Optional[str] = None,
     ) -> Optional[pd.DataFrame]:
-        # Fast path com Polars (Rust multithreaded SIMD CSV parser)
+        # Fast path com Polars (Rust multithreaded SIMD CSV parser) sem depender de pyarrow
         if pl is not None and sep is not None:
             try:
                 pldf = pl.read_csv(
@@ -217,7 +226,7 @@ class MarketplaceProcessor(ABC):
                     separator=sep,
                     encoding="utf8" if encoding in ("utf-8", "utf-8-sig") else "utf8-lossy",
                 )
-                return pldf.to_pandas()
+                return pd.DataFrame(pldf.to_dict(as_series=False))
             except Exception:
                 pass
 

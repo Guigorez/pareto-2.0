@@ -8,7 +8,7 @@ responsibilities that can be used by the authorization and task engines.
 from datetime import datetime
 from typing import ClassVar, Optional
 
-from sqlalchemy import Column, DateTime, ForeignKey, Integer, Text, UniqueConstraint
+from sqlalchemy import Column, ForeignKey, Integer, Text, UniqueConstraint
 from sqlmodel import Field, SQLModel
 
 from app.core.time import utcnow

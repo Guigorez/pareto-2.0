@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlmodel import SQLModel
 
 from app.core.company import Company
-from app.modules.finance.models import DREPeriodClosing
 from app.modules.finance.dre_service import DREService
 
 

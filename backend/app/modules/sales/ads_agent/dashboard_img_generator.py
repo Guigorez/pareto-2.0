@@ -36,7 +36,11 @@ def generate_dashboard_print(db: Session, company_id: int, start_date: date, end
     try:
         sales_data = AnalyticsService.get_sales_by_period(db, start_date, end_date, company_id)
         inv_costs = AnalyticsService._get_inventory_costs(db, company_id)
-        kpi_series = SalesAnalyticsService.build_kpi_series(sales_data, start_date, end_date, inventory_costs=inv_costs)
+        missing_cost_ids = [s.id for s in sales_data if s.id is not None and (getattr(s, "total_cost", 0.0) or 0.0) <= 0]
+        sale_items_map = AnalyticsService._get_sale_items_map(db, missing_cost_ids, company_id) if missing_cost_ids else None
+        kpi_series = SalesAnalyticsService.build_kpi_series(
+            sales_data, start_date, end_date, inventory_costs=inv_costs, sale_items_map=sale_items_map
+        )
         top_products_data, total_rev_items, total_cost_items, channel_totals = AnalyticsService.get_top_products_v2(
             session=db, start_date=start_date, end_date=end_date, company_id=company_id, top_n=50, exclude_air_fryer=False
         )
@@ -167,7 +171,8 @@ def generate_dashboard_print(db: Session, company_id: int, start_date: date, end
         img.save(buf, format="PNG", optimize=True)
         return buf.getvalue()
     except Exception as e:
-        print(f"[DashboardImgGenerator] Erro ao gerar imagem do dashboard com Pillow: {e}")
-        import traceback
-        traceback.print_exc()
+        import structlog
+        structlog.get_logger("dashboard_img_generator").exception(
+            "dashboard_img_generator.render_failed", error=str(e)
+        )
     return None

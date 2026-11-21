@@ -1,7 +1,6 @@
 """Typed schemas for task operational resource links and execution context."""
 
 from datetime import datetime
-from decimal import Decimal
 from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, Field

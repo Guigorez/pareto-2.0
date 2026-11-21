@@ -73,7 +73,10 @@ async def create_new_company(
     try:
         await create_company_schema(new_company.schema_name)
     except Exception as e:
-        print(f"Erro ao criar schema: {e}")
+        import structlog
+        structlog.get_logger("admin.companies").warning(
+            "admin.create_company_schema_failed", schema_name=new_company.schema_name, error=str(e)
+        )
         # Falha silenciosamente mas loga, pois pode ser SQLite local
         
     return new_company

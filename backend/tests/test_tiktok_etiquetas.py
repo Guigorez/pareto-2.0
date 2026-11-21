@@ -1,9 +1,6 @@
 from unittest.mock import AsyncMock, patch, MagicMock
 import datetime
-import io
 import pytest
-import pandas as pd
-from fastapi import UploadFile
 from app.modules.finance.marketplace.services import MarketplaceService, _PROCESSOR_MAP
 from app.modules.finance.marketplace.processors.tiktok import TikTokProcessor
 from app.modules.purchase.router_etiquetas import exportar_etiquetas

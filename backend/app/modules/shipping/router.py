@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
-from sqlmodel import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_tenant_db_sync
+from app.core.dependencies import get_tenant_db
 from .schemas import ShippingQuoteRequest, ShippingQuoteResponse
 from .shipping_service import ShippingService
 
@@ -12,7 +12,7 @@ router = APIRouter()
 async def calculate_shipping(
     request_data: ShippingQuoteRequest,
     request: Request,
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ):
     """
     Calcula cotações de frete dos Correios (PAC e SEDEX) saindo de Itajaí/SC (88316-000).
@@ -20,7 +20,9 @@ async def calculate_shipping(
     e identificação automática de zona de destino via CEP.
     """
     company = getattr(request.state, "company", None)
-    company_id = company["id"] if isinstance(company, dict) and "id" in company else 1
+    if not isinstance(company, dict) or "id" not in company:
+        raise HTTPException(status_code=400, detail="Contexto de empresa não fornecido.")
+    company_id = company["id"]
 
     try:
         quote = await ShippingService.get_quote(

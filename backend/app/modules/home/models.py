@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime
 import json
-from typing import Any, ClassVar, Dict, List, Optional
+from typing import Any, ClassVar, Dict, Optional
 
 from sqlalchemy import Column, Text
 from sqlmodel import Field, SQLModel, UniqueConstraint

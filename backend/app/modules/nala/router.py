@@ -6,9 +6,9 @@ Exposes endpoints for Nala AI (Purchases, Import Operations & Supply Chain).
 
 from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlmodel import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_tenant_db_sync
+from app.core.dependencies import get_tenant_db
 from app.modules.nala.service import NalaService
 
 router = APIRouter(prefix="/nala", tags=["Nala AI - Compras & Importações"])
@@ -41,7 +41,7 @@ async def get_operation_insights(
     request: Request,
     operation_id: int,
     force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ) -> Dict[str, Any]:
     """
     Gera parecer executivo de COMEX para um processo de importação específico.
@@ -62,7 +62,7 @@ async def get_procurement_suggestions(
     year: Optional[int] = Query(None, description="Ano do ciclo (ex: 2026)"),
     month: Optional[int] = Query(None, description="Mês do ciclo (ex: 8)"),
     force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ) -> Dict[str, Any]:
     """
     Gera sugestões estratégicas de compra e reposição para prevenir rupturas.
@@ -83,7 +83,7 @@ async def get_planning_analysis(
     year: Optional[int] = Query(None, description="Ano do ciclo (ex: 2026)"),
     month: Optional[int] = Query(None, description="Mês do ciclo (ex: 8)"),
     force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ) -> Dict[str, Any]:
     """
     Gera o plano estratégico de compras e otimização de contêineres (Full FCL vs Mix FCL)
@@ -104,7 +104,7 @@ async def get_sop_matrix_analysis(
     request: Request,
     sheet_id: int = Query(..., description="ID da família S&OP"),
     force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ) -> Dict[str, Any]:
     """
     Analisa a matriz S&OP mês a mês para uma família de produtos específica.
@@ -123,7 +123,7 @@ async def get_sop_matrix_analysis(
 async def post_sop_matrix_analysis(
     request: Request,
     body: Dict[str, Any],
-    session: Session = Depends(get_tenant_db_sync),
+    session: AsyncSession = Depends(get_tenant_db),
 ) -> Dict[str, Any]:
     """
     Analisa a matriz S&OP mês a mês com base nos dados atuais da tabela do cliente (incluindo edições em tela).

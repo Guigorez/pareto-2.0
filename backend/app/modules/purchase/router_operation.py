@@ -1,94 +1,36 @@
-import asyncio
-import contextlib
-from datetime import timezone
-import json
 import logging
-import time
-from typing import List, Optional
-from urllib.parse import urlparse
+from typing import List
 
-from fastapi import (
-    APIRouter,
-    Depends,
-    HTTPException,
-    Query,
-    Request,
-    Response,
-    WebSocket,
-    WebSocketDisconnect,
-    status,
-)
-from sqlalchemy import case, func, select, text, delete, or_
-from sqlalchemy.exc import IntegrityError
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.core.company import Company
 from app.core.dependencies import get_tenant_db as get_async_session
-from app.core.config import settings
-from app.core.database import async_session_factory
-from app.core.superuser import is_explicit_superuser_email
-from app.core.realtime import (
-    REALTIME_TICKET_TTL_SECONDS,
-    create_realtime_ticket,
-    decode_realtime_ticket,
-)
-from app.modules.purchase.access import require_procurement_capability
 from app.core.time import utcnow
 from app.modules.audit.service import audit_request_context, record_audit_event
-from app.modules.notifications.models import Notification
+from app.modules.purchase.access import require_procurement_capability
 from app.modules.purchase.models import (
     ImportOperation,
     OperationDefinitiveCost,
     OperationDocument,
     OperationNote,
-    PurchaseOrder,
     PurchaseItem,
+    PurchaseOrder,
 )
 from app.modules.purchase.schemas import (
     ImportOperationBase,
     ImportOperationResponse,
     ImportOperationUpdate,
-    OperationSubmitReviewRequest,
     OperationReviewDecisionRequest,
-    OperationNoteCreate,
-    OperationNoteResponse,
-    OperationNoteCountsResponse,
-    OperationChatRealtimeSession,
-    PurchaseItemCreate,
-    PurchaseItemResponse,
-    PurchaseItemUpdate,
+    OperationSubmitReviewRequest,
 )
-from app.modules.purchase.service import recalculate_order
 from app.modules.purchase import service
-from app.modules.purchase.chat_realtime import (
-    OPERATION_CHAT_CHANNEL,
-    operation_chat_hub,
-    operation_chat_key,
-)
+from app.modules.purchase.service import recalculate_order
 
-from .routers.items import (
-    router as items_router,
-    _operation_item_audit_snapshot,
-)
-from .routers.documents import (
-    router as documents_router,
-    PURCHASE_UPLOAD_DIR,
-)
-from .routers.notes import (
-    router as notes_router,
-    _get_users_profile_map,
-    _operation_note_response,
-    _note_event,
-    check_user_operation_access,
-    create_note,
-    get_notes_counts,
-    list_mentionable_users,
-    list_notes,
-    operation_notes_websocket,
-    update_note,
-    delete_note,
-)
+from .routers.documents import PURCHASE_UPLOAD_DIR, router as documents_router
+from .routers.items import router as items_router
+from .routers.notes import router as notes_router
 
 # Prefix handled in main.py
 router = APIRouter(tags=["Purchase Operations"])
@@ -113,119 +55,6 @@ def _operation_audit_snapshot(operation) -> dict:
     }
 
 
-
-
-async def _require_company_operation(
-    db: AsyncSession,
-    operation_id: int,
-    company_id: int,
-) -> ImportOperation:
-    result = await db.execute(
-        select(ImportOperation).where(
-            ImportOperation.id == operation_id,
-            ImportOperation.company_id == company_id,
-        )
-    )
-    operation = result.scalars().first()
-    if not operation:
-        raise HTTPException(status_code=404, detail="Operation not found")
-    return operation
-
-
-async def _get_company_user_ids(db: AsyncSession, company_id: int) -> set[str]:
-    """Return the set of user IDs that belong to the given company directly or via team."""
-    try:
-        query = text("""
-            SELECT uc.user_id FROM user_companies uc WHERE uc.company_id = :company_id
-            UNION
-            SELECT tm.user_id FROM team_members tm
-            JOIN team_companies tc ON tc.team_id = tm.team_id
-            WHERE tc.company_id = :company_id
-        """)
-        result = await db.execute(query, {"company_id": company_id})
-        return {str(row[0]) for row in result.fetchall() if row[0]}
-    except Exception as e:
-        logger.warning(f"Error querying company user IDs: {e}")
-        return set()
-
-
-ACCESS_REVALIDATION_INTERVAL_SECONDS = 30.0
-
-
-async def check_user_operation_access(
-    db: AsyncSession,
-    user_id: str,
-    company_id: int,
-    operation_id: int,
-    require_manage: bool = False,
-) -> bool:
-    """Check if the user is currently authorized to access the operation and company.
-
-    Returns False if the user does not exist, is inactive, has been removed from the company,
-    or lacks the required capabilities for this scope.
-    """
-    op_stmt = select(ImportOperation.id).where(
-        ImportOperation.id == operation_id,
-        ImportOperation.company_id == company_id,
-    )
-    op_res = await db.execute(op_stmt)
-    if op_res.scalar_one_or_none() is None:
-        return False
-
-    try:
-        user_query = text('SELECT email, is_active FROM "user" WHERE id = :user_id')
-        user_res = await db.execute(user_query, {"user_id": user_id})
-        row = user_res.fetchone()
-    except Exception:
-        await db.rollback()
-        user_query = text('SELECT email FROM "user" WHERE id = :user_id')
-        user_res = await db.execute(user_query, {"user_id": user_id})
-        row = user_res.fetchone()
-        if row:
-            row = (row[0], True)
-
-    if not row:
-        if settings.ENV == "development" and (str(user_id).startswith("dev_") or user_id == "user_dev_clerk_id"):
-            return True
-        return False
-    email, is_active = row[0], row[1]
-    if is_active is False or is_active == 0:
-        return False
-    if email and is_explicit_superuser_email(email):
-        return True
-
-    company_users = await _get_company_user_ids(db, company_id)
-    if str(user_id) not in company_users:
-        return False
-
-    try:
-        from app.modules.organization.access_service import resolve_effective_access
-
-        access = await resolve_effective_access(
-            db,
-            company_id=company_id,
-            user_id=str(user_id),
-        )
-        required_capabilities = (
-            ["procurement.notes_manage", "procurement.operations_manage"]
-            if require_manage
-            else ["procurement.view", "procurement.notes_manage", "procurement.operations_manage"]
-        )
-        for cap in required_capabilities:
-            if access.allows(cap, target_scope="company"):
-                return True
-            if any(
-                access.allows(cap, target_scope="team", target_team_id=t)
-                for t in access.team_ids
-            ):
-                return True
-        return False
-    except Exception as exc:
-        logger.error(
-            f"Erro ao resolver autorização do usuário {user_id} para operação {operation_id}: {exc}"
-        )
-        return False
-
 def _sanitize_datetimes(model_obj):
     """Recursively strip timezones from datetime fields of a SQLModel/SQLAlchemy object without triggering lazy loads."""
     from datetime import datetime
@@ -234,7 +63,7 @@ def _sanitize_datetimes(model_obj):
         if isinstance(val, datetime) and val.tzinfo is not None:
             try:
                 setattr(model_obj, attr, val.replace(tzinfo=None))
-            except:
+            except (AttributeError, TypeError):
                 continue
 
 @router.get("", response_model=List[ImportOperationResponse])
@@ -259,7 +88,7 @@ async def list_operations(request: Request, db: AsyncSession = Depends(get_async
 async def create_operation(request: Request, operation: ImportOperationBase, db: AsyncSession = Depends(get_async_session)):
     await require_procurement_capability(request, db, "procurement.operations_manage")
     company_id = request.state.company["id"]
-    op_dict = operation.dict()
+    op_dict = operation.model_dump()
     op_dict["company_id"] = company_id
     db_operation = ImportOperation(**op_dict)
     db.add(db_operation)
@@ -343,7 +172,7 @@ async def update_operation(request: Request, operation_id: int, operation_update
     if not db_operation:
         raise HTTPException(status_code=404, detail="Operação não encontrada")
     before = _operation_audit_snapshot(db_operation)
-    operation_data = operation_update.dict(exclude_unset=True)
+    operation_data = operation_update.model_dump(exclude_unset=True)
 
     if operation_data.get("calculation_mode") == "preco_definitivo":
         stmt_def = select(OperationDefinitiveCost).where(OperationDefinitiveCost.operation_id == operation_id)
@@ -420,7 +249,7 @@ async def update_operation(request: Request, operation_id: int, operation_update
                         "item_id": getattr(it, "id", None),
                     })
 
-            agg_version = int(db_operation.updated_at.timestamp()) if db_operation.updated_at else int(datetime.utcnow().timestamp())
+            agg_version = int(db_operation.updated_at.timestamp()) if db_operation.updated_at else int(utcnow().timestamp())
             idempotency_key = f"op_timeline_{operation_id}_{agg_version}_{new_eta}"
 
             await WorkflowService.emit_event_in_tx(
@@ -624,7 +453,8 @@ async def delete_operation(request: Request, operation_id: int, db: AsyncSession
             fpath_file = PURCHASE_UPLOAD_DIR / fname
             if fpath_file.exists():
                 fpath_file.unlink()
-        except: pass
+        except OSError:
+            pass
         await db.delete(doc)
     
     # 4. Containers and Items

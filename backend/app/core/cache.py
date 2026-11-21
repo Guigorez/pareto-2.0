@@ -8,7 +8,7 @@ to be replaced or backed by Redis in the future.
 from collections import OrderedDict
 import threading
 import time
-from typing import Any, Generic, Optional, Tuple, TypeVar
+from typing import Generic, Optional, Tuple, TypeVar
 
 K = TypeVar("K")
 V = TypeVar("V")

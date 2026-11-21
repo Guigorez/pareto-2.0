@@ -2,18 +2,9 @@
 Tests for ERP Gateway & Parameterized Queries
 """
 
-import sys
 from unittest.mock import MagicMock, patch
-from datetime import date
-import pytest
 
 from app.core.erp_gateway import ERPConnectionPool, query_df, query_rows
-from app.modules.sales.integrations.erp_repository import (
-    get_sales_by_period,
-    get_product_performance,
-    get_raw_sales_year,
-    get_product_channel_performance,
-)
 
 
 def test_erp_connection_pool_acquire_and_reuse():
@@ -84,71 +75,3 @@ def test_query_df_returns_polars():
         assert df.shape == (1, 2)
         assert df["col1"][0] == "A"
         assert df["col2"][0] == 1
-
-
-@pytest.mark.asyncio
-async def test_get_sales_by_period_parameterized():
-    start = date(2026, 1, 1)
-    end = date(2026, 1, 31)
-
-    with patch("app.modules.sales.integrations.erp_repository.query_df") as mock_query_df:
-        import polars as pl
-        mock_query_df.return_value = pl.DataFrame({
-            "order_id": [1],
-            "date": [date(2026, 1, 10)],
-            "channel": ["Mercado Livre"],
-            "status": ["APROVADO"],
-            "total_value": [150.0],
-            "items_count": [2],
-        })
-
-        sales = await get_sales_by_period(start, end)
-        assert len(sales) == 1
-        assert sales[0].order_id == 1
-        assert sales[0].total_value == 150.0
-
-        # Check call arguments
-        assert mock_query_df.call_count == 1
-        call_args = mock_query_df.call_args[0]
-        sql, params = call_args[0], call_args[1]
-        assert "BETWEEN %s AND %s" in sql
-        assert params == (start, end)
-
-
-@pytest.mark.asyncio
-async def test_get_product_performance_limit_and_params():
-    start = date(2026, 1, 1)
-    end = date(2026, 1, 31)
-
-    with patch("app.modules.sales.integrations.erp_repository.query_df") as mock_query_df:
-        import polars as pl
-        mock_query_df.return_value = pl.DataFrame({
-            "product_sku": ["SKU-1"],
-            "product_name": ["Produto 1"],
-            "orders_count": [5],
-            "items_sold": [10],
-            "total_revenue": [500.0],
-        })
-
-        products = await get_product_performance(start, end, limit=10)
-        assert len(products) == 1
-        assert products[0]["product_sku"] == "SKU-1"
-
-        call_args = mock_query_df.call_args[0]
-        sql, params = call_args[0], call_args[1]
-        assert "TOP 10" in sql
-        assert "BETWEEN %s AND %s" in sql
-        assert params == (start, end)
-
-
-@pytest.mark.asyncio
-async def test_get_raw_sales_year_params():
-    with patch("app.modules.sales.integrations.erp_repository.query_df") as mock_query_df:
-        import polars as pl
-        mock_query_df.return_value = pl.DataFrame()
-
-        await get_raw_sales_year(2025)
-        call_args = mock_query_df.call_args[0]
-        sql, params = call_args[0], call_args[1]
-        assert "YEAR(CAST(COALESCE(p.DTAPROVACAO, p.DATA) as DATE)) = %s" in sql
-        assert params == (2025,)

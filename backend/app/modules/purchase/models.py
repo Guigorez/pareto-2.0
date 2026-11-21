@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from sqlalchemy import Column, Index, JSON, Text, UniqueConstraint
+from sqlalchemy import Column, Index, JSON, Numeric, Text, UniqueConstraint
 from sqlmodel import Field, Relationship, SQLModel
 
 from app.core.time import utcnow
@@ -41,7 +41,7 @@ class ImportCost(ImportCostBase, table=True):
 class SiscomexTax(SQLModel, table=True):
     __tablename__ = "purchase_siscomex_tax"
     num_ncms: int = Field(primary_key=True, description="Number of unique NCMs in DI")
-    value: float = Field(default=0.0, description="Total Siscomex Fee in BRL")
+    value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total Siscomex Fee in BRL")
 
 # --- Import Operation (The Macro - "Pasta" or "Processo") ---
 class ImportOperationBase(SQLModel):
@@ -53,7 +53,7 @@ class ImportOperationBase(SQLModel):
     container_type: Optional[str] = Field(default="40_hc", description="Type of container: 20_dry, 40_hc, lcl, etc.")
     status: str = Field(default="planning", description="planning, active, completed, archived")
     calculation_mode: str = Field(default="premissas", description="premissas or preco_definitivo")
-    extra_cost: float = Field(default=0.0, description="Custo Extra Global (BRL)")
+    extra_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Custo Extra Global (BRL)")
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
@@ -67,28 +67,28 @@ class ImportOperationBase(SQLModel):
     exchange_rate: float = Field(default=1.0, description="Dólar Compras / USD to BRL")
     
     # Import Costs (Global)
-    freight_value: float = Field(default=0.0, description="Frete Marítimo Global (USD)")
-    insurance_value: float = Field(default=0.0, description="Seguro Internacional Global")
-    thc_value: float = Field(default=0.0, description="Capatazia / THC Global")
-    siscomex_value: float = Field(default=0.0, description="Taxa Siscomex Global") # Can be override or calced
+    freight_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Frete Marítimo Global (USD)")
+    insurance_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Seguro Internacional Global")
+    thc_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Capatazia / THC Global")
+    siscomex_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Taxa Siscomex Global") # Can be override or calced
 
     # Nationalization Costs
-    freight_agent_fee: float = Field(default=0.0, description="Agente de Carga")
-    merchant_marine_tax: float = Field(default=0.0, description="Marinha Mercante")
-    storage_fee: float = Field(default=0.0, description="Armazenagem")
-    li_licensing_fee: float = Field(default=0.0, description="Anuência L.I.")
-    li_emission_fee: float = Field(default=0.0, description="Taxa Emissão L.I.")
-    pro_employment_fund: float = Field(default=0.0, description="Fundo pró-emprego")
-    customs_broker_fee: float = Field(default=0.0, description="Despacho Aduaneiro")
-    other_customs_expenses: float = Field(default=0.0, description="Outras Despesas Aduaneiras (R$)")
-    national_transport_cost: float = Field(default=0.0, description="Transporte Nacional")
+    freight_agent_fee: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Agente de Carga")
+    merchant_marine_tax: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Marinha Mercante")
+    storage_fee: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Armazenagem")
+    li_licensing_fee: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Anuência L.I.")
+    li_emission_fee: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Taxa Emissão L.I.")
+    pro_employment_fund: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Fundo pró-emprego")
+    customs_broker_fee: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Despacho Aduaneiro")
+    other_customs_expenses: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Outras Despesas Aduaneiras (R$)")
+    national_transport_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Transporte Nacional")
 
     # Other Costs
-    lisa_reception_fee: float = Field(default=0.0, description="Recebimento Lisa")
+    lisa_reception_fee: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Recebimento Lisa")
     icms_fixed_cost: float = Field(default=0.0, description="ICMS (%) - Global rate for the operation")
-    inspection_fee: float = Field(default=0.0, description="Inspeção (USD)")
-    advisory_fee: float = Field(default=0.0, description="Assessoria")
-    prejuizo_estimado: float = Field(default=0.0, description="Prejuízo Estimado (Premissas F31)")
+    inspection_fee: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Inspeção (USD)")
+    advisory_fee: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Assessoria")
+    prejuizo_estimado: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Prejuízo Estimado (Premissas F31)")
     cbm_base: float = Field(default=0.0, description="CBM Base (Premissas F30 - Volume base do container para rateio CBM)")
 
     # Financeiro Tab
@@ -123,9 +123,9 @@ class ImportOperationBase(SQLModel):
     reviewed_at: Optional[datetime] = Field(default=None)
     review_decision: Optional[str] = Field(default=None, max_length=32)
     review_notes: Optional[str] = Field(default=None, sa_column=Column(Text))
-    approved_total_fob: Optional[float] = Field(default=None)
-    approved_total_cif: Optional[float] = Field(default=None)
-    approved_total_landed_cost: Optional[float] = Field(default=None)
+    approved_total_fob: Optional[float] = Field(default=None, sa_type=Numeric(14, 2, asdecimal=False))
+    approved_total_cif: Optional[float] = Field(default=None, sa_type=Numeric(14, 2, asdecimal=False))
+    approved_total_landed_cost: Optional[float] = Field(default=None, sa_type=Numeric(14, 2, asdecimal=False))
     approved_exchange_rate: Optional[float] = Field(default=None)
 
 
@@ -153,19 +153,19 @@ class PurchaseOrderBase(SQLModel):
     # operation_id moved to table class to avoid metadata issues
 
     # Totals (Calculated waterfall)
-    total_products_value: float = Field(default=0.0, description="TTL FOB")
-    total_freight: float = Field(default=0.0, description="Total Frete")
-    total_insurance: float = Field(default=0.0, description="Total Seguro")
-    total_cif: float = Field(default=0.0, description="Total CIF")
-    total_ii: float = Field(default=0.0, description="Total II")
-    total_ipi: float = Field(default=0.0, description="Total IPI")
-    total_pis: float = Field(default=0.0, description="Total PIS")
-    total_cofins: float = Field(default=0.0, description="Total COFINS")
-    total_siscomex: float = Field(default=0.0, description="Total SISCOMEX")
-    total_di_taxes: float = Field(default=0.0, description="Total Taxes DI")
-    total_handling: float = Field(default=0.0, description="Total Customs Handling")
-    total_import_cost: float = Field(default=0.0, description="Total Import Cost")
-    final_total_cost: float = Field(default=0.0, description="Final Total Cost")
+    total_products_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="TTL FOB")
+    total_freight: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total Frete")
+    total_insurance: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total Seguro")
+    total_cif: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total CIF")
+    total_ii: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total II")
+    total_ipi: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total IPI")
+    total_pis: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total PIS")
+    total_cofins: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total COFINS")
+    total_siscomex: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total SISCOMEX")
+    total_di_taxes: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total Taxes DI")
+    total_handling: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total Customs Handling")
+    total_import_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Total Import Cost")
+    final_total_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Final Total Cost")
 
 class PurchaseOrder(PurchaseOrderBase, table=True):
     __tablename__ = "purchase_order"
@@ -174,7 +174,7 @@ class PurchaseOrder(PurchaseOrderBase, table=True):
     )
     id: Optional[int] = Field(default=None, primary_key=True)
     company_id: int = Field(foreign_key="companies.id", index=True)
-    operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id")
+    operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id", index=True)
     
     operation: Optional[ImportOperation] = Relationship(back_populates="containers")
     items: List["PurchaseItem"] = Relationship(back_populates="order")
@@ -192,7 +192,7 @@ class PurchaseItemBase(SQLModel):
     supplier: Optional[str] = Field(default=None, description="EXPORTER") # Moved from Order level to Item level per user req
     exporter: Optional[str] = Field(default=None, description="EXPORTER (Alternative Name)")
     mold_supplier: Optional[str] = Field(default=None, description="MOLD SUPPLIER")
-    products_value_brl: float = Field(default=0.0, description="PRODUCTS VALUE (BRL)")
+    products_value_brl: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="PRODUCTS VALUE (BRL)")
     
     # Spare Parts Logic
     is_spare_part: bool = Field(default=False, description="Is this a spare part bundle?")
@@ -200,8 +200,8 @@ class PurchaseItemBase(SQLModel):
     
     # Quantities & Unit Prices
     quantity: int = Field(description="QTT")
-    unit_exw: float = Field(default=0.0, description="UNIT EXW")
-    unit_fob: float = Field(default=0.0, description="UNIT FOB")
+    unit_exw: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False), description="UNIT EXW")
+    unit_fob: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False), description="UNIT FOB")
     quantity_per_carton: int = Field(default=1, description="QTT /CTN")
     
     # Dimensions (Carton)
@@ -214,16 +214,16 @@ class PurchaseItemBase(SQLModel):
     carton_gross_weight: float = Field(default=0.0, description="CTN G.W.")
     
     # Calculated Totals (Row Totals)
-    total_exw: float = Field(default=0.0, description="TTL EXW")
-    total_fob: float = Field(default=0.0, description="TTL FOB")
+    total_exw: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="TTL EXW")
+    total_fob: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="TTL FOB")
     
     # Payment Terms (New Fields)
-    fob_30_percent: float = Field(default=0.0, description="30% TTL FOB") 
-    fob_70_percent: float = Field(default=0.0, description="70% TTL FOB")
-    payment_exw: float = Field(default=0.0, description="PYMT EXW")
-    payment_est: float = Field(default=0.0, description="PYMT EST")
-    payment_100_usd: float = Field(default=0.0, description="PYMT 100% USD")
-    total_payment: float = Field(default=0.0, description="TTL PYMT")
+    fob_30_percent: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="30% TTL FOB") 
+    fob_70_percent: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="70% TTL FOB")
+    payment_exw: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="PYMT EXW")
+    payment_est: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="PYMT EST")
+    payment_100_usd: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="PYMT 100% USD")
+    total_payment: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="TTL PYMT")
     payment_percent: float = Field(default=0.0, description="% PYMT")
 
     # Allocation Metrics
@@ -237,51 +237,51 @@ class PurchaseItemBase(SQLModel):
     net_weight_percent: float = Field(default=0.0, description="% TTL N.W.")
     
     # Costs Structure (Waterfall)
-    freight_cost: float = Field(default=0.0, description="FREIGHT")
-    freight_di: float = Field(default=0.0, description="FREIGHT DI")
-    thc_cost: float = Field(default=0.0, description="THC")
-    insurance_cost: float = Field(default=0.0, description="INSURANCE")
-    insurance_di: float = Field(default=0.0, description="INSURANCE DI")
+    freight_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="FREIGHT")
+    freight_di: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="FREIGHT DI")
+    thc_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="THC")
+    insurance_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="INSURANCE")
+    insurance_di: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="INSURANCE DI")
     
-    customs_value: float = Field(default=0.0, description="CUSTOM VALUE (CIF)")
+    customs_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="CUSTOM VALUE (CIF)")
     customs_value_percent: float = Field(default=0.0, description="% CSTM VALUE")
     
     # Taxes
     ii_tax_rate: float = Field(default=0.0, description="% II")
-    ii_value: float = Field(default=0.0, description="II")
+    ii_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="II")
     ipi_tax_rate: float = Field(default=0.0, description="% IPI")
-    ipi_value: float = Field(default=0.0, description="IPI")
+    ipi_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="IPI")
     pis_tax_rate: float = Field(default=0.0, description="% PIS")
-    pis_value: float = Field(default=0.0, description="PIS")
+    pis_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="PIS")
     cofins_tax_rate: float = Field(default=0.0, description="% COFINS")
-    cofins_value: float = Field(default=0.0, description="COFINS")
+    cofins_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="COFINS")
     
-    siscomex_value: float = Field(default=0.0, description="SISCOMEX")
-    di_taxes_value: float = Field(default=0.0, description="DI TAXES")
-    icms_value: float = Field(default=0.0, description="ICMS")
+    siscomex_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="SISCOMEX")
+    di_taxes_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="DI TAXES")
+    icms_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="ICMS")
     icms_rate: float = Field(default=0.0, description="% ICMS Rate")
     
     # Other Costs
-    handling_cost: float = Field(default=0.0, description="BRAZIL MAN / Handling")
-    enter_invoice: float = Field(default=0.0, description="ENTER INVOICE") # New
+    handling_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="BRAZIL MAN / Handling")
+    enter_invoice: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="ENTER INVOICE") # New
     enter_invoice_percent: float = Field(default=0.0, description="% ENTER INVOICE") # New
-    coaching_cost: float = Field(default=0.0, description="COACHING") # New
+    coaching_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="COACHING") # New
 
-    total_import_cost: float = Field(default=0.0, description="TTL IMPORT COST")
-    inland_cost: float = Field(default=0.0, description="INLAND COST")
-    fca_cost: float = Field(default=0.0, description="FCA COST") # New
-    extra_cost: float = Field(default=0.0, description="EXTRA COST")
-    total_extra_cost: float = Field(default=0.0, description="TTL EXTRA COST") # New
-    real_total_import_cost: float = Field(default=0.0, description="REAL TTL IMPORT COST") # New
+    total_import_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="TTL IMPORT COST")
+    inland_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="INLAND COST")
+    fca_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="FCA COST") # New
+    extra_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="EXTRA COST")
+    total_extra_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="TTL EXTRA COST") # New
+    real_total_import_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="REAL TTL IMPORT COST") # New
 
-    final_total_cost: float = Field(default=0.0, description="FINAL TTL COST")
-    unit_import_cost: float = Field(default=0.0, description="UNIT COST IMPORT")
-    unit_final_cost: float = Field(default=0.0, description="UNIT COST FINAL")
+    final_total_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="FINAL TTL COST")
+    unit_import_cost: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False), description="UNIT COST IMPORT")
+    unit_final_cost: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False), description="UNIT COST FINAL")
     
     # Market Analysis / Viability
-    sale_price: float = Field(default=0.0, description="SALE PRICE")
-    market_price_comp: float = Field(default=0.0, description="ML PRICE (COMP.)")
-    our_price: float = Field(default=0.0, description="OUR PRICE") # New
+    sale_price: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="SALE PRICE")
+    market_price_comp: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="ML PRICE (COMP.)")
+    our_price: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="OUR PRICE") # New
     
     # Links
     ml_link_1: Optional[str] = Field(default=None, description="ML LINK 1")
@@ -289,34 +289,34 @@ class PurchaseItemBase(SQLModel):
     ml_link_3: Optional[str] = Field(default=None, description="ML LINK 3")
 
     # Profitability Metrics (New)
-    difal_venda_cost: float = Field(default=0.0, description="DIFAL VENDA")
-    icms_venda_cost: float = Field(default=0.0, description="ICMS VENDA")
-    pis_cofins_venda_cost: float = Field(default=0.0, description="PIS/COFINS VENDA")
-    shopee_cost: float = Field(default=0.0, description="C.SHOPEE")
-    shopee_fixed_cost: float = Field(default=0.0, description="FIXO SHOPEE")
-    shopee_coupon_cost: float = Field(default=0.0, description="CUPOM SHOPEE")
-    other_sales_cost: float = Field(default=0.0, description="OUTROS")
+    difal_venda_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="DIFAL VENDA")
+    icms_venda_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="ICMS VENDA")
+    pis_cofins_venda_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="PIS/COFINS VENDA")
+    shopee_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="C.SHOPEE")
+    shopee_fixed_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="FIXO SHOPEE")
+    shopee_coupon_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="CUPOM SHOPEE")
+    other_sales_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="OUTROS")
     
     markup: float = Field(default=0.0, description="MARKUP")
-    margin_contribution: float = Field(default=0.0, description="MC")
+    margin_contribution: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="MC")
     margin_contribution_percent: float = Field(default=0.0, description="% MC")
     
-    icms_acre_cost: float = Field(default=0.0, description="ICMS ACRE")
-    pis_cofins_acre_cost: float = Field(default=0.0, description="PIS/COFINS ACRE")
-    pis_cofins_shopee_cost: float = Field(default=0.0, description="PIS/COFINS Venda Shopee")
-    inland_freight_cost: float = Field(default=0.0, description="Frete Interno (Venda?)") # Duplicate?
-    ipi_acre_cost: float = Field(default=0.0, description="IPI ACRE")
+    icms_acre_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="ICMS ACRE")
+    pis_cofins_acre_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="PIS/COFINS ACRE")
+    pis_cofins_shopee_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="PIS/COFINS Venda Shopee")
+    inland_freight_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Frete Interno (Venda?)") # Duplicate?
+    ipi_acre_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="IPI ACRE")
     
-    margin_net: float = Field(default=0.0, description="MC NETO")
+    margin_net: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="MC NETO")
     margin_net_percent: float = Field(default=0.0, description="% MC NETO")
-    difal_cost: float = Field(default=0.0, description="DIFAL")
-    margin_no_difal: float = Field(default=0.0, description="MC Sem Difal")
+    difal_cost: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="DIFAL")
+    margin_no_difal: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="MC Sem Difal")
     margin_no_difal_percent: float = Field(default=0.0, description="MC % sem Difal")
 
     # Analytic Simulation Columns (CBM & Prejuízo - Planilha 2026)
     enter_invoice_cbm_percent: float = Field(default=0.0, description="% Nota de Entrada por CBM")
-    unit_import_cost_cbm: float = Field(default=0.0, description="Custo Unitário de Importação por CBM (R$)")
-    recup_impostos_cbm: float = Field(default=0.0, description="Recuperação de Impostos no cenário CBM (R$)")
+    unit_import_cost_cbm: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False), description="Custo Unitário de Importação por CBM (R$)")
+    recup_impostos_cbm: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Recuperação de Impostos no cenário CBM (R$)")
     mc_cbm_com_difal_percent: float = Field(default=0.0, description="MC % CBM Com Difal")
     mc_cbm_sem_difal_percent: float = Field(default=0.0, description="MC % CBM Sem Difal")
     mc_sem_prejuizo_percent: float = Field(default=0.0, description="MC % Sem Prejuízo")
@@ -340,8 +340,8 @@ class PurchaseItem(PurchaseItemBase, table=True):
         Index("ix_purchase_item_company_sku", "company_id", "product_sku"),
     )
     id: Optional[int] = Field(default=None, primary_key=True)
-    order_id: Optional[int] = Field(default=None, foreign_key="purchase_order.id")
-    operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id")
+    order_id: Optional[int] = Field(default=None, foreign_key="purchase_order.id", index=True)
+    operation_id: Optional[int] = Field(default=None, foreign_key="purchase_import_operation.id", index=True)
     
     order: Optional[PurchaseOrder] = Relationship(back_populates="items")
     operation: Optional[ImportOperation] = Relationship(back_populates="items")
@@ -352,25 +352,25 @@ class PurchaseItem(PurchaseItemBase, table=True):
 class PurchaseItemVariantBase(SQLModel):
     voltage: str = Field(description="127V, 220V")
     quantity: int = Field(default=0, description="Quantity for this voltage")
-    fob_unit_price: float = Field(default=0.0, description="FOB unit price (USD)")
-    selling_price: float = Field(default=0.0, description="Selling price (BRL)")
+    fob_unit_price: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False), description="FOB unit price (USD)")
+    selling_price: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="Selling price (BRL)")
     sku: Optional[str] = Field(default=None, index=True, description="Inventory SKU for this voltage variant")
 
 class PurchaseItemVariant(PurchaseItemVariantBase, table=True):
     __tablename__ = "purchase_item_variant"
     id: Optional[int] = Field(default=None, primary_key=True)
     company_id: int = Field(foreign_key="companies.id", index=True)
-    item_id: Optional[int] = Field(default=None, foreign_key="purchase_item.id")
+    item_id: Optional[int] = Field(default=None, foreign_key="purchase_item.id", index=True)
     
     # Calculated Fields for Variant
-    unit_import_cost: float = Field(default=0.0, description="Unit Import Cost (BRL)")
-    unit_final_cost: float = Field(default=0.0, description="Unit Final Cost (BRL)")
+    unit_import_cost: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False), description="Unit Import Cost (BRL)")
+    unit_final_cost: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False), description="Unit Final Cost (BRL)")
     
-    margin_contribution: float = Field(default=0.0, description="MC")
+    margin_contribution: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="MC")
     margin_contribution_percent: float = Field(default=0.0, description="% MC")
-    margin_net: float = Field(default=0.0, description="MC NETO")
+    margin_net: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="MC NETO")
     margin_net_percent: float = Field(default=0.0, description="% MC NETO")
-    margin_no_difal: float = Field(default=0.0, description="MC sem Difal")
+    margin_no_difal: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description="MC sem Difal")
     margin_no_difal_percent: float = Field(default=0.0, description="% MC sem Difal")
     
     item: Optional[PurchaseItem] = Relationship(back_populates="variants")
@@ -390,30 +390,30 @@ class OperationDefinitiveCost(SQLModel, table=True):
     __tablename__ = 'purchase_definitive_cost'
     id: Optional[int] = Field(default=None, primary_key=True)
     operation_id: int = Field(foreign_key="purchase_import_operation.id", unique=True)
-    ii_value: float = Field(default=0.0, description='II')
-    ipi_value: float = Field(default=0.0, description='IPI')
-    pis_value: float = Field(default=0.0, description='PIS')
-    cofins_value: float = Field(default=0.0, description='COFINS')
-    siscomex_value: float = Field(default=0.0, description='TAXA SISCOMEX')
-    icms_value: float = Field(default=0.0, description='ICMS')
-    afrmm_value: float = Field(default=0.0, description='AFRMM')
-    armazenagem_dtc: float = Field(default=0.0, description='Armazenagem DTC')
-    armazenagem_clif: float = Field(default=0.0, description='Armazenagem CLIF')
-    transporte_dtc: float = Field(default=0.0, description='TRANSPORTE DTC')
-    scanner_ioa: float = Field(default=0.0, description='SCANNER IOA')
-    honorarios_despacho: float = Field(default=0.0, description='Honorarios Desp.')
-    emissao_li: float = Field(default=0.0, description='EMISSAO LI')
-    taxa_li: float = Field(default=0.0, description='TAXA LI')
-    sda_value: float = Field(default=0.0, description='S.D.A')
-    transporte_value: float = Field(default=0.0, description='TRANSPORTE')
-    tarifas_bancarias: float = Field(default=0.0, description='TARIFAS BANCARIAS')
+    ii_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='II')
+    ipi_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='IPI')
+    pis_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='PIS')
+    cofins_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='COFINS')
+    siscomex_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='TAXA SISCOMEX')
+    icms_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='ICMS')
+    afrmm_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='AFRMM')
+    armazenagem_dtc: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='Armazenagem DTC')
+    armazenagem_clif: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='Armazenagem CLIF')
+    transporte_dtc: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='TRANSPORTE DTC')
+    scanner_ioa: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='SCANNER IOA')
+    honorarios_despacho: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='Honorarios Desp.')
+    emissao_li: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='EMISSAO LI')
+    taxa_li: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='TAXA LI')
+    sda_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='S.D.A')
+    transporte_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='TRANSPORTE')
+    tarifas_bancarias: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='TARIFAS BANCARIAS')
     inmetro_name: Optional[str] = Field(default=None, description='INMETRO entity name')
-    inmetro_value: float = Field(default=0.0, description='INMETRO value')
-    recebimento_lisa: float = Field(default=0.0, description='Recebimento Lisa')
-    inspecao_qima: float = Field(default=0.0, description='Inspecao QIMA')
-    produtos_pi: float = Field(default=0.0, description='Produtos PI')
-    produtos_mold: float = Field(default=0.0, description='Produtos Mold')
-    frete_gnh_value: float = Field(default=0.0, description='Frete GNH')
+    inmetro_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='INMETRO value')
+    recebimento_lisa: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='Recebimento Lisa')
+    inspecao_qima: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='Inspecao QIMA')
+    produtos_pi: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='Produtos PI')
+    produtos_mold: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='Produtos Mold')
+    frete_gnh_value: float = Field(default=0.0, sa_type=Numeric(14, 2, asdecimal=False), description='Frete GNH')
     dynamic_costs: dict = Field(default_factory=dict, sa_column=Column(JSON))
 
 
@@ -421,7 +421,7 @@ class OperationDefinitiveCost(SQLModel, table=True):
 class OperationDocument(SQLModel, table=True):
     __tablename__ = 'purchase_operation_document'
     id: Optional[int] = Field(default=None, primary_key=True)
-    operation_id: int = Field(foreign_key="purchase_import_operation.id")
+    operation_id: int = Field(foreign_key="purchase_import_operation.id", index=True)
     doc_type: str = Field(description='ci, pl, bl')
     file_name: str = Field(description='Original file name')
     file_url: str = Field(description='URL to access file')

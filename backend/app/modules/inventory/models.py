@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import Index, Text
+from sqlalchemy import Index, Numeric, Text
 from sqlmodel import Field, SQLModel, UniqueConstraint
 
 from app.core.time import utcnow
@@ -27,7 +27,7 @@ class Inventory(SQLModel, table=True):
     barcode: Optional[str] = Field(index=True)
     quantity: float = Field(default=0)
     reserved: float = Field(default=0)
-    cost_price: float = Field(default=0)
+    cost_price: float = Field(default=0, sa_type=Numeric(14, 4, asdecimal=False))
     
     # Metadata
     synced_at: datetime = Field(default_factory=utcnow)
@@ -48,7 +48,7 @@ class InventoryHistory(SQLModel, table=True):
     snapshot_date: date = Field(index=True)
 
     total_quantity: float
-    total_value_cost: float
+    total_value_cost: float = Field(sa_type=Numeric(14, 2, asdecimal=False))
     total_items_count: int
     
     synced_at: datetime = Field(default_factory=utcnow)
@@ -72,7 +72,7 @@ class InventoryItemHistory(SQLModel, table=True):
 
     quantity: float = Field(default=0)
     reserved: float = Field(default=0)
-    cost_price: float = Field(default=0)
+    cost_price: float = Field(default=0, sa_type=Numeric(14, 4, asdecimal=False))
 
     synced_at: datetime = Field(default_factory=utcnow)
 
@@ -101,7 +101,7 @@ class ProductProfile(SQLModel, table=True):
     height_cm: Optional[float] = Field(default=None)
     width_cm: Optional[float] = Field(default=None)
     length_cm: Optional[float] = Field(default=None)
-    storage_cost_m2: Optional[float] = Field(default=None)
+    storage_cost_m2: Optional[float] = Field(default=None, sa_type=Numeric(14, 2, asdecimal=False))
     units_per_pallet: Optional[float] = Field(default=None)
     
     # Fornecedor
@@ -118,8 +118,8 @@ class ProductProfile(SQLModel, table=True):
     notes: Optional[str] = Field(default=None)
     is_hidden: bool = Field(default=False)
     is_virtual_kit: bool = Field(default=False)
-    tax_credit: float = Field(default=0.0)
-    cost_price: Optional[float] = Field(default=None)
+    tax_credit: float = Field(default=0.0, sa_type=Numeric(14, 4, asdecimal=False))
+    cost_price: Optional[float] = Field(default=None, sa_type=Numeric(14, 4, asdecimal=False))
     shopee_product_id: Optional[str] = Field(default=None)
     tiktok_product_id: Optional[str] = Field(default=None)
     tags: str = Field(default="[]", sa_type=Text)

@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import zlib
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 from io import BytesIO
 from typing import Any, Dict, List, Optional, Tuple
@@ -342,7 +342,9 @@ class LisaLogService:
         filename: str,
         file_bytes: bytes,
     ) -> LisaLogUploadResponse:
-        parsed_data = parse_lisalog_invoice(file_bytes)
+        import asyncio
+
+        parsed_data = await asyncio.to_thread(parse_lisalog_invoice, file_bytes)
         raw_lines = parsed_data.get("linhas") or []
         if not raw_lines:
             raise RuntimeError("Nenhuma linha de servico foi identificada no extrato.")
@@ -609,29 +611,35 @@ class LisaLogService:
                 }
             )
 
-        summary = pd.DataFrame(
-            [
-                {"Indicador": "Arquivo", "Valor": upload.original_filename},
-                {"Indicador": "Referencia Inicio", "Valor": str(upload.reference_start or "")},
-                {"Indicador": "Referencia Fim", "Valor": str(upload.reference_end or "")},
-                {"Indicador": "Referencia Label", "Valor": payload.reference_label or ""},
-                {"Indicador": "Total Extrato", "Valor": float(upload.total_services)},
-                {"Indicador": "Total Lisa Fixo", "Valor": float(fixed_total)},
-                {"Indicador": "Total Lisa Variavel", "Valor": float(variable_total)},
-                {"Indicador": "Total Ignorado", "Valor": float(ignored_total)},
-            ]
-        )
-        details = pd.DataFrame(rows)
-        class_count = pd.DataFrame(
-            [{"Classificacao": key, "Linhas": value} for key, value in Counter(r["Classificacao Final"] for r in rows).items()]
-        )
+        import asyncio
 
-        output = BytesIO()
-        try:
+        def _build_excel_bytes() -> bytes:
+            summary = pd.DataFrame(
+                [
+                    {"Indicador": "Arquivo", "Valor": upload.original_filename},
+                    {"Indicador": "Referencia Inicio", "Valor": str(upload.reference_start or "")},
+                    {"Indicador": "Referencia Fim", "Valor": str(upload.reference_end or "")},
+                    {"Indicador": "Referencia Label", "Valor": payload.reference_label or ""},
+                    {"Indicador": "Total Extrato", "Valor": float(upload.total_services)},
+                    {"Indicador": "Total Lisa Fixo", "Valor": float(fixed_total)},
+                    {"Indicador": "Total Lisa Variavel", "Valor": float(variable_total)},
+                    {"Indicador": "Total Ignorado", "Valor": float(ignored_total)},
+                ]
+            )
+            details = pd.DataFrame(rows)
+            class_count = pd.DataFrame(
+                [{"Classificacao": key, "Linhas": value} for key, value in Counter(r["Classificacao Final"] for r in rows).items()]
+            )
+
+            output = BytesIO()
             with pd.ExcelWriter(output, engine="openpyxl") as writer:
                 summary.to_excel(writer, index=False, sheet_name="Resumo")
                 class_count.to_excel(writer, index=False, sheet_name="Resumo", startrow=len(summary) + 2)
                 details.to_excel(writer, index=False, sheet_name="Linhas")
+            return output.getvalue()
+
+        try:
+            excel_bytes = await asyncio.to_thread(_build_excel_bytes)
         except Exception as exc:
             raise RuntimeError(
                 "Falha ao gerar Excel. Verifique se 'openpyxl' esta instalado no backend."
@@ -639,7 +647,7 @@ class LisaLogService:
 
         safe_name = re.sub(r"[^A-Za-z0-9_-]+", "_", upload.original_filename.rsplit(".", 1)[0]).strip("_")
         filename = f"lisalog_{safe_name or upload_id}.xlsx"
-        return output.getvalue(), filename
+        return excel_bytes, filename
 
     @staticmethod
     async def extract_unit_rates(

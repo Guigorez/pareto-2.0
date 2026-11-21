@@ -32,18 +32,19 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     if not file.filename:
         raise HTTPException(status_code=400, detail="Nome de arquivo inválido")
         
+    import asyncio
     file_bytes = await file.read()
     
     # Identifica marketplace e usa processador existente para ler IDs
     try:
-        marketplace = MarketplaceService.detect_marketplace(file_bytes, file.filename)
+        marketplace = await asyncio.to_thread(MarketplaceService.detect_marketplace, file_bytes, file.filename)
         from app.modules.finance.marketplace.services import _PROCESSOR_MAP
         processor_cls = _PROCESSOR_MAP.get(marketplace)
         if not processor_cls:
             raise ValueError(f"Processador para {marketplace} não encontrado.")
             
         processor = processor_cls()
-        df = processor.process_file(file_bytes, file.filename)
+        df = await asyncio.to_thread(processor.process_file, file_bytes, file.filename)
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Erro ao processar planilha: {str(e)}")
         
@@ -92,7 +93,7 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     if not search_terms_list:
         raise HTTPException(status_code=400, detail="Nenhum ID de pedido válido para consulta.")
 
-    from app.core.erp_gateway import query_rows
+    from app.core import erp_gateway
     
     format_strings = ','.join(['%s'] * len(search_terms_list))
     
@@ -118,8 +119,8 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     """
     rows = []
     try:
-        rows = query_rows(query, tuple(search_terms_list) * 3)
-    except Exception as e:
+        rows = await asyncio.to_thread(erp_gateway.query_rows, query, tuple(search_terms_list) * 3)
+    except Exception:
         # Se falhar a consulta inicial, tenta o fallback antes de estourar erro
         pass
 
@@ -137,7 +138,9 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
                     "user": novoon.erp_user,
                     "password": novoon.erp_password,
                 }
-                novoon_rows = query_rows(query, tuple(search_terms_list) * 3, creds=novoon_creds)
+                novoon_rows = await asyncio.to_thread(
+                    erp_gateway.query_rows, query, tuple(search_terms_list) * 3, creds=novoon_creds
+                )
                 if novoon_rows:
                     rows = novoon_rows
         except Exception:

@@ -3,6 +3,8 @@ from typing import Optional
 
 from sqlmodel import Field, SQLModel
 
+from app.core.time import utcnow
+
 
 class Company(SQLModel, table=True):
     """
@@ -27,7 +29,7 @@ class Company(SQLModel, table=True):
     schema_name: str = Field(index=True) # All will be "public" in beta
     
     is_active: bool = Field(default=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class UserCompany(SQLModel, table=True):
@@ -38,7 +40,7 @@ class UserCompany(SQLModel, table=True):
     __tablename__ = "user_companies"
 
     user_id: str = Field(primary_key=True, max_length=64, description="better-auth user ID")
-    company_id: int = Field(primary_key=True, foreign_key="companies.id")
+    company_id: int = Field(primary_key=True, foreign_key="companies.id", index=True)
     role: str = Field(default="user")
     is_default: bool = Field(default=False, description="Whether this is the user's default active company")
 

@@ -12,13 +12,11 @@ from __future__ import annotations
 
 import json
 import os
-import sqlite3
 import subprocess
 import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, Dict, List
 
 import pytest
 from alembic import command
@@ -29,10 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.core.company import Company
 from app.modules.home.models import (
-    DEFAULT_HOME_LAYOUT,
-    ROLE_PRESETS,
     UserDashboardPreference,
-    get_default_layout_for_role,
 )
 from app.modules.home.router import (
     get_home_hub,
@@ -42,11 +37,7 @@ from app.modules.home.router import (
 )
 from app.modules.home.schemas import (
     HomeHubResponse,
-    UserDashboardPreferenceResponse,
     UserDashboardPreferenceUpdate,
-    WidgetConfigItem,
-    get_default_widgets_for_role,
-    resolve_role_preset_name,
 )
 from app.modules.notifications.models import Notification
 from app.modules.purchase.models import ImportOperation, OperationNote

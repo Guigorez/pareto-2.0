@@ -12,12 +12,9 @@ Validates all 5 mandatory mission challenges:
 from __future__ import annotations
 
 import asyncio
-from datetime import datetime, timedelta
 import json
-import os
 import re
 from pathlib import Path
-from typing import Any, Dict, Optional
 import pytest
 from jsonschema import Draft7Validator, ValidationError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -27,8 +24,6 @@ from app.core.company import Company
 from app.core.time import utcnow
 from app.modules.sales.margin_engine import (
     compute_item_economics,
-    estimate_marketplace_target_price,
-    ItemEconomics,
 )
 from app.modules.tasks.models import Task
 from app.modules.tasks.workflow_models import ApprovalRequest, ApprovalDecision
@@ -37,9 +32,7 @@ from app.modules.workflow.contracts import (
     CaseCategory,
     CaseStatus,
     EventProcessingState,
-    OperationalCaseContract,
 )
-from app.modules.workflow.invalidation import DecisionInvalidator
 from app.modules.workflow.models import (
     DecisionInvalidation,
     OperationalCase,

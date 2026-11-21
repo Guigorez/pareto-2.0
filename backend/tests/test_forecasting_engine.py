@@ -13,7 +13,6 @@ from app.modules.forecasting import (
     DemandSeries,
     ForecastEngine,
     ForecastRequest,
-    ForecastResult,
     ForecastService,
     SalesDemandRecord,
     StockSnapshot,

@@ -1,5 +1,4 @@
 from app.core.time import utcnow
-from app.core.company import Company
 
 from typing import List, Optional
 
@@ -703,7 +702,7 @@ async def update_catalog_item(db: AsyncSession, item_id: int, item_data: Purchas
     return res.scalars().first()
 
 async def delete_catalog_item(db: AsyncSession, item_id: int, company_id: int) -> bool:
-    from sqlalchemy import select, delete, update, func, or_
+    from sqlalchemy import select, delete, update, func
     from app.modules.purchase.models import PurchaseItemVariant, PurchaseItem
     
     result = await db.execute(

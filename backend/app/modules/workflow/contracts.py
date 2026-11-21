@@ -14,7 +14,7 @@ import dataclasses
 from datetime import datetime
 from enum import Enum
 import hashlib
-from typing import Any, Optional, Sequence
+from typing import Any, Optional
 
 
 class CaseCategory(str, Enum):

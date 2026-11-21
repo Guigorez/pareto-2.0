@@ -3,6 +3,7 @@ from datetime import date
 from sqlalchemy import desc, func
 from sqlmodel import Session, select
 
+from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.models import Sale
 from app.modules.sales.product_filters import (
     filter_items_excluding_products,
@@ -44,8 +45,15 @@ class BuyerAnalyticsService:
                     Sale.issue_date <= end_date,
                 )
             ).all()
+            sale_items_map = AnalyticsService._get_sale_items_map(
+                session, [int(sid) for sid, _ in sales_rows if sid is not None], company_id
+            )
             for sale_id, raw_items in sales_rows:
-                items = parse_items(raw_items)
+                norm = sale_items_map.get(int(sale_id))
+                if norm:
+                    items = [{"name": si.name} for si in norm]
+                else:
+                    items = parse_items(raw_items)
                 filtered = filter_items_excluding_products(items)
                 if len(filtered) != len(items):
                     excluded_sale_ids.add(int(sale_id))

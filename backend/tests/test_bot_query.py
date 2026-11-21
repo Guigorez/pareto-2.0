@@ -1173,7 +1173,6 @@ async def test_oauth_token_isolation_scopes_and_mcp_hybrid_writes(tmp_path, monk
 
 @pytest.mark.asyncio
 async def test_integrated_main_app_mcp_single_endpoint_multi_company_and_discovery(tmp_path, monkeypatch):
-    import asyncio
     from contextlib import AsyncExitStack, asynccontextmanager
     import time
     from types import SimpleNamespace

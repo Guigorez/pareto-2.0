@@ -1,10 +1,8 @@
 
 import asyncio
-from sqlalchemy.ext.asyncio import AsyncSession
-from app.core.database import get_async_session, engine
+from app.core.database import get_async_session
 from app.modules.purchase.models import NcmTax
 from sqlalchemy.future import select
-from sqlmodel import Session
 
 # Data extracted from image
 ncm_data = [

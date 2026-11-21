@@ -1,7 +1,7 @@
 """Finance domain reading adapter for task execution context and deterministic checks."""
 
 import calendar
-from datetime import date, datetime
+from datetime import date
 from decimal import Decimal
 import hashlib
 from typing import Any, Dict, List, Optional, Tuple
@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from app.core.time import utcnow
-from app.modules.finance.models import FinancialCategory, FinancialPosting
+from app.modules.finance.models import FinancialPosting
 from app.modules.tasks.execution_schemas import ExecutionFinding, OperationalFactSummary
 
 
@@ -316,7 +316,6 @@ async def resolve_financial_posting(
 ) -> Tuple[OperationalFactSummary, List[ExecutionFinding]]:
     """Query a single financial posting and evaluate its individual checks."""
     now = utcnow()
-    today = now.date()
 
     if not actor_can_view_finance(actor):
         fact = OperationalFactSummary(

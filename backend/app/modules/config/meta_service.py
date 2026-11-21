@@ -85,17 +85,17 @@ def get_database_schema():
 
         try:
             df_pks = read_erp_polars(query_pks)
-        except:
+        except Exception:
             df_pks = pl.DataFrame({"table_name": [], "column_name": []})
             
         try:
             df_fks = read_erp_polars(query_fks)
-        except:
+        except Exception:
             df_fks = pl.DataFrame({"table_name": [], "column_name": [], "referenced_table": [], "referenced_column": []})
             
         try:
             df_stats = read_erp_polars(query_stats)
-        except:
+        except Exception:
             df_stats = pl.DataFrame({"table_name": [], "row_count": []})
 
         try:
@@ -105,7 +105,7 @@ def get_database_schema():
                 "database": df_conn["database_name"][0] if not df_conn.is_empty() else "Unknown",
                 "user": df_conn["system_user"][0] if not df_conn.is_empty() else "Unknown"
             }
-        except:
+        except Exception:
             conn_info = {"server": "Unknown", "database": "Unknown", "user": "Unknown"}
 
         # Process Results
@@ -178,5 +178,8 @@ def get_database_schema():
         }
 
     except Exception as e:
-        print(f"Error fetching enhanced schema: {e}")
+        import structlog
+        structlog.get_logger("config.meta_service").warning(
+            "meta_service.fetch_schema_failed", error=str(e)
+        )
         return {"tables": [], "relationships": [], "connection": {}, "error": str(e)}

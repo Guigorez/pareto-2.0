@@ -1,4 +1,4 @@
-﻿"""SQLModel ORM models for operational workflow, persistent events, and cases (L1-05).
+"""SQLModel ORM models for operational workflow, persistent events, and cases (L1-05).
 =============================================================================
 
 Implements:

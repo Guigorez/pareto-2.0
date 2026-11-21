@@ -11,24 +11,30 @@ annotated-types==0.8.0
 anyio==4.14.2
     # via
     #   httpx
+    #   httpx2
+    #   mcp
+    #   sse-starlette
     #   starlette
+    #   watchfiles
 asyncpg==0.31.0
     # via pareto-backend
+attrs==26.1.0
+    # via
+    #   jsonschema
+    #   referencing
 certifi==2026.7.22
     # via
     #   httpcore
     #   httpx
-    #   requests
     #   sentry-sdk
 cffi==2.1.1 ; platform_python_implementation != 'PyPy'
     # via cryptography
-charset-normalizer==3.5.1
-    # via requests
 click==8.5.0
     # via uvicorn
-cryptography==50.0.1
-defusedxml==0.7.1
-    # via fpdf2
+cryptography==50.0.2
+    # via
+    #   pareto-backend
+    #   pyjwt
 deprecated==1.3.1
     # via limits
 dnspython==2.8.0
@@ -41,65 +47,74 @@ fastapi==0.141.1
     # via
     #   pareto-backend
     #   sentry-sdk
-fonttools==4.63.0
-    # via fpdf2
-fpdf2==2.8.8
-    # via pareto-backend
 greenlet==3.5.5
     # via sqlalchemy
 h11==0.16.0
     # via
     #   httpcore
+    #   httpcore2
     #   uvicorn
 httpcore==1.0.9
     # via httpx
+httpcore2==2.16.0 ; sys_platform != 'emscripten'
+    # via httpx2
+httptools==0.9.0
+    # via uvicorn
 httpx==0.28.1
     # via pareto-backend
+httpx2==2.16.0
+    # via mcp
+httpx2-jsfetch==1.0 ; python_full_version >= '3.12' and sys_platform == 'emscripten'
+    # via httpx2
 idna==3.19
     # via
     #   anyio
     #   email-validator
     #   httpx
-    #   requests
+    #   httpx2
+jsonschema==4.26.0
+    # via mcp
+jsonschema-specifications==2025.9.1
+    # via jsonschema
 limits==5.8.0
     # via slowapi
 mako==1.4.1
     # via alembic
-markdown-it-py==4.2.0
-    # via rich
 markupsafe==3.0.3
     # via mako
-mdurl==0.1.2
-    # via markdown-it-py
+mcp==2.3.0
+    # via pareto-backend
+mcp-types==2.3.0
+    # via mcp
 numpy==2.4.6 ; python_full_version < '3.12'
-    # via
-    #   pandas
+    # via pandas
 numpy==2.5.2 ; python_full_version >= '3.12'
-    # via
-    #   pandas
+    # via pandas
 openpyxl==3.1.5
     # via pareto-backend
+opentelemetry-api==1.45.2
+    # via mcp
+orjson==3.13.0
+    # via pareto-backend
 packaging==26.3
-    # via
-    #   limits
+    # via limits
 pandas==3.0.5
-    # via
-    #   pareto-backend
+    # via pareto-backend
 pillow==12.3.0
-    # via fpdf2
+    # via pareto-backend
 polars==1.44.1
     # via pareto-backend
 polars-runtime-32==1.44.1
     # via polars
 psycopg2-binary==2.9.12
     # via pareto-backend
-pyarrow==25.0.1
-    # via pareto-backend
-pycparser==3.0 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+pycparser==3.11 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
     # via cffi
 pydantic==2.13.4
     # via
     #   fastapi
+    #   mcp
+    #   mcp-types
     #   pareto-backend
     #   pydantic-settings
     #   sqlmodel
@@ -107,32 +122,44 @@ pydantic-core==2.46.4
     # via pydantic
 pydantic-settings==2.15.0
     # via pareto-backend
-pygments==2.21.0
-    # via rich
 pyjwt==2.13.0
-    # via pareto-backend
+    # via
+    #   mcp
+    #   pareto-backend
 pymssql==2.3.13
     # via pareto-backend
 pypdf==6.16.2
+    # via pareto-backend
+python-calamine==0.9.1
     # via pareto-backend
 python-dateutil==2.9.0.post0
     # via
     #   pandas
     #   pareto-backend
 python-dotenv==1.2.3
-    # via pydantic-settings
-    # via pareto-backend
+    # via
+    #   pydantic-settings
+    #   uvicorn
 python-multipart==0.0.32
-    # via pareto-backend
-requests==2.34.2
-    # via html2image
-rich==15.0.0
-    # via pareto-backend
+    # via
+    #   mcp
+    #   pareto-backend
+pywin32==312 ; sys_platform == 'win32'
+    # via mcp
+pyyaml==6.0.4
+    # via uvicorn
+referencing==0.37.0
+    # via
+    #   jsonschema
+    #   jsonschema-specifications
+rpds-py==2026.9.1
+    # via
+    #   jsonschema
+    #   referencing
 sentry-sdk==2.68.1
     # via pareto-backend
 six==1.17.0
-    # via
-    #   python-dateutil
+    # via python-dateutil
 slowapi==0.1.10
     # via pareto-backend
 sqlalchemy==2.0.52
@@ -142,18 +169,32 @@ sqlalchemy==2.0.52
     #   sqlmodel
 sqlmodel==0.0.39
     # via pareto-backend
+sse-starlette==3.7.0
+    # via mcp
 starlette==1.6.0
-    # via fastapi
+    # via
+    #   fastapi
+    #   mcp
+    #   sse-starlette
 structlog==26.1.0
     # via pareto-backend
+truststore==0.10.5 ; sys_platform != 'emscripten'
+    # via
+    #   httpcore2
+    #   httpx2
 typing-extensions==4.16.0
     # via
     #   alembic
     #   anyio
     #   fastapi
+    #   httpx2
     #   limits
+    #   mcp
+    #   mcp-types
+    #   opentelemetry-api
     #   pydantic
     #   pydantic-core
+    #   referencing
     #   sqlalchemy
     #   sqlmodel
     #   starlette
@@ -161,17 +202,24 @@ typing-extensions==4.16.0
 typing-inspection==0.4.4
     # via
     #   fastapi
+    #   mcp
     #   pydantic
     #   pydantic-settings
 tzdata==2026.3 ; sys_platform == 'emscripten' or sys_platform == 'win32'
     # via pandas
 urllib3==2.7.0
-    # via
-    #   requests
-    #   sentry-sdk
+    # via sentry-sdk
 uvicorn==0.52.4
-    # via pareto-backend
+    # via
+    #   mcp
+    #   pareto-backend
+uvloop==0.23.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
+    # via uvicorn
+watchfiles==1.3.0
+    # via uvicorn
 websockets==17.1
-    # via pareto-backend
+    # via
+    #   pareto-backend
+    #   uvicorn
 wrapt==2.3.0
     # via deprecated

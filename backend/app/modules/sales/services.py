@@ -14,7 +14,9 @@ from app.modules.sales.schemas import (
 class SalesAnalyticsService:
     @staticmethod
     def calculate_sale_costs(
-        sales_data: list, inventory_costs: Optional[Dict[str, float]] = None
+        sales_data: list,
+        inventory_costs: Optional[Dict[str, float]] = None,
+        sale_items_map: Optional[Dict[int, List[Any]]] = None,
     ) -> Dict[int, float]:
         """Calculate each sale cost once so all dashboard aggregations can reuse it."""
         from app.modules.sales.analytics_service import AnalyticsService
@@ -23,7 +25,12 @@ class SalesAnalyticsService:
         for sale in sales_data:
             sale_cost = getattr(sale, "total_cost", 0.0) or 0.0
             if sale_cost <= 0:
-                for item in AnalyticsService._parse_sale_items(sale):
+                items = (
+                    AnalyticsService._resolve_sale_items(sale, sale_items_map)
+                    if sale_items_map is not None
+                    else AnalyticsService._parse_sale_items(sale)
+                )
+                for item in items:
                     code = str(item.get("code") or "").strip()
                     if inventory_costs and code in inventory_costs:
                         unit_cost = float(inventory_costs[code] or 0.0)
@@ -42,13 +49,14 @@ class SalesAnalyticsService:
         end_date: date,
         inventory_costs: Optional[Dict[str, float]] = None,
         sale_costs: Optional[Dict[int, float]] = None,
+        sale_items_map: Optional[Dict[int, List[Any]]] = None,
     ) -> KPISeries:
         daily_totals = {}
         daily_costs = {}
         daily_orders = {}
         if sale_costs is None:
             sale_costs = SalesAnalyticsService.calculate_sale_costs(
-                sales_data, inventory_costs
+                sales_data, inventory_costs, sale_items_map=sale_items_map
             )
 
         for sale in sales_data:

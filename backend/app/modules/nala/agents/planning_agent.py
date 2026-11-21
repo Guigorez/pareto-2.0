@@ -7,8 +7,9 @@ Lead Time Protection and Working Capital Preservation.
 
 from typing import Any, Dict, List, Optional
 from datetime import date
-from sqlmodel import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.database import run_sync_sqlmodel
 from app.modules.nala.agents.base_agent import BaseNalaAgent
 from app.modules.nala.context.planning_context_builder import NalaPlanningContextBuilder, STANDARD_CONTAINER_40HC_CBM
 from app.modules.nala.core.llm_client import NalaLLMClient
@@ -110,7 +111,7 @@ class PlanningAgent(BaseNalaAgent):
 
     async def analyze(
         self,
-        session: Session,
+        session: AsyncSession,
         company_id: int,
         year: Optional[int] = None,
         month: Optional[int] = None,
@@ -121,12 +122,15 @@ class PlanningAgent(BaseNalaAgent):
         ref_month = month or today.month
 
         # 1. Build Pre-calculated Context
-        ctx = NalaPlanningContextBuilder.build_planning_context(
-            session=session,
-            company_id=company_id,
-            year=ref_year,
-            month=ref_month,
-            target_date=today,
+        ctx = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: NalaPlanningContextBuilder.build_planning_context(
+                session=sync_s,
+                company_id=company_id,
+                year=ref_year,
+                month=ref_month,
+                target_date=today,
+            ),
         )
 
         skus = ctx.get("skus", [])
@@ -640,7 +644,10 @@ class PlanningAgent(BaseNalaAgent):
                 if ai_res.get("executive_summary"):
                     baseline_result["macro_summary"]["executive_summary"] = ai_res["executive_summary"]
         except Exception as e:
-            print(f"[PlanningAgent] AI enrichment error (using deterministic baseline): {e}")
+            import structlog
+            structlog.get_logger("nala.planning_agent").warning(
+                "planning_agent.ai_enrichment_fallback", error=str(e)
+            )
 
         return baseline_result
 
