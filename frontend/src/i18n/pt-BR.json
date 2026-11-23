@@ -119,6 +119,8 @@
       "baseCommission": "Comissão base (%)",
       "commission": "Comissão (%)",
       "freight": "Frete (%)",
+      "erpSubsidy": "Ajuste Subsídio ERP (%)",
+      "erpSubsidyDesc": "Reduz a dedução estimada apenas nas vendas realizadas do ERP (não afeta simuladores).",
       "commissionsPlus": "Comissões (+)",
       "commissionsPlusDesc": "Regras por faixa com percentual, valor fixo e comissão de afiliados.",
       "add": "Adicionar",

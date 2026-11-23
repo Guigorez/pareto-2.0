@@ -108,10 +108,12 @@ function ChannelV1({
 
     const taxRate = globalConfigs.tax_percent
     const taxCreditValue = channel.tax_credit || 0
+    const erpSubsidyValue = channel.erp_subsidy_amount || 0
 
     const profit =
         (channel.total_revenue || 0) -
-        (channel.commission_amount || 0) -
+        (channel.commission_amount || 0) +
+        erpSubsidyValue -
         (channel.freight_amount || 0) -
         (channel.tax_amount || 0) -
         (channel.logistics_amount || 0) -
@@ -120,7 +122,7 @@ function ChannelV1({
         taxCreditValue
 
     const revenue = channel.total_revenue || 1
-    const mktplaceCosts = (channel.commission_amount || 0) + (channel.freight_amount || 0)
+    const mktplaceCosts = Math.max(0, (channel.commission_amount || 0) + (channel.freight_amount || 0) - erpSubsidyValue)
     const opTaxesCosts = (channel.tax_amount || 0) + (channel.logistics_amount || 0) + (channel.ads_spend || 0)
     const ads = channel.ads_spend || 0
     const cost = channel.cost || 0
@@ -230,6 +232,12 @@ function ChannelV1({
                             <div className="flex justify-between py-0.5 text-muted-foreground">
                                 <span>- Afiliados ({pixSubsidyPct.toFixed(1)}%)</span>
                                 <span>R$ {formatCurrencyRaw(pixSubsidyAmount)}</span>
+                            </div>
+                        )}
+                        {erpSubsidyValue > 0 && (
+                            <div className="flex justify-between py-0.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                                <span>+ Ajuste Subsídio ERP</span>
+                                <span>R$ {formatCurrencyRaw(erpSubsidyValue)}</span>
                             </div>
                         )}
                         <div className="flex justify-between py-0.5 text-muted-foreground">
@@ -377,6 +385,12 @@ function ChannelV1({
                                                 <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
                                                     <span>- Afiliados <span className="text-[10px] opacity-75 ml-1">{pixSubsidyPct.toFixed(1)}%</span></span>
                                                     <span>R$ {formatCurrencyRaw(pixSubsidyAmount)}</span>
+                                                </div>
+                                            )}
+                                            {erpSubsidyValue > 0 && (
+                                                <div className="flex justify-between py-0.5 text-emerald-600 dark:text-emerald-400 font-medium hover:opacity-90 transition-opacity">
+                                                    <span>+ Ajuste Subsídio ERP</span>
+                                                    <span>R$ {formatCurrencyRaw(erpSubsidyValue)}</span>
                                                 </div>
                                             )}
                                             <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">

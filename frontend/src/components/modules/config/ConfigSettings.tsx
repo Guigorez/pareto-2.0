@@ -106,6 +106,7 @@ export function ConfigSettings() {
   const handleSaveMarketplace = async (marketplace: string) => {
     const commissionKey = `marketplace_${marketplace}_commission`
     const freightKey = `marketplace_${marketplace}_freight`
+    const erpSubsidyKey = `marketplace_${marketplace}_erp_subsidy`
     const rulesKey = `marketplace_${marketplace}_commission_rules`
 
     const batch = []
@@ -123,6 +124,14 @@ export function ConfigSettings() {
         key: freightKey,
         value: localConfigs[freightKey] || "0",
         description: `Frete do canal ${marketplace}`
+      })
+    }
+
+    if (localConfigs[erpSubsidyKey] !== undefined) {
+      batch.push({
+        key: erpSubsidyKey,
+        value: localConfigs[erpSubsidyKey] || "0",
+        description: `Ajuste de subsídio ERP do canal ${marketplace} (%)`
       })
     }
 
@@ -354,6 +363,7 @@ export function ConfigSettings() {
           {targetMarketplaces.map((mkt) => {
             const comKey = `marketplace_${mkt}_commission`
             const frKey = `marketplace_${mkt}_freight`
+            const erpSubKey = `marketplace_${mkt}_erp_subsidy`
             const rules = getMarketplaceRules(mkt)
             const hasAdvancedRules = mkt === 'SHOPEE' || mkt === 'TIKTOK'
             const isExpanded = expandedAdvancedMarketplaces[mkt] ?? false
@@ -373,7 +383,7 @@ export function ConfigSettings() {
                   </Button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
                     <Label className="text-[11px] text-muted-foreground">
                       {hasAdvancedRules ? t('settingsModules.config.baseCommission') : t('settingsModules.config.commission')}
@@ -408,7 +418,28 @@ export function ConfigSettings() {
                       </span>
                     </div>
                   </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.erpSubsidy')}</Label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0"
+                        className="h-8 text-xs font-mono tabular-nums pr-6"
+                        value={localConfigs[erpSubKey] ?? ''}
+                        onChange={(e) => handleChange(erpSubKey, e.target.value)}
+                      />
+                      <span className="absolute right-2 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
+                        %
+                      </span>
+                    </div>
+                  </div>
                 </div>
+                <p className="text-[10px] text-muted-foreground flex items-center gap-1">
+                  <Info className="h-3 w-3 shrink-0" />
+                  {t('settingsModules.config.erpSubsidyDesc')}
+                </p>
 
                 {hasAdvancedRules && (
                   <>

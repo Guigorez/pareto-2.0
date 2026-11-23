@@ -162,6 +162,33 @@ def resolve_commission(
     return unit_commission * quantity
 
 
+def resolve_erp_subsidy_credit(
+    item_total: float,
+    channel_name: str,
+    configs: Dict[str, Any],
+    real_commission: Optional[float] = None,
+) -> float:
+    """
+    Returns the ERP subsidy credit (in currency) for realized ERP sales when
+    real_commission is not consolidated yet. Ignored once consolidated and
+    never applied to target-price simulators.
+    """
+    if real_commission is not None or item_total <= 0:
+        return 0.0
+
+    config_ch = normalize_channel_for_config(channel_name)
+    raw_rate = configs.get(f"marketplace_{config_ch}_erp_subsidy", 0.0)
+    try:
+        subsidy_pct = max(0.0, float(raw_rate or 0.0))
+    except (TypeError, ValueError):
+        return 0.0
+
+    if subsidy_pct <= 0.0:
+        return 0.0
+
+    return item_total * (subsidy_pct / 100.0)
+
+
 def resolve_freight(
     item_total: float,
     revenue_ratio: float,
@@ -235,6 +262,7 @@ class ItemEconomics:
     margin_pct: float
     acos: float
     tacos: float
+    erp_subsidy: float = 0.0
 
 
 def compute_item_economics(
@@ -265,6 +293,12 @@ def compute_item_economics(
         configs=configs,
         real_commission=real_commission,
     )
+    erp_subsidy = resolve_erp_subsidy_credit(
+        item_total=item_revenue,
+        channel_name=channel_name,
+        configs=configs,
+        real_commission=real_commission,
+    )
 
     freight = resolve_freight(
         item_total=item_revenue,
@@ -280,8 +314,8 @@ def compute_item_economics(
     difal = resolve_difal(sale_difal, revenue_ratio)
     tax_credit = float(tax_credit_unit or 0.0) * qty
 
-    # Deductions: commission + freight + taxes + logistics
-    deductions = commission + freight + taxes + logistics
+    # Deductions: net commission after ERP subsidy credit + freight + taxes + logistics
+    deductions = commission - erp_subsidy + freight + taxes + logistics
 
     # Profit: Revenue - CMV - Deductions - Ads + Tax Credit
     profit = item_revenue - total_cost - deductions - ads_spend + tax_credit
@@ -305,6 +339,7 @@ def compute_item_economics(
         margin_pct=margin_pct,
         acos=acos,
         tacos=tacos,
+        erp_subsidy=erp_subsidy,
     )
 
 

@@ -119,6 +119,8 @@
       "baseCommission": "Base Commission (%)",
       "commission": "Commission (%)",
       "freight": "Freight (%)",
+      "erpSubsidy": "ERP Subsidy Adj. (%)",
+      "erpSubsidyDesc": "Offsets estimated deductions on realized ERP sales only (does not affect simulators).",
       "commissionsPlus": "Commissions (+)",
       "commissionsPlusDesc": "Tiered rules with percent, fixed value, and affiliate fee.",
       "add": "Add",

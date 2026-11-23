@@ -30,6 +30,7 @@ export interface ProductChannelStats {
     items_sold: number
     total_revenue: number
     commission_amount?: number
+    erp_subsidy_amount?: number
     freight_amount?: number
     tax_amount?: number
     logistics_amount?: number

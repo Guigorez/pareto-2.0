@@ -26,6 +26,7 @@ from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.margin_engine import (
     is_sale_status_valid,
     normalize_channel_for_config,
+    resolve_erp_subsidy_credit,
 )
 
 
@@ -713,7 +714,8 @@ class AdsService:
                 revenue_ratio = (raw_val / sale_total_val) if sale_total_val > 0 else 0
                 logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
-                deductions_no_ads = (total_val * comm_rate) + \
+                deductions_no_ads = (total_val * comm_rate) - \
+                                    resolve_erp_subsidy_credit(total_val, channel_name, configs) + \
                                     (total_val * freight_rate) + \
                                     (total_val * (float(configs.get("tax_percent", 0.0)) / 100.0)) + \
                                     logistics_cost
@@ -875,7 +877,9 @@ class AdsService:
                 revenue_ratio = (raw_val / sale_total_val) if sale_total_val > 0 else 0
                 logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
-                deductions = (total_val * comm_rate) + (total_val * freight_rate) + \
+                deductions = (total_val * comm_rate) - \
+                             resolve_erp_subsidy_credit(total_val, channel_name, configs) + \
+                             (total_val * freight_rate) + \
                              (total_val * (float(configs.get("tax_percent", 0.0)) / 100.0)) + \
                              logistics_cost
 

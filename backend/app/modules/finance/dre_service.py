@@ -185,10 +185,17 @@ class DREService:
         config_map: Dict[str, str] = {c.key: c.value for c in configs_raw}
 
         marketplace_commissions: Dict[str, float] = {}
+        marketplace_erp_subsidies: Dict[str, float] = {}
         for key, val in config_map.items():
             if key.startswith("marketplace_") and key.endswith("_commission"):
                 channel = key[len("marketplace_") : -len("_commission")].upper()
                 marketplace_commissions[channel] = DREService._normalize_rate(val, 0.175)
+            elif key.startswith("marketplace_") and key.endswith("_erp_subsidy"):
+                channel = key[len("marketplace_") : -len("_erp_subsidy")].upper()
+                try:
+                    marketplace_erp_subsidies[channel] = max(0.0, float(val or 0.0)) / 100.0
+                except (TypeError, ValueError):
+                    marketplace_erp_subsidies[channel] = 0.0
 
         return {
             "taxes_percent": DREService._normalize_rate(
@@ -198,6 +205,7 @@ class DREService:
                 config_map.get("commission_percent", "0.175"), 0.175
             ),
             **{f"commission_{ch}": v for ch, v in marketplace_commissions.items()},
+            **{f"erp_subsidy_{ch}": v for ch, v in marketplace_erp_subsidies.items()},
         }
 
     @staticmethod
@@ -475,6 +483,8 @@ class DREService:
             total_value = float(prepared["total_value"])
             channel = DREService._normalize_channel_name(sale.channel)
             rate = configs.get(f"commission_{channel}", configs["commission_percent"])
+            erp_subsidy_rate = configs.get(f"erp_subsidy_{channel}", 0.0)
+            net_rate = rate - erp_subsidy_rate
 
             estimated_freight = float(sale.freight_value or 0)
             frete_estimated += estimated_freight
@@ -489,11 +499,11 @@ class DREService:
                     item_total = float(item.get("total") or 0)
                     if item_total == 0:
                         item_total = qty * float(item.get("price") or 0)
-                    estimated_commission = item_total * rate
+                    estimated_commission = item_total * net_rate
                     taxas_marketplace_estimated += estimated_commission
                     taxas_marketplace_hybrid += estimated_commission
             else:
-                estimated_sale_commission = total_value * rate
+                estimated_sale_commission = total_value * net_rate
                 taxas_marketplace_estimated += estimated_sale_commission
                 taxas_marketplace_hybrid += estimated_sale_commission
 

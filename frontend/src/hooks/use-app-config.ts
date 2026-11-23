@@ -75,6 +75,8 @@ export function useMarketplaceConfigs() {
                             marketplaceConfigs[marketplace].commission = parseFloat(c.value)
                         } else if (type === 'freight') {
                             marketplaceConfigs[marketplace].freight = parseFloat(c.value)
+                        } else if (type === 'erp_subsidy') {
+                            marketplaceConfigs[marketplace].erpSubsidy = parseFloat(c.value)
                         } else if (type === 'multiplier') {
                             marketplaceConfigs[marketplace].multiplier = parseFloat(c.value)
                         } else if (type === 'commission_rules') {

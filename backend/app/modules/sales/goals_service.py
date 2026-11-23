@@ -429,7 +429,10 @@ class GoalsService:
                 revenue_ratio = (item_rev / sale_total_val) if sale_total_val > 0 else 0
                 logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
                 
-                item_margin = item_rev * (1 - comm_rate - tax_rate - freight_rate) - item_cost - logistics_cost
+                from app.modules.sales.margin_engine import resolve_erp_subsidy_credit
+
+                erp_subsidy_credit = resolve_erp_subsidy_credit(item_rev, channel_name, configs)
+                item_margin = item_rev * (1 - comm_rate - tax_rate - freight_rate) + erp_subsidy_credit - item_cost - logistics_cost
                 
                 # Check if it's a goal product
                 if code in goal_products:
@@ -646,7 +649,10 @@ class GoalsService:
                     revenue_ratio = (line_total / sale_total_val) if sale_total_val > 0 else 0
                     logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
                     item_tax_credit = tax_credits.get(code, 0.0) * qty
-                    item_margin = line_total * (1 - c_rate - tax_rate - f_rate) - item_cost - logistics_cost + item_tax_credit
+                    from app.modules.sales.margin_engine import resolve_erp_subsidy_credit
+
+                    erp_subsidy_credit = resolve_erp_subsidy_credit(line_total, ch_name, configs)
+                    item_margin = line_total * (1 - c_rate - tax_rate - f_rate) + erp_subsidy_credit - item_cost - logistics_cost + item_tax_credit
                     
                     sale_agg[(code, period_num)]["vol"] += int(qty)
                     sale_agg[(code, period_num)]["rev"] += line_total

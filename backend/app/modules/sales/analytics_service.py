@@ -27,6 +27,7 @@ from app.modules.sales.schemas import (
 from app.modules.sales.margin_engine import (
     is_valid_sale_status as _is_valid_sale_status,
     normalize_channel_for_config as _normalize_channel_for_config,
+    resolve_erp_subsidy_credit as _resolve_erp_subsidy_credit,
 )
 from app.modules.sales.analytics_context import AnalyticsContext, get_financial_configs
 
@@ -588,8 +589,10 @@ class AnalyticsService:
                 unit_price = total / qty if qty > 0 else 0.0
                 if item_real_commission is not None:
                     commission_amount = abs(float(item_real_commission))
+                    erp_subsidy_credit = 0.0
                 else:
                     commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
+                    erp_subsidy_credit = _resolve_erp_subsidy_credit(total, channel_name, configs)
                 
                 # Freight for this item based on item total
                 if use_raw:
@@ -608,7 +611,8 @@ class AnalyticsService:
                 item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
                 logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
 
-                item_deductions = commission_amount + \
+                item_deductions = commission_amount - \
+                                  erp_subsidy_credit + \
                                   item_freight + \
                                   (total * tax_rate) + \
                                   logistics_cost
@@ -832,6 +836,7 @@ class AnalyticsService:
                 "revenue": 0.0,
                 "cost": 0.0,
                 "commission": 0.0,
+                "erp_subsidy": 0.0,
                 "freight": 0.0,
                 "taxes": 0.0,
                 "logistics": 0.0,
@@ -894,8 +899,10 @@ class AnalyticsService:
                 unit_price = total / qty if qty > 0 else 0.0
                 if item_real_commission_val is not None:
                     commission_amount = abs(float(item_real_commission_val))
+                    erp_subsidy_credit = 0.0
                 else:
                     commission_amount = AnalyticsService._resolve_item_commission(unit_price, qty, channel_name, configs)
+                    erp_subsidy_credit = _resolve_erp_subsidy_credit(total, channel_name, configs)
                 
                 if use_raw:
                     item_freight = total * freight_rate
@@ -920,6 +927,7 @@ class AnalyticsService:
                 stats["revenue"] = float(stats["revenue"]) + total
                 stats["cost"] = float(stats["cost"]) + total_cost
                 stats["commission"] = float(stats["commission"]) + commission_amount
+                stats["erp_subsidy"] = float(stats["erp_subsidy"]) + erp_subsidy_credit
                 stats["freight"] = float(stats["freight"]) + item_freight
                 stats["taxes"] = float(stats["taxes"]) + item_taxes
                 stats["logistics"] = float(stats["logistics"]) + item_logistics
@@ -1021,6 +1029,7 @@ class AnalyticsService:
             revenue = float(stats["revenue"])
             cost = float(stats["cost"])
             comm = float(stats["commission"])
+            erp_subsidy = float(stats.get("erp_subsidy", 0.0))
             freight = float(stats["freight"])
             taxes = float(stats["taxes"])
             logistics = float(stats["logistics"])
@@ -1032,7 +1041,7 @@ class AnalyticsService:
                 _ads_total = ads_lookup.get((_lookup_sku, ch_name), 0.0)
             ads_spent = _ads_total / _ads_divisor
             
-            real_profit = revenue - cost - comm - freight - taxes - logistics - ads_spent + tax_credit_total
+            real_profit = revenue - cost - comm + erp_subsidy - freight - taxes - logistics - ads_spent + tax_credit_total
             margin_pct = (real_profit / revenue * 100) if revenue > 0 else 0.0
 
             city_sales_dict = stats.get("city_sales", {})
@@ -1045,6 +1054,7 @@ class AnalyticsService:
                 "items_sold": stats["quantity"],
                 "total_revenue": revenue,
                 "commission_amount": round(comm, 2),
+                "erp_subsidy_amount": round(erp_subsidy, 2),
                 "freight_amount": round(freight, 2),
                 "tax_amount": round(taxes, 2),
                 "logistics_amount": round(logistics, 2),

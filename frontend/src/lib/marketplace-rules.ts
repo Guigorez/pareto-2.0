@@ -10,6 +10,7 @@ export interface MarketplaceCommissionRule {
 export interface MarketplaceConfig {
   commission?: number
   freight?: number
+  erpSubsidy?: number
   multiplier?: number
   commissionRules?: MarketplaceCommissionRule[]
 }

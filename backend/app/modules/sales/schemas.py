@@ -90,6 +90,7 @@ class ProductChannelStats(BaseModel):
     margin_percent: float = 0.0
     margin_amount: float = 0.0
     commission_amount: float = 0.0
+    erp_subsidy_amount: float = 0.0
     freight_amount: float = 0.0
     tax_amount: float = 0.0
     logistics_amount: float = 0.0

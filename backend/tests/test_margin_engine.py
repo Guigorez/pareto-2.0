@@ -4,6 +4,7 @@ from app.modules.sales.margin_engine import (
     normalize_channel_for_config,
     resolve_commission_rule,
     resolve_commission,
+    resolve_erp_subsidy_credit,
     resolve_freight,
     resolve_logistics,
     compute_item_economics,
@@ -161,3 +162,50 @@ def test_estimate_marketplace_target_price():
     # Total variable rates = 0.16 + 0.05 + 0.06 + 0.02 + 0.05 + 0.15 = 0.49
     # Expected price = (50 + 5) / (1 - 0.49) = 55 / 0.51 ≈ 107.84
     assert abs(price - (55.0 / 0.51)) < 0.05
+
+
+def test_erp_subsidy_applies_only_to_realized_erp_sales_not_simulators():
+    configs = {
+        "tax_percent": 6.0,
+        "marketplace_SHOPEE_commission_rules": json.dumps([
+            {"minPrice": 0, "maxPrice": 1000, "percent": 14.0, "fixedFee": 20.0, "pixSubsidyPercent": 0.0},
+        ]),
+        "marketplace_SHOPEE_freight": 0.0,
+        "marketplace_SHOPEE_erp_subsidy": 3.0,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0,
+    }
+
+    # Unconsolidated ERP sale gets the 3% credit
+    assert resolve_erp_subsidy_credit(200.0, "SHOPEE", configs) == pytest.approx(6.0)
+
+    # Consolidated sale (real_commission present) ignores ERP subsidy to prevent double counting
+    assert resolve_erp_subsidy_credit(200.0, "SHOPEE", configs, real_commission=35.0) == 0.0
+
+    # Realized economics reduces deductions by 3% (200*0.14 + 20 = 48 gross comm; 48 - 6 = 42 net; tax = 12)
+    eco = compute_item_economics(
+        item_revenue=200.0,
+        quantity=1,
+        cost_price=80.0,
+        channel_name="SHOPEE",
+        revenue_ratio=1.0,
+        configs=configs,
+    )
+    assert eco.commission == pytest.approx(48.0)
+    assert eco.erp_subsidy == pytest.approx(6.0)
+    assert eco.profit == pytest.approx(200.0 - 80.0 - (48.0 - 6.0 + 12.0))
+
+    # Target-price simulator MUST ignore marketplace_SHOPEE_erp_subsidy (uses 14%, not 11%)
+    target_price = estimate_marketplace_target_price(
+        seed_price=150.0,
+        fixed_unit_costs=80.0,
+        freight_rate=0.0,
+        tax_rate=0.06,
+        logistics_rate=0.0,
+        ads_rate=0.0,
+        target_margin_pct=0.20,
+        config_ch="SHOPEE",
+        configs=configs,
+    )
+    # (80 + 20) / (1 - (0.14 + 0.06 + 0.20)) = 100 / 0.60 = 166.67
+    assert abs(target_price - (100.0 / 0.60)) < 0.05
