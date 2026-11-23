@@ -544,7 +544,14 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
     FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
     LEFT JOIN dbo.ECOM_ORIGEM e WITH (NOLOCK) ON p.ORIGEM = e.ORIGEM_ID
     LEFT JOIN dbo.GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
-    LEFT JOIN dbo.NOTA_FISCAL nf WITH (NOLOCK) ON nf.PEDIDO_ID = p.PEDIDO
+    OUTER APPLY (
+        SELECT TOP 1
+            nf_inner.NF_VLR_VICMSUFDEST,
+            nf_inner.NF_VLR_VFCPUFDEST
+        FROM dbo.NOTA_FISCAL nf_inner WITH (NOLOCK)
+        WHERE nf_inner.PEDIDO_ID = p.PEDIDO
+        ORDER BY nf_inner.NF_ID DESC
+    ) nf
     OUTER APPLY (
         SELECT 
             SUM(i2.QUANT * i2.VLR_UNIT) as total_value,
@@ -644,6 +651,11 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                 inv_cost_by_key[mid_key] = cost_val
         if sku_key and cost_val > 0:
             inv_cost_by_key[sku_key] = cost_val
+
+    # Guard against duplicate erp_order_id rows in a single batch (PostgreSQL ON CONFLICT
+    # raises CardinalityViolationError if the same constrained key appears twice in VALUES).
+    if "erp_order_id" in df.columns:
+        df = df.unique(subset=["erp_order_id"], keep="last", maintain_order=True)
 
     # Convert to list of dicts
     records = df.to_dicts()

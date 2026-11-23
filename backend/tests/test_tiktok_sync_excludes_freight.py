@@ -11,12 +11,93 @@ from sqlmodel import SQLModel
 
 from app.core.company import Company
 from app.core.sync_engine import _build_sales_query, _bulk_upsert_sales
+from app.modules.finance.marketplace.models import MarketplaceSalesUpload  # noqa: F401
+from app.modules.inventory.models import Inventory, ProductProfile  # noqa: F401
+from app.modules.sales.models import Sale, SaleItem  # noqa: F401
 
 
 def test_build_sales_query_excludes_freight_only_for_tiktok():
     sql = _build_sales_query("2026-11-01", "2026-11-23", include_cancellations=False)
     assert "LIKE '%TIK%'" in sql
     assert "p.TOTAL_PEDIDO - COALESCE(p.VLRFRETE, 0)" in sql
+    assert "OUTER APPLY" in sql
+    assert "ORDER BY nf_inner.NF_ID DESC" in sql
+
+
+def test_bulk_upsert_sales_deduplicates_erp_order_id():
+    async def _run():
+        engine = create_async_engine("sqlite+aiosqlite:///:memory:")
+        session_factory = async_sessionmaker(engine, expire_on_commit=False)
+
+        async with engine.begin() as conn:
+            await conn.run_sync(SQLModel.metadata.create_all)
+
+        async with session_factory() as session:
+            session.add(
+                Company(
+                    id=2,
+                    name="Novoon",
+                    slug="novoon",
+                    erp_server="unused",
+                    erp_database="unused",
+                    erp_user="unused",
+                    erp_password="unused",
+                    schema_name="public",
+                )
+            )
+            await session.commit()
+
+            df = pl.DataFrame(
+                [
+                    {
+                        "erp_order_id": 13373,
+                        "issue_date": date(2026, 11, 6).isoformat(),
+                        "order_hour": 10,
+                        "channel": "TIKTOK",
+                        "status": "CANCELLED",
+                        "total_value": 126.04,
+                        "total_cost": 65.0,
+                        "items_count": 1,
+                        "uf": "SP",
+                        "city": "São Paulo",
+                        "gender": None,
+                        "freight_value": 0.0,
+                        "difal_amount": 7.56,
+                        "marketplace_order_id": "587024325570298888",
+                        "items": json.dumps(
+                            [{"code": 417, "sku": "5001", "name": "Air Fryer", "quantity": 1.0, "price": 126.04, "cost": 65.0}]
+                        ),
+                    },
+                    {
+                        "erp_order_id": 13373,
+                        "issue_date": date(2026, 11, 6).isoformat(),
+                        "order_hour": 10,
+                        "channel": "TIKTOK",
+                        "status": "CANCELLED",
+                        "total_value": 126.04,
+                        "total_cost": 65.0,
+                        "items_count": 1,
+                        "uf": "SP",
+                        "city": "São Paulo",
+                        "gender": None,
+                        "freight_value": 0.0,
+                        "difal_amount": 7.56,
+                        "marketplace_order_id": "587024325570298888",
+                        "items": json.dumps(
+                            [{"code": 417, "sku": "5001", "name": "Air Fryer", "quantity": 1.0, "price": 126.04, "cost": 65.0}]
+                        ),
+                    },
+                ]
+            )
+
+            upserted = await _bulk_upsert_sales(session, df, company_id=2)
+            await session.commit()
+
+            rows = (await session.execute(text("SELECT erp_order_id FROM sales"))).fetchall()
+            assert upserted == 1
+            assert len(rows) == 1
+
+    asyncio.run(_run())
 
 
 def test_bulk_upsert_sales_strips_freight_only_for_tiktok():

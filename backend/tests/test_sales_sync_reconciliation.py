@@ -246,14 +246,17 @@ def test_sales_query_total_value_matches_bi_total_pedido() -> None:
 
     query = _build_sales_query('2026-11-01', '2026-11-11', include_cancellations=True)
 
-    assert 'COALESCE(p.TOTAL_PEDIDO, totals.total_value, 0) as total_value' in query
-    assert 'COALESCE(p.VLRFRETE, 0) as freight_value' in query
+    assert 'ELSE COALESCE(p.TOTAL_PEDIDO, totals.total_value, 0)' in query
+    assert 'END as total_value' in query
+    assert 'ELSE COALESCE(p.VLRFRETE, 0)' in query
+    assert 'END as freight_value' in query
 
 
 @pytest.mark.asyncio
 async def test_bulk_upsert_writes_empty_json_and_downstream_services_read_sale_items() -> None:
     import polars as pl
     from app.core.sync_engine import _bulk_upsert_sales
+    from app.modules.finance.marketplace.models import MarketplaceSalesUpload
     from app.modules.inventory.models import Inventory, ProductProfile
     from app.modules.sales.models import SaleItem
     from app.modules.sales.services import SalesAnalyticsService
@@ -262,6 +265,7 @@ async def test_bulk_upsert_writes_empty_json_and_downstream_services_read_sale_i
     async with async_engine.begin() as conn:
         await conn.run_sync(ProductProfile.__table__.create)
         await conn.run_sync(Inventory.__table__.create)
+        await conn.run_sync(MarketplaceSalesUpload.__table__.create)
         await conn.run_sync(Sale.__table__.create)
         await conn.run_sync(SaleItem.__table__.create)
 
