@@ -1,0 +1,304 @@
+import base64
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+
+from app.modules.shipping.correios_schemas import (
+    CorreiosAddressSchema,
+    CorreiosContentItemSchema,
+    CorreiosEmbalagemPresetCreate,
+    CorreiosPartySchema,
+    CorreiosPrepostagemCreateRequest,
+)
+from app.modules.shipping.correios_service import CorreiosCwsService, CorreiosError
+
+
+def _make_party(name: str = "Maria Silva", email: str = "maria@example.com") -> CorreiosPartySchema:
+    return CorreiosPartySchema(
+        nome=name,
+        cpf_cnpj="123.456.789-09",
+        email=email,
+        ddd_celular="47",
+        celular="99999-8888",
+        endereco=CorreiosAddressSchema(
+            cep="88316-001",
+            logradouro="Rodovia Antonio Heil",
+            numero="1001",
+            complemento="Sala 75",
+            bairro="Itaipava",
+            cidade="Itajai",
+            uf="sc",
+        ),
+    )
+
+
+def test_build_create_payload_forward_pac():
+    req = CorreiosPrepostagemCreateRequest(
+        logistica_reversa=False,
+        codigo_servico="03298",
+        remetente=_make_party("Omnii Fast", "sac@animoshop.com.br"),
+        destinatario=_make_party("Joao Souza", "joao@example.com"),
+        formato_objeto="2",
+        peso_gramas=1500,
+        altura_cm=15,
+        largura_cm=20,
+        comprimento_cm=30,
+        solicitar_coleta=False,
+        chave_nfe="42261134028316000103990010795125891406128844",
+        numero_nota_fiscal="000123",
+        valor_declarado=150.0,
+        itens_declaracao_conteudo=[
+            CorreiosContentItemSchema(conteudo="Air Fryer", quantidade="1", valor="150.00")
+        ],
+    )
+
+    payload = CorreiosCwsService.build_create_payload(req)
+    assert payload["codigoServico"] == "03298"
+    assert payload["modalidadePagamento"] == "2"
+    assert payload["logisticaReversa"] == "N"
+    assert payload["cienteObjetoNaoProibido"] == "1"
+    assert payload["pesoInformado"] == "1500"
+    assert payload["remetente"]["cpfCnpj"] == "12345678909"
+    assert payload["remetente"]["endereco"]["cep"] == "88316001"
+    assert payload["remetente"]["endereco"]["uf"] == "SC"
+    assert payload["destinatario"]["dddCelular"] == "47"
+    assert payload["destinatario"]["celular"] == "999998888"
+    assert payload["chaveNFe"] == "42261134028316000103990010795125891406128844"
+    assert payload["listaServicoAdicional"] == [
+        {"codigoServicoAdicional": "019", "valorDeclarado": "150.00"}
+    ]
+
+
+def test_build_create_payload_reversa_requires_sender_email_and_formats_dates():
+    req = CorreiosPrepostagemCreateRequest(
+        logistica_reversa=True,
+        codigo_servico="03301",
+        remetente=_make_party("Cliente Teste", ""),
+        destinatario=_make_party("Omnii Fast", "sac@animoshop.com.br"),
+        formato_objeto="2",
+        peso_gramas=800,
+        altura_cm=10,
+        largura_cm=15,
+        comprimento_cm=20,
+        itens_declaracao_conteudo=[
+            CorreiosContentItemSchema(conteudo="Mixer", quantidade="1", valor="89.90")
+        ],
+        data_validade_log_reversa="2026-12-30",
+    )
+
+    with pytest.raises(CorreiosError, match="e-mail do remetente"):
+        CorreiosCwsService.build_create_payload(req)
+
+    req.remetente.email = "cliente@example.com"
+    payload = CorreiosCwsService.build_create_payload(req)
+    assert payload["logisticaReversa"] == "S"
+    assert payload["dataValidadeLogReversa"] == "30/12/2026"
+
+
+def test_build_create_payload_validation_errors():
+    req = CorreiosPrepostagemCreateRequest(
+        logistica_reversa=False,
+        codigo_servico="03298",
+        remetente=_make_party(),
+        destinatario=_make_party(),
+        formato_objeto="2",
+        peso_gramas=500,
+        itens_declaracao_conteudo=[
+            CorreiosContentItemSchema(conteudo="Produto", quantidade="1", valor="50")
+        ],
+    )
+    with pytest.raises(CorreiosError, match="Altura, largura e comprimento"):
+        CorreiosCwsService.build_create_payload(req)
+
+    req.altura_cm = 10
+    req.largura_cm = 15
+    req.comprimento_cm = 20
+    req.chave_nfe = "12345"
+    with pytest.raises(CorreiosError, match="44 dígitos"):
+        CorreiosCwsService.build_create_payload(req)
+
+
+@pytest.mark.asyncio
+async def test_download_label_pdf_decodes_base64():
+    fake_setup = {
+        "USUARIO_API": "omniifast",
+        "TOKEN_API": "secret",
+        "CARTAO_POSTAGEM": "0074736892",
+    }
+    fake_pdf = b"%PDF-1.4 fake label content"
+    b64_pdf = base64.b64encode(fake_pdf).decode("ascii")
+
+    post_resp = MagicMock(status_code=200)
+    post_resp.json.return_value = {"idRecibo": "recibo-123"}
+
+    dl_resp = MagicMock(status_code=200, headers={"content-type": "application/json"}, content=b"{}")
+    dl_resp.json.return_value = {"nome": "etiqueta_teste.pdf", "dados": b64_pdf}
+
+    with (
+        patch.object(CorreiosCwsService, "get_setup_row", new=AsyncMock(return_value=fake_setup)),
+        patch.object(
+            CorreiosCwsService,
+            "_cws_request",
+            new=AsyncMock(side_effect=[post_resp, dl_resp]),
+        ),
+        patch("app.modules.shipping.correios_service.asyncio.sleep", new=AsyncMock()),
+    ):
+        pdf_bytes, filename = await CorreiosCwsService.download_label_pdf(
+            {"server": "x"}, codigo_objeto="AP123456789BR"
+        )
+
+    assert pdf_bytes == fake_pdf
+    assert filename == "etiqueta_teste.pdf"
+
+
+@pytest.mark.asyncio
+async def test_lookup_erp_order_maps_fields():
+    order_row = {
+        "PEDIDO": 49425,
+        "SEUPEDIDO": "ML-9988",
+        "COD_RASTREAMENTO": "AP727538336BR",
+        "PESO": 2.5,
+        "TOTAL_PEDIDO": 199.90,
+        "CLI_NOME": "CARLOS MACHADO",
+        "CLI_CPFCNPJ": "044.603.589-05",
+        "CLI_EMAIL": "carlos@example.com",
+        "CLI_DDD1": "45",
+        "CLI_TEL1": "999887766",
+        "CLI_DDD2": "",
+        "CLI_TEL2": "",
+        "CLI_ENDERECO": "RUA LAGEADO",
+        "CLI_NUMERO": "100",
+        "CLI_COMPL": "CASA",
+        "CLI_BAIRRO": "CANADA",
+        "CLI_CIDADE": "CASCAVEL",
+        "CLI_UF": "PR",
+        "CLI_CEP": "85813-590",
+        "NF_NUMERO": "79512",
+        "CHAVE_NFE": "42261134028316000103990010795125891406128844",
+    }
+    item_rows = [{"DESCRICAO": "Fritadeira Air Fryer", "QUANT": 1, "VLR_UNIT": 199.90}]
+
+    with patch(
+        "app.modules.shipping.correios_service.erp_gateway.query_rows",
+        side_effect=[[order_row], item_rows],
+    ):
+        res = await CorreiosCwsService.lookup_erp_order({"server": "x"}, "49425")
+
+    assert res.pedido == "49425"
+    assert res.seupedido == "ML-9988"
+    assert res.peso_gramas == 2500
+    assert res.numero_nota_fiscal == "79512"
+    assert res.chave_nfe == "42261134028316000103990010795125891406128844"
+    assert res.destinatario.nome == "CARLOS MACHADO"
+    assert res.destinatario.endereco.cep == "85813590"
+    assert len(res.itens_declaracao_conteudo) == 1
+
+
+@pytest.mark.asyncio
+async def test_embalagens_presets_seed_create_and_delete():
+    stored = {}
+
+    class _FakeScalarResult:
+        def __init__(self, item):
+            self._item = item
+
+        def first(self):
+            return self._item
+
+    class _FakeExecResult:
+        def __init__(self, item):
+            self._item = item
+
+        def scalars(self):
+            return _FakeScalarResult(self._item)
+
+    class _FakeSession:
+        def add(self, obj):
+            stored["cfg"] = obj
+
+        async def execute(self, stmt):
+            return _FakeExecResult(stored.get("cfg"))
+
+        async def commit(self):
+            return None
+
+    session = _FakeSession()
+    presets = await CorreiosCwsService.list_embalagens(session, company_id=1)
+    assert [p.nome for p in presets] == ["12L", "2L", "2,5L", "4,5L", "8L"]
+    assert presets[0].altura_cm == 45 and presets[0].peso_gramas == 8000
+
+    updated = await CorreiosCwsService.create_embalagem(
+        session,
+        company_id=1,
+        payload=CorreiosEmbalagemPresetCreate(
+            nome="6L",
+            formato_objeto="2",
+            altura_cm=36,
+            largura_cm=34,
+            comprimento_cm=38,
+            diametro_cm=0,
+            peso_gramas=5100,
+        ),
+    )
+    assert len(updated) == 6
+    created_id = updated[-1].id
+    assert updated[-1].nome == "6L"
+
+    after_del = await CorreiosCwsService.delete_embalagem(session, company_id=1, preset_id=created_id)
+    assert len(after_del) == 5
+    assert all(p.id != created_id for p in after_del)
+
+
+@pytest.mark.asyncio
+async def test_get_setup_row_applies_company_override_without_touching_default():
+    import json
+    from types import SimpleNamespace
+
+    override_cfg = SimpleNamespace(
+        value=json.dumps({
+            "CNPJ": "55842202000172",
+            "ID_CONTRATO": "9912683038",
+            "CARTAO_POSTAGEM": "0078992311",
+            "USUARIO_API": "55842202000172",
+            "TOKEN_API": "novoon-token",
+        })
+    )
+
+    class _FakeScalarResult:
+        def __init__(self, item):
+            self._item = item
+
+        def first(self):
+            return self._item
+
+    class _FakeExecResult:
+        def __init__(self, item):
+            self._item = item
+
+        def scalars(self):
+            return _FakeScalarResult(self._item)
+
+    class _FakeSession:
+        def __init__(self, cfg):
+            self._cfg = cfg
+
+        async def execute(self, stmt):
+            return _FakeExecResult(self._cfg)
+
+    erp_base = {
+        "CNPJ": "23.126.607/0001-18",
+        "ID_CONTRATO": "9912460466",
+        "CARTAO_POSTAGEM": "0074736892",
+        "USUARIO_API": "omniifast",
+        "TOKEN_API": "animo-token",
+    }
+
+    with patch.object(CorreiosCwsService, "_load_setup_sync", return_value=dict(erp_base)):
+        animo = await CorreiosCwsService.get_setup_row({"server": "x"}, session=_FakeSession(None), company_id=1)
+        novoon = await CorreiosCwsService.get_setup_row({"server": "x"}, session=_FakeSession(override_cfg), company_id=2)
+
+    assert animo["USUARIO_API"] == "omniifast"
+    assert animo["ID_CONTRATO"] == "9912460466"
+    assert novoon["USUARIO_API"] == "55842202000172"
+    assert novoon["ID_CONTRATO"] == "9912683038"
+    assert novoon["CARTAO_POSTAGEM"] == "0078992311"

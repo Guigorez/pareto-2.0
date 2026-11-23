@@ -1,0 +1,889 @@
+"use client"
+
+import React, { useMemo, useState } from "react"
+import {
+  ArrowLeftRight,
+  CheckCircle2,
+  Download,
+  FileText,
+  Package,
+  PackagePlus,
+  Plus,
+  RotateCcw,
+  Search,
+  Trash2,
+} from "lucide-react"
+import { toast } from "sonner"
+
+import { PageHeader, PageShell } from "@/components/layout/page"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Spinner } from "@/components/ui/spinner"
+import { Switch } from "@/components/ui/switch"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { UnderlineTabs } from "@/components/ui/tabs"
+import {
+  CorreiosContentItem,
+  CorreiosCreateResponse,
+  CorreiosEmbalagemPreset,
+  CorreiosParty,
+  downloadCorreiosLabelPdf,
+  openCorreiosDeclaracaoHtml,
+  useCorreiosEmbalagens,
+  useCorreiosSetup,
+  useCreateCorreiosPrepostagem,
+  useLookupErpOrderForCorreios,
+} from "@/hooks/use-correios"
+
+import { PackagingPresetDialog } from "./packaging-preset-dialog"
+import { PartyFormCard } from "./party-form-card"
+import { PrepostagensListTab } from "./prepostagens-list-tab"
+
+function emptyParty(): CorreiosParty {
+  return {
+    nome: "",
+    cpf_cnpj: "",
+    email: "",
+    ddd_celular: "",
+    celular: "",
+    endereco: {
+      cep: "",
+      logradouro: "",
+      numero: "",
+      complemento: "",
+      bairro: "",
+      cidade: "",
+      uf: "",
+      pais: "Brasil",
+    },
+  }
+}
+
+export default function CorreiosWorkspace() {
+  const [activeTab, setActiveTab] = useState<"nova" | "lista">("nova")
+  const { data: setup, isLoading: isSetupLoading, error: setupError } = useCorreiosSetup()
+  const { data: embalagens = [] } = useCorreiosEmbalagens()
+  const { mutateAsync: createPrepostagem, isPending: isCreating } = useCreateCorreiosPrepostagem()
+  const { mutateAsync: lookupOrder, isPending: isLookingUpOrder } = useLookupErpOrderForCorreios()
+
+  // Packaging presets
+  const [selectedPresetId, setSelectedPresetId] = useState<string>("")
+  const [presetDialogOpen, setPresetDialogOpen] = useState(false)
+
+  // Order lookup
+  const [orderQuery, setOrderQuery] = useState("")
+
+  // Form state
+  const [logisticaReversa, setLogisticaReversa] = useState(false)
+  const [remetenteOverride, setRemetente] = useState<CorreiosParty | null>(null)
+  const [destinatario, setDestinatario] = useState<CorreiosParty>(emptyParty)
+  const [formatoObjeto, setFormatoObjeto] = useState<"1" | "2" | "3">("2")
+  const [pesoOverride, setPesoGramas] = useState<string | null>(null)
+  const [alturaOverride, setAlturaCm] = useState<string | null>(null)
+  const [larguraOverride, setLarguraCm] = useState<string | null>(null)
+  const [comprimentoOverride, setComprimentoCm] = useState<string | null>(null)
+  const [diametroOverride, setDiametroCm] = useState<string | null>(null)
+  const [codigoServico, setCodigoServico] = useState("03298")
+  const [solicitarColeta, setSolicitarColeta] = useState(false)
+  const [observacao, setObservacao] = useState("")
+  const [rfidObjeto, setRfidObjeto] = useState("")
+  const [chaveNfe, setChaveNfe] = useState("")
+  const [numeroNf, setNumeroNf] = useState("")
+  const [valorDeclarado, setValorDeclarado] = useState("")
+  const [dataValidadeReversa, setDataValidadeReversa] = useState("")
+  const [cienteNaoProibido, setCienteNaoProibido] = useState(true)
+
+  // Content declaration items
+  const [itensDeclaracao, setItensDeclaracao] = useState<CorreiosContentItem[]>([])
+  const [itemDesc, setItemDesc] = useState("")
+  const [itemQtd, setItemQtd] = useState("1")
+  const [itemValor, setItemValor] = useState("")
+
+  // Last created result
+  const [createdResult, setCreatedResult] = useState<CorreiosCreateResponse | null>(null)
+  const [labelLayout, setLabelLayout] = useState<"PADRAO" | "LINEAR_100_150">("PADRAO")
+
+  const remetente = remetenteOverride ?? (!logisticaReversa && setup ? setup.remetente_padrao : emptyParty())
+  const pesoGramas = pesoOverride ?? String(setup?.dimensoes_padrao.peso_gramas || 1000)
+  const alturaCm = alturaOverride ?? String(setup?.dimensoes_padrao.altura_cm || 10)
+  const larguraCm = larguraOverride ?? String(setup?.dimensoes_padrao.largura_cm || 11)
+  const comprimentoCm = comprimentoOverride ?? String(setup?.dimensoes_padrao.comprimento_cm || 16)
+  const diametroCm = diametroOverride ?? String(setup?.dimensoes_padrao.diametro_cm || 0)
+
+  const filteredServices = useMemo(() => {
+    const all = setup?.servicos || []
+    const subset = all.filter((s) => s.is_reversa === logisticaReversa)
+    return subset.length > 0 ? subset : all
+  }, [setup, logisticaReversa])
+
+  const effectiveCodigoServico = useMemo(() => {
+    if (filteredServices.some((s) => s.codigo === codigoServico)) return codigoServico
+    const preferred = logisticaReversa
+      ? filteredServices.find((s) => s.codigo === "03301") || filteredServices[0]
+      : filteredServices.find((s) => s.codigo === "03298") || filteredServices[0]
+    return preferred?.codigo || codigoServico
+  }, [filteredServices, codigoServico, logisticaReversa])
+
+  const handleSelectEmbalagem = (presetId: string) => {
+    setSelectedPresetId(presetId)
+    const found = embalagens.find((p) => p.id === presetId)
+    if (!found) return
+    applyEmbalagemPreset(found)
+  }
+
+  const applyEmbalagemPreset = (preset: CorreiosEmbalagemPreset) => {
+    setSelectedPresetId(preset.id)
+    setFormatoObjeto(preset.formato_objeto)
+    setAlturaCm(String(preset.altura_cm))
+    setLarguraCm(String(preset.largura_cm))
+    setComprimentoCm(String(preset.comprimento_cm))
+    setDiametroCm(String(preset.diametro_cm))
+    setPesoGramas(String(preset.peso_gramas))
+  }
+
+  const handleToggleReversa = (checked: boolean) => {
+    setLogisticaReversa(checked)
+    if (!setup) return
+    if (checked) {
+      // In reverse logistics, company becomes destinatario
+      if (!destinatario.nome) {
+        setDestinatario(setup.reversa_destinatario_padrao || setup.remetente_padrao)
+      }
+      if (remetente.cpf_cnpj === setup.remetente_padrao.cpf_cnpj) {
+        setDestinatario(remetente)
+        setRemetente(emptyParty())
+      }
+    } else {
+      if (!remetente.nome) {
+        setRemetente(setup.remetente_padrao)
+      }
+    }
+  }
+
+  const handleSwapParties = () => {
+    setRemetente(destinatario)
+    setDestinatario(remetente)
+  }
+
+  const handleLookupOrder = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!orderQuery.trim()) return
+    try {
+      const res = await lookupOrder(orderQuery.trim())
+      if (logisticaReversa) {
+        setRemetente(res.destinatario)
+        if (setup) setDestinatario(setup.reversa_destinatario_padrao || setup.remetente_padrao)
+      } else {
+        setDestinatario(res.destinatario)
+        if (setup && !remetente.nome) setRemetente(setup.remetente_padrao)
+      }
+      setPesoGramas(String(res.peso_gramas || 1000))
+      if (res.chave_nfe) setChaveNfe(res.chave_nfe)
+      if (res.numero_nota_fiscal) setNumeroNf(res.numero_nota_fiscal)
+      if (res.itens_declaracao_conteudo?.length) {
+        setItensDeclaracao(res.itens_declaracao_conteudo)
+      }
+      toast.success(`Pedido #${res.pedido} carregado`, {
+        description: res.seupedido ? `Ref. canal: ${res.seupedido}` : undefined,
+      })
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        (err instanceof Error ? err.message : "Pedido não encontrado no ERP.")
+      toast.error("Busca no ERP", { description: msg })
+    }
+  }
+
+  const handleAddItem = () => {
+    if (!itemDesc.trim()) {
+      toast.error("Informe a descrição do item.")
+      return
+    }
+    const parsedValor = parseFloat((itemValor || "0").replace(",", "."))
+    if (Number.isNaN(parsedValor) || parsedValor <= 0) {
+      toast.error("Informe um valor unitário válido.")
+      return
+    }
+    setItensDeclaracao((prev) => [
+      ...prev,
+      {
+        conteudo: itemDesc.trim(),
+        quantidade: String(Math.max(1, parseInt(itemQtd || "1", 10) || 1)),
+        valor: parsedValor.toFixed(2),
+      },
+    ])
+    setItemDesc("")
+    setItemQtd("1")
+    setItemValor("")
+  }
+
+  const handleRemoveItem = (idx: number) => {
+    setItensDeclaracao((prev) => prev.filter((_, i) => i !== idx))
+  }
+
+  const handleSubmit = async (andDownloadPdf: boolean) => {
+    if (!cienteNaoProibido) {
+      toast.error("Confirme a declaração de conteúdo permitido no fluxo postal.")
+      return
+    }
+    const peso = parseInt(pesoGramas, 10)
+    if (!peso || peso <= 0) {
+      toast.error("Informe o peso em gramas.")
+      return
+    }
+
+    try {
+      const created = await createPrepostagem({
+        logistica_reversa: logisticaReversa,
+        codigo_servico: effectiveCodigoServico,
+        remetente,
+        destinatario,
+        formato_objeto: formatoObjeto,
+        peso_gramas: peso,
+        altura_cm: formatoObjeto === "2" ? parseInt(alturaCm, 10) || 0 : undefined,
+        largura_cm: formatoObjeto === "2" ? parseInt(larguraCm, 10) || 0 : undefined,
+        comprimento_cm: formatoObjeto !== "1" ? parseInt(comprimentoCm, 10) || 0 : undefined,
+        diametro_cm: formatoObjeto === "3" ? parseInt(diametroCm, 10) || 0 : undefined,
+        solicitar_coleta: solicitarColeta,
+        observacao: observacao.trim() || undefined,
+        rfid_objeto: rfidObjeto.trim() || undefined,
+        chave_nfe: chaveNfe.replace(/\D/g, "") || undefined,
+        numero_nota_fiscal: numeroNf.replace(/\D/g, "") || undefined,
+        valor_declarado: valorDeclarado ? parseFloat(valorDeclarado.replace(",", ".")) || 0 : 0,
+        itens_declaracao_conteudo: itensDeclaracao,
+        ciente_objeto_nao_proibido: cienteNaoProibido,
+        data_validade_log_reversa: logisticaReversa && dataValidadeReversa ? dataValidadeReversa : undefined,
+        pedido_externo_origem: orderQuery.trim() || undefined,
+      })
+
+      setCreatedResult(created)
+      toast.success("Pré-postagem gravada nos Correios!", {
+        description: created.codigo_objeto
+          ? `Objeto: ${created.codigo_objeto}${created.eticket ? ` · e-Ticket: ${created.eticket}` : ""}`
+          : undefined,
+      })
+
+      if (andDownloadPdf && (created.codigo_objeto || created.id)) {
+        await downloadCorreiosLabelPdf({
+          codigo_objeto: created.codigo_objeto || undefined,
+          id_prepostagem: created.codigo_objeto ? undefined : created.id,
+          tipo_rotulo: "P",
+          formato_rotulo: "ET",
+          layout_impressao: labelLayout,
+        })
+      }
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        (err instanceof Error ? err.message : "Erro ao gerar pré-postagem.")
+      toast.error("Falha nos Correios", { description: msg })
+    }
+  }
+
+  const handleResetForm = () => {
+    setCreatedResult(null)
+    setSelectedPresetId("")
+    setOrderQuery("")
+    setObservacao("")
+    setRfidObjeto("")
+    setChaveNfe("")
+    setNumeroNf("")
+    setValorDeclarado("")
+    setItensDeclaracao([])
+    if (setup) {
+      if (logisticaReversa) {
+        setRemetente(emptyParty())
+        setDestinatario(setup.reversa_destinatario_padrao || setup.remetente_padrao)
+      } else {
+        setRemetente(setup.remetente_padrao)
+        setDestinatario(emptyParty())
+      }
+    }
+  }
+
+  return (
+    <PageShell>
+      <PageHeader
+        title="Correios & Pré-Postagem"
+        subtitle="Emissão de pré-postagens a faturar, logística reversa, rótulos PDF e rastreamento oficial via CWS."
+        actions={
+          setup ? (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <Badge variant="emerald" size="xs">
+                {setup.ambiente}
+              </Badge>
+              <Badge variant="zinc" size="xs" className="font-mono">
+                Contrato {setup.id_contrato}
+              </Badge>
+              <Badge variant="zinc" size="xs" className="font-mono">
+                Cartão {setup.cartao_postagem}
+              </Badge>
+            </div>
+          ) : null
+        }
+      />
+
+      <UnderlineTabs
+        activeTab={activeTab}
+        onTabChange={(v) => setActiveTab(v as "nova" | "lista")}
+        tabs={[
+          { id: "nova", label: "Gerar pré-postagem a faturar" },
+          { id: "lista", label: "Pré-postagens & Etiquetas" },
+        ]}
+      />
+
+      {isSetupLoading ? (
+        <div className="py-16 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <Spinner /> Conectando ao contrato dos Correios via ERP...
+        </div>
+      ) : setupError ? (
+        <Card className="p-6 border-rose-500/30 bg-rose-500/5 text-xs text-rose-600">
+          Não foi possível carregar a configuração dos Correios do ERP (tabela <code>ECOM_CORREIOSSETUP</code>).
+        </Card>
+      ) : activeTab === "lista" ? (
+        <PrepostagensListTab />
+      ) : (
+        <div className="space-y-4">
+          {/* Barra superior: Logística Reversa + Busca Pedido ERP */}
+          <Card className="p-4 border-border/80">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-2.5">
+                  <Switch
+                    id="logistica-reversa"
+                    checked={logisticaReversa}
+                    onCheckedChange={handleToggleReversa}
+                  />
+                  <Label htmlFor="logistica-reversa" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
+                    <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
+                    Logística Reversa
+                  </Label>
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSwapParties}
+                  className="h-8 text-xs gap-1.5"
+                >
+                  <ArrowLeftRight className="w-3.5 h-3.5" />
+                  Inverter Remetente ↔ Destinatário
+                </Button>
+              </div>
+
+              <form onSubmit={handleLookupOrder} className="flex items-center gap-2 w-full lg:w-auto">
+                <div className="relative flex-1 lg:w-72">
+                  <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <Input
+                    value={orderQuery}
+                    onChange={(e) => setOrderQuery(e.target.value)}
+                    placeholder="Importar pedido do ERP (nº pedido ou marketplace)..."
+                    className="h-8 pl-8 text-xs"
+                  />
+                </div>
+                <Button type="submit" variant="secondary" size="sm" disabled={isLookingUpOrder} className="h-8 text-xs">
+                  {isLookingUpOrder ? <Spinner className="w-3.5 h-3.5" /> : "Carregar ERP"}
+                </Button>
+              </form>
+            </div>
+          </Card>
+
+          {/* Confirmação de pré-postagem recém-criada */}
+          {createdResult && (
+            <Card className="border-emerald-500/40 bg-emerald-500/5 p-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                  <div className="text-xs space-y-1">
+                    <div className="font-semibold text-sm text-foreground">
+                      Pré-postagem emitida com sucesso!
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+                      {createdResult.codigo_objeto && (
+                        <span>
+                          Objeto: <strong className="font-mono text-foreground">{createdResult.codigo_objeto}</strong>
+                        </span>
+                      )}
+                      {createdResult.eticket && (
+                        <span>
+                          · e-Ticket: <strong className="font-mono text-amber-600">{createdResult.eticket}</strong>
+                        </span>
+                      )}
+                      {createdResult.prazo_postagem && <span>· Prazo: {createdResult.prazo_postagem}</span>}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() =>
+                      downloadCorreiosLabelPdf({
+                        codigo_objeto: createdResult.codigo_objeto || undefined,
+                        id_prepostagem: createdResult.codigo_objeto ? undefined : createdResult.id,
+                        tipo_rotulo: "P",
+                        formato_rotulo: "ET",
+                        layout_impressao: labelLayout,
+                      })
+                    }
+                    className="h-8 text-xs gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    Baixar Etiqueta PDF
+                  </Button>
+                  {itensDeclaracao.length > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openCorreiosDeclaracaoHtml(createdResult.id, "A4")}
+                      className="h-8 text-xs gap-1.5"
+                    >
+                      <FileText className="w-3.5 h-3.5" />
+                      Declaração de Conteúdo
+                    </Button>
+                  )}
+                  <Button type="button" variant="ghost" size="sm" onClick={handleResetForm} className="h-8 text-xs">
+                    Iniciar nova
+                  </Button>
+                </div>
+              </div>
+            </Card>
+          )}
+
+          {/* Remetente & Destinatário */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+            <PartyFormCard
+              title="Remetente"
+              subtitle={
+                logisticaReversa
+                  ? "Cliente que postará o objeto de retorno (e-mail obrigatório)"
+                  : "Origem da postagem"
+              }
+              party={remetente}
+              onChange={setRemetente}
+              emailRequired={logisticaReversa}
+              onFillCompany={
+                setup ? () => setRemetente(setup.remetente_padrao) : undefined
+              }
+            />
+            <PartyFormCard
+              title="Destinatário"
+              subtitle={
+                logisticaReversa
+                  ? "Empresa que receberá a devolução"
+                  : "Cliente / destino da encomenda"
+              }
+              party={destinatario}
+              onChange={setDestinatario}
+              onFillCompany={
+                setup
+                  ? () =>
+                      setDestinatario(
+                        logisticaReversa ? setup.reversa_destinatario_padrao : setup.remetente_padrao
+                      )
+                  : undefined
+              }
+            />
+          </div>
+
+          {/* Embalagem, Serviço e Coleta */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <Card className="lg:col-span-7 border-border/80 shadow-xs">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold flex items-center gap-1.5">
+                  <Package className="w-4 h-4 text-muted-foreground" />
+                  Embalagem & Dimensões
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                  <div className="flex-1">
+                    <Select value={selectedPresetId} onValueChange={handleSelectEmbalagem}>
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Selecione o produto / embalagem pré-cadastrada..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {embalagens.map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.nome} (A:{p.altura_cm} L:{p.largura_cm} C:{p.comprimento_cm} P:{p.peso_gramas})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPresetDialogOpen(true)}
+                    className="h-8 text-xs gap-1.5 shrink-0"
+                  >
+                    <PackagePlus className="w-3.5 h-3.5" />
+                    Nova embalagem
+                  </Button>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { id: "1" as const, label: "Envelope" },
+                    { id: "2" as const, label: "Pacote / Caixa" },
+                    { id: "3" as const, label: "Cilindro / Rolo" },
+                  ].map((fmt) => (
+                    <Button
+                      key={fmt.id}
+                      type="button"
+                      variant={formatoObjeto === fmt.id ? "default" : "outline"}
+                      size="sm"
+                      onClick={() => setFormatoObjeto(fmt.id)}
+                      className="h-8 text-xs"
+                    >
+                      {fmt.label}
+                    </Button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium">Altura (cm) *</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      disabled={formatoObjeto !== "2"}
+                      value={alturaCm}
+                      onChange={(e) => setAlturaCm(e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium">Largura (cm) *</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      disabled={formatoObjeto !== "2"}
+                      value={larguraCm}
+                      onChange={(e) => setLarguraCm(e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium">Comprimento (cm) *</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      disabled={formatoObjeto === "1"}
+                      value={comprimentoCm}
+                      onChange={(e) => setComprimentoCm(e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium">Diâmetro (cm)</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      disabled={formatoObjeto !== "3"}
+                      value={diametroCm}
+                      onChange={(e) => setDiametroCm(e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1 col-span-2 sm:col-span-1">
+                    <Label className="text-[11px] font-medium">Peso (g) *</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={30000}
+                      value={pesoGramas}
+                      onChange={(e) => setPesoGramas(e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="lg:col-span-5 border-border/80 shadow-xs">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-sm font-semibold">Serviço, Coleta & Rótulo</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-medium">Serviço do contrato *</Label>
+                  <Select value={effectiveCodigoServico} onValueChange={setCodigoServico}>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Escolha um serviço" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {filteredServices.map((srv) => (
+                        <SelectItem key={srv.codigo} value={srv.codigo}>
+                          {srv.codigo} — {srv.descricao}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium">Coleta</Label>
+                    <div className="flex items-center gap-2 h-8">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={!solicitarColeta ? "default" : "outline"}
+                        onClick={() => setSolicitarColeta(false)}
+                        className="h-8 flex-1 text-xs"
+                      >
+                        Sem Coleta
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={solicitarColeta ? "default" : "outline"}
+                        onClick={() => setSolicitarColeta(true)}
+                        className="h-8 flex-1 text-xs"
+                      >
+                        Com Coleta
+                      </Button>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium">Formato da etiqueta PDF</Label>
+                    <Select
+                      value={labelLayout}
+                      onValueChange={(v) => setLabelLayout(v as "PADRAO" | "LINEAR_100_150")}
+                    >
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="PADRAO">Padrão (A4)</SelectItem>
+                        <SelectItem value="LINEAR_100_150">Térmica 100 × 150 mm</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+
+                {logisticaReversa && (
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-medium">Validade da autorização (opcional)</Label>
+                    <Input
+                      type="date"
+                      value={dataValidadeReversa}
+                      onChange={(e) => setDataValidadeReversa(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Dados Complementares & Fiscais + Declaração de Conteúdo */}
+          <Card className="border-border/80 shadow-xs">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm font-semibold">Dados Complementares, Fiscais & Declaração de Conteúdo</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                <div className="md:col-span-5 space-y-1">
+                  <Label className="text-[11px] font-medium">Observação (máx. 50 caracteres)</Label>
+                  <Input
+                    value={observacao}
+                    maxLength={50}
+                    onChange={(e) => setObservacao(e.target.value)}
+                    placeholder="Referência interna, pedido ou instrução"
+                    className="h-8 text-xs"
+                  />
+                </div>
+                <div className="md:col-span-4 space-y-1">
+                  <Label className="text-[11px] font-medium">RFID do objeto (SSCC)</Label>
+                  <Input
+                    value={rfidObjeto}
+                    maxLength={30}
+                    onChange={(e) => setRfidObjeto(e.target.value)}
+                    placeholder="Opcional"
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="md:col-span-3 space-y-1">
+                  <Label className="text-[11px] font-medium">Valor Declarado / Seguro (R$)</Label>
+                  <Input
+                    value={valorDeclarado}
+                    onChange={(e) => setValorDeclarado(e.target.value)}
+                    placeholder="0,00"
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-border/50">
+                <div className="md:col-span-8 space-y-1">
+                  <Label className="text-[11px] font-medium">Chave da NF-e ou DC-e (44 dígitos)</Label>
+                  <Input
+                    value={chaveNfe}
+                    maxLength={44}
+                    onChange={(e) => setChaveNfe(e.target.value.replace(/\D/g, ""))}
+                    placeholder="4226..."
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="md:col-span-4 space-y-1">
+                  <Label className="text-[11px] font-medium">Número da NF-e ou DC-e</Label>
+                  <Input
+                    value={numeroNf}
+                    maxLength={12}
+                    onChange={(e) => setNumeroNf(e.target.value.replace(/\D/g, ""))}
+                    placeholder="Ex.: 79512"
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Itens da Declaração de Conteúdo */}
+              <div className="space-y-2.5 pt-2 border-t border-border/50">
+                <Label className="text-xs font-semibold block">Declaração de Conteúdo</Label>
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                  <div className="sm:col-span-6 space-y-1">
+                    <Label className="text-[11px]">Descrição</Label>
+                    <Input
+                      value={itemDesc}
+                      maxLength={60}
+                      onChange={(e) => setItemDesc(e.target.value)}
+                      placeholder="Ex.: Air Fryer 2.5L"
+                      className="h-8 text-xs"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 space-y-1">
+                    <Label className="text-[11px]">Quantidade</Label>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={itemQtd}
+                      onChange={(e) => setItemQtd(e.target.value)}
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="sm:col-span-2 space-y-1">
+                    <Label className="text-[11px]">Valor unitário (R$)</Label>
+                    <Input
+                      value={itemValor}
+                      onChange={(e) => setItemValor(e.target.value)}
+                      placeholder="150,00"
+                      className="h-8 text-xs font-mono"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <Button type="button" variant="secondary" size="sm" onClick={handleAddItem} className="h-8 w-full text-xs gap-1">
+                      <Plus className="w-3.5 h-3.5" /> Adicionar
+                    </Button>
+                  </div>
+                </div>
+
+                {itensDeclaracao.length > 0 && (
+                  <div className="border rounded-md overflow-hidden">
+                    <Table className="w-full text-xs">
+                      <TableHeader className="bg-muted/40">
+                        <TableRow>
+                          <TableHead className="px-3 py-2">Descrição</TableHead>
+                          <TableHead className="px-3 py-2 w-24 text-center">Quantidade</TableHead>
+                          <TableHead className="px-3 py-2 w-32 text-right">Valor unitário</TableHead>
+                          <TableHead className="px-3 py-2 w-14"></TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {itensDeclaracao.map((it, idx) => (
+                          <TableRow key={idx}>
+                            <TableCell className="px-3 py-2">{it.conteudo}</TableCell>
+                            <TableCell className="px-3 py-2 text-center font-mono">{it.quantidade}</TableCell>
+                            <TableCell className="px-3 py-2 text-right font-mono">R$ {it.valor}</TableCell>
+                            <TableCell className="px-3 py-2 text-right">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRemoveItem(idx)}
+                                className="h-6 w-6 p-0 text-rose-600"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </div>
+
+              {/* Ações finais */}
+              <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                  <Checkbox
+                    checked={cienteNaoProibido}
+                    onCheckedChange={(val) => setCienteNaoProibido(Boolean(val))}
+                  />
+                  <span>Declaro que o objeto não contém material proibido no fluxo postal.</span>
+                </label>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="ghost" size="sm" onClick={handleResetForm} className="h-8 text-xs">
+                    Limpar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isCreating}
+                    onClick={() => handleSubmit(false)}
+                    className="h-8 text-xs"
+                  >
+                    {isCreating ? "Gravando..." : "Gravar pré-postagem"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isCreating}
+                    onClick={() => handleSubmit(true)}
+                    className="h-8 text-xs gap-1.5"
+                  >
+                    {isCreating ? <Spinner className="w-3.5 h-3.5" /> : <Download className="w-3.5 h-3.5" />}
+                    Gravar e baixar etiqueta PDF
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <PackagingPresetDialog
+            open={presetDialogOpen}
+            onOpenChange={setPresetDialogOpen}
+            presets={embalagens}
+            onSelectCreated={applyEmbalagemPreset}
+          />
+        </div>
+      )}
+    </PageShell>
+  )
+}

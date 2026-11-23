@@ -907,6 +907,178 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/correios/cep/{cep}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lookup Cep */
+        get: operations["lookup_cep_api_v1_correios_cep__cep__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/correios/embalagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Embalagens */
+        get: operations["list_embalagens_api_v1_correios_embalagens_get"];
+        put?: never;
+        /** Create Embalagem */
+        post: operations["create_embalagem_api_v1_correios_embalagens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/correios/embalagens/{preset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Embalagem */
+        delete: operations["delete_embalagem_api_v1_correios_embalagens__preset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/correios/pedidos/buscar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lookup Erp Order */
+        get: operations["lookup_erp_order_api_v1_correios_pedidos_buscar_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/correios/prepostagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Prepostagens */
+        get: operations["list_prepostagens_api_v1_correios_prepostagens_get"];
+        put?: never;
+        /** Create Prepostagem */
+        post: operations["create_prepostagem_api_v1_correios_prepostagens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/correios/prepostagens/rotulo/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Rotulo Pdf */
+        get: operations["download_rotulo_pdf_api_v1_correios_prepostagens_rotulo_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/correios/prepostagens/{prepostagem_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel Prepostagem */
+        delete: operations["cancel_prepostagem_api_v1_correios_prepostagens__prepostagem_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/correios/prepostagens/{prepostagem_id}/declaracao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Declaracao Conteudo */
+        get: operations["get_declaracao_conteudo_api_v1_correios_prepostagens__prepostagem_id__declaracao_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/correios/rastreio/{codigo_objeto}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Track Objeto */
+        get: operations["track_objeto_api_v1_correios_rastreio__codigo_objeto__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/correios/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Correios Setup */
+        get: operations["get_correios_setup_api_v1_correios_setup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cron/ads/safety-profile/rebuild": {
         parameters: {
             query?: never;
@@ -7909,6 +8081,593 @@ export interface components {
             /** Total Value */
             total_value: number;
         };
+        /** CorreiosAddressSchema */
+        CorreiosAddressSchema: {
+            /** Bairro */
+            bairro: string;
+            /** Cep */
+            cep: string;
+            /** Cidade */
+            cidade: string;
+            /**
+             * Complemento
+             * @default
+             */
+            complemento: string | null;
+            /** Logradouro */
+            logradouro: string;
+            /** Numero */
+            numero: string;
+            /**
+             * Pais
+             * @default Brasil
+             */
+            pais: string | null;
+            /** Uf */
+            uf: string;
+        };
+        /** CorreiosCepResponse */
+        CorreiosCepResponse: {
+            /**
+             * Bairro
+             * @default
+             */
+            bairro: string;
+            /** Cep */
+            cep: string;
+            /**
+             * Cidade
+             * @default
+             */
+            cidade: string;
+            /**
+             * Complemento
+             * @default
+             */
+            complemento: string;
+            /**
+             * Logradouro
+             * @default
+             */
+            logradouro: string;
+            /**
+             * Uf
+             * @default
+             */
+            uf: string;
+        };
+        /** CorreiosContentItemSchema */
+        CorreiosContentItemSchema: {
+            /** Conteudo */
+            conteudo: string;
+            /**
+             * Quantidade
+             * @default 1
+             */
+            quantidade: string;
+            /** Valor */
+            valor: string;
+        };
+        /** CorreiosCreateResponse */
+        CorreiosCreateResponse: {
+            /**
+             * Codigo Objeto
+             * @default
+             */
+            codigo_objeto: string;
+            /**
+             * Codigo Servico
+             * @default
+             */
+            codigo_servico: string;
+            /**
+             * Eticket
+             * @default
+             */
+            eticket: string;
+            /** Id */
+            id: string;
+            /**
+             * Prazo Postagem
+             * @default
+             */
+            prazo_postagem: string;
+            /** Raw */
+            raw?: {
+                [key: string]: unknown;
+            };
+            /**
+             * Servico
+             * @default
+             */
+            servico: string;
+        };
+        /** CorreiosDefaultDimensions */
+        CorreiosDefaultDimensions: {
+            /**
+             * Altura Cm
+             * @default 10
+             */
+            altura_cm: number;
+            /**
+             * Comprimento Cm
+             * @default 16
+             */
+            comprimento_cm: number;
+            /**
+             * Diametro Cm
+             * @default 0
+             */
+            diametro_cm: number;
+            /**
+             * Largura Cm
+             * @default 11
+             */
+            largura_cm: number;
+            /**
+             * Peso Gramas
+             * @default 1000
+             */
+            peso_gramas: number;
+        };
+        /** CorreiosEmbalagemPreset */
+        CorreiosEmbalagemPreset: {
+            /**
+             * Altura Cm
+             * @default 0
+             */
+            altura_cm: number;
+            /**
+             * Comprimento Cm
+             * @default 0
+             */
+            comprimento_cm: number;
+            /**
+             * Diametro Cm
+             * @default 0
+             */
+            diametro_cm: number;
+            /**
+             * Formato Objeto
+             * @default 2
+             * @enum {string}
+             */
+            formato_objeto: "1" | "2" | "3";
+            /** Id */
+            id: string;
+            /**
+             * Largura Cm
+             * @default 0
+             */
+            largura_cm: number;
+            /** Nome */
+            nome: string;
+            /** Peso Gramas */
+            peso_gramas: number;
+        };
+        /** CorreiosEmbalagemPresetCreate */
+        CorreiosEmbalagemPresetCreate: {
+            /**
+             * Altura Cm
+             * @default 0
+             */
+            altura_cm: number;
+            /**
+             * Comprimento Cm
+             * @default 0
+             */
+            comprimento_cm: number;
+            /**
+             * Diametro Cm
+             * @default 0
+             */
+            diametro_cm: number;
+            /**
+             * Formato Objeto
+             * @default 2
+             * @enum {string}
+             */
+            formato_objeto: "1" | "2" | "3";
+            /**
+             * Largura Cm
+             * @default 0
+             */
+            largura_cm: number;
+            /** Nome */
+            nome: string;
+            /** Peso Gramas */
+            peso_gramas: number;
+        };
+        /** CorreiosOrderLookupResponse */
+        CorreiosOrderLookupResponse: {
+            /**
+             * Chave Nfe
+             * @default
+             */
+            chave_nfe: string;
+            /**
+             * Codigo Rastreamento Atual
+             * @default
+             */
+            codigo_rastreamento_atual: string;
+            destinatario: components["schemas"]["CorreiosPartySchema"];
+            /** Itens Declaracao Conteudo */
+            itens_declaracao_conteudo?: components["schemas"]["CorreiosContentItemSchema"][];
+            /**
+             * Numero Nota Fiscal
+             * @default
+             */
+            numero_nota_fiscal: string;
+            /** Pedido */
+            pedido: string;
+            /**
+             * Peso Gramas
+             * @default 1000
+             */
+            peso_gramas: number;
+            /**
+             * Seupedido
+             * @default
+             */
+            seupedido: string;
+            /**
+             * Valor Total
+             * @default 0
+             */
+            valor_total: number;
+        };
+        /** CorreiosPartySchema */
+        CorreiosPartySchema: {
+            /**
+             * Celular
+             * @default
+             */
+            celular: string | null;
+            /**
+             * Cpf Cnpj
+             * @default
+             */
+            cpf_cnpj: string | null;
+            /**
+             * Ddd Celular
+             * @default
+             */
+            ddd_celular: string | null;
+            /**
+             * Ddd Telefone
+             * @default
+             */
+            ddd_telefone: string | null;
+            /**
+             * Documento Estrangeiro
+             * @default
+             */
+            documento_estrangeiro: string | null;
+            /**
+             * Email
+             * @default
+             */
+            email: string | null;
+            endereco: components["schemas"]["CorreiosAddressSchema"];
+            /** Nome */
+            nome: string;
+            /**
+             * Obs
+             * @default
+             */
+            obs: string | null;
+            /**
+             * Telefone
+             * @default
+             */
+            telefone: string | null;
+        };
+        /** CorreiosPrepostagemCreateRequest */
+        CorreiosPrepostagemCreateRequest: {
+            /** Altura Cm */
+            altura_cm?: number | null;
+            /**
+             * Chave Nfe
+             * @default
+             */
+            chave_nfe: string | null;
+            /**
+             * Ciente Objeto Nao Proibido
+             * @default true
+             */
+            ciente_objeto_nao_proibido: boolean;
+            /** Codigo Objeto Ida */
+            codigo_objeto_ida?: string | null;
+            /** Codigo Servico */
+            codigo_servico: string;
+            /** Comprimento Cm */
+            comprimento_cm?: number | null;
+            /**
+             * Data Validade Log Reversa
+             * @description dd/MM/yyyy ou YYYY-MM-DD
+             */
+            data_validade_log_reversa?: string | null;
+            destinatario: components["schemas"]["CorreiosPartySchema"];
+            /** Diametro Cm */
+            diametro_cm?: number | null;
+            /**
+             * Emite Dce
+             * @default N
+             * @enum {string}
+             */
+            emite_dce: "S" | "N";
+            /**
+             * Formato Objeto
+             * @default 2
+             * @enum {string}
+             */
+            formato_objeto: "1" | "2" | "3";
+            /** Itens Declaracao Conteudo */
+            itens_declaracao_conteudo?: components["schemas"]["CorreiosContentItemSchema"][];
+            /** Largura Cm */
+            largura_cm?: number | null;
+            /**
+             * Logistica Reversa
+             * @default false
+             */
+            logistica_reversa: boolean;
+            /**
+             * Numero Nota Fiscal
+             * @default
+             */
+            numero_nota_fiscal: string | null;
+            /**
+             * Observacao
+             * @default
+             */
+            observacao: string | null;
+            /** Pedido Externo Origem */
+            pedido_externo_origem?: string | null;
+            /** Peso Gramas */
+            peso_gramas: number;
+            /**
+             * Prazo Postagem
+             * @description dd/MM/yyyy ou YYYY-MM-DD
+             */
+            prazo_postagem?: string | null;
+            remetente: components["schemas"]["CorreiosPartySchema"];
+            /**
+             * Rfid Objeto
+             * @default
+             */
+            rfid_objeto: string | null;
+            /**
+             * Solicitar Coleta
+             * @default false
+             */
+            solicitar_coleta: boolean;
+            /**
+             * Valor Declarado
+             * @default 0
+             */
+            valor_declarado: number | null;
+        };
+        /** CorreiosPrepostagemItem */
+        CorreiosPrepostagemItem: {
+            /**
+             * Altura Informada
+             * @default
+             */
+            altura_informada: string;
+            /**
+             * Chave Nfe
+             * @default
+             */
+            chave_nfe: string;
+            /**
+             * Codigo Objeto
+             * @default
+             */
+            codigo_objeto: string;
+            /**
+             * Codigo Servico
+             * @default
+             */
+            codigo_servico: string;
+            /**
+             * Comprimento Informado
+             * @default
+             */
+            comprimento_informado: string;
+            /**
+             * Data Hora
+             * @default
+             */
+            data_hora: string;
+            /**
+             * Desc Status Atual
+             * @default
+             */
+            desc_status_atual: string;
+            /**
+             * Destinatario Cidade Uf
+             * @default
+             */
+            destinatario_cidade_uf: string;
+            /**
+             * Destinatario Nome
+             * @default
+             */
+            destinatario_nome: string;
+            /**
+             * Eticket
+             * @default
+             */
+            eticket: string;
+            /** Id */
+            id: string;
+            /** Itens Declaracao Conteudo */
+            itens_declaracao_conteudo?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Largura Informada
+             * @default
+             */
+            largura_informada: string;
+            /**
+             * Logistica Reversa
+             * @default N
+             */
+            logistica_reversa: string;
+            /**
+             * Numero Nota Fiscal
+             * @default
+             */
+            numero_nota_fiscal: string;
+            /**
+             * Observacao
+             * @default
+             */
+            observacao: string;
+            /**
+             * Peso Informado
+             * @default
+             */
+            peso_informado: string;
+            /**
+             * Prazo Postagem
+             * @default
+             */
+            prazo_postagem: string;
+            /**
+             * Remetente Cidade Uf
+             * @default
+             */
+            remetente_cidade_uf: string;
+            /**
+             * Remetente Nome
+             * @default
+             */
+            remetente_nome: string;
+            /**
+             * Servico
+             * @default
+             */
+            servico: string;
+            /** Status Atual */
+            status_atual?: number | null;
+        };
+        /** CorreiosPrepostagemListResponse */
+        CorreiosPrepostagemListResponse: {
+            /**
+             * Has Next
+             * @default false
+             */
+            has_next: boolean;
+            /** Itens */
+            itens?: components["schemas"]["CorreiosPrepostagemItem"][];
+            /**
+             * Page
+             * @default 0
+             */
+            page: number;
+            /**
+             * Size
+             * @default 20
+             */
+            size: number;
+        };
+        /** CorreiosServiceItem */
+        CorreiosServiceItem: {
+            /** Codigo */
+            codigo: string;
+            /** Descricao */
+            descricao: string;
+            /**
+             * Is Reversa
+             * @default false
+             */
+            is_reversa: boolean;
+            /**
+             * Segmento
+             * @default
+             */
+            segmento: string;
+        };
+        /** CorreiosSetupResponse */
+        CorreiosSetupResponse: {
+            /**
+             * Ambiente
+             * @default PRODUCAO
+             */
+            ambiente: string;
+            /** Cartao Postagem */
+            cartao_postagem: string;
+            /** Cep Origem */
+            cep_origem: string;
+            /** Cnpj */
+            cnpj: string;
+            dimensoes_padrao: components["schemas"]["CorreiosDefaultDimensions"];
+            /** Id Contrato */
+            id_contrato: string;
+            remetente_padrao: components["schemas"]["CorreiosPartySchema"];
+            reversa_destinatario_padrao: components["schemas"]["CorreiosPartySchema"];
+            /** Servicos */
+            servicos?: components["schemas"]["CorreiosServiceItem"][];
+        };
+        /** CorreiosTrackingEvent */
+        CorreiosTrackingEvent: {
+            /**
+             * Codigo
+             * @default
+             */
+            codigo: string;
+            /**
+             * Descricao
+             * @default
+             */
+            descricao: string;
+            /**
+             * Detalhe
+             * @default
+             */
+            detalhe: string;
+            /**
+             * Dt Hr Criado
+             * @default
+             */
+            dt_hr_criado: string;
+            /**
+             * Tipo
+             * @default
+             */
+            tipo: string;
+            /**
+             * Unidade Local
+             * @default
+             */
+            unidade_local: string;
+            /**
+             * Unidade Uf
+             * @default
+             */
+            unidade_uf: string;
+        };
+        /** CorreiosTrackingResponse */
+        CorreiosTrackingResponse: {
+            /**
+             * Categoria
+             * @default
+             */
+            categoria: string;
+            /** Codigo Objeto */
+            codigo_objeto: string;
+            /**
+             * Dt Prevista
+             * @default
+             */
+            dt_prevista: string;
+            /** Eventos */
+            eventos?: components["schemas"]["CorreiosTrackingEvent"][];
+            /** Peso */
+            peso?: number | null;
+        };
         /** CoverageAssignmentInput */
         CoverageAssignmentInput: {
             /**
@@ -11642,6 +12401,11 @@ export interface components {
              * @default 0
              */
             difal: number;
+            /**
+             * Erp Subsidy Amount
+             * @default 0
+             */
+            erp_subsidy_amount: number;
             /**
              * Freight Amount
              * @default 0
@@ -18856,6 +19620,372 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_cep_api_v1_correios_cep__cep__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cep: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreiosCepResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_embalagens_api_v1_correios_embalagens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreiosEmbalagemPreset"][];
+                };
+            };
+        };
+    };
+    create_embalagem_api_v1_correios_embalagens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorreiosEmbalagemPresetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreiosEmbalagemPreset"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_embalagem_api_v1_correios_embalagens__preset_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preset_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreiosEmbalagemPreset"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_erp_order_api_v1_correios_pedidos_buscar_get: {
+        parameters: {
+            query: {
+                /** @description Número do pedido ERP, SeuPedido, Integração ou Rastreio */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreiosOrderLookupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_prepostagens_api_v1_correios_prepostagens_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+                codigo_objeto?: string | null;
+                eticket?: string | null;
+                logistica_reversa?: string | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreiosPrepostagemListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_prepostagem_api_v1_correios_prepostagens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CorreiosPrepostagemCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreiosCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_rotulo_pdf_api_v1_correios_prepostagens_rotulo_pdf_get: {
+        parameters: {
+            query?: {
+                codigo_objeto?: string | null;
+                id_prepostagem?: string | null;
+                tipo_rotulo?: string;
+                formato_rotulo?: string;
+                layout_impressao?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_prepostagem_api_v1_correios_prepostagens__prepostagem_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                prepostagem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_declaracao_conteudo_api_v1_correios_prepostagens__prepostagem_id__declaracao_get: {
+        parameters: {
+            query?: {
+                tam_folha?: string;
+            };
+            header?: never;
+            path: {
+                prepostagem_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    track_objeto_api_v1_correios_rastreio__codigo_objeto__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                codigo_objeto: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreiosTrackingResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_correios_setup_api_v1_correios_setup_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CorreiosSetupResponse"];
                 };
             };
         };

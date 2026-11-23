@@ -10,6 +10,7 @@ import {
   FileSpreadsheet,
   Landmark,
   ListTodo,
+  Mail,
   Megaphone,
   Package,
   PiggyBank,
@@ -175,6 +176,16 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
             color: "text-sky-500",
           },
           {
+            id: "nav_correios",
+            label: "Correios & Pré-Postagem",
+            href: "/operacoes/correios",
+            icon: Mail,
+            permission: PERMISSIONS.PAGE_FINANCE_LISALOG,
+            description: "Pré-postagens, logística reversa, rótulos PDF e rastreio Correios",
+            synonyms: ["correios", "pre-postagem", "prepostagem", "etiqueta", "reversa", "pac", "sedex", "rastreio"],
+            color: "text-amber-500",
+          },
+          {
             id: "nav_support",
             label: "Assistência Técnica",
             href: "/operacoes/assistencia",
@@ -318,7 +329,7 @@ export const BETA_ALLOWED_ROUTES = [
   "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario",
   "/configuracoes", "/configuracoes?tab=geral", "/configuracoes?tab=organizacao-acessos", "/marketing", "/compras", "/compras/gestao",
   "/compras/catalogo", "/compras/fabricas", "/compras/impostos", "/compras/pesquisa-importacao",
-  "/compras/planejamento", "/vendas/planejamento", "/operacoes/assistencia",
+  "/compras/planejamento", "/vendas/planejamento", "/operacoes/assistencia", "/operacoes/correios",
 ] as const;
 
 export function filterBetaNavigation(groups: NavigationGroup[]): NavigationGroup[] {
@@ -432,8 +443,12 @@ export function isNavigationHrefActive(
     return matchesPathPrefix(pathname, "/operacoes/assistencia") || matchesPathPrefix(pathname, "/vendas/assistencia");
   }
 
+  if (href === "/operacoes/correios") {
+    return matchesPathPrefix(pathname, "/operacoes/correios");
+  }
+
   if (href === "/operacoes") {
-    const operationsSiblings = ["/operacoes/inventario", "/operacoes/lisalog", "/operacoes/assistencia"];
+    const operationsSiblings = ["/operacoes/inventario", "/operacoes/lisalog", "/operacoes/correios", "/operacoes/assistencia"];
     return pathname === "/operacoes" || (pathname.startsWith("/operacoes/") && !operationsSiblings.some((s) => matchesPathPrefix(pathname, s)));
   }
 

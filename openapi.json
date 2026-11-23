@@ -4762,6 +4762,1080 @@
         "title": "ConsolidationUnmatchedSale",
         "type": "object"
       },
+      "CorreiosAddressSchema": {
+        "properties": {
+          "bairro": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Bairro",
+            "type": "string"
+          },
+          "cep": {
+            "maxLength": 12,
+            "minLength": 8,
+            "title": "Cep",
+            "type": "string"
+          },
+          "cidade": {
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Cidade",
+            "type": "string"
+          },
+          "complemento": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Complemento"
+          },
+          "logradouro": {
+            "maxLength": 50,
+            "minLength": 1,
+            "title": "Logradouro",
+            "type": "string"
+          },
+          "numero": {
+            "maxLength": 6,
+            "minLength": 1,
+            "title": "Numero",
+            "type": "string"
+          },
+          "pais": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "Brasil",
+            "title": "Pais"
+          },
+          "uf": {
+            "maxLength": 2,
+            "minLength": 2,
+            "title": "Uf",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cep",
+          "logradouro",
+          "numero",
+          "bairro",
+          "cidade",
+          "uf"
+        ],
+        "title": "CorreiosAddressSchema",
+        "type": "object"
+      },
+      "CorreiosCepResponse": {
+        "properties": {
+          "bairro": {
+            "default": "",
+            "title": "Bairro",
+            "type": "string"
+          },
+          "cep": {
+            "title": "Cep",
+            "type": "string"
+          },
+          "cidade": {
+            "default": "",
+            "title": "Cidade",
+            "type": "string"
+          },
+          "complemento": {
+            "default": "",
+            "title": "Complemento",
+            "type": "string"
+          },
+          "logradouro": {
+            "default": "",
+            "title": "Logradouro",
+            "type": "string"
+          },
+          "uf": {
+            "default": "",
+            "title": "Uf",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cep"
+        ],
+        "title": "CorreiosCepResponse",
+        "type": "object"
+      },
+      "CorreiosContentItemSchema": {
+        "properties": {
+          "conteudo": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Conteudo",
+            "type": "string"
+          },
+          "quantidade": {
+            "default": "1",
+            "maxLength": 6,
+            "minLength": 1,
+            "title": "Quantidade",
+            "type": "string"
+          },
+          "valor": {
+            "maxLength": 16,
+            "minLength": 1,
+            "title": "Valor",
+            "type": "string"
+          }
+        },
+        "required": [
+          "conteudo",
+          "valor"
+        ],
+        "title": "CorreiosContentItemSchema",
+        "type": "object"
+      },
+      "CorreiosCreateResponse": {
+        "properties": {
+          "codigo_objeto": {
+            "default": "",
+            "title": "Codigo Objeto",
+            "type": "string"
+          },
+          "codigo_servico": {
+            "default": "",
+            "title": "Codigo Servico",
+            "type": "string"
+          },
+          "eticket": {
+            "default": "",
+            "title": "Eticket",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "prazo_postagem": {
+            "default": "",
+            "title": "Prazo Postagem",
+            "type": "string"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "title": "Raw",
+            "type": "object"
+          },
+          "servico": {
+            "default": "",
+            "title": "Servico",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "CorreiosCreateResponse",
+        "type": "object"
+      },
+      "CorreiosDefaultDimensions": {
+        "properties": {
+          "altura_cm": {
+            "default": 10,
+            "title": "Altura Cm",
+            "type": "integer"
+          },
+          "comprimento_cm": {
+            "default": 16,
+            "title": "Comprimento Cm",
+            "type": "integer"
+          },
+          "diametro_cm": {
+            "default": 0,
+            "title": "Diametro Cm",
+            "type": "integer"
+          },
+          "largura_cm": {
+            "default": 11,
+            "title": "Largura Cm",
+            "type": "integer"
+          },
+          "peso_gramas": {
+            "default": 1000,
+            "title": "Peso Gramas",
+            "type": "integer"
+          }
+        },
+        "title": "CorreiosDefaultDimensions",
+        "type": "object"
+      },
+      "CorreiosEmbalagemPreset": {
+        "properties": {
+          "altura_cm": {
+            "default": 0,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Altura Cm",
+            "type": "integer"
+          },
+          "comprimento_cm": {
+            "default": 0,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Comprimento Cm",
+            "type": "integer"
+          },
+          "diametro_cm": {
+            "default": 0,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Diametro Cm",
+            "type": "integer"
+          },
+          "formato_objeto": {
+            "default": "2",
+            "enum": [
+              "1",
+              "2",
+              "3"
+            ],
+            "title": "Formato Objeto",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "largura_cm": {
+            "default": 0,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Largura Cm",
+            "type": "integer"
+          },
+          "nome": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nome",
+            "type": "string"
+          },
+          "peso_gramas": {
+            "maximum": 30000.0,
+            "minimum": 1.0,
+            "title": "Peso Gramas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "nome",
+          "peso_gramas"
+        ],
+        "title": "CorreiosEmbalagemPreset",
+        "type": "object"
+      },
+      "CorreiosEmbalagemPresetCreate": {
+        "properties": {
+          "altura_cm": {
+            "default": 0,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Altura Cm",
+            "type": "integer"
+          },
+          "comprimento_cm": {
+            "default": 0,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Comprimento Cm",
+            "type": "integer"
+          },
+          "diametro_cm": {
+            "default": 0,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Diametro Cm",
+            "type": "integer"
+          },
+          "formato_objeto": {
+            "default": "2",
+            "enum": [
+              "1",
+              "2",
+              "3"
+            ],
+            "title": "Formato Objeto",
+            "type": "string"
+          },
+          "largura_cm": {
+            "default": 0,
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Largura Cm",
+            "type": "integer"
+          },
+          "nome": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Nome",
+            "type": "string"
+          },
+          "peso_gramas": {
+            "maximum": 30000.0,
+            "minimum": 1.0,
+            "title": "Peso Gramas",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "nome",
+          "peso_gramas"
+        ],
+        "title": "CorreiosEmbalagemPresetCreate",
+        "type": "object"
+      },
+      "CorreiosOrderLookupResponse": {
+        "properties": {
+          "chave_nfe": {
+            "default": "",
+            "title": "Chave Nfe",
+            "type": "string"
+          },
+          "codigo_rastreamento_atual": {
+            "default": "",
+            "title": "Codigo Rastreamento Atual",
+            "type": "string"
+          },
+          "destinatario": {
+            "$ref": "#/components/schemas/CorreiosPartySchema"
+          },
+          "itens_declaracao_conteudo": {
+            "items": {
+              "$ref": "#/components/schemas/CorreiosContentItemSchema"
+            },
+            "title": "Itens Declaracao Conteudo",
+            "type": "array"
+          },
+          "numero_nota_fiscal": {
+            "default": "",
+            "title": "Numero Nota Fiscal",
+            "type": "string"
+          },
+          "pedido": {
+            "title": "Pedido",
+            "type": "string"
+          },
+          "peso_gramas": {
+            "default": 1000,
+            "title": "Peso Gramas",
+            "type": "integer"
+          },
+          "seupedido": {
+            "default": "",
+            "title": "Seupedido",
+            "type": "string"
+          },
+          "valor_total": {
+            "default": 0.0,
+            "title": "Valor Total",
+            "type": "number"
+          }
+        },
+        "required": [
+          "pedido",
+          "destinatario"
+        ],
+        "title": "CorreiosOrderLookupResponse",
+        "type": "object"
+      },
+      "CorreiosPartySchema": {
+        "properties": {
+          "celular": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Celular"
+          },
+          "cpf_cnpj": {
+            "anyOf": [
+              {
+                "maxLength": 18,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Cpf Cnpj"
+          },
+          "ddd_celular": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Ddd Celular"
+          },
+          "ddd_telefone": {
+            "anyOf": [
+              {
+                "maxLength": 3,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Ddd Telefone"
+          },
+          "documento_estrangeiro": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Documento Estrangeiro"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Email"
+          },
+          "endereco": {
+            "$ref": "#/components/schemas/CorreiosAddressSchema"
+          },
+          "nome": {
+            "maxLength": 50,
+            "minLength": 3,
+            "title": "Nome",
+            "type": "string"
+          },
+          "obs": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Obs"
+          },
+          "telefone": {
+            "anyOf": [
+              {
+                "maxLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Telefone"
+          }
+        },
+        "required": [
+          "nome",
+          "endereco"
+        ],
+        "title": "CorreiosPartySchema",
+        "type": "object"
+      },
+      "CorreiosPrepostagemCreateRequest": {
+        "properties": {
+          "altura_cm": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Cm"
+          },
+          "chave_nfe": {
+            "anyOf": [
+              {
+                "maxLength": 44,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Chave Nfe"
+          },
+          "ciente_objeto_nao_proibido": {
+            "default": true,
+            "title": "Ciente Objeto Nao Proibido",
+            "type": "boolean"
+          },
+          "codigo_objeto_ida": {
+            "anyOf": [
+              {
+                "maxLength": 13,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Objeto Ida"
+          },
+          "codigo_servico": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Codigo Servico",
+            "type": "string"
+          },
+          "comprimento_cm": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comprimento Cm"
+          },
+          "data_validade_log_reversa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dd/MM/yyyy ou YYYY-MM-DD",
+            "title": "Data Validade Log Reversa"
+          },
+          "destinatario": {
+            "$ref": "#/components/schemas/CorreiosPartySchema"
+          },
+          "diametro_cm": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro Cm"
+          },
+          "emite_dce": {
+            "default": "N",
+            "enum": [
+              "S",
+              "N"
+            ],
+            "title": "Emite Dce",
+            "type": "string"
+          },
+          "formato_objeto": {
+            "default": "2",
+            "enum": [
+              "1",
+              "2",
+              "3"
+            ],
+            "title": "Formato Objeto",
+            "type": "string"
+          },
+          "itens_declaracao_conteudo": {
+            "items": {
+              "$ref": "#/components/schemas/CorreiosContentItemSchema"
+            },
+            "title": "Itens Declaracao Conteudo",
+            "type": "array"
+          },
+          "largura_cm": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largura Cm"
+          },
+          "logistica_reversa": {
+            "default": false,
+            "title": "Logistica Reversa",
+            "type": "boolean"
+          },
+          "numero_nota_fiscal": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Numero Nota Fiscal"
+          },
+          "observacao": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Observacao"
+          },
+          "pedido_externo_origem": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pedido Externo Origem"
+          },
+          "peso_gramas": {
+            "maximum": 30000.0,
+            "minimum": 1.0,
+            "title": "Peso Gramas",
+            "type": "integer"
+          },
+          "prazo_postagem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dd/MM/yyyy ou YYYY-MM-DD",
+            "title": "Prazo Postagem"
+          },
+          "remetente": {
+            "$ref": "#/components/schemas/CorreiosPartySchema"
+          },
+          "rfid_objeto": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Rfid Objeto"
+          },
+          "solicitar_coleta": {
+            "default": false,
+            "title": "Solicitar Coleta",
+            "type": "boolean"
+          },
+          "valor_declarado": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0.0,
+            "title": "Valor Declarado"
+          }
+        },
+        "required": [
+          "codigo_servico",
+          "remetente",
+          "destinatario",
+          "peso_gramas"
+        ],
+        "title": "CorreiosPrepostagemCreateRequest",
+        "type": "object"
+      },
+      "CorreiosPrepostagemItem": {
+        "properties": {
+          "altura_informada": {
+            "default": "",
+            "title": "Altura Informada",
+            "type": "string"
+          },
+          "chave_nfe": {
+            "default": "",
+            "title": "Chave Nfe",
+            "type": "string"
+          },
+          "codigo_objeto": {
+            "default": "",
+            "title": "Codigo Objeto",
+            "type": "string"
+          },
+          "codigo_servico": {
+            "default": "",
+            "title": "Codigo Servico",
+            "type": "string"
+          },
+          "comprimento_informado": {
+            "default": "",
+            "title": "Comprimento Informado",
+            "type": "string"
+          },
+          "data_hora": {
+            "default": "",
+            "title": "Data Hora",
+            "type": "string"
+          },
+          "desc_status_atual": {
+            "default": "",
+            "title": "Desc Status Atual",
+            "type": "string"
+          },
+          "destinatario_cidade_uf": {
+            "default": "",
+            "title": "Destinatario Cidade Uf",
+            "type": "string"
+          },
+          "destinatario_nome": {
+            "default": "",
+            "title": "Destinatario Nome",
+            "type": "string"
+          },
+          "eticket": {
+            "default": "",
+            "title": "Eticket",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "itens_declaracao_conteudo": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Itens Declaracao Conteudo",
+            "type": "array"
+          },
+          "largura_informada": {
+            "default": "",
+            "title": "Largura Informada",
+            "type": "string"
+          },
+          "logistica_reversa": {
+            "default": "N",
+            "title": "Logistica Reversa",
+            "type": "string"
+          },
+          "numero_nota_fiscal": {
+            "default": "",
+            "title": "Numero Nota Fiscal",
+            "type": "string"
+          },
+          "observacao": {
+            "default": "",
+            "title": "Observacao",
+            "type": "string"
+          },
+          "peso_informado": {
+            "default": "",
+            "title": "Peso Informado",
+            "type": "string"
+          },
+          "prazo_postagem": {
+            "default": "",
+            "title": "Prazo Postagem",
+            "type": "string"
+          },
+          "remetente_cidade_uf": {
+            "default": "",
+            "title": "Remetente Cidade Uf",
+            "type": "string"
+          },
+          "remetente_nome": {
+            "default": "",
+            "title": "Remetente Nome",
+            "type": "string"
+          },
+          "servico": {
+            "default": "",
+            "title": "Servico",
+            "type": "string"
+          },
+          "status_atual": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status Atual"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "CorreiosPrepostagemItem",
+        "type": "object"
+      },
+      "CorreiosPrepostagemListResponse": {
+        "properties": {
+          "has_next": {
+            "default": false,
+            "title": "Has Next",
+            "type": "boolean"
+          },
+          "itens": {
+            "items": {
+              "$ref": "#/components/schemas/CorreiosPrepostagemItem"
+            },
+            "title": "Itens",
+            "type": "array"
+          },
+          "page": {
+            "default": 0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "size": {
+            "default": 20,
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "title": "CorreiosPrepostagemListResponse",
+        "type": "object"
+      },
+      "CorreiosServiceItem": {
+        "properties": {
+          "codigo": {
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descricao": {
+            "title": "Descricao",
+            "type": "string"
+          },
+          "is_reversa": {
+            "default": false,
+            "title": "Is Reversa",
+            "type": "boolean"
+          },
+          "segmento": {
+            "default": "",
+            "title": "Segmento",
+            "type": "string"
+          }
+        },
+        "required": [
+          "codigo",
+          "descricao"
+        ],
+        "title": "CorreiosServiceItem",
+        "type": "object"
+      },
+      "CorreiosSetupResponse": {
+        "properties": {
+          "ambiente": {
+            "default": "PRODUCAO",
+            "title": "Ambiente",
+            "type": "string"
+          },
+          "cartao_postagem": {
+            "title": "Cartao Postagem",
+            "type": "string"
+          },
+          "cep_origem": {
+            "title": "Cep Origem",
+            "type": "string"
+          },
+          "cnpj": {
+            "title": "Cnpj",
+            "type": "string"
+          },
+          "dimensoes_padrao": {
+            "$ref": "#/components/schemas/CorreiosDefaultDimensions"
+          },
+          "id_contrato": {
+            "title": "Id Contrato",
+            "type": "string"
+          },
+          "remetente_padrao": {
+            "$ref": "#/components/schemas/CorreiosPartySchema"
+          },
+          "reversa_destinatario_padrao": {
+            "$ref": "#/components/schemas/CorreiosPartySchema"
+          },
+          "servicos": {
+            "items": {
+              "$ref": "#/components/schemas/CorreiosServiceItem"
+            },
+            "title": "Servicos",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cnpj",
+          "id_contrato",
+          "cartao_postagem",
+          "cep_origem",
+          "remetente_padrao",
+          "reversa_destinatario_padrao",
+          "dimensoes_padrao"
+        ],
+        "title": "CorreiosSetupResponse",
+        "type": "object"
+      },
+      "CorreiosTrackingEvent": {
+        "properties": {
+          "codigo": {
+            "default": "",
+            "title": "Codigo",
+            "type": "string"
+          },
+          "descricao": {
+            "default": "",
+            "title": "Descricao",
+            "type": "string"
+          },
+          "detalhe": {
+            "default": "",
+            "title": "Detalhe",
+            "type": "string"
+          },
+          "dt_hr_criado": {
+            "default": "",
+            "title": "Dt Hr Criado",
+            "type": "string"
+          },
+          "tipo": {
+            "default": "",
+            "title": "Tipo",
+            "type": "string"
+          },
+          "unidade_local": {
+            "default": "",
+            "title": "Unidade Local",
+            "type": "string"
+          },
+          "unidade_uf": {
+            "default": "",
+            "title": "Unidade Uf",
+            "type": "string"
+          }
+        },
+        "title": "CorreiosTrackingEvent",
+        "type": "object"
+      },
+      "CorreiosTrackingResponse": {
+        "properties": {
+          "categoria": {
+            "default": "",
+            "title": "Categoria",
+            "type": "string"
+          },
+          "codigo_objeto": {
+            "title": "Codigo Objeto",
+            "type": "string"
+          },
+          "dt_prevista": {
+            "default": "",
+            "title": "Dt Prevista",
+            "type": "string"
+          },
+          "eventos": {
+            "items": {
+              "$ref": "#/components/schemas/CorreiosTrackingEvent"
+            },
+            "title": "Eventos",
+            "type": "array"
+          },
+          "peso": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso"
+          }
+        },
+        "required": [
+          "codigo_objeto"
+        ],
+        "title": "CorreiosTrackingResponse",
+        "type": "object"
+      },
       "CoverageAssignmentInput": {
         "properties": {
           "mode": {
@@ -14467,6 +15541,11 @@
           "difal": {
             "default": 0.0,
             "title": "Difal",
+            "type": "number"
+          },
+          "erp_subsidy_amount": {
+            "default": 0.0,
+            "title": "Erp Subsidy Amount",
             "type": "number"
           },
           "freight_amount": {
@@ -30725,6 +31804,613 @@
         "summary": "Get Config",
         "tags": [
           "Configuration"
+        ]
+      }
+    },
+    "/api/v1/correios/cep/{cep}": {
+      "get": {
+        "operationId": "lookup_cep_api_v1_correios_cep__cep__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "cep",
+            "required": true,
+            "schema": {
+              "title": "Cep",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorreiosCepResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Cep",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
+    "/api/v1/correios/embalagens": {
+      "get": {
+        "operationId": "list_embalagens_api_v1_correios_embalagens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CorreiosEmbalagemPreset"
+                  },
+                  "title": "Response List Embalagens Api V1 Correios Embalagens Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Embalagens",
+        "tags": [
+          "Correios CWS"
+        ]
+      },
+      "post": {
+        "operationId": "create_embalagem_api_v1_correios_embalagens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorreiosEmbalagemPresetCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CorreiosEmbalagemPreset"
+                  },
+                  "title": "Response Create Embalagem Api V1 Correios Embalagens Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Embalagem",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
+    "/api/v1/correios/embalagens/{preset_id}": {
+      "delete": {
+        "operationId": "delete_embalagem_api_v1_correios_embalagens__preset_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "preset_id",
+            "required": true,
+            "schema": {
+              "title": "Preset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CorreiosEmbalagemPreset"
+                  },
+                  "title": "Response Delete Embalagem Api V1 Correios Embalagens  Preset Id  Delete",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Embalagem",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
+    "/api/v1/correios/pedidos/buscar": {
+      "get": {
+        "operationId": "lookup_erp_order_api_v1_correios_pedidos_buscar_get",
+        "parameters": [
+          {
+            "description": "Número do pedido ERP, SeuPedido, Integração ou Rastreio",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "description": "Número do pedido ERP, SeuPedido, Integração ou Rastreio",
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorreiosOrderLookupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Lookup Erp Order",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
+    "/api/v1/correios/prepostagens": {
+      "get": {
+        "operationId": "list_prepostagens_api_v1_correios_prepostagens_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": "PREPOSTADO",
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "codigo_objeto",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Codigo Objeto"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eticket",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Eticket"
+            }
+          },
+          {
+            "in": "query",
+            "name": "logistica_reversa",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Logistica Reversa"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorreiosPrepostagemListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Prepostagens",
+        "tags": [
+          "Correios CWS"
+        ]
+      },
+      "post": {
+        "operationId": "create_prepostagem_api_v1_correios_prepostagens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorreiosPrepostagemCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorreiosCreateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Prepostagem",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
+    "/api/v1/correios/prepostagens/rotulo/pdf": {
+      "get": {
+        "operationId": "download_rotulo_pdf_api_v1_correios_prepostagens_rotulo_pdf_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "codigo_objeto",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Codigo Objeto"
+            }
+          },
+          {
+            "in": "query",
+            "name": "id_prepostagem",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Id Prepostagem"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tipo_rotulo",
+            "required": false,
+            "schema": {
+              "default": "P",
+              "title": "Tipo Rotulo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "formato_rotulo",
+            "required": false,
+            "schema": {
+              "default": "ET",
+              "title": "Formato Rotulo",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "layout_impressao",
+            "required": false,
+            "schema": {
+              "default": "PADRAO",
+              "title": "Layout Impressao",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Rotulo Pdf",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
+    "/api/v1/correios/prepostagens/{prepostagem_id}": {
+      "delete": {
+        "operationId": "cancel_prepostagem_api_v1_correios_prepostagens__prepostagem_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prepostagem_id",
+            "required": true,
+            "schema": {
+              "title": "Prepostagem Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Prepostagem",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
+    "/api/v1/correios/prepostagens/{prepostagem_id}/declaracao": {
+      "get": {
+        "operationId": "get_declaracao_conteudo_api_v1_correios_prepostagens__prepostagem_id__declaracao_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "prepostagem_id",
+            "required": true,
+            "schema": {
+              "title": "Prepostagem Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tam_folha",
+            "required": false,
+            "schema": {
+              "default": "A4",
+              "title": "Tam Folha",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Declaracao Conteudo",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
+    "/api/v1/correios/rastreio/{codigo_objeto}": {
+      "get": {
+        "operationId": "track_objeto_api_v1_correios_rastreio__codigo_objeto__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "codigo_objeto",
+            "required": true,
+            "schema": {
+              "title": "Codigo Objeto",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorreiosTrackingResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Track Objeto",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
+    "/api/v1/correios/setup": {
+      "get": {
+        "operationId": "get_correios_setup_api_v1_correios_setup_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CorreiosSetupResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Correios Setup",
+        "tags": [
+          "Correios CWS"
         ]
       }
     },

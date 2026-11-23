@@ -69,7 +69,15 @@ describe("navigation contract", () => {
     expect(isNavigationHrefActive("/operacoes/inventario", "/operacoes/inventario/SKU-1")).toBe(true);
     expect(isNavigationHrefActive("/operacoes/inventario", "/vendas/inventario")).toBe(true);
     expect(isNavigationHrefActive("/operacoes/lisalog", "/vendas/lisalog")).toBe(true);
+    expect(isNavigationHrefActive("/operacoes/correios", "/operacoes/correios")).toBe(true);
     expect(isNavigationHrefActive("/operacoes/assistencia", "/vendas/assistencia")).toBe(true);
+
+    expect(findActiveNavigationBreadcrumb(NAVIGATION_GROUPS, "/operacoes/correios")).toEqual({
+      section: "Operações & Logística",
+      sectionHref: "/operacoes/inventario",
+      label: "Correios & Pré-Postagem",
+      href: "/operacoes/correios",
+    });
 
     const legacyInvCrumb = findActiveNavigationBreadcrumb(NAVIGATION_GROUPS, "/vendas/inventario/ABC-1");
     expect(legacyInvCrumb).toEqual({
