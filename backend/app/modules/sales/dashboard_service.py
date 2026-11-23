@@ -570,11 +570,24 @@ class DashboardService:
         )
 
         if has_chan:
+            _, _, _, all_ch_totals = AnalyticsService.get_top_products_v2(
+                session=session,
+                start_date=start_date,
+                end_date=end_date,
+                company_id=company_id,
+                top_n=1000,
+                exclude_air_fryer=False,
+                sales_data=sales_data,
+                inventory_indexes=inventory_indexes,
+                product_search=product_search,
+                channels=None,
+            )
             chan_perf = SalesAnalyticsService.calculate_channel_performance(
                 filtered_sales,
                 computed_costs=SalesAnalyticsService.calculate_sale_costs(
                     filtered_sales, inv_costs, sale_items_map=fallback_items_map
                 ),
+                channel_totals_override=all_ch_totals,
             )
         else:
             chan_perf = metrics.channel_performance
@@ -734,11 +747,24 @@ class DashboardService:
                 else None
             )
             if has_channel_filter:
+                _, _, _, all_ch_totals = AnalyticsService.get_top_products_v2(
+                    session=session,
+                    start_date=start_date,
+                    end_date=end_date,
+                    company_id=company_id,
+                    top_n=1000,
+                    exclude_air_fryer=False,
+                    sales_data=sales_data,
+                    inventory_indexes=inventory_indexes,
+                    product_search=product_search,
+                    channels=None,
+                )
                 base_channel_performance = SalesAnalyticsService.calculate_channel_performance(
                     filtered_sales,
                     computed_costs=SalesAnalyticsService.calculate_sale_costs(
                         filtered_sales, inv_costs, sale_items_map=fallback_items_map
                     ),
+                    channel_totals_override=all_ch_totals,
                 )
                 channel_filtered_sales = cls._filter_sales_by_channel(filtered_sales, parsed_channels)
                 channel_filtered_series_sales = (

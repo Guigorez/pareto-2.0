@@ -20,6 +20,22 @@ export function useAppConfig(key: string) {
     return configs?.find(c => c.key === key)
 }
 
+function invalidateConfigDependentQueries(queryClient: ReturnType<typeof useQueryClient>) {
+    const keys = [
+        ['app-configs'],
+        ['sales-dashboard-unified'],
+        ['sales-dashboard'],
+        ['product-channel-stats'],
+        ['ads-dashboard'],
+        ['ads-by-product'],
+        ['ads-sales-summary'],
+        ['home-overview'],
+    ]
+    keys.forEach((queryKey) => {
+        queryClient.invalidateQueries({ queryKey })
+    })
+}
+
 export function useUpdateConfig() {
     const queryClient = useQueryClient()
 
@@ -29,7 +45,7 @@ export function useUpdateConfig() {
             return response.data
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['app-configs'] })
+            invalidateConfigDependentQueries(queryClient)
         }
     })
 }
@@ -43,7 +59,7 @@ export function useUpdateConfigsBatch() {
             return response.data
         },
         onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['app-configs'] })
+            invalidateConfigDependentQueries(queryClient)
         }
     })
 }

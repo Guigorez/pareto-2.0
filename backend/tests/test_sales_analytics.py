@@ -165,6 +165,17 @@ def test_dashboard_cache_stores_and_retrieves_past_periods() -> None:
         AnalyticsService.clear_cache()
 
 
+def test_clear_cache_also_clears_unified_dashboard_cache() -> None:
+    from app.modules.sales.dashboard_service import get_dashboard_cache
+
+    dash_cache = get_dashboard_cache()
+    dash_cache.set("dash:test:key", {"ok": True}, ttl=60.0)
+    assert dash_cache.get("dash:test:key") is not None
+
+    AnalyticsService.clear_cache()
+    assert dash_cache.get("dash:test:key") is None
+
+
 def test_normalize_search_text() -> None:
     from app.modules.sales.analytics_service import _normalize_search_text
 

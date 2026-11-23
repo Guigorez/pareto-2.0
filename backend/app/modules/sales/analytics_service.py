@@ -62,8 +62,13 @@ class AnalyticsService:
 
     @classmethod
     def clear_cache(cls):
-        """Clears the analytics cache manually."""
+        """Clears the analytics cache and the unified dashboard cache."""
         cls._cache.clear()
+        try:
+            from app.modules.sales.dashboard_service import get_dashboard_cache
+            get_dashboard_cache().clear()
+        except Exception:
+            pass
 
     @classmethod
     def _set_cached(cls, key: str, data: Any, ttl: Optional[float] = None):
@@ -721,13 +726,23 @@ class AnalyticsService:
         # Sort by Revenue Descending
         results.sort(key=lambda x: x["total_revenue"], reverse=True)
 
+        norm_channel_targets = (
+            [_normalize_search_text(c.replace(" ANIMO SHOP", "").strip()) for c in deduped_ch]
+            if deduped_ch
+            else None
+        )
         if search_tokens:
             total_ads = sum(r["_ads_total"] for r in results)
         else:
+            total_ads = 0.0
             for (mat_id, ch_name), spent in ads_lookup.items():
                 ch_name_clean = ch_name.replace(" ANIMO SHOP", "").strip()
+                if norm_channel_targets and not any(
+                    nt in _normalize_search_text(ch_name_clean) for nt in norm_channel_targets
+                ):
+                    continue
                 channel_totals[ch_name_clean]["ads_total"] += spent
-            total_ads = sum(ads_lookup.values())
+                total_ads += spent
 
         total_revenue_overall = sum(r["total_revenue"] for r in results)
         total_cost_overall = sum(r["_cost"] + r["_deductions"] - r["_tax_credit"] for r in results) + total_ads
