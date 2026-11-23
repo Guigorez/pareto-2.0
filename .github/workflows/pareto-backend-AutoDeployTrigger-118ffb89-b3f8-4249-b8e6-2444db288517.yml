@@ -46,10 +46,12 @@ jobs:
           _buildArgumentsKey_: |
             _buildArgumentsValues_
 
-      - name: Set CRON_SECRET on Azure Container App
+      - name: Configure runtime env vars and verify revision readiness
         uses: azure/cli@v2
         env:
           THE_CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          CLERK_ISSUER_VAL: ${{ vars.CLERK_ISSUER || 'https://moving-katydid-89.clerk.accounts.dev' }}
+          CLERK_JWKS_VAL: ${{ vars.CLERK_JWKS_URL || 'https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json' }}
         with:
           inlineScript: |
             az containerapp secret set \
@@ -59,7 +61,22 @@ jobs:
             az containerapp update \
               --name pareto-backend \
               --resource-group rg-pareto \
-              --set-env-vars "CRON_SECRET=secretref:cron-secret"
+              --set-env-vars \
+                "CRON_SECRET=secretref:cron-secret" \
+                "CLERK_ISSUER=$CLERK_ISSUER_VAL" \
+                "CLERK_JWKS_URL=$CLERK_JWKS_VAL"
+            latest_rev=$(az containerapp show --name pareto-backend --resource-group rg-pareto --query "properties.latestRevisionName" -o tsv)
+            for i in $(seq 1 24); do
+              ready_rev=$(az containerapp show --name pareto-backend --resource-group rg-pareto --query "properties.latestReadyRevisionName" -o tsv)
+              if [ "$ready_rev" = "$latest_rev" ]; then
+                echo "Revision $latest_rev is ready."
+                exit 0
+              fi
+              echo "Waiting for $latest_rev (current ready: $ready_rev)..."
+              sleep 5
+            done
+            az containerapp revision list --name pareto-backend --resource-group rg-pareto --all -o table || true
+            exit 1
 
 
 
