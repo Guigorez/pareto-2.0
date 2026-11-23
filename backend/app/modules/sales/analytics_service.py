@@ -947,7 +947,7 @@ class AnalyticsService:
                 stats["city_sales"][city_label] += total
 
         from app.modules.sales.ads_service import AdsService
-        from app.modules.sales.models import AdsProductGroupItem
+        from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
 
         ads_lookup = AdsService.get_ads_lookup(
             session,
@@ -970,11 +970,21 @@ class AnalyticsService:
         _sku_for_group_lookup = _inv_item.sku.strip() if _inv_item else clean_sku
 
         _group_item = session.execute(
-            select(AdsProductGroupItem).where(
+            select(AdsProductGroupItem)
+            .join(AdsProductGroup, AdsProductGroup.id == AdsProductGroupItem.group_id)
+            .where(
                 AdsProductGroupItem.company_id == company_id,
-                sa_func.trim(AdsProductGroupItem.product_sku) == _sku_for_group_lookup
+                AdsProductGroup.company_id == company_id,
+                AdsProductGroup.status == "active",
+                ~AdsProductGroup.code.startswith("CAMP-"),
+                sa_func.trim(AdsProductGroupItem.product_sku) == _sku_for_group_lookup,
             )
-        ).scalar_one_or_none()
+            .order_by(
+                (AdsProductGroup.channel == "GLOBAL").desc(),
+                AdsProductGroupItem.is_primary.desc(),
+                AdsProductGroup.id.asc(),
+            )
+        ).scalars().first()
 
         if _group_item:
             _member_count = session.execute(
@@ -990,8 +1000,8 @@ class AnalyticsService:
                     AdsProductGroupItem.company_id == company_id,
                     AdsProductGroupItem.group_id == _group_item.group_id,
                     AdsProductGroupItem.is_primary == True
-                )
-            ).scalar_one_or_none()
+                ).order_by(AdsProductGroupItem.id.asc())
+            ).scalars().first()
             if _primary_item:
                 _lookup_sku = _primary_item.strip()
 
@@ -1002,8 +1012,8 @@ class AnalyticsService:
                 select(Inventory.material_id).where(
                     Inventory.company_id == company_id,
                     sa_func.trim(Inventory.sku) == _lookup_sku,
-                )
-            ).scalar_one_or_none()
+                ).order_by(Inventory.id.asc())
+            ).scalars().first()
         _ads_key = str(_mat_id_row) if _mat_id_row is not None else _lookup_sku
 
         results = []

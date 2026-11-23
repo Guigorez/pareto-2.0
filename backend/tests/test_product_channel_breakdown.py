@@ -284,3 +284,43 @@ def test_dashboard_channel_parser_neutralizes_all_and_todos(sales_db):
     filtered_ml = DashboardService._filter_sales_by_channel(sales, "Mercado Livre")
     assert len(filtered_ml) == 1
     assert "MERCADO LIVRE" in filtered_ml[0].channel.upper()
+
+
+def test_product_channel_breakdown_handles_sku_in_multiple_ads_groups(sales_db):
+    global_group = AdsProductGroup(
+        id=10,
+        company_id=1,
+        code="ALPHA_GLOBAL",
+        name="Alpha Voltage Group",
+        channel="GLOBAL",
+        status="active",
+    )
+    campaign_group = AdsProductGroup(
+        id=20,
+        company_id=1,
+        code="CAMP-GMV Max da Loja",
+        name="GMV Max da Loja",
+        channel="SHOPEE",
+        status="active",
+    )
+    sales_db.add_all([global_group, campaign_group])
+    sales_db.flush()
+    sales_db.add_all([
+        AdsProductGroupItem(company_id=1, group_id=10, product_sku="SKU-ALPHA", is_primary=True),
+        AdsProductGroupItem(company_id=1, group_id=10, product_sku="SKU-ALPHA-220", is_primary=False),
+        AdsProductGroupItem(company_id=1, group_id=20, product_sku="SKU-ALPHA", is_primary=False),
+    ])
+    sales_db.commit()
+
+    breakdown = AnalyticsService.get_product_channel_breakdown(
+        session=sales_db,
+        sku="101",
+        start_date=date(2026, 11, 1),
+        end_date=date(2026, 11, 30),
+        company_id=1,
+    )
+    assert len(breakdown) == 3
+    by_ch = {row["channel"]: row for row in breakdown}
+    assert by_ch["SHOPEE"]["total_revenue"] == 120.0
+    assert by_ch["MERCADO LIVRE"]["total_revenue"] == 240.0
+    assert by_ch["MAGALU"]["total_revenue"] == 150.0
