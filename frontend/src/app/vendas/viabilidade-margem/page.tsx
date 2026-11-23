@@ -602,7 +602,7 @@ export default function RevenueCalculatorPage() {
                     <>
                       Comissão {simulation.resolvedComm.commissionPercent}%
                       {simulation.resolvedComm.fixedFee > 0 && ` + R$ ${simulation.resolvedComm.fixedFee.toFixed(2)}`}
-                      {simulation.resolvedComm.pixSubsidyPercent > 0 && ` + ${simulation.resolvedComm.pixSubsidyPercent}% Cupom`}
+                      {simulation.resolvedComm.pixSubsidyPercent > 0 && ` + ${simulation.resolvedComm.pixSubsidyPercent}% Afiliados`}
                       {calculatedPrice > 0 && ` (${simulation.resolvedComm.effectiveRatePercent.toFixed(1)}% efetiva)`}
                     </>
                   ) : (
@@ -728,7 +728,7 @@ export default function RevenueCalculatorPage() {
               {[
                 { 
                   label: simulation.resolvedComm.appliedRule && (simulation.resolvedComm.fixedFee > 0 || simulation.resolvedComm.pixSubsidyPercent > 0)
-                    ? `Comissão do Canal (${simulation.resolvedComm.commissionPercent}% + R$ ${simulation.resolvedComm.fixedFee.toFixed(0)}${simulation.resolvedComm.pixSubsidyPercent > 0 ? ` + ${simulation.resolvedComm.pixSubsidyPercent}% Cupom` : ''})`
+                    ? `Comissão do Canal (${simulation.resolvedComm.commissionPercent}% + R$ ${simulation.resolvedComm.fixedFee.toFixed(0)}${simulation.resolvedComm.pixSubsidyPercent > 0 ? ` + ${simulation.resolvedComm.pixSubsidyPercent}% Afiliados` : ''})`
                     : `Comissão do Canal (${simulation.resolvedComm.commissionPercent.toFixed(1)}%)`, 
                   value: simulation.commissionCost, 
                   color: "bg-rose-500" 

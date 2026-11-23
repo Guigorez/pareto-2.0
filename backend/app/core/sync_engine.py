@@ -491,16 +491,36 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
             WHEN UPPER(LTRIM(RTRIM(ISNULL(p.STATUS, '')))) = 'TO_CONFIRM' THEN 'TO_CONFIRM'
             ELSE ISNULL(p.STATUS, 'Indefinido')
         END as status,
-        -- Faturamento alinhado ao BI: TOTAL_PEDIDO inclui o frete pago pelo comprador (VLRFRETE).
+        -- Faturamento alinhado ao BI: TOTAL_PEDIDO inclui o frete pago pelo comprador (VLRFRETE),
+        -- EXCETO para TikTok, onde o frete do comprador abate a transportadora e não compõe o faturamento.
         -- Fallback para a soma dos itens apenas se o ERP nao informar TOTAL_PEDIDO.
-        COALESCE(p.TOTAL_PEDIDO, totals.total_value, 0) as total_value,
+        CASE
+            WHEN UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) LIKE '%TIK%'
+            THEN COALESCE(
+                CASE
+                    WHEN p.TOTAL_PEDIDO IS NOT NULL
+                    THEN CASE
+                        WHEN p.TOTAL_PEDIDO - COALESCE(p.VLRFRETE, 0) >= 0
+                        THEN p.TOTAL_PEDIDO - COALESCE(p.VLRFRETE, 0)
+                        ELSE p.TOTAL_PEDIDO
+                    END
+                    ELSE NULL
+                END,
+                totals.total_value,
+                0
+            )
+            ELSE COALESCE(p.TOTAL_PEDIDO, totals.total_value, 0)
+        END as total_value,
         totals.items_count,
         totals.total_cost,
         -- Buyer Profile Fields
         c.UF as uf,
         c.CIDADE as city,
         c.GENERO as gender,
-        COALESCE(p.VLRFRETE, 0) as freight_value,
+        CASE
+            WHEN UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) LIKE '%TIK%' THEN 0
+            ELSE COALESCE(p.VLRFRETE, 0)
+        END as freight_value,
         COALESCE(nf.NF_VLR_VICMSUFDEST, 0) + COALESCE(nf.NF_VLR_VFCPUFDEST, 0) as difal_amount,
         -- External marketplace order ID (market identification)
         COALESCE(
@@ -681,21 +701,29 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
         else:
             issue_date = raw_date  # already a date
 
+        channel_name = (record["channel"] or "").strip()
+        raw_total = float(record["total_value"] or 0)
+        raw_freight = float(record.get("freight_value") or 0)
+        if "TIKTOK" in channel_name.upper() or "TIK TOK" in channel_name.upper():
+            # TikTok buyer-paid shipping does not compose seller revenue.
+            raw_total = max(0.0, raw_total - raw_freight)
+            raw_freight = 0.0
+
         params_list.append({
             "company_id": company_id,
             "erp_order_id": erp_order_id,
             "issue_date": issue_date,
             "order_hour": int(record["order_hour"]) if record.get("order_hour") is not None else None,
-            "channel": (record["channel"] or "").strip(),
+            "channel": channel_name,
             "status": record["status"],
-            "total_value": float(record["total_value"] or 0),
+            "total_value": raw_total,
             "total_cost": total_cost,
             "items_count": int(record["items_count"] or 0),
             "items": items_json,
             "uf": record.get("uf"),
             "city": record.get("city"),
             "gender": record.get("gender"),
-            "freight_value": float(record.get("freight_value") or 0),
+            "freight_value": raw_freight,
             "difal_amount": float(record.get("difal_amount") or 0),
             "marketplace_order_id": record.get("marketplace_order_id") or None,
             "synced_at": now

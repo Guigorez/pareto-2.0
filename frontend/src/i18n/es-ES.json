@@ -127,7 +127,7 @@
       "minPrice": "Valor min ($)",
       "maxPrice": "Valor max ($)",
       "fixedValue": "Valor fijo ($)",
-      "pixSubsidy": "Subsidio (%)",
+      "pixSubsidy": "Afiliados (%)",
       "fallbackDesc": "La comisión base actúa como respaldo.",
       "whatsappTemplate": "Plantilla de WhatsApp",
       "whatsappDesc": "Personalice el modelo de mensaje copiado.",

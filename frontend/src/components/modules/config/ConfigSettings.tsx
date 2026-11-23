@@ -523,11 +523,11 @@ export function ConfigSettings() {
                                   />
                                 </div>
                                 <div className="space-y-1">
-                                  <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.pixSubsidy')} (%)</Label>
+                                  <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.pixSubsidy')}</Label>
                                   <Input
                                     type="number"
                                     step="0.01"
-                                    placeholder="5"
+                                    placeholder="0"
                                     className="h-8 text-xs font-mono tabular-nums"
                                     value={rule.pixSubsidyPercent}
                                     onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'pixSubsidyPercent', e.target.value)}

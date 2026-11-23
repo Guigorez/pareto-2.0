@@ -228,7 +228,7 @@ function ChannelV1({
                         )}
                         {pixSubsidyAmount > 0 && (
                             <div className="flex justify-between py-0.5 text-muted-foreground">
-                                <span>- Cupom / Subsídio ({pixSubsidyPct.toFixed(1)}%)</span>
+                                <span>- Afiliados ({pixSubsidyPct.toFixed(1)}%)</span>
                                 <span>R$ {formatCurrencyRaw(pixSubsidyAmount)}</span>
                             </div>
                         )}
@@ -375,7 +375,7 @@ function ChannelV1({
                                             )}
                                             {pixSubsidyAmount > 0 && (
                                                 <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                    <span>- Cupom / Subsídio <span className="text-[10px] opacity-75 ml-1">{pixSubsidyPct.toFixed(1)}%</span></span>
+                                                    <span>- Afiliados <span className="text-[10px] opacity-75 ml-1">{pixSubsidyPct.toFixed(1)}%</span></span>
                                                     <span>R$ {formatCurrencyRaw(pixSubsidyAmount)}</span>
                                                 </div>
                                             )}
