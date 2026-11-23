@@ -142,3 +142,39 @@ def test_analytics_context_load_populates_all_fields() -> None:
     assert ctx.tax_credits["MAT-1"] == 2.5
     assert ctx.sku_to_image["SKU-1"] == "https://img.com/1.png"
     assert ctx.sku_to_image["MAT-1"] == "https://img.com/1.png"
+
+
+def test_analytics_context_ignores_camp_and_inactive_ads_groups() -> None:
+    session = _MockSession(
+        [
+            [SimpleNamespace(key="tax_percent", value="6.0")],
+            [],  # tax_credits
+            [],  # profile images
+            [],  # purchase images
+            [],  # hidden
+            [],  # ad_spend
+            [
+                SimpleNamespace(group_id=20, product_sku="5008", is_primary=True),
+                SimpleNamespace(group_id=20, product_sku="5009", is_primary=False),
+                SimpleNamespace(group_id=34, product_sku="5000", is_primary=False),
+                SimpleNamespace(group_id=34, product_sku="5008", is_primary=False),
+                SimpleNamespace(group_id=35, product_sku="5008", is_primary=False),
+            ],
+            [
+                SimpleNamespace(id=20, name="Mixer", code="MIXER_PLASTICO_UNI", channel="GLOBAL", status="active"),
+                SimpleNamespace(id=34, name="GMV Max", code="CAMP-GMV Max da Loja", channel="SHOPEE", status="active"),
+                SimpleNamespace(id=35, name="Paused", code="PAUSED_GRP", channel="GLOBAL", status="inactive"),
+            ],
+        ]
+    )
+
+    ctx = AnalyticsContext.load(
+        session=session,
+        company_id=2,
+        start_date=date(2026, 11, 1),
+        end_date=date(2026, 11, 23),
+        inventory_indexes=({"416": 100.0, "478": 39.59, "479": 39.59}, {"5000": "416", "5008": "478", "5009": "479"}),
+    )
+
+    assert ctx.ads_group_map.get("478") == ("478", 2)
+    assert "416" not in ctx.ads_group_map

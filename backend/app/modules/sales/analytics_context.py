@@ -158,14 +158,25 @@ class AnalyticsContext:
             _groups_by_id[gi.group_id].append(gi)
 
         group_names: Dict[int, str] = {}
+        group_meta: Dict[int, Tuple[str, str, str]] = {}
         if _groups_by_id:
             _groups_db = session.execute(
-                select(AdsProductGroup.id, AdsProductGroup.name).where(
-                    AdsProductGroup.id.in_(list(_groups_by_id.keys()))
-                )
+                select(
+                    AdsProductGroup.id,
+                    AdsProductGroup.name,
+                    AdsProductGroup.code,
+                    AdsProductGroup.channel,
+                    AdsProductGroup.status,
+                ).where(AdsProductGroup.id.in_(list(_groups_by_id.keys())))
             ).all()
-            for _gid, _gname in _groups_db:
+            for row in _groups_db:
+                _gid = row.id if hasattr(row, "id") else row[0]
+                _gname = row.name if hasattr(row, "name") else row[1]
+                _gcode = str((getattr(row, "code", None) if hasattr(row, "code") else (row[2] if len(row) > 2 else None)) or "")
+                _gchannel = str((getattr(row, "channel", None) if hasattr(row, "channel") else (row[3] if len(row) > 3 else None)) or "")
+                _gstatus = str((getattr(row, "status", None) if hasattr(row, "status") else (row[4] if len(row) > 4 else None)) or "active")
                 group_names[_gid] = _gname
+                group_meta[_gid] = (_gcode, _gchannel, _gstatus)
 
         _inv_skus = list({gi.product_sku.strip() for gi in _all_group_items})
         _sku_to_mat: Dict[str, str] = {
@@ -174,8 +185,16 @@ class AnalyticsContext:
             if _group_sku in sku_to_material_id
         }
 
+        def _group_sort_key(gid: int) -> Tuple[int, int]:
+            _, gchannel, _ = group_meta.get(gid, ("", "", "active"))
+            return (0 if gchannel.upper() == "GLOBAL" else 1, gid)
+
         ads_group_map: Dict[str, Tuple[Optional[str], int]] = {}
-        for _gid, _members in _groups_by_id.items():
+        for _gid in sorted(_groups_by_id.keys(), key=_group_sort_key):
+            _gcode, _, _gstatus = group_meta.get(_gid, ("", "", "active"))
+            if _gstatus != "active" or _gcode.startswith("CAMP-"):
+                continue
+            _members = _groups_by_id[_gid]
             primary_sku = None
             for m in _members:
                 if m.is_primary:
@@ -187,7 +206,7 @@ class AnalyticsContext:
             count = len(_members)
             for m in _members:
                 mat = _sku_to_mat.get(m.product_sku.strip(), m.product_sku.strip())
-                ads_group_map[mat] = (primary_mat, count)
+                ads_group_map.setdefault(mat, (primary_mat, count))
 
         return cls(
             company_id=company_id,
