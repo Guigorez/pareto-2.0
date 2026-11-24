@@ -100,7 +100,10 @@ class CorreiosOrderLookupResponse(BaseModel):
     codigo_rastreamento_atual: str = ""
     numero_nota_fiscal: str = ""
     chave_nfe: str = ""
-    peso_gramas: int = 1000
+    peso_gramas: Optional[int] = None
+    altura_cm: Optional[int] = None
+    largura_cm: Optional[int] = None
+    comprimento_cm: Optional[int] = None
     valor_total: float = 0.0
     destinatario: CorreiosPartySchema
     itens_declaracao_conteudo: List[CorreiosContentItemSchema] = Field(default_factory=list)
@@ -175,6 +178,7 @@ class CorreiosEmbalagemPreset(BaseModel):
     comprimento_cm: int = Field(default=0, ge=0, le=200)
     diametro_cm: int = Field(default=0, ge=0, le=200)
     peso_gramas: int = Field(..., ge=1, le=30000)
+    valor_padrao: Optional[float] = Field(default=None, ge=0)
 
 
 class CorreiosEmbalagemPresetCreate(BaseModel):
@@ -185,3 +189,4 @@ class CorreiosEmbalagemPresetCreate(BaseModel):
     comprimento_cm: int = Field(default=0, ge=0, le=200)
     diametro_cm: int = Field(default=0, ge=0, le=200)
     peso_gramas: int = Field(..., ge=1, le=30000)
+    valor_padrao: Optional[float] = Field(default=None, ge=0)

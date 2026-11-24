@@ -9,7 +9,6 @@ import {
   Package,
   PackagePlus,
   Plus,
-  RotateCcw,
   Search,
   Trash2,
 } from "lucide-react"
@@ -56,12 +55,15 @@ import {
 import { PackagingPresetDialog } from "./packaging-preset-dialog"
 import { PartyFormCard } from "./party-form-card"
 import { PrepostagensListTab } from "./prepostagens-list-tab"
+import { findMatchingEmbalagemPreset } from "./preset-matcher"
 
-function emptyParty(): CorreiosParty {
+const DEFAULT_REMETENTE_EMAIL = "atendimento@novoon.com.br"
+
+function emptyParty(email: string = ""): CorreiosParty {
   return {
     nome: "",
     cpf_cnpj: "",
-    email: "",
+    email,
     ddd_celular: "",
     celular: "",
     endereco: {
@@ -77,6 +79,46 @@ function emptyParty(): CorreiosParty {
   }
 }
 
+function buildLisaLogParty(email: string = ""): CorreiosParty {
+  return {
+    nome: "LISA LOG",
+    cpf_cnpj: "08248539000842",
+    email,
+    ddd_celular: "",
+    celular: "",
+    endereco: {
+      cep: "88316300",
+      logradouro: "Rod Dep. Antonio Heil",
+      numero: "1001",
+      complemento: "Cond AMP Armz G3, LISA LOG.",
+      bairro: "Itaipava",
+      cidade: "Itajaí",
+      uf: "SC",
+      pais: "Brasil",
+    },
+  }
+}
+
+function buildAssistenciaParty(): CorreiosParty {
+  return {
+    nome: "SB ASSISTENCIA TECNICA",
+    cpf_cnpj: "26096616000100",
+    email: "",
+    ddd_celular: "",
+    celular: "",
+    endereco: {
+      cep: "41825906",
+      logradouro: "Avenida ACM",
+      numero: "1034",
+      complemento: "PITUBA PARQUE CENTER SL 256 A",
+      bairro: "Itaigara",
+      cidade: "Salvador",
+      uf: "BA",
+      pais: "Brasil",
+    },
+  }
+}
+
 export default function CorreiosWorkspace() {
   const [activeTab, setActiveTab] = useState<"nova" | "lista">("nova")
   const { data: setup, isLoading: isSetupLoading, error: setupError } = useCorreiosSetup()
@@ -84,8 +126,7 @@ export default function CorreiosWorkspace() {
   const { mutateAsync: createPrepostagem, isPending: isCreating } = useCreateCorreiosPrepostagem()
   const { mutateAsync: lookupOrder, isPending: isLookingUpOrder } = useLookupErpOrderForCorreios()
 
-  // Packaging presets
-  const [selectedPresetId, setSelectedPresetId] = useState<string>("")
+  // Packaging presets dialog
   const [presetDialogOpen, setPresetDialogOpen] = useState(false)
 
   // Order lookup
@@ -96,11 +137,11 @@ export default function CorreiosWorkspace() {
   const [remetenteOverride, setRemetente] = useState<CorreiosParty | null>(null)
   const [destinatario, setDestinatario] = useState<CorreiosParty>(emptyParty)
   const [formatoObjeto, setFormatoObjeto] = useState<"1" | "2" | "3">("2")
-  const [pesoOverride, setPesoGramas] = useState<string | null>(null)
-  const [alturaOverride, setAlturaCm] = useState<string | null>(null)
-  const [larguraOverride, setLarguraCm] = useState<string | null>(null)
-  const [comprimentoOverride, setComprimentoCm] = useState<string | null>(null)
-  const [diametroOverride, setDiametroCm] = useState<string | null>(null)
+  const [pesoGramas, setPesoGramas] = useState("")
+  const [alturaCm, setAlturaCm] = useState("")
+  const [larguraCm, setLarguraCm] = useState("")
+  const [comprimentoCm, setComprimentoCm] = useState("")
+  const [diametroCm, setDiametroCm] = useState("")
   const [codigoServico, setCodigoServico] = useState("03298")
   const [solicitarColeta, setSolicitarColeta] = useState(false)
   const [observacao, setObservacao] = useState("")
@@ -121,12 +162,11 @@ export default function CorreiosWorkspace() {
   const [createdResult, setCreatedResult] = useState<CorreiosCreateResponse | null>(null)
   const [labelLayout, setLabelLayout] = useState<"PADRAO" | "LINEAR_100_150">("PADRAO")
 
-  const remetente = remetenteOverride ?? (!logisticaReversa && setup ? setup.remetente_padrao : emptyParty())
-  const pesoGramas = pesoOverride ?? String(setup?.dimensoes_padrao.peso_gramas || 1000)
-  const alturaCm = alturaOverride ?? String(setup?.dimensoes_padrao.altura_cm || 10)
-  const larguraCm = larguraOverride ?? String(setup?.dimensoes_padrao.largura_cm || 11)
-  const comprimentoCm = comprimentoOverride ?? String(setup?.dimensoes_padrao.comprimento_cm || 16)
-  const diametroCm = diametroOverride ?? String(setup?.dimensoes_padrao.diametro_cm || 0)
+  const lisaLogParty = useMemo(() => buildLisaLogParty(DEFAULT_REMETENTE_EMAIL), [])
+  const assistenciaParty = useMemo(() => buildAssistenciaParty(), [])
+
+  const remetente =
+    remetenteOverride ?? (!logisticaReversa ? lisaLogParty : emptyParty(DEFAULT_REMETENTE_EMAIL))
 
   const filteredServices = useMemo(() => {
     const all = setup?.servicos || []
@@ -142,44 +182,59 @@ export default function CorreiosWorkspace() {
     return preferred?.codigo || codigoServico
   }, [filteredServices, codigoServico, logisticaReversa])
 
-  const handleSelectEmbalagem = (presetId: string) => {
-    setSelectedPresetId(presetId)
-    const found = embalagens.find((p) => p.id === presetId)
-    if (!found) return
-    applyEmbalagemPreset(found)
-  }
-
-  const applyEmbalagemPreset = (preset: CorreiosEmbalagemPreset) => {
-    setSelectedPresetId(preset.id)
+  const applyEmbalagemPreset = (preset: CorreiosEmbalagemPreset, preserveExistingItems = false) => {
     setFormatoObjeto(preset.formato_objeto)
-    setAlturaCm(String(preset.altura_cm))
-    setLarguraCm(String(preset.largura_cm))
-    setComprimentoCm(String(preset.comprimento_cm))
-    setDiametroCm(String(preset.diametro_cm))
-    setPesoGramas(String(preset.peso_gramas))
+    setAlturaCm(preset.altura_cm > 0 ? String(preset.altura_cm) : "")
+    setLarguraCm(preset.largura_cm > 0 ? String(preset.largura_cm) : "")
+    setComprimentoCm(preset.comprimento_cm > 0 ? String(preset.comprimento_cm) : "")
+    setDiametroCm(preset.diametro_cm > 0 ? String(preset.diametro_cm) : "")
+    setPesoGramas(preset.peso_gramas > 0 ? String(preset.peso_gramas) : "")
+
+    if (preset.valor_padrao != null && preset.valor_padrao > 0) {
+      const valDot = preset.valor_padrao.toFixed(2)
+      const valComma = valDot.replace(".", ",")
+      setValorDeclarado(valComma)
+
+      if (!preserveExistingItems) {
+        setItemDesc(preset.nome)
+        setItemQtd("1")
+        setItemValor(valComma)
+
+        const isSingleAutoPresetItem =
+          itensDeclaracao.length === 1 &&
+          embalagens.some((p) => p.nome === itensDeclaracao[0]?.conteudo)
+        if (itensDeclaracao.length === 0 || isSingleAutoPresetItem) {
+          setItensDeclaracao([
+            {
+              conteudo: preset.nome,
+              quantidade: "1",
+              valor: valDot,
+            },
+          ])
+        }
+      }
+    } else if (!preserveExistingItems) {
+      setValorDeclarado("")
+    }
   }
 
   const handleToggleReversa = (checked: boolean) => {
     setLogisticaReversa(checked)
-    if (!setup) return
     if (checked) {
-      // In reverse logistics, company becomes destinatario
       if (!destinatario.nome) {
-        setDestinatario(setup.reversa_destinatario_padrao || setup.remetente_padrao)
+        setDestinatario(lisaLogParty)
       }
-      if (remetente.cpf_cnpj === setup.remetente_padrao.cpf_cnpj) {
+      if (remetente.nome === "LISA LOG" || remetente.nome === "SB ASSISTENCIA TECNICA") {
         setDestinatario(remetente)
-        setRemetente(emptyParty())
+        setRemetente(emptyParty(DEFAULT_REMETENTE_EMAIL))
       }
-    } else {
-      if (!remetente.nome) {
-        setRemetente(setup.remetente_padrao)
-      }
+    } else if (!remetente.nome) {
+      setRemetente(lisaLogParty)
     }
   }
 
   const handleSwapParties = () => {
-    setRemetente(destinatario)
+    setRemetente({ ...destinatario, email: DEFAULT_REMETENTE_EMAIL })
     setDestinatario(remetente)
   }
 
@@ -189,20 +244,46 @@ export default function CorreiosWorkspace() {
     try {
       const res = await lookupOrder(orderQuery.trim())
       if (logisticaReversa) {
-        setRemetente(res.destinatario)
-        if (setup) setDestinatario(setup.reversa_destinatario_padrao || setup.remetente_padrao)
+        setRemetente({ ...res.destinatario, email: DEFAULT_REMETENTE_EMAIL })
+        if (!destinatario.nome) setDestinatario(lisaLogParty)
       } else {
         setDestinatario(res.destinatario)
-        if (setup && !remetente.nome) setRemetente(setup.remetente_padrao)
+        if (!remetente.nome) setRemetente(lisaLogParty)
       }
-      setPesoGramas(String(res.peso_gramas || 1000))
-      if (res.chave_nfe) setChaveNfe(res.chave_nfe)
-      if (res.numero_nota_fiscal) setNumeroNf(res.numero_nota_fiscal)
-      if (res.itens_declaracao_conteudo?.length) {
-        setItensDeclaracao(res.itens_declaracao_conteudo)
+      const erpItems = res.itens_declaracao_conteudo || []
+      const matchedPreset = findMatchingEmbalagemPreset(erpItems, embalagens)
+
+      setChaveNfe(res.chave_nfe || "")
+      setNumeroNf(res.numero_nota_fiscal || "")
+      setItensDeclaracao(erpItems)
+      if (erpItems.length > 0) {
+        setItemDesc(erpItems[0].conteudo || "")
+        setItemQtd(erpItems[0].quantidade || "1")
+        setItemValor((erpItems[0].valor || "").replace(".", ","))
+      } else {
+        setItemDesc("")
+        setItemQtd("1")
+        setItemValor("")
       }
+
+      if (matchedPreset) {
+        applyEmbalagemPreset(matchedPreset, true)
+      } else {
+        setFormatoObjeto("2")
+        setPesoGramas("")
+        setAlturaCm("")
+        setLarguraCm("")
+        setComprimentoCm("")
+        setDiametroCm("")
+        setValorDeclarado("")
+      }
+
       toast.success(`Pedido #${res.pedido} carregado`, {
-        description: res.seupedido ? `Ref. canal: ${res.seupedido}` : undefined,
+        description: matchedPreset
+          ? `Embalagem "${matchedPreset.nome}" preenchida automaticamente`
+          : res.seupedido
+          ? `Ref. canal: ${res.seupedido}`
+          : undefined,
       })
     } catch (err: unknown) {
       const msg =
@@ -300,7 +381,11 @@ export default function CorreiosWorkspace() {
 
   const handleResetForm = () => {
     setCreatedResult(null)
-    setSelectedPresetId("")
+    setPesoGramas("")
+    setAlturaCm("")
+    setLarguraCm("")
+    setComprimentoCm("")
+    setDiametroCm("")
     setOrderQuery("")
     setObservacao("")
     setRfidObjeto("")
@@ -308,14 +393,15 @@ export default function CorreiosWorkspace() {
     setNumeroNf("")
     setValorDeclarado("")
     setItensDeclaracao([])
-    if (setup) {
-      if (logisticaReversa) {
-        setRemetente(emptyParty())
-        setDestinatario(setup.reversa_destinatario_padrao || setup.remetente_padrao)
-      } else {
-        setRemetente(setup.remetente_padrao)
-        setDestinatario(emptyParty())
-      }
+    setItemDesc("")
+    setItemQtd("1")
+    setItemValor("")
+    if (logisticaReversa) {
+      setRemetente(emptyParty(DEFAULT_REMETENTE_EMAIL))
+      setDestinatario(lisaLogParty)
+    } else {
+      setRemetente(null)
+      setDestinatario(emptyParty())
     }
   }
 
@@ -372,8 +458,7 @@ export default function CorreiosWorkspace() {
                     checked={logisticaReversa}
                     onCheckedChange={handleToggleReversa}
                   />
-                  <Label htmlFor="logistica-reversa" className="text-xs font-medium cursor-pointer flex items-center gap-1.5">
-                    <RotateCcw className="w-3.5 h-3.5 text-amber-500" />
+                  <Label htmlFor="logistica-reversa" className="text-xs font-medium cursor-pointer">
                     Logística Reversa
                   </Label>
                 </div>
@@ -482,9 +567,10 @@ export default function CorreiosWorkspace() {
               party={remetente}
               onChange={setRemetente}
               emailRequired={logisticaReversa}
-              onFillCompany={
-                setup ? () => setRemetente(setup.remetente_padrao) : undefined
-              }
+              presets={[
+                { id: "lisalog", label: "LisaLog", onSelect: () => setRemetente({ ...lisaLogParty, email: DEFAULT_REMETENTE_EMAIL }) },
+                { id: "assistencia", label: "Assistência Técnica", onSelect: () => setRemetente({ ...assistenciaParty, email: DEFAULT_REMETENTE_EMAIL }) },
+              ]}
             />
             <PartyFormCard
               title="Destinatário"
@@ -495,54 +581,33 @@ export default function CorreiosWorkspace() {
               }
               party={destinatario}
               onChange={setDestinatario}
-              onFillCompany={
-                setup
-                  ? () =>
-                      setDestinatario(
-                        logisticaReversa ? setup.reversa_destinatario_padrao : setup.remetente_padrao
-                      )
-                  : undefined
-              }
+              presets={[
+                { id: "lisalog", label: "LisaLog", onSelect: () => setDestinatario(lisaLogParty) },
+                { id: "assistencia", label: "Assistência Técnica", onSelect: () => setDestinatario(assistenciaParty) },
+              ]}
             />
           </div>
 
           {/* Embalagem, Serviço e Coleta */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <Card className="lg:col-span-7 border-border/80 shadow-xs">
-              <CardHeader className="pb-3">
+              <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
                 <CardTitle className="text-sm font-semibold flex items-center gap-1.5">
                   <Package className="w-4 h-4 text-muted-foreground" />
                   Embalagem & Dimensões
                 </CardTitle>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setPresetDialogOpen(true)}
+                  className="h-7 text-xs gap-1.5 shrink-0"
+                >
+                  <PackagePlus className="w-3.5 h-3.5" />
+                  Produtos cadastrados ({embalagens.length})
+                </Button>
               </CardHeader>
               <CardContent className="space-y-3 text-xs">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-                  <div className="flex-1">
-                    <Select value={selectedPresetId} onValueChange={handleSelectEmbalagem}>
-                      <SelectTrigger className="h-8 text-xs">
-                        <SelectValue placeholder="Selecione o produto / embalagem pré-cadastrada..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {embalagens.map((p) => (
-                          <SelectItem key={p.id} value={p.id}>
-                            {p.nome} (A:{p.altura_cm} L:{p.largura_cm} C:{p.comprimento_cm} P:{p.peso_gramas})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setPresetDialogOpen(true)}
-                    className="h-8 text-xs gap-1.5 shrink-0"
-                  >
-                    <PackagePlus className="w-3.5 h-3.5" />
-                    Nova embalagem
-                  </Button>
-                </div>
-
                 <div className="flex flex-wrap gap-2">
                   {[
                     { id: "1" as const, label: "Envelope" },

@@ -5036,6 +5036,18 @@
             "minimum": 1.0,
             "title": "Peso Gramas",
             "type": "integer"
+          },
+          "valor_padrao": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Padrao"
           }
         },
         "required": [
@@ -5097,6 +5109,18 @@
             "minimum": 1.0,
             "title": "Peso Gramas",
             "type": "integer"
+          },
+          "valor_padrao": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Valor Padrao"
           }
         },
         "required": [
@@ -5108,6 +5132,17 @@
       },
       "CorreiosOrderLookupResponse": {
         "properties": {
+          "altura_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Cm"
+          },
           "chave_nfe": {
             "default": "",
             "title": "Chave Nfe",
@@ -5117,6 +5152,17 @@
             "default": "",
             "title": "Codigo Rastreamento Atual",
             "type": "string"
+          },
+          "comprimento_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comprimento Cm"
           },
           "destinatario": {
             "$ref": "#/components/schemas/CorreiosPartySchema"
@@ -5128,6 +5174,17 @@
             "title": "Itens Declaracao Conteudo",
             "type": "array"
           },
+          "largura_cm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largura Cm"
+          },
           "numero_nota_fiscal": {
             "default": "",
             "title": "Numero Nota Fiscal",
@@ -5138,9 +5195,15 @@
             "type": "string"
           },
           "peso_gramas": {
-            "default": 1000,
-            "title": "Peso Gramas",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peso Gramas"
           },
           "seupedido": {
             "default": "",

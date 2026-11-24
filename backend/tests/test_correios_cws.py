@@ -176,7 +176,18 @@ async def test_lookup_erp_order_maps_fields():
         "NF_NUMERO": "79512",
         "CHAVE_NFE": "42261134028316000103990010795125891406128844",
     }
-    item_rows = [{"DESCRICAO": "Fritadeira Air Fryer", "QUANT": 1, "VLR_UNIT": 199.90}]
+    item_rows = [
+        {
+            "SKU": "5012",
+            "DESCRICAO": "Air Fryer 2.5L",
+            "QUANT": 1,
+            "VLR_UNIT": 199.90,
+            "MAT_PESO": 2.95,
+            "MAT_ALTURA": 28.3,
+            "MAT_LARGURA": 24.0,
+            "MAT_COMPRIMENTO": 31.4,
+        }
+    ]
 
     with patch(
         "app.modules.shipping.correios_service.erp_gateway.query_rows",
@@ -186,12 +197,40 @@ async def test_lookup_erp_order_maps_fields():
 
     assert res.pedido == "49425"
     assert res.seupedido == "ML-9988"
-    assert res.peso_gramas == 2500
+    assert res.peso_gramas == 2950
+    assert res.altura_cm == 29
+    assert res.largura_cm == 24
+    assert res.comprimento_cm == 32
     assert res.numero_nota_fiscal == "79512"
     assert res.chave_nfe == "42261134028316000103990010795125891406128844"
     assert res.destinatario.nome == "CARLOS MACHADO"
     assert res.destinatario.endereco.cep == "85813590"
     assert len(res.itens_declaracao_conteudo) == 1
+
+    # Missing product dimensions/weight must stay None (left blank in UI)
+    order_no_weight = {**order_row, "PESO": 0}
+    item_no_dims = [
+        {
+            "SKU": "9999",
+            "DESCRICAO": "Produto Sem Medidas",
+            "QUANT": 1,
+            "VLR_UNIT": 50.0,
+            "MAT_PESO": 0,
+            "MAT_ALTURA": 0,
+            "MAT_LARGURA": 0,
+            "MAT_COMPRIMENTO": 0,
+        }
+    ]
+    with patch(
+        "app.modules.shipping.correios_service.erp_gateway.query_rows",
+        side_effect=[[order_no_weight], item_no_dims],
+    ):
+        res_blank = await CorreiosCwsService.lookup_erp_order({"server": "x"}, "49425")
+
+    assert res_blank.peso_gramas is None
+    assert res_blank.altura_cm is None
+    assert res_blank.largura_cm is None
+    assert res_blank.comprimento_cm is None
 
 
 @pytest.mark.asyncio
@@ -226,6 +265,7 @@ async def test_embalagens_presets_seed_create_and_delete():
     presets = await CorreiosCwsService.list_embalagens(session, company_id=1)
     assert [p.nome for p in presets] == ["12L", "2L", "2,5L", "4,5L", "8L"]
     assert presets[0].altura_cm == 45 and presets[0].peso_gramas == 8000
+    assert [p.valor_padrao for p in presets] == [449.90, 169.90, 199.90, 249.90, 329.90]
 
     updated = await CorreiosCwsService.create_embalagem(
         session,

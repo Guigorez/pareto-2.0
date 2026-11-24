@@ -51,6 +51,7 @@ export function PackagingPresetDialog({
   const [comprimento, setComprimento] = useState("30")
   const [diametro, setDiametro] = useState("0")
   const [peso, setPeso] = useState("3000")
+  const [valorPadrao, setValorPadrao] = useState("")
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -63,6 +64,13 @@ export function PackagingPresetDialog({
       toast.error("Informe o peso em gramas.")
       return
     }
+    const parsedValor = valorPadrao.trim()
+      ? parseFloat(valorPadrao.trim().replace(",", "."))
+      : null
+    if (parsedValor !== null && (Number.isNaN(parsedValor) || parsedValor < 0)) {
+      toast.error("Informe um valor padrão válido.")
+      return
+    }
 
     try {
       const updated = await createPreset({
@@ -73,12 +81,14 @@ export function PackagingPresetDialog({
         comprimento_cm: formato !== "1" ? parseInt(comprimento, 10) || 0 : 0,
         diametro_cm: formato === "3" ? parseInt(diametro, 10) || 0 : 0,
         peso_gramas: pesoNum,
+        valor_padrao: parsedValor,
       })
       const created = updated[updated.length - 1]
       if (created && onSelectCreated) {
         onSelectCreated(created)
       }
       setNome("")
+      setValorPadrao("")
       toast.success("Embalagem cadastrada no dropdown!")
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Erro ao salvar embalagem."
@@ -111,8 +121,8 @@ export function PackagingPresetDialog({
 
         <form onSubmit={handleSave} className="space-y-3 text-xs border-b border-border pb-4">
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-            <div className="sm:col-span-7 space-y-1">
-              <Label className="text-[11px]">Nome (ex.: 6L, Mixer, Caixa G) *</Label>
+            <div className="sm:col-span-5 space-y-1">
+              <Label className="text-[11px]">Nome (ex.: 6L, Mixer) *</Label>
               <Input
                 value={nome}
                 maxLength={60}
@@ -121,7 +131,7 @@ export function PackagingPresetDialog({
                 className="h-8 text-xs"
               />
             </div>
-            <div className="sm:col-span-5 space-y-1">
+            <div className="sm:col-span-4 space-y-1">
               <Label className="text-[11px]">Formato</Label>
               <Select value={formato} onValueChange={(v) => setFormato(v as "1" | "2" | "3")}>
                 <SelectTrigger className="h-8 text-xs">
@@ -133,6 +143,15 @@ export function PackagingPresetDialog({
                   <SelectItem value="3">Cilindro / Rolo</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="sm:col-span-3 space-y-1">
+              <Label className="text-[11px]">Valor (R$)</Label>
+              <Input
+                value={valorPadrao}
+                onChange={(e) => setValorPadrao(e.target.value)}
+                placeholder="249,90"
+                className="h-8 text-xs font-mono"
+              />
             </div>
           </div>
 
@@ -211,6 +230,11 @@ export function PackagingPresetDialog({
                 <span className="text-muted-foreground">
                   (A:{p.altura_cm} L:{p.largura_cm} C:{p.comprimento_cm} P:{p.peso_gramas})
                 </span>
+                {p.valor_padrao != null && p.valor_padrao > 0 && (
+                  <span className="text-sky-600 dark:text-sky-400 ml-1.5 font-semibold">
+                    R$ {p.valor_padrao.toFixed(2).replace(".", ",")}
+                  </span>
+                )}
               </div>
               <Button
                 type="button"

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import math
 import re
 import time
 import uuid
@@ -524,9 +525,14 @@ class CorreiosCwsService:
         itens_rows = erp_gateway.query_rows(
             """
             SELECT
+                LTRIM(RTRIM(ISNULL(m.COD_INTERNO, ''))) as SKU,
                 LTRIM(RTRIM(ISNULL(m.DESCRICAO, m.COD_INTERNO))) as DESCRICAO,
                 COALESCE(i.QUANT, 1) as QUANT,
-                COALESCE(i.VLR_UNIT, 0) as VLR_UNIT
+                COALESCE(i.VLR_UNIT, 0) as VLR_UNIT,
+                COALESCE(m.PESO, 0) as MAT_PESO,
+                COALESCE(m.ALTURA, 0) as MAT_ALTURA,
+                COALESCE(m.LARGURA, 0) as MAT_LARGURA,
+                COALESCE(m.COMPRIMENTO, 0) as MAT_COMPRIMENTO
             FROM dbo.PEDIDO_MATERIAIS_ITENS_CLIENTE i WITH (NOLOCK)
             LEFT JOIN dbo.MATERIAIS m WITH (NOLOCK) ON i.CODID = m.CODID
             WHERE i.PEDIDO = %s
@@ -536,6 +542,15 @@ class CorreiosCwsService:
         )
 
         itens: List[CorreiosContentItemSchema] = []
+        total_item_peso_g = 0
+        all_items_have_peso = bool(itens_rows)
+        total_altura = 0.0
+        max_largura = 0.0
+        max_comprimento = 0.0
+        all_items_have_altura = bool(itens_rows)
+        all_items_have_largura = bool(itens_rows)
+        all_items_have_comprimento = bool(itens_rows)
+
         for it in itens_rows:
             qty = max(1, int(round(float(it.get("QUANT") or 1))))
             val = float(it.get("VLR_UNIT") or 0)
@@ -547,10 +562,41 @@ class CorreiosCwsService:
                 )
             )
 
-        peso_kg = float(r.get("PESO") or 0)
-        peso_gramas = int(round(peso_kg * 1000)) if 0 < peso_kg <= 50 else int(round(peso_kg or 1000))
-        if peso_gramas <= 0:
-            peso_gramas = 1000
+            m_peso = float(it.get("MAT_PESO") or 0)
+            if m_peso > 0:
+                unit_g = int(round(m_peso * 1000)) if m_peso <= 50 else int(round(m_peso))
+                total_item_peso_g += unit_g * qty
+            else:
+                all_items_have_peso = False
+
+            m_alt = float(it.get("MAT_ALTURA") or 0)
+            m_larg = float(it.get("MAT_LARGURA") or 0)
+            m_comp = float(it.get("MAT_COMPRIMENTO") or 0)
+            if m_alt > 0:
+                total_altura += m_alt * qty
+            else:
+                all_items_have_altura = False
+            if m_larg > 0:
+                max_largura = max(max_largura, m_larg)
+            else:
+                all_items_have_largura = False
+            if m_comp > 0:
+                max_comprimento = max(max_comprimento, m_comp)
+            else:
+                all_items_have_comprimento = False
+
+        order_peso = float(r.get("PESO") or 0)
+        if all_items_have_peso and total_item_peso_g > 0:
+            peso_gramas: Optional[int] = min(30000, max(1, total_item_peso_g))
+        elif order_peso > 0:
+            converted = int(round(order_peso * 1000)) if order_peso <= 50 else int(round(order_peso))
+            peso_gramas = min(30000, max(1, converted))
+        else:
+            peso_gramas = None
+
+        altura_cm: Optional[int] = math.ceil(total_altura) if all_items_have_altura and total_altura > 0 else None
+        largura_cm: Optional[int] = math.ceil(max_largura) if all_items_have_largura and max_largura > 0 else None
+        comprimento_cm: Optional[int] = math.ceil(max_comprimento) if all_items_have_comprimento and max_comprimento > 0 else None
 
         ddd1, tel1 = _split_phone(r.get("CLI_DDD1"), r.get("CLI_TEL1"))
         ddd2, tel2 = _split_phone(r.get("CLI_DDD2"), r.get("CLI_TEL2"))
@@ -575,7 +621,10 @@ class CorreiosCwsService:
             codigo_rastreamento_atual=str(r.get("COD_RASTREAMENTO") or ""),
             numero_nota_fiscal=nf_num,
             chave_nfe=chave_nfe,
-            peso_gramas=min(30000, max(1, peso_gramas)),
+            peso_gramas=peso_gramas,
+            altura_cm=altura_cm,
+            largura_cm=largura_cm,
+            comprimento_cm=comprimento_cm,
             valor_total=round(float(r.get("TOTAL_PEDIDO") or 0), 2),
             destinatario=CorreiosPartySchema(
                 nome=_clean_text(str(r.get("CLI_NOME") or "DESTINATARIO"), 50),
@@ -982,11 +1031,11 @@ class CorreiosCwsService:
 
     _EMBALAGENS_CONFIG_KEY = "correios_embalagens_presets"
     _DEFAULT_EMBALAGENS: List[Dict[str, Any]] = [
-        {"id": "preset-12l", "nome": "12L", "formato_objeto": "2", "altura_cm": 45, "largura_cm": 40, "comprimento_cm": 50, "diametro_cm": 0, "peso_gramas": 8000},
-        {"id": "preset-2l", "nome": "2L", "formato_objeto": "2", "altura_cm": 28, "largura_cm": 25, "comprimento_cm": 25, "diametro_cm": 0, "peso_gramas": 2500},
-        {"id": "preset-2-5l", "nome": "2,5L", "formato_objeto": "2", "altura_cm": 29, "largura_cm": 25, "comprimento_cm": 32, "diametro_cm": 0, "peso_gramas": 3000},
-        {"id": "preset-4-5l", "nome": "4,5L", "formato_objeto": "2", "altura_cm": 35, "largura_cm": 35, "comprimento_cm": 32, "diametro_cm": 0, "peso_gramas": 4300},
-        {"id": "preset-8l", "nome": "8L", "formato_objeto": "2", "altura_cm": 35, "largura_cm": 36, "comprimento_cm": 43, "diametro_cm": 0, "peso_gramas": 6200},
+        {"id": "preset-12l", "nome": "12L", "formato_objeto": "2", "altura_cm": 45, "largura_cm": 40, "comprimento_cm": 50, "diametro_cm": 0, "peso_gramas": 8000, "valor_padrao": 449.90},
+        {"id": "preset-2l", "nome": "2L", "formato_objeto": "2", "altura_cm": 28, "largura_cm": 25, "comprimento_cm": 25, "diametro_cm": 0, "peso_gramas": 2500, "valor_padrao": 169.90},
+        {"id": "preset-2-5l", "nome": "2,5L", "formato_objeto": "2", "altura_cm": 29, "largura_cm": 25, "comprimento_cm": 32, "diametro_cm": 0, "peso_gramas": 3000, "valor_padrao": 199.90},
+        {"id": "preset-4-5l", "nome": "4,5L", "formato_objeto": "2", "altura_cm": 35, "largura_cm": 35, "comprimento_cm": 32, "diametro_cm": 0, "peso_gramas": 4300, "valor_padrao": 249.90},
+        {"id": "preset-8l", "nome": "8L", "formato_objeto": "2", "altura_cm": 35, "largura_cm": 36, "comprimento_cm": 43, "diametro_cm": 0, "peso_gramas": 6200, "valor_padrao": 329.90},
     ]
 
     @classmethod
@@ -999,11 +1048,23 @@ class CorreiosCwsService:
             )
         ).scalars().first()
 
+        default_values = {item["id"]: item["valor_padrao"] for item in cls._DEFAULT_EMBALAGENS}
+
         if cfg and cfg.value:
             try:
                 raw_list = json.loads(cfg.value)
                 if isinstance(raw_list, list):
-                    return [CorreiosEmbalagemPreset(**item) for item in raw_list]
+                    presets = [CorreiosEmbalagemPreset(**item) for item in raw_list]
+                    changed = False
+                    for preset in presets:
+                        if preset.valor_padrao is None and preset.id in default_values:
+                            preset.valor_padrao = default_values[preset.id]
+                            changed = True
+                    if changed:
+                        cfg.value = json.dumps([item.model_dump() for item in presets], ensure_ascii=False)
+                        session.add(cfg)
+                        await session.commit()
+                    return presets
             except Exception:
                 pass
 

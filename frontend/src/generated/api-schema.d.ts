@@ -8244,6 +8244,8 @@ export interface components {
             nome: string;
             /** Peso Gramas */
             peso_gramas: number;
+            /** Valor Padrao */
+            valor_padrao?: number | null;
         };
         /** CorreiosEmbalagemPresetCreate */
         CorreiosEmbalagemPresetCreate: {
@@ -8277,9 +8279,13 @@ export interface components {
             nome: string;
             /** Peso Gramas */
             peso_gramas: number;
+            /** Valor Padrao */
+            valor_padrao?: number | null;
         };
         /** CorreiosOrderLookupResponse */
         CorreiosOrderLookupResponse: {
+            /** Altura Cm */
+            altura_cm?: number | null;
             /**
              * Chave Nfe
              * @default
@@ -8290,9 +8296,13 @@ export interface components {
              * @default
              */
             codigo_rastreamento_atual: string;
+            /** Comprimento Cm */
+            comprimento_cm?: number | null;
             destinatario: components["schemas"]["CorreiosPartySchema"];
             /** Itens Declaracao Conteudo */
             itens_declaracao_conteudo?: components["schemas"]["CorreiosContentItemSchema"][];
+            /** Largura Cm */
+            largura_cm?: number | null;
             /**
              * Numero Nota Fiscal
              * @default
@@ -8300,11 +8310,8 @@ export interface components {
             numero_nota_fiscal: string;
             /** Pedido */
             pedido: string;
-            /**
-             * Peso Gramas
-             * @default 1000
-             */
-            peso_gramas: number;
+            /** Peso Gramas */
+            peso_gramas?: number | null;
             /**
              * Seupedido
              * @default

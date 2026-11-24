@@ -71,7 +71,10 @@ export interface CorreiosOrderLookupResponse {
   codigo_rastreamento_atual: string
   numero_nota_fiscal: string
   chave_nfe: string
-  peso_gramas: number
+  peso_gramas?: number | null
+  altura_cm?: number | null
+  largura_cm?: number | null
+  comprimento_cm?: number | null
   valor_total: number
   destinatario: CorreiosParty
   itens_declaracao_conteudo: CorreiosContentItem[]
@@ -171,6 +174,7 @@ export interface CorreiosEmbalagemPreset {
   comprimento_cm: number
   diametro_cm: number
   peso_gramas: number
+  valor_padrao?: number | null
 }
 
 export type CorreiosEmbalagemPresetCreate = Omit<CorreiosEmbalagemPreset, "id">

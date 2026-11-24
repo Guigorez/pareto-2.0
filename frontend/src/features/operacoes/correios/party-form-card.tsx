@@ -11,12 +11,18 @@ import { Label } from "@/components/ui/label"
 import { Spinner } from "@/components/ui/spinner"
 import { CorreiosParty, useLookupCorreiosCep } from "@/hooks/use-correios"
 
+export interface PartyPresetOption {
+  id: string
+  label: string
+  onSelect: () => void
+}
+
 interface PartyFormCardProps {
   title: string
   subtitle?: string
   party: CorreiosParty
   onChange: (next: CorreiosParty) => void
-  onFillCompany?: () => void
+  presets?: PartyPresetOption[]
   emailRequired?: boolean
 }
 
@@ -25,7 +31,7 @@ export function PartyFormCard({
   subtitle,
   party,
   onChange,
-  onFillCompany,
+  presets,
   emailRequired = false,
 }: PartyFormCardProps) {
   const { mutateAsync: lookupCep } = useLookupCorreiosCep()
@@ -77,16 +83,27 @@ export function PartyFormCard({
 
   return (
     <Card className="border-border/80 shadow-xs">
-      <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
+      <CardHeader className="pb-3 flex flex-row flex-wrap items-center justify-between gap-2">
         <div>
           <CardTitle className="text-sm font-semibold">{title}</CardTitle>
           {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
         </div>
-        {onFillCompany && (
-          <Button type="button" variant="outline" size="sm" onClick={onFillCompany} className="h-7 text-xs gap-1.5">
-            <Building2 className="w-3.5 h-3.5" />
-            Usar empresa
-          </Button>
+        {presets && presets.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {presets.map((preset) => (
+              <Button
+                key={preset.id}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={preset.onSelect}
+                className="h-7 text-xs gap-1.5"
+              >
+                <Building2 className="w-3.5 h-3.5" />
+                {preset.label}
+              </Button>
+            ))}
+          </div>
         )}
       </CardHeader>
       <CardContent className="space-y-3 text-xs">
