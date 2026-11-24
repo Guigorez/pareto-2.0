@@ -130,3 +130,177 @@ def test_magalu_processor_polars_csv():
     assert len(df_read) == 1
     assert "Pedido" in df_read.columns
 
+
+def test_read_excel_bytes_deduplicates_duplicate_columns():
+    dados = [
+        ["N.º de venda", "Estado", "Unidades", "Estado", "Unidades", "Unidades"],
+        ["200001", "Entregue", 2, "São Paulo", 0, 0],
+    ]
+    buf = io.BytesIO()
+    pd.DataFrame(dados).to_excel(buf, index=False, header=False)
+
+    df_read = MarketplaceProcessor._read_excel_bytes(buf.getvalue(), header=0)
+    assert df_read is not None
+    assert list(df_read.columns) == [
+        "N.º de venda", "Estado", "Unidades", "Estado.1", "Unidades.1", "Unidades.2"
+    ]
+    assert df_read.iloc[0]["Estado"] == "Entregue"
+    assert df_read.iloc[0]["Estado.1"] == "São Paulo"
+    assert df_read.iloc[0]["Unidades"] == 2
+
+
+def test_mercado_livre_processor_new_layout_with_duplicate_columns():
+    from app.modules.finance.marketplace.processors.mercado_livre import MercadoLivreProcessor
+
+    meta = [[""] * 14] * 5
+    header = [
+        "N.º de venda",
+        "Data de venda",
+        "Depósito",
+        "Estado",
+        "Unidades",
+        "Receita por produtos (BRL)",
+        "Tarifa de venda e impostos (BRL)",
+        "Receita por envio (BRL)",
+        "Tarifas de envio (BRL)",
+        "Cancelamentos e reembolsos (BRL)",
+        "SKU",
+        "Título do anúncio",
+        "Estado",      # UF do comprador (duplicada com status do pedido)
+        "Transportador",
+        "Unidades",    # Unidades devolucao
+    ]
+    rows = [
+        [
+            "2000019270695898",
+            "31 de outubro de 2026 19:56 hs.",
+            "Itajaí",
+            "Entregue",
+            1.0,
+            129.9,
+            -22.73,
+            "",
+            -64.05,
+            "",
+            "101017",
+            "Cama Pet Túnel Rosquinha",
+            "São Paulo",
+            "Mercado Envios",
+            "",
+        ],
+        [
+            "2000019257762430",
+            "30 de outubro de 2026 21:22 hs.",
+            "Itajaí",
+            "Cancelada pelo comprador",
+            1.0,
+            1474.9,
+            -250.73,
+            "",
+            -107.95,
+            -1116.22,
+            "1070044",
+            "Cortador De Grama",
+            "Rio Grande do Sul",
+            "Mercado Envios",
+            "",
+        ],
+        [
+            "2000015767766213",
+            "29 de outubro de 2026 16:25 hs.",
+            "",
+            "Entregue",
+            2.0,
+            63.9,
+            -7.99,
+            43.99,
+            -54.34,
+            "",
+            "101016",
+            "Cama Pet Cinza",
+            "São Paulo",
+            "Mercado Envios",
+            "",
+        ],
+    ]
+    buf = io.BytesIO()
+    pd.DataFrame(meta + [header] + rows).to_excel(buf, index=False, header=False)
+    excel_bytes = buf.getvalue()
+
+    assert MarketplaceService.detect_marketplace(excel_bytes, "2026.10 - Relatório de Vendas - Mercado Livre.xlsx") == "mercado_livre"
+
+    proc = MercadoLivreProcessor()
+    res = proc.process_file(excel_bytes, "2026.10 - Relatório de Vendas - Mercado Livre.xlsx")
+
+    assert len(res) == 2
+    assert res.iloc[0]["MarketPlace"] == "Mercado Livre"
+    assert res.iloc[0]["Id do Pedido Unificado"] == "2000019270695898"
+    assert res.iloc[0]["Produto"] == "Cama Pet Túnel Rosquinha"
+    assert res.iloc[0]["dia"] == 31
+    assert res.iloc[0]["mes"] == "Outubro"
+    assert res.iloc[0]["ano"] == 2026
+    assert res.iloc[0]["faturamento"] == 129.90
+    assert res.iloc[0]["comissoes"] == 22.73
+    assert res.iloc[0]["frete"] == 64.05
+    assert res.iloc[0]["lucro_liquido"] == 43.12
+    assert res.iloc[0]["contagem_pedidos"] == 1
+
+    # Segundo pedido com receita de envio + tarifa de envio
+    assert res.iloc[1]["frete"] == 10.35
+    assert res.iloc[1]["lucro_liquido"] == 45.56
+    assert res.iloc[1]["contagem_pedidos"] == 2
+
+
+def test_mercado_livre_processor_legacy_columns_and_shifted_header():
+    from app.modules.finance.marketplace.processors.mercado_livre import MercadoLivreProcessor
+
+    # Header na linha 2 em vez da linha 5, com nomes legados ("Número da venda", "Data da venda")
+    meta = [["Relatorio ML"]] * 2
+    header = [
+        "Número da venda",
+        "Data da venda",
+        "Estado",
+        "Unidades",
+        "Receita por produtos (BRL)",
+        "Tarifa de venda e impostos (BRL)",
+        "Receita por envio (BRL)",
+        "Tarifas de envio (BRL)",
+        "Cancelamentos e reembolsos (BRL)",
+        "Título do anúncio",
+        "Estado",
+    ]
+    row = ["20000111222333", "05/09/2026", "Entregue", 1, "199,90", "-30,00", "0,00", "-20,00", "0,00", "Air Fryer", "MG"]
+    buf = io.BytesIO()
+    pd.DataFrame(meta + [header] + [row]).to_excel(buf, index=False, header=False)
+
+    proc = MercadoLivreProcessor()
+    res = proc.process_file(buf.getvalue(), "vendas_ml.xlsx")
+    assert len(res) == 1
+    assert res.iloc[0]["Id do Pedido Unificado"] == "20000111222333"
+    assert res.iloc[0]["dia"] == 5
+    assert res.iloc[0]["mes"] == "Setembro"
+    assert res.iloc[0]["ano"] == 2026
+    assert res.iloc[0]["faturamento"] == 199.90
+    assert res.iloc[0]["comissoes"] == 30.00
+    assert res.iloc[0]["frete"] == 20.00
+    assert res.iloc[0]["lucro_liquido"] == 149.90
+
+
+def test_mercado_livre_processor_all_canceled_does_not_crash():
+    from app.modules.finance.marketplace.processors.mercado_livre import MercadoLivreProcessor
+
+    header = [
+        "N.º de venda", "Data de venda", "Estado", "Unidades",
+        "Receita por produtos (BRL)", "Tarifa de venda e impostos (BRL)",
+        "Receita por envio (BRL)", "Tarifas de envio (BRL)",
+        "Cancelamentos e reembolsos (BRL)", "Título do anúncio", "Estado",
+    ]
+    row = ["20000999", "10 de outubro de 2026 10:00 hs.", "Cancelada pelo comprador", 1, 100.0, -15.0, 0.0, -10.0, -75.0, "Produto", "SP"]
+    buf = io.BytesIO()
+    pd.DataFrame([header, row]).to_excel(buf, index=False, header=False)
+
+    proc = MercadoLivreProcessor()
+    res = proc.process_file(buf.getvalue(), "ml_cancelados.xlsx")
+    assert res.empty
+
+

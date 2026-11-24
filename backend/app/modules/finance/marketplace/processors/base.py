@@ -169,6 +169,25 @@ class MarketplaceProcessor(ABC):
         self.df.drop(columns=cols_drop, errors="ignore", inplace=True)
 
     @staticmethod
+    def _deduplicate_columns(cols: list[str]) -> list[str]:
+        """Desduplica nomes de colunas repetidos como o pandas (Col, Col.1, Col.2)."""
+        seen: dict[str, int] = {}
+        result: list[str] = []
+        for col in cols:
+            if col not in seen:
+                seen[col] = 0
+                result.append(col)
+            else:
+                seen[col] += 1
+                candidate = f"{col}.{seen[col]}"
+                while candidate in seen:
+                    seen[col] += 1
+                    candidate = f"{col}.{seen[col]}"
+                seen[candidate] = 0
+                result.append(candidate)
+        return result
+
+    @staticmethod
     def _read_excel_bytes(file_bytes: bytes, header: int = 0, engine: str = "openpyxl") -> Optional[pd.DataFrame]:
         # Fast path com python-calamine (Rust): lê .xlsx e .xls 5x-15x mais rápido preservando tipos nativos
         try:
@@ -178,10 +197,10 @@ class MarketplaceProcessor(ABC):
             rows = wb.get_sheet_by_index(0).to_python(skip_empty_area=False)
             if rows and len(rows) > header:
                 header_row = rows[header]
-                cols = [
+                cols = MarketplaceProcessor._deduplicate_columns([
                     str(c).strip() if c is not None and str(c).strip() != "" else f"col_{i}"
                     for i, c in enumerate(header_row)
-                ]
+                ])
                 if len(cols) > 1:
                     width = len(cols)
                     data_rows = [
@@ -200,7 +219,10 @@ class MarketplaceProcessor(ABC):
             rows = list(ws.iter_rows(values_only=True))
             if rows and len(rows) > header:
                 header_row = rows[header]
-                cols = [str(c).strip() if c is not None else f"col_{i}" for i, c in enumerate(header_row)]
+                cols = MarketplaceProcessor._deduplicate_columns([
+                    str(c).strip() if c is not None and str(c).strip() != "" else f"col_{i}"
+                    for i, c in enumerate(header_row)
+                ])
                 if len(cols) > 1:
                     return pd.DataFrame(rows[header + 1:], columns=cols)
         except Exception:
