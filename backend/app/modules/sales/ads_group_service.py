@@ -81,6 +81,7 @@ class AdsGroupService:
             notes=payload.notes,
             shopee_product_id=payload.shopee_product_id.strip() if getattr(payload, 'shopee_product_id', None) else None,
             tiktok_product_id=payload.tiktok_product_id.strip() if getattr(payload, 'tiktok_product_id', None) else None,
+            ml_product_id=payload.ml_product_id.strip() if getattr(payload, 'ml_product_id', None) else None,
         )
         session.add(group)
         session.flush()
@@ -117,6 +118,9 @@ class AdsGroupService:
         if "tiktok_product_id" in payload.model_fields_set:
             val = payload.tiktok_product_id
             group.tiktok_product_id = val.strip() if val else None
+        if "ml_product_id" in payload.model_fields_set:
+            val = payload.ml_product_id
+            group.ml_product_id = val.strip() if val else None
         group.updated_at = utcnow()
 
         session.add(group)

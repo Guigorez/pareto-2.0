@@ -394,6 +394,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ads/upload/mercadolivre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload Mercado Livre Ads (CSV ou XLSX) */
+        post: operations["upload_mercadolivre_file_api_v1_ads_upload_mercadolivre_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ads/upload/mercadolivre/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Prévia de Upload Mercado Livre Ads (Dry-run sem escrita) */
+        post: operations["preview_mercadolivre_upload_api_v1_ads_upload_mercadolivre_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ads/upload/shopee": {
         parameters: {
             query?: never;
@@ -6928,6 +6962,8 @@ export interface components {
             code: string;
             /** Marketplace */
             marketplace?: string | null;
+            /** Ml Product Id */
+            ml_product_id?: string | null;
             /** Name */
             name: string;
             /** Notes */
@@ -7011,6 +7047,8 @@ export interface components {
             id: number;
             /** Marketplace */
             marketplace?: string | null;
+            /** Ml Product Id */
+            ml_product_id?: string | null;
             /** Name */
             name: string;
             /** Notes */
@@ -7036,6 +7074,8 @@ export interface components {
             allocation_rule?: ("equal_split" | "by_revenue" | "by_orders" | "by_units" | "manual_weight") | null;
             /** Marketplace */
             marketplace?: string | null;
+            /** Ml Product Id */
+            ml_product_id?: string | null;
             /** Name */
             name?: string | null;
             /** Notes */
@@ -7330,6 +7370,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_preview_mercadolivre_upload_api_v1_ads_upload_mercadolivre_preview_post */
+        Body_preview_mercadolivre_upload_api_v1_ads_upload_mercadolivre_preview_post: {
+            /** File */
+            file: string;
+        };
         /** Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post */
         Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post: {
             /** File */
@@ -7357,6 +7402,11 @@ export interface components {
         };
         /** Body_upload_marketplace_file_api_v1_finance_marketplace_upload__marketplace__post */
         Body_upload_marketplace_file_api_v1_finance_marketplace_upload__marketplace__post: {
+            /** File */
+            file: string;
+        };
+        /** Body_upload_mercadolivre_file_api_v1_ads_upload_mercadolivre_post */
+        Body_upload_mercadolivre_file_api_v1_ads_upload_mercadolivre_post: {
             /** File */
             file: string;
         };
@@ -11381,6 +11431,242 @@ export interface components {
             /** Nickname */
             nickname?: string | null;
         };
+        /** MercadoLivreUploadConfirmResponse */
+        MercadoLivreUploadConfirmResponse: {
+            /** Inserted Count */
+            inserted_count: number;
+            /**
+             * Inserted Skus
+             * @default []
+             */
+            inserted_skus: string[];
+            /**
+             * No Changes
+             * @default false
+             */
+            no_changes: boolean;
+            /**
+             * Overlap Notes
+             * @default []
+             */
+            overlap_notes: string[];
+            /** Period */
+            period: string;
+            /**
+             * Replace Policy
+             * @default upsert
+             */
+            replace_policy: string;
+            /** Report Type */
+            report_type: string;
+            /**
+             * Skipped Count
+             * @default 0
+             */
+            skipped_count: number;
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            /** Total Gmv */
+            total_gmv: number;
+            /** Total Spent */
+            total_spent: number;
+            /**
+             * Unmapped Products
+             * @default []
+             */
+            unmapped_products: components["schemas"]["MercadoLivreUploadPreviewUnmappedItem"][];
+            /**
+             * Updated Count
+             * @default 0
+             */
+            updated_count: number;
+            /**
+             * Updated Skus
+             * @default []
+             */
+            updated_skus: string[];
+        };
+        /** MercadoLivreUploadPreviewMatchItem */
+        MercadoLivreUploadPreviewMatchItem: {
+            /**
+             * Action
+             * @default insert
+             */
+            action: string;
+            /** Ad Name */
+            ad_name: string;
+            /**
+             * Add To Cart
+             * @default 0
+             */
+            add_to_cart: number;
+            /** After Metrics */
+            after_metrics?: {
+                [key: string]: unknown;
+            } | null;
+            /** Before Metrics */
+            before_metrics?: {
+                [key: string]: unknown;
+            } | null;
+            /** Campaign Name */
+            campaign_name?: string | null;
+            /**
+             * Category
+             * @default DIARIO
+             */
+            category: string;
+            /**
+             * Clicks
+             * @default 0
+             */
+            clicks: number;
+            /** Diff Metrics */
+            diff_metrics?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Direct Orders
+             * @default 0
+             */
+            direct_orders: number;
+            /**
+             * Direct Revenue
+             * @default 0
+             */
+            direct_revenue: number;
+            /**
+             * Gmv
+             * @default 0
+             */
+            gmv: number;
+            /** Group Id */
+            group_id?: number | null;
+            /**
+             * Has Divergent Collision
+             * @default false
+             */
+            has_divergent_collision: boolean;
+            /**
+             * Has Manual Collision
+             * @default false
+             */
+            has_manual_collision: boolean;
+            /**
+             * Impressions
+             * @default 0
+             */
+            impressions: number;
+            /**
+             * Indirect Orders
+             * @default 0
+             */
+            indirect_orders: number;
+            /**
+             * Indirect Revenue
+             * @default 0
+             */
+            indirect_revenue: number;
+            /**
+             * Items Sold
+             * @default 0
+             */
+            items_sold: number;
+            /** Ml Product Id */
+            ml_product_id: string;
+            /**
+             * Orders
+             * @default 0
+             */
+            orders: number;
+            /** Platform Acos */
+            platform_acos?: number | null;
+            /** Platform Roas */
+            platform_roas?: number | null;
+            /** Product Sku */
+            product_sku: string;
+            /** Provenance Status */
+            provenance_status?: string | null;
+            /**
+             * Spent
+             * @default 0
+             */
+            spent: number;
+            /** Status */
+            status?: string | null;
+        };
+        /** MercadoLivreUploadPreviewResponse */
+        MercadoLivreUploadPreviewResponse: {
+            /**
+             * Aggregate Rows
+             * @default []
+             */
+            aggregate_rows: components["schemas"]["ShopeeUploadPreviewAggregateItem"][];
+            /**
+             * Matches
+             * @default []
+             */
+            matches: components["schemas"]["MercadoLivreUploadPreviewMatchItem"][];
+            /**
+             * Replace Policy Options
+             * @default [
+             *       "upsert"
+             *     ]
+             */
+            replace_policy_options: string[];
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
+            summary: components["schemas"]["ShopeeUploadSummary"];
+            /**
+             * Unmapped Products
+             * @default []
+             */
+            unmapped_products: components["schemas"]["MercadoLivreUploadPreviewUnmappedItem"][];
+        };
+        /** MercadoLivreUploadPreviewUnmappedItem */
+        MercadoLivreUploadPreviewUnmappedItem: {
+            /** Campaign Name */
+            campaign_name?: string | null;
+            /**
+             * Clicks
+             * @default 0
+             */
+            clicks: number;
+            /**
+             * Gmv
+             * @default 0
+             */
+            gmv: number;
+            /**
+             * Impressions
+             * @default 0
+             */
+            impressions: number;
+            /** Ml Product Id */
+            ml_product_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Orders
+             * @default 0
+             */
+            orders: number;
+            /**
+             * Reason
+             * @default Código MLB não mapeado no catálogo ou ProductProfile
+             */
+            reason: string;
+            /**
+             * Spent
+             * @default 0
+             */
+            spent: number;
+        };
         /**
          * MicrosoftStatusResponse
          * @description Status of the Microsoft 365 / Teams connection.
@@ -12546,6 +12832,8 @@ export interface components {
             is_virtual_kit: boolean;
             /** Length Cm */
             length_cm?: number | null;
+            /** Ml Product Id */
+            ml_product_id?: string | null;
             /** Ncm */
             ncm?: string | null;
             /** Notes */
@@ -12632,6 +12920,8 @@ export interface components {
             is_virtual_kit: boolean;
             /** Length Cm */
             length_cm?: number | null;
+            /** Ml Product Id */
+            ml_product_id?: string | null;
             /** Ncm */
             ncm?: string | null;
             /** Notes */
@@ -12694,6 +12984,8 @@ export interface components {
             is_virtual_kit?: boolean | null;
             /** Length Cm */
             length_cm?: number | null;
+            /** Ml Product Id */
+            ml_product_id?: string | null;
             /** Ncm */
             ncm?: string | null;
             /** Notes */
@@ -18450,6 +18742,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_mercadolivre_file_api_v1_ads_upload_mercadolivre_post: {
+        parameters: {
+            query?: {
+                /** @description Data manual opcional caso o arquivo não contenha período */
+                spend_date?: string | null;
+                replace_policy?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_mercadolivre_file_api_v1_ads_upload_mercadolivre_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MercadoLivreUploadConfirmResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_mercadolivre_upload_api_v1_ads_upload_mercadolivre_preview_post: {
+        parameters: {
+            query?: {
+                /** @description Data manual opcional caso o arquivo não contenha período */
+                spend_date?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_preview_mercadolivre_upload_api_v1_ads_upload_mercadolivre_preview_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MercadoLivreUploadPreviewResponse"];
                 };
             };
             /** @description Validation Error */

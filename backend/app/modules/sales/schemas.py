@@ -628,6 +628,7 @@ class AdsProductGroupBase(BaseModel):
     notes: Optional[str] = None
     shopee_product_id: Optional[str] = None
     tiktok_product_id: Optional[str] = None
+    ml_product_id: Optional[str] = None
 
 
 class AdsProductGroupCreate(AdsProductGroupBase):
@@ -642,6 +643,7 @@ class AdsProductGroupUpdate(BaseModel):
     notes: Optional[str] = None
     shopee_product_id: Optional[str] = None
     tiktok_product_id: Optional[str] = None
+    ml_product_id: Optional[str] = None
 
 
 class AdsProductGroupResponse(AdsProductGroupBase):
@@ -888,6 +890,74 @@ class TikTokUploadConfirmResponse(BaseModel):
     total_spent: float
     total_gmv: float
     unmapped_products: List[TikTokUploadPreviewUnmappedItem] = []
+    overlap_notes: List[str] = []
+    updated_skus: List[str] = []
+    inserted_skus: List[str] = []
+
+
+class MercadoLivreUploadPreviewMatchItem(BaseModel):
+    ml_product_id: str
+    ad_name: str
+    campaign_name: Optional[str] = None
+    product_sku: str
+    group_id: Optional[int] = None
+    spent: float = 0.0
+    gmv: float = 0.0
+    impressions: int = 0
+    clicks: int = 0
+    orders: int = 0
+    direct_orders: int = 0
+    indirect_orders: int = 0
+    direct_revenue: float = 0.0
+    indirect_revenue: float = 0.0
+    items_sold: int = 0
+    add_to_cart: int = 0
+    category: str = "DIARIO"
+    status: Optional[str] = None
+    platform_acos: Optional[float] = None
+    platform_roas: Optional[float] = None
+    has_manual_collision: bool = False
+    has_divergent_collision: bool = False
+    action: str = "insert"
+    provenance_status: Optional[str] = None
+    before_metrics: Optional[Dict[str, Any]] = None
+    after_metrics: Optional[Dict[str, Any]] = None
+    diff_metrics: Optional[Dict[str, Any]] = None
+
+
+class MercadoLivreUploadPreviewUnmappedItem(BaseModel):
+    ml_product_id: str
+    name: str
+    campaign_name: Optional[str] = None
+    spent: float = 0.0
+    gmv: float = 0.0
+    orders: int = 0
+    impressions: int = 0
+    clicks: int = 0
+    reason: str = "Código MLB não mapeado no catálogo ou ProductProfile"
+
+
+class MercadoLivreUploadPreviewResponse(BaseModel):
+    success: bool = True
+    summary: ShopeeUploadSummary
+    matches: List[MercadoLivreUploadPreviewMatchItem] = []
+    unmapped_products: List[MercadoLivreUploadPreviewUnmappedItem] = []
+    aggregate_rows: List[ShopeeUploadPreviewAggregateItem] = []
+    replace_policy_options: List[str] = ["upsert"]
+
+
+class MercadoLivreUploadConfirmResponse(BaseModel):
+    success: bool = True
+    period: str
+    report_type: str
+    inserted_count: int
+    updated_count: int = 0
+    skipped_count: int = 0
+    no_changes: bool = False
+    replace_policy: str = "upsert"
+    total_spent: float
+    total_gmv: float
+    unmapped_products: List[MercadoLivreUploadPreviewUnmappedItem] = []
     overlap_notes: List[str] = []
     updated_skus: List[str] = []
     inserted_skus: List[str] = []

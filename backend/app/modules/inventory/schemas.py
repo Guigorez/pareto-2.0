@@ -63,6 +63,7 @@ class ProductProfileBase(BaseModel):
     cost_price: Optional[float] = None
     shopee_product_id: Optional[str] = None
     tiktok_product_id: Optional[str] = None
+    ml_product_id: Optional[str] = None
     tags: Optional[str] = "[]"
 
 
@@ -124,6 +125,7 @@ class ProductProfileCatalogItem(BaseModel):
     cost_price: float = 0
     shopee_product_id: Optional[str] = None
     tiktok_product_id: Optional[str] = None
+    ml_product_id: Optional[str] = None
     tax_credit: float = 0.0
     product_group_id: Optional[int] = None
     product_group_name: Optional[str] = None

@@ -32,6 +32,7 @@ import api from '@/services/api'
 import AdsTableAstryx from './AdsTableAstryx';
 import { ShopeeAdsImportDialog } from '@/components/modules/marketing/ShopeeAdsImportDialog';
 import { TikTokAdsImportDialog } from '@/components/modules/marketing/TikTokAdsImportDialog';
+import { MercadoLivreAdsImportDialog } from '@/components/modules/marketing/MercadoLivreAdsImportDialog';
 import { ProductRowExpanded } from './ProductRow';
 import type { AdsItem } from './AdsTableAstryx';
 
@@ -51,6 +52,7 @@ export function AdsWeeklyPlanner({
   const queryClient = useQueryClient()
   const [shopeeImportOpen, setShopeeImportOpen] = useState(false)
   const [tiktokImportOpen, setTiktokImportOpen] = useState(false)
+  const [mlImportOpen, setMlImportOpen] = useState(false)
   const mounted = true // This planner is loaded with ssr: false.
   const defaultRange = useMemo(() => {
     const monday = getMonday(new Date())
@@ -1027,6 +1029,7 @@ export function AdsWeeklyPlanner({
       onExportExcel={() => handleExportExcel(false)}
       onImportCsv={() => setShopeeImportOpen(true)}
       onImportTikTok={() => setTiktokImportOpen(true)}
+      onImportMercadoLivre={() => setMlImportOpen(true)}
       onNewPlan={() => { if (isAdding) resetPlanForm(); else setIsAdding(true) }}
       onBatchDelete={handleBatchDelete}
       isDeleting={isDeleting}
@@ -1065,6 +1068,11 @@ export function AdsWeeklyPlanner({
     <TikTokAdsImportDialog
       open={tiktokImportOpen}
       onOpenChange={setTiktokImportOpen}
+    />
+
+    <MercadoLivreAdsImportDialog
+      open={mlImportOpen}
+      onOpenChange={setMlImportOpen}
     />
 
       <AlertDialog open={alertState.open} onOpenChange={(open) => setAlertState(prev => ({ ...prev, open }))}>

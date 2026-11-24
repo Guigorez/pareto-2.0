@@ -27,6 +27,8 @@ from app.modules.sales.schemas import (
     ShopeeUploadConfirmResponse,
     TikTokUploadPreviewResponse,
     TikTokUploadConfirmResponse,
+    MercadoLivreUploadPreviewResponse,
+    MercadoLivreUploadConfirmResponse,
 )
 from app.modules.sales.ads_service import AdsService
 from app.modules.sales.ads_group_service import AdsGroupService
@@ -291,6 +293,79 @@ async def upload_tiktok_file(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     _record_ads_upload_audit(request, session, company_id, filename, ext, "tiktok", replace_policy, result)
+    await session.commit()
+    return result
+
+
+@router.post(
+    "/upload/mercadolivre/preview",
+    summary="Prévia de Upload Mercado Livre Ads (Dry-run sem escrita)",
+    response_model=MercadoLivreUploadPreviewResponse,
+)
+async def preview_mercadolivre_upload(
+    request: Request,
+    file: UploadFile = File(...),
+    spend_date: Optional[date] = Query(None, description="Data manual opcional caso o arquivo não contenha período"),
+    session: AsyncSession = Depends(get_tenant_db),
+):
+    await require_capability(request, session, "marketing.ads_import", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    filename = file.filename or "mercadolivre_upload.csv"
+    ext = _validate_ads_upload_extension(filename)
+
+    content = await file.read()
+    try:
+        result = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: AdsUploadService.preview_ml_file(
+                session=sync_s,
+                company_id=company_id,
+                content=content,
+                filename=filename,
+                spend_date=spend_date,
+            ),
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record_ads_preview_audit(request, session, company_id, filename, ext, "mercadolivre", result)
+    await session.commit()
+    return result
+
+
+@router.post(
+    "/upload/mercadolivre",
+    summary="Upload Mercado Livre Ads (CSV ou XLSX)",
+    response_model=MercadoLivreUploadConfirmResponse,
+)
+async def upload_mercadolivre_file(
+    request: Request,
+    file: UploadFile = File(...),
+    spend_date: Optional[date] = Query(None, description="Data manual opcional caso o arquivo não contenha período"),
+    replace_policy: str = Query("upsert"),
+    session: AsyncSession = Depends(get_tenant_db),
+):
+    await require_capability(request, session, "marketing.ads_import", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    filename = file.filename or "mercadolivre_upload.csv"
+    ext = _validate_ads_upload_extension(filename)
+
+    content = await file.read()
+    try:
+        result = await run_sync_sqlmodel(
+            session,
+            lambda sync_s: AdsUploadService.process_ml_file(
+                session=sync_s,
+                company_id=company_id,
+                content=content,
+                filename=filename,
+                spend_date=spend_date,
+                replace_policy=replace_policy,
+                commit=False,
+            ),
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    _record_ads_upload_audit(request, session, company_id, filename, ext, "mercadolivre", replace_policy, result)
     await session.commit()
     return result
 

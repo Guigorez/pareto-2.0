@@ -15,8 +15,11 @@ from app.modules.sales.models import Sale
 # e.g. "MERCADO LIVRE" -> "ML" so we look up marketplace_ML_commission, marketplace_ML_freight
 CHANNEL_CONFIG_MAP: Dict[str, str] = {
     "MERCADO LIVRE": "ML",
+    "MERCADO_LIVRE": "ML",
     "MERCADO": "ML",
     "MERCADOLIVRE": "ML",
+    "ML ADS": "ML",
+    "MERCADO LIVRE ADS": "ML",
     "SITE": "SITE",
     "SITE NOVO ON": "SITE",
     "SITE NOVOON": "SITE",
@@ -86,6 +89,8 @@ def normalize_channel_for_config(raw_channel: str) -> str:
         return CHANNEL_CONFIG_MAP[clean]
     if clean.startswith("TIKTOK") or clean.startswith("TIK TOK"):
         return "TIKTOK"
+    if clean.startswith("MERCADO LIVRE") or clean.startswith("MERCADOLIVRE") or clean.startswith("MERCADO_LIVRE"):
+        return "ML"
     return CHANNEL_CONFIG_MAP.get(raw_channel, raw_channel)
 
 

@@ -378,6 +378,7 @@ class AdsProductGroup(SQLModel, table=True):
     notes: Optional[str] = Field(default=None)
     shopee_product_id: Optional[str] = Field(default=None)
     tiktok_product_id: Optional[str] = Field(default=None)
+    ml_product_id: Optional[str] = Field(default=None)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 

@@ -95,6 +95,7 @@ export interface AdsTableAstryxProps {
   onExportExcel: () => void;
   onImportCsv: () => void;
   onImportTikTok?: () => void;
+  onImportMercadoLivre?: () => void;
   onNewPlan: () => void;
   onBatchDelete: () => void;
   onToggleExpand?: (id: string) => void;
@@ -111,6 +112,7 @@ export default function AdsTableAstryx({
   onExportExcel,
   onImportCsv,
   onImportTikTok,
+  onImportMercadoLivre,
   onNewPlan,
   onToggleExpand,
   renderExpandedRow,
@@ -343,7 +345,7 @@ export default function AdsTableAstryx({
           >
             Ação
           </Button>
-          {onImportTikTok ? (
+          {onImportTikTok || onImportMercadoLivre ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -355,13 +357,20 @@ export default function AdsTableAstryx({
                   <ChevronDown className="w-3.5 h-3.5 opacity-60" />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-48">
+              <DropdownMenuContent align="end" className="w-56">
                 <DropdownMenuItem onClick={onImportCsv} className="text-xs cursor-pointer">
                   Shopee Ads (.csv / .xlsx)
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={onImportTikTok} className="text-xs cursor-pointer">
-                  TikTok Ads (.csv / .xlsx)
-                </DropdownMenuItem>
+                {onImportTikTok && (
+                  <DropdownMenuItem onClick={onImportTikTok} className="text-xs cursor-pointer">
+                    TikTok Ads (.csv / .xlsx)
+                  </DropdownMenuItem>
+                )}
+                {onImportMercadoLivre && (
+                  <DropdownMenuItem onClick={onImportMercadoLivre} className="text-xs cursor-pointer">
+                    Mercado Livre Ads (.csv / .xlsx)
+                  </DropdownMenuItem>
+                )}
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (

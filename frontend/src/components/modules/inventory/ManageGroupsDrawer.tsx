@@ -364,6 +364,36 @@ export function ManageGroupsDrawer({ open, onOpenChange }: Props) {
                                         </Button>
                                     </div>
                                 </div>
+                                <div>
+                                    <Label className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mb-2 block">ID Produto Mercado Livre (Ads)</Label>
+                                    <div className="flex gap-2">
+                                        <Input
+                                            id={`ml-id-${selectedGroupId}`}
+                                            key={`ml-id-${selectedGroupId}-${selectedGroup?.ml_product_id || ''}`}
+                                            placeholder="Ex: MLB6465613092"
+                                            defaultValue={selectedGroup?.ml_product_id || ''}
+                                            className="h-8 text-xs bg-white dark:bg-[#131316] font-mono"
+                                        />
+                                        <Button 
+                                            variant="outline" 
+                                            size="sm" 
+                                            className="h-8 text-xs cursor-pointer"
+                                            onClick={() => {
+                                                const val = (document.getElementById(`ml-id-${selectedGroupId}`) as HTMLInputElement)?.value
+                                                updateGroupMutation.mutate({
+                                                    groupId: selectedGroupId,
+                                                    payload: { ml_product_id: val || null }
+                                                }, {
+                                                    onSuccess: () => toast.success('Código Mercado Livre salvo!'),
+                                                    onError: (err) => toast.error(extractApiErrorMessage(err, 'Erro ao salvar código Mercado Livre')),
+                                                })
+                                            }}
+                                            disabled={updateGroupMutation.isPending}
+                                        >
+                                            Salvar
+                                        </Button>
+                                    </div>
+                                </div>
                             </div>
 
                             <div>

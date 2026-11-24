@@ -13,6 +13,7 @@ export interface ProductGroup {
     notes?: string | null
     shopee_product_id?: string | null
     tiktok_product_id?: string | null
+    ml_product_id?: string | null
     created_at: string
     updated_at: string
 }
@@ -53,6 +54,7 @@ export interface ProductProfileCatalogItem {
     cost_price: number
     shopee_product_id: string | null
     tiktok_product_id?: string | null
+    ml_product_id?: string | null
     tax_credit: number
     product_group_id?: number | null
     product_group_name?: string | null
@@ -84,6 +86,7 @@ export interface ProductProfilePayload {
     cost_price?: number | null
     shopee_product_id?: string | null
     tiktok_product_id?: string | null
+    ml_product_id?: string | null
     tags?: string | null
 }
 
@@ -101,6 +104,7 @@ export type ProductProfileUpsert = {
     cost_price?: number | null
     shopee_product_id?: string | null
     tiktok_product_id?: string | null
+    ml_product_id?: string | null
     tags?: string | null
 }
 

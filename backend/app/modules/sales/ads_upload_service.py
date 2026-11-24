@@ -8,7 +8,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 import zipfile
 from datetime import date
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 from fastapi import HTTPException, UploadFile
 from sqlalchemy.orm import Session
@@ -94,88 +94,117 @@ class AdsUploadService:
         return csv.reader(io.StringIO(cleaned_text), delimiter=delimiter)
 
     @staticmethod
-    def _extract_rows_from_xlsx_bytes(content: bytes) -> List[List[str]]:
+    def _extract_sheets_from_xlsx_bytes(content: bytes) -> List[List[List[str]]]:
         """
         Parser puro em biblioteca padrão (zipfile + xml.etree.ElementTree) para XLSX.
-        Zero dependências adicionais (dispensa openpyxl/fastexcel no runtime).
-        Lida com planilhas Shopee onde as linhas vêm em células únicas ou múltiplas.
+        Retorna todas as planilhas (abas) em ordem natural para suportar relatórios multi-aba (ex.: Mercado Livre).
         """
         try:
             with zipfile.ZipFile(io.BytesIO(content)) as z:
-                # 1. Carrega shared strings se existir
+                namelist = z.namelist()
+                # 1. Carrega shared strings se existir (case-insensitive e agnóstico a namespace OOXML)
                 shared_strings: List[str] = []
-                if "xl/sharedStrings.xml" in z.namelist():
-                    tree_ss = ET.fromstring(z.read("xl/sharedStrings.xml"))
-                    ns = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-                    si_elements = tree_ss.findall(".//main:si", ns) or tree_ss.findall(".//si")
-                    for si in si_elements:
-                        t_elements = si.findall(".//main:t", ns) or si.findall(".//t")
+                ss_name = next((n for n in namelist if n.lower() == "xl/sharedstrings.xml"), None)
+                if ss_name:
+                    tree_ss = ET.fromstring(z.read(ss_name))
+                    for si in tree_ss.findall(".//{*}si"):
+                        t_elements = si.findall(".//{*}t")
                         shared_strings.append("".join(t.text or "" for t in t_elements))
 
-                # 2. Localiza a primeira planilha
-                sheet_target = None
-                for name in z.namelist():
-                    if name.startswith("xl/worksheets/sheet") and name.endswith(".xml"):
-                        sheet_target = name
-                        break
-                if not sheet_target:
+                # 2. Localiza todas as planilhas em ordem natural (sheet1, sheet2, ..., sheet10)
+                def _sheet_sort_key(path: str) -> Tuple[int, str]:
+                    m = re.search(r"(\d+)\.xml$", path.lower())
+                    return (int(m.group(1)) if m else 999999, path.lower())
+
+                sheet_targets = sorted(
+                    [
+                        n for n in namelist
+                        if n.lower().startswith("xl/worksheets/") and n.lower().endswith(".xml")
+                    ],
+                    key=_sheet_sort_key,
+                )
+                if not sheet_targets:
                     raise ValueError("Nenhuma planilha encontrada no arquivo XLSX.")
 
-                sheet_xml = z.read(sheet_target)
-                tree_sheet = ET.fromstring(sheet_xml)
-                ns = {"main": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+                sheets: List[List[List[str]]] = []
+                for sheet_target in sheet_targets:
+                    tree_sheet = ET.fromstring(z.read(sheet_target))
+                    rows: List[List[str]] = []
+                    for row_el in tree_sheet.findall(".//{*}row"):
+                        row_cells: List[str] = []
+                        for c in row_el.findall("./{*}c"):
+                            # XLSX omite células vazias do XML. Use a referência da célula
+                            # para manter o alinhamento com o cabeçalho quando isso ocorre.
+                            cell_ref = c.get("r", "")
+                            column_match = re.match(r"([A-Z]+)", cell_ref.upper())
+                            column_index = None
+                            if column_match:
+                                column_index = 0
+                                for letter in column_match.group(1):
+                                    column_index = column_index * 26 + ord(letter) - ord("A") + 1
+                                column_index -= 1
 
-                rows: List[List[str]] = []
-                row_elements = tree_sheet.findall(".//main:row", ns) or tree_sheet.findall(".//row")
+                            if column_index is not None and column_index < 16384:
+                                if column_index >= len(row_cells):
+                                    row_cells.extend([""] * (column_index - len(row_cells)))
+                            else:
+                                column_index = len(row_cells)
 
-                for row_el in row_elements:
-                    row_cells: List[str] = []
-                    cell_elements = row_el.findall("./main:c", ns) or row_el.findall("./c")
-                    for c in cell_elements:
-                        # XLSX omite células vazias do XML. Use a referência da célula
-                        # para manter o alinhamento com o cabeçalho quando isso ocorre.
-                        cell_ref = c.get("r", "")
-                        column_match = re.match(r"([A-Z]+)", cell_ref.upper())
-                        column_index = None
-                        if column_match:
-                            column_index = 0
-                            for letter in column_match.group(1):
-                                column_index = column_index * 26 + ord(letter) - ord("A") + 1
-                            column_index -= 1
+                            t = c.get("t")
+                            v = c.find("./{*}v")
+                            val = v.text if (v is not None and v.text is not None) else ""
+                            if not val and t == "inlineStr":
+                                is_t = c.findall("./{*}is//{*}t")
+                                val = "".join(el.text or "" for el in is_t)
+                            if t == "s" and val.isdigit():
+                                idx = int(val)
+                                val = shared_strings[idx] if idx < len(shared_strings) else val
+                            if column_index == len(row_cells):
+                                row_cells.append(val)
+                            else:
+                                row_cells[column_index] = val
 
-                        if column_index is not None and column_index < 16384:
-                            if column_index >= len(row_cells):
-                                row_cells.extend([""] * (column_index - len(row_cells)))
-                        else:
-                            column_index = len(row_cells)
+                        # Se a linha vier com célula única contendo CSV (padrão Shopee export)
+                        if len(row_cells) == 1 and ("," in row_cells[0] or ";" in row_cells[0]):
+                            delim = ";" if ";" in row_cells[0] and "," not in row_cells[0] else ","
+                            try:
+                                parsed_csv_row = next(csv.reader([row_cells[0]], delimiter=delim))
+                                rows.append([col.strip() for col in parsed_csv_row])
+                            except Exception:
+                                rows.append(row_cells)
+                        elif row_cells:
+                            rows.append([col.strip() if isinstance(col, str) else col for col in row_cells])
 
-                        t = c.get("t")
-                        v = c.find("./main:v", ns)
-                        if v is None:
-                            v = c.find("./v")
-                        val = v.text if v is not None else ""
-                        if t == "s" and val.isdigit():
-                            idx = int(val)
-                            val = shared_strings[idx] if idx < len(shared_strings) else val
-                        if column_index == len(row_cells):
-                            row_cells.append(val)
-                        else:
-                            row_cells[column_index] = val
+                    sheets.append(rows)
 
-                    # Se a linha vier com célula única contendo CSV (padrão Shopee export)
-                    if len(row_cells) == 1 and ("," in row_cells[0] or ";" in row_cells[0]):
-                        delim = ";" if ";" in row_cells[0] and "," not in row_cells[0] else ","
-                        try:
-                            parsed_csv_row = next(csv.reader([row_cells[0]], delimiter=delim))
-                            rows.append([col.strip() for col in parsed_csv_row])
-                        except Exception:
-                            rows.append(row_cells)
-                    elif row_cells:
-                        rows.append([col.strip() if isinstance(col, str) else col for col in row_cells])
-
-                return rows
+                return sheets
         except Exception as e:
-            raise ValueError(f"Falha ao ler arquivo XLSX Shopee: {str(e)}")
+            raise ValueError(f"Falha ao ler arquivo XLSX: {str(e)}")
+
+    @staticmethod
+    def _extract_rows_from_xlsx_bytes(content: bytes) -> List[List[str]]:
+        """Extrai as linhas da primeira planilha de um XLSX."""
+        return AdsUploadService._extract_sheets_from_xlsx_bytes(content)[0]
+
+    @staticmethod
+    def _extract_raw_sheets(content: bytes, filename: str = "") -> List[List[List[str]]]:
+        """Extrai planilhas brutas (múltiplas abas em XLSX ou uma aba em CSV; rejeita .xls binário legado)."""
+        if filename.lower().endswith(".xls") and not filename.lower().endswith(".xlsx"):
+            raise ValueError(
+                "Formato binário legado .xls (Excel 97-2003) não é suportado pelo backend do Pareto por motivos de segurança e compatibilidade. "
+                "Exporte a planilha em formato moderno .xlsx ou .csv."
+            )
+        if content.startswith(b"\xd0\xcf\x11\xe0"):
+            raise ValueError(
+                "Arquivo detectado como formato binário legado .xls (BIFF8/OLE). "
+                "O backend do Pareto aceita exclusivamente .xlsx (OpenXML) ou .csv."
+            )
+
+        is_xlsx = filename.lower().endswith(".xlsx") or content.startswith(b"PK\x03\x04")
+        if is_xlsx:
+            return AdsUploadService._extract_sheets_from_xlsx_bytes(content)
+
+        return [AdsUploadService._extract_raw_rows(content, filename)]
 
     @staticmethod
     def _extract_raw_rows(content: bytes, filename: str = "") -> List[List[str]]:
@@ -305,7 +334,14 @@ class AdsUploadService:
     @staticmethod
     def _is_revenue_column(normalized_col: str, provider: str = "SHOPEE") -> bool:
         """Identify whether a normalized header represents ad-attributed revenue/GMV."""
+        collapsed = re.sub(r"\s+", " ", normalized_col or "").strip()
         excluded = ("taxa", "custo", "rate", "cost")
+        if provider == "ML":
+            return (
+                collapsed == "receita"
+                or collapsed.startswith("receita (")
+                or collapsed.startswith("receita por vendas")
+            ) and not any(ex in collapsed for ex in excluded)
         if provider == "TIKTOK":
             tokens = ("receita", "gmv", "vendas", "revenue")
         else:
@@ -359,7 +395,70 @@ class AdsUploadService:
             return selected[0][1]
 
         excluded = ("taxa", "custo", "rate", "cost")
-        if provider == "TIKTOK":
+        if provider == "ML":
+            collapsed_cols = [
+                (re.sub(r"\s+", " ", k).strip(), v)
+                for k, v in columns
+            ]
+            despesas_str = select_metric(
+                [(k, v) for k, v in collapsed_cols
+                 if k == "investimento" or k.startswith("investimento (") or k in ("despesas", "custo", "cost")],
+                "0",
+            )
+            impressoes_str = select_metric([(k, v) for k, v in collapsed_cols if k in ("impressoes", "impressions")], "0")
+            cliques_str = select_metric([(k, v) for k, v in collapsed_cols if k in ("cliques", "clicks")], "0")
+            itens_vendidos_str = "0"
+
+            direct_orders_str = select_metric([(k, v) for k, v in collapsed_cols if k == "vendas diretas"])
+            indirect_orders_str = select_metric([(k, v) for k, v in collapsed_cols if k == "vendas indiretas"])
+            total_ads_orders_str = select_metric([(k, v) for k, v in collapsed_cols if k.startswith("vendas por publicidade")])
+
+            direct_rev_str = select_metric([(k, v) for k, v in collapsed_cols if k.startswith("receita por vendas diretas")])
+            indirect_rev_str = select_metric([(k, v) for k, v in collapsed_cols if k.startswith("receita por vendas indiretas")])
+            total_rev_str = select_metric([(k, v) for k, v in collapsed_cols if k == "receita" or k.startswith("receita (")])
+
+            direct_orders = AdsUploadService.safe_int(direct_orders_str) if direct_orders_str is not None else 0
+            indirect_orders = AdsUploadService.safe_int(indirect_orders_str) if indirect_orders_str is not None else 0
+            conversoes = (
+                AdsUploadService.safe_int(total_ads_orders_str)
+                if total_ads_orders_str is not None
+                else (direct_orders + indirect_orders)
+            )
+            direct_revenue = AdsUploadService.safe_float(direct_rev_str) if direct_rev_str is not None else 0.0
+            indirect_revenue = AdsUploadService.safe_float(indirect_rev_str) if indirect_rev_str is not None else 0.0
+            receita = (
+                AdsUploadService.safe_float(total_rev_str)
+                if total_rev_str is not None
+                else round(direct_revenue + indirect_revenue, 2)
+            )
+
+            add_to_cart_str = "0"
+            acos_str = select_metric([(k, v) for k, v in collapsed_cols if k == "acos" or k.startswith("acos (")])
+            roas_str = select_metric([(k, v) for k, v in collapsed_cols if k == "roas" or k.startswith("roas (")])
+
+            despesas = AdsUploadService.safe_float(despesas_str)
+            impressoes = AdsUploadService.safe_int(impressoes_str)
+            cliques = AdsUploadService.safe_int(cliques_str)
+            parsed_acos = AdsUploadService.safe_float(acos_str) if acos_str and acos_str != "-" else None
+            parsed_roas = AdsUploadService.safe_float(roas_str) if roas_str and roas_str != "-" else None
+            return {
+                "spent": despesas,
+                "revenue": receita,
+                "impressions": impressoes,
+                "clicks": cliques,
+                "items_sold": 0,
+                "orders": conversoes,
+                "add_to_cart": 0,
+                "shopee_acos": parsed_acos,
+                "shopee_roas": parsed_roas,
+                "platform_acos": parsed_acos,
+                "platform_roas": parsed_roas,
+                "direct_orders": direct_orders,
+                "indirect_orders": indirect_orders,
+                "direct_revenue": direct_revenue,
+                "indirect_revenue": indirect_revenue,
+            }
+        elif provider == "TIKTOK":
             despesas_str = select_metric(
                 [(k, v) for k, v in columns if k in ("despesas", "custo", "investimento", "cost", "ad cost")],
                 "0",
@@ -567,6 +666,184 @@ class AdsUploadService:
 
         return period_str, header_row, raw_rows[header_index + 1 :]
 
+    _ML_MONTHS = {
+        "jan": 1, "janeiro": 1, "january": 1,
+        "fev": 2, "fevereiro": 2, "feb": 2, "february": 2,
+        "mar": 3, "marco": 3, "march": 3,
+        "abr": 4, "abril": 4, "apr": 4, "april": 4,
+        "mai": 5, "maio": 5, "may": 5,
+        "jun": 6, "junho": 6, "june": 6,
+        "jul": 7, "julho": 7, "july": 7,
+        "ago": 8, "agosto": 8, "aug": 8, "august": 8,
+        "set": 9, "setembro": 9, "sep": 9, "sept": 9, "september": 9,
+        "out": 10, "outubro": 10, "oct": 10, "october": 10,
+        "nov": 11, "novembro": 11, "november": 11,
+        "dez": 12, "dezembro": 12, "dec": 12, "december": 12,
+    }
+
+    @staticmethod
+    def _normalize_ml_product_id(value: str) -> str:
+        clean = (value or "").strip().upper()
+        return re.sub(r"^(ML[A-Z])-(\d+)$", r"\1\2", clean)
+
+    @staticmethod
+    def _split_external_ids(value: str) -> List[str]:
+        tokens = [
+            AdsUploadService._normalize_ml_product_id(tok)
+            for tok in re.split(r"[,;\s]+", value or "")
+            if tok and tok.strip()
+        ]
+        return list(dict.fromkeys(tokens))
+
+    @staticmethod
+    def _extract_ml_dates(value: Any) -> List[date]:
+        text = AdsUploadService._normalize_label(str(value or ""))
+        if not text or text == "-":
+            return []
+
+        found: List[Tuple[int, date]] = []
+        used_spans: List[Tuple[int, int]] = []
+
+        def overlaps(span: Tuple[int, int]) -> bool:
+            return any(not (span[1] <= s or span[0] >= e) for s, e in used_spans)
+
+        # 1. Text month format: "23-nov-2026", "23 novembro 2026", "23 de novembro de 2026"
+        for m in re.finditer(
+            r"(?<!\d)(\d{1,2})[-/\s]+(?:de\s+)?([a-z]+)[-/\s]+(?:de\s+)?(20\d{2})(?!\d)",
+            text,
+        ):
+            month = AdsUploadService._ML_MONTHS.get(m.group(2))
+            if not month:
+                continue
+            try:
+                dt = date(int(m.group(3)), month, int(m.group(1)))
+                found.append((m.start(), dt))
+                used_spans.append(m.span())
+            except ValueError:
+                continue
+
+        # 2. ISO format: YYYY-MM-DD / YYYY/MM/DD
+        for m in re.finditer(
+            r"(?<!\d)(20\d{2})[-/.](0?[1-9]|1[0-2])[-/.](0?[1-9]|[12]\d|3[01])(?!\d)",
+            text,
+        ):
+            if overlaps(m.span()):
+                continue
+            try:
+                dt = date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+                found.append((m.start(), dt))
+                used_spans.append(m.span())
+            except ValueError:
+                continue
+
+        # 3. Numeric BR format: DD/MM/YYYY / DD-MM-YYYY
+        for m in re.finditer(
+            r"(?<!\d)(0?[1-9]|[12]\d|3[01])[-/.](0?[1-9]|1[0-2])[-/.](20\d{2})(?!\d)",
+            text,
+        ):
+            if overlaps(m.span()):
+                continue
+            try:
+                dt = date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+                found.append((m.start(), dt))
+                used_spans.append(m.span())
+            except ValueError:
+                continue
+
+        # 4. Excel serial date (e.g. 46349)
+        if not found and re.fullmatch(r"\d{5}(?:\.\d+)?", text):
+            serial = int(float(text))
+            if 30000 <= serial <= 70000:
+                found.append((0, date(1899, 12, 30) + datetime.timedelta(days=serial)))
+
+        found.sort(key=lambda item: item[0])
+        return [dt for _, dt in found]
+
+    @staticmethod
+    def _parse_ml_table(
+        raw_rows_or_sheets: Union[List[List[str]], List[List[List[str]]]],
+    ) -> Tuple[Optional[str], List[str], List[List[str]]]:
+        """Identifica metadados e cabeçalho da planilha Mercado Livre Ads (suporta múltiplas abas XLSX)."""
+        if raw_rows_or_sheets and isinstance(raw_rows_or_sheets[0], list) and raw_rows_or_sheets[0] and isinstance(raw_rows_or_sheets[0][0], list):
+            sheets = raw_rows_or_sheets  # type: ignore[assignment]
+        else:
+            sheets = [raw_rows_or_sheets]  # type: ignore[list-item]
+
+        period_str: Optional[str] = None
+        header_row: Optional[List[str]] = None
+        data_rows: List[List[str]] = []
+
+        for sheet_rows in sheets:
+            for idx, row in enumerate(sheet_rows):
+                if not row:
+                    continue
+
+                # No relatório do Mercado Livre, "Período" pode aparecer em qualquer coluna (ex: col G -> col L)
+                for col_i, cell in enumerate(row):
+                    cell_clean = str(cell or "").strip().lstrip("\ufeff")
+                    cell_norm = re.sub(r"\s+", " ", AdsUploadService._normalize_label(cell_clean)).strip()
+                    if cell_norm in {"periodo", "period"} or cell_norm.startswith("periodo:") or cell_norm.startswith("period:"):
+                        if ":" in cell_clean:
+                            candidate = cell_clean.split(":", 1)[1].strip()
+                            if candidate:
+                                period_str = candidate
+                        if not period_str:
+                            for next_cell in row[col_i + 1 :]:
+                                candidate = str(next_cell or "").strip()
+                                if candidate:
+                                    period_str = candidate
+                                    break
+
+                if header_row is not None:
+                    continue
+
+                normalized_cols = {
+                    re.sub(r"\s+", " ", AdsUploadService._normalize_label(str(col))).strip()
+                    for col in row
+                    if col is not None and str(col).strip()
+                }
+                has_ad_code = any(
+                    c in {
+                        "codigo do anuncio",
+                        "id do anuncio",
+                        "codigo anuncio",
+                        "ad code",
+                        "ad id",
+                        "item id",
+                        "listing id",
+                        "codigo da publicacao",
+                        "id da publicacao",
+                    }
+                    or "codigo do anuncio" in c
+                    or "id do anuncio" in c
+                    for c in normalized_cols
+                )
+                has_ad_title = any(
+                    c in {
+                        "titulo do anuncio patrocinado",
+                        "titulo do anuncio",
+                        "nome do anuncio",
+                        "anuncio patrocinado",
+                        "titulo da publicacao",
+                        "ad title",
+                        "listing title",
+                    }
+                    or c.startswith("titulo do anuncio")
+                    or c.startswith("nome do anuncio")
+                    for c in normalized_cols
+                )
+                if has_ad_code and has_ad_title:
+                    header_row = [str(c).strip().lstrip("\ufeff") for c in row if c is not None]
+                    data_rows = sheet_rows[idx + 1 :]
+
+        if not header_row:
+            raise HTTPException(
+                status_code=400,
+                detail="Cabeçalho da tabela Mercado Livre não encontrado (esperado 'Código do anúncio' e 'Título do anúncio patrocinado').",
+            )
+
+        return period_str, header_row, data_rows
+
     @staticmethod
     def _resolve_catalog_mappings(
         session: Session,
@@ -590,7 +867,12 @@ class AdsUploadService:
         ext_to_sku: Dict[str, str] = {}
         for p in profiles:
             ext_val = (getattr(p, profile_field) or "").strip()
-            if ext_val:
+            if not ext_val:
+                continue
+            if channel == "ML":
+                for token in AdsUploadService._split_external_ids(ext_val):
+                    ext_to_sku[token] = p.product_sku
+            else:
                 ext_to_sku[ext_val] = p.product_sku
 
         skus = list(ext_to_sku.values())
@@ -650,9 +932,13 @@ class AdsUploadService:
 
         groups_by_ext_id: Dict[str, List[Any]] = {}
         for group in groups:
-            ext_id = (getattr(group, group_field) or "").strip()
-            if ext_id and ext_id not in profile_ext_ids:
-                groups_by_ext_id.setdefault(ext_id, []).append(group)
+            raw_ext = (getattr(group, group_field) or "").strip()
+            if not raw_ext:
+                continue
+            tokens = AdsUploadService._split_external_ids(raw_ext) if channel == "ML" else [raw_ext]
+            for ext_id in tokens:
+                if ext_id not in profile_ext_ids:
+                    groups_by_ext_id.setdefault(ext_id, []).append(group)
 
         items_by_group_id: Dict[int, Set[str]] = {}
         primary_skus_by_group_id: Dict[int, Set[str]] = {}
@@ -811,6 +1097,34 @@ class AdsUploadService:
 
         current_category = "CAMPANHA" if report_type == "GMV_MAX" else "DIARIO"
 
+        sku_incoming_totals: Dict[str, Dict[str, Any]] = {}
+        for it in raw_item_records:
+            p_sku = ext_to_sku.get(it["external_id"])
+            if not p_sku:
+                continue
+            m_it = it["metrics"]
+            bucket = sku_incoming_totals.setdefault(
+                p_sku,
+                {
+                    "spent": 0.0,
+                    "revenue": 0.0,
+                    "impressions": 0,
+                    "clicks": 0,
+                    "orders": 0,
+                    "items_sold": 0,
+                    "add_to_cart": 0,
+                },
+            )
+            bucket["spent"] = round(bucket["spent"] + float(m_it["spent"] or 0.0), 2)
+            bucket["revenue"] = round(bucket["revenue"] + float(m_it["revenue"] or 0.0), 2)
+            bucket["impressions"] += int(m_it["impressions"] or 0)
+            bucket["clicks"] += int(m_it["clicks"] or 0)
+            bucket["orders"] += int(m_it["orders"] or 0)
+            bucket["items_sold"] += int(m_it["items_sold"] or 0)
+            bucket["add_to_cart"] += int(m_it["add_to_cart"] or 0)
+
+        sku_eval_cache: Dict[str, Dict[str, Any]] = {}
+
         for it in raw_item_records:
             ext_id = it["external_id"]
             m = it["metrics"]
@@ -839,18 +1153,21 @@ class AdsUploadService:
                     "clicks": m["clicks"],
                     "reason": unmapped_reason,
                 }
-                if channel == "TIKTOK":
+                if channel in {"TIKTOK", "ML"}:
                     unmapped_entry["orders"] = m["orders"]
+                if channel == "ML":
+                    unmapped_entry["campaign_name"] = it.get("campaign_name") or None
                 unmapped_items.append(unmapped_entry)
                 continue
 
-            inc_spent = round(float(m["spent"] or 0.0), 2)
-            inc_rev = round(float(m["revenue"] or 0.0), 2)
-            inc_impr = int(m["impressions"] or 0)
-            inc_clicks = int(m["clicks"] or 0)
-            inc_orders = int(m["orders"] or 0)
-            inc_items = int(m["items_sold"] or 0)
-            inc_cart = int(m["add_to_cart"] or 0)
+            agg_m = sku_incoming_totals[product_sku]
+            inc_spent = round(float(agg_m["spent"] or 0.0), 2)
+            inc_rev = round(float(agg_m["revenue"] or 0.0), 2)
+            inc_impr = int(agg_m["impressions"] or 0)
+            inc_clicks = int(agg_m["clicks"] or 0)
+            inc_orders = int(agg_m["orders"] or 0)
+            inc_items = int(agg_m["items_sold"] or 0)
+            inc_cart = int(agg_m["add_to_cart"] or 0)
 
             inc_metrics = {
                 "spent": inc_spent,
@@ -862,147 +1179,172 @@ class AdsUploadService:
                 "add_to_cart": inc_cart,
             }
 
-            existing_spend = existing_spends_map.get(product_sku)
+            if product_sku in sku_eval_cache:
+                cached = sku_eval_cache[product_sku]
+                action = cached["action"]
+                provenance_status = cached["provenance_status"]
+                is_manual_collision = cached["is_manual_collision"]
+                is_divergent_collision = cached["is_divergent_collision"]
+                before_metrics = cached["before_metrics"]
+                after_metrics = cached["after_metrics"]
+                diff_metrics = cached["diff_metrics"]
+            else:
+                existing_spend = existing_spends_map.get(product_sku)
 
-            action = "insert"
-            provenance_status = "new"
-            is_manual_collision = False
-            is_divergent_collision = False
-            before_metrics = None
-            after_metrics = inc_metrics
-            diff_metrics = None
+                action = "insert"
+                provenance_status = "new"
+                is_manual_collision = False
+                is_divergent_collision = False
+                before_metrics = None
+                after_metrics = inc_metrics
+                diff_metrics = None
 
-            if existing_spend is not None:
-                ex_spent = round(float(existing_spend.spent or 0.0), 2)
-                ex_rev = round(float(existing_spend.revenue or 0.0), 2)
-                ex_impr = int(existing_spend.impressions or 0)
-                ex_clicks = int(existing_spend.clicks or 0)
-                ex_orders = int(existing_spend.orders_with_ads or 0)
-                ex_items = int(existing_spend.items_sold or 0)
-                ex_cart = int(existing_spend.add_to_cart or 0)
-                ex_category = existing_spend.ads_category or "DIARIO"
+                if existing_spend is not None:
+                    ex_spent = round(float(existing_spend.spent or 0.0), 2)
+                    ex_rev = round(float(existing_spend.revenue or 0.0), 2)
+                    ex_impr = int(existing_spend.impressions or 0)
+                    ex_clicks = int(existing_spend.clicks or 0)
+                    ex_orders = int(existing_spend.orders_with_ads or 0)
+                    ex_items = int(existing_spend.items_sold or 0)
+                    ex_cart = int(existing_spend.add_to_cart or 0)
+                    ex_category = existing_spend.ads_category or "DIARIO"
 
-                before_metrics = {
-                    "spent": ex_spent,
-                    "revenue": ex_rev,
-                    "impressions": ex_impr,
-                    "clicks": ex_clicks,
-                    "orders": ex_orders,
-                    "items_sold": ex_items,
-                    "add_to_cart": ex_cart,
-                }
-                diff_metrics = {
-                    "spent": round(inc_spent - ex_spent, 2),
-                    "revenue": round(inc_rev - ex_rev, 2),
-                    "impressions": inc_impr - ex_impr,
-                    "clicks": inc_clicks - ex_clicks,
-                    "orders": inc_orders - ex_orders,
-                    "items_sold": inc_items - ex_items,
-                    "add_to_cart": inc_cart - ex_cart,
-                }
+                    before_metrics = {
+                        "spent": ex_spent,
+                        "revenue": ex_rev,
+                        "impressions": ex_impr,
+                        "clicks": ex_clicks,
+                        "orders": ex_orders,
+                        "items_sold": ex_items,
+                        "add_to_cart": ex_cart,
+                    }
+                    diff_metrics = {
+                        "spent": round(inc_spent - ex_spent, 2),
+                        "revenue": round(inc_rev - ex_rev, 2),
+                        "impressions": inc_impr - ex_impr,
+                        "clicks": inc_clicks - ex_clicks,
+                        "orders": inc_orders - ex_orders,
+                        "items_sold": inc_items - ex_items,
+                        "add_to_cart": inc_cart - ex_cart,
+                    }
 
-                if ex_category == "MANUAL":
-                    action = "collision_manual"
-                    provenance_status = "manual"
-                    is_manual_collision = True
-                    manual_collision_skus.append(product_sku)
-                elif (
-                    current_category == "DIARIO"
-                    and ex_category == "CAMPANHA"
-                    and AdsUploadService._is_paused_without_activity(it)
-                ):
-                    action = "ignore_paused_without_activity"
-                    provenance_status = "existing_campaign_preserved"
-                    ignored_skus.append(product_sku)
-                    after_metrics = before_metrics
-                    diff_metrics = {field: 0 for field in before_metrics}
-                else:
-                    is_strictly_identical = (
-                        current_category == ex_category
-                        and inc_spent == ex_spent
-                        and inc_rev == ex_rev
-                        and inc_impr == ex_impr
-                        and inc_clicks == ex_clicks
-                        and inc_orders == ex_orders
-                        and inc_items == ex_items
-                        and inc_cart == ex_cart
-                    )
-
-                    if is_strictly_identical:
-                        action = "identical"
-                        provenance_status = "identical_match"
-                        identical_skus.append(product_sku)
+                    if ex_category == "MANUAL":
+                        action = "collision_manual"
+                        provenance_status = "manual"
+                        is_manual_collision = True
+                        manual_collision_skus.append(product_sku)
+                    elif (
+                        current_category == "DIARIO"
+                        and ex_category == "CAMPANHA"
+                        and AdsUploadService._is_paused_without_activity(it)
+                    ):
+                        action = "ignore_paused_without_activity"
+                        provenance_status = "existing_campaign_preserved"
+                        ignored_skus.append(product_sku)
+                        after_metrics = before_metrics
+                        diff_metrics = {field: 0 for field in before_metrics}
                     else:
-                        if current_category != ex_category:
-                            action = "collision_divergent"
-                            provenance_status = "divergent_report"
-                            is_divergent_collision = True
-                            divergent_collision_skus.append(product_sku)
+                        is_strictly_identical = (
+                            current_category == ex_category
+                            and inc_spent == ex_spent
+                            and inc_rev == ex_rev
+                            and inc_impr == ex_impr
+                            and inc_clicks == ex_clicks
+                            and inc_orders == ex_orders
+                            and inc_items == ex_items
+                            and inc_cart == ex_cart
+                        )
+
+                        if is_strictly_identical:
+                            action = "identical"
+                            provenance_status = "identical_match"
+                            identical_skus.append(product_sku)
                         else:
-                            ex_group = existing_groups_map.get(existing_spend.ads_group_id) if existing_spend.ads_group_id else None
-                            is_proven_origin = False
-
-                            if report_type == "GMV_MAX":
-                                if ex_group and (ex_group.code == campaign_code or ex_group.name == campaign_name):
-                                    is_proven_origin = True
-                            else:
-                                ex_group_ext = (getattr(ex_group, group_field, None) or "").strip() if ex_group else ""
-                                if ex_group and (
-                                    ex_group.code == f"{auto_prefix}-{ext_id}"
-                                    or ex_group_ext == ext_id
-                                    or (channel == "TIKTOK" and group_id is not None and ex_group.id == group_id)
-                                ):
-                                    is_proven_origin = True
-
-                            if not is_proven_origin:
-                                action = "collision_ambiguous"
-                                provenance_status = "ambiguous_origin"
+                            if current_category != ex_category:
+                                action = "collision_divergent"
+                                provenance_status = "divergent_report"
                                 is_divergent_collision = True
-                                ambiguous_collision_skus.append(product_sku)
                                 divergent_collision_skus.append(product_sku)
                             else:
-                                is_non_decreasing = (
-                                    inc_spent >= ex_spent - 0.01
-                                    and inc_rev >= ex_rev - 0.01
-                                    and inc_impr >= ex_impr
-                                    and inc_clicks >= ex_clicks
-                                    and inc_orders >= ex_orders
-                                    and inc_items >= ex_items
-                                    and inc_cart >= ex_cart
-                                )
-                                is_strictly_greater = (
-                                    inc_spent > ex_spent + 0.005
-                                    or inc_rev > ex_rev + 0.005
-                                    or inc_impr > ex_impr
-                                    or inc_clicks > ex_clicks
-                                    or inc_orders > ex_orders
-                                    or inc_items > ex_items
-                                    or inc_cart > ex_cart
-                                )
+                                ex_group = existing_groups_map.get(existing_spend.ads_group_id) if existing_spend.ads_group_id else None
+                                is_proven_origin = False
 
-                                if is_non_decreasing and is_strictly_greater:
-                                    action = "update"
-                                    provenance_status = "proven_same_origin"
-                                    updated_skus.append(product_sku)
+                                if report_type == "GMV_MAX":
+                                    if ex_group and (ex_group.code == campaign_code or ex_group.name == campaign_name):
+                                        is_proven_origin = True
                                 else:
-                                    action = "collision_regressive"
-                                    provenance_status = "proven_same_origin"
-                                    is_divergent_collision = True
-                                    regressive_collision_skus.append(product_sku)
-                                    divergent_collision_skus.append(product_sku)
+                                    ex_group_ext = (getattr(ex_group, group_field, None) or "").strip() if ex_group else ""
+                                    ex_group_exts = (
+                                        set(AdsUploadService._split_external_ids(ex_group_ext))
+                                        if channel == "ML"
+                                        else ({ex_group_ext} if ex_group_ext else set())
+                                    )
+                                    if ex_group and (
+                                        ex_group.code == f"{auto_prefix}-{ext_id}"
+                                        or ext_id in ex_group_exts
+                                        or (channel in {"TIKTOK", "ML"} and group_id is not None and ex_group.id == group_id)
+                                    ):
+                                        is_proven_origin = True
 
-                before_after_preview.append({
-                    "product_sku": product_sku,
-                    id_key: ext_id,
-                    "ad_name": it["name"],
+                                if not is_proven_origin:
+                                    action = "collision_ambiguous"
+                                    provenance_status = "ambiguous_origin"
+                                    is_divergent_collision = True
+                                    ambiguous_collision_skus.append(product_sku)
+                                    divergent_collision_skus.append(product_sku)
+                                else:
+                                    is_non_decreasing = (
+                                        inc_spent >= ex_spent - 0.01
+                                        and inc_rev >= ex_rev - 0.01
+                                        and inc_impr >= ex_impr
+                                        and inc_clicks >= ex_clicks
+                                        and inc_orders >= ex_orders
+                                        and inc_items >= ex_items
+                                        and inc_cart >= ex_cart
+                                    )
+                                    is_strictly_greater = (
+                                        inc_spent > ex_spent + 0.005
+                                        or inc_rev > ex_rev + 0.005
+                                        or inc_impr > ex_impr
+                                        or inc_clicks > ex_clicks
+                                        or inc_orders > ex_orders
+                                        or inc_items > ex_items
+                                        or inc_cart > ex_cart
+                                    )
+
+                                    if is_non_decreasing and is_strictly_greater:
+                                        action = "update"
+                                        provenance_status = "proven_same_origin"
+                                        updated_skus.append(product_sku)
+                                    else:
+                                        action = "collision_regressive"
+                                        provenance_status = "proven_same_origin"
+                                        is_divergent_collision = True
+                                        regressive_collision_skus.append(product_sku)
+                                        divergent_collision_skus.append(product_sku)
+
+                    before_after_preview.append({
+                        "product_sku": product_sku,
+                        id_key: ext_id,
+                        "ad_name": it["name"],
+                        "action": action,
+                        "provenance": provenance_status,
+                        "before": before_metrics,
+                        "after": after_metrics,
+                        "diff": diff_metrics,
+                    })
+                else:
+                    inserted_skus.append(product_sku)
+
+                sku_eval_cache[product_sku] = {
                     "action": action,
-                    "provenance": provenance_status,
-                    "before": before_metrics,
-                    "after": after_metrics,
-                    "diff": diff_metrics,
-                })
-            else:
-                inserted_skus.append(product_sku)
+                    "provenance_status": provenance_status,
+                    "is_manual_collision": is_manual_collision,
+                    "is_divergent_collision": is_divergent_collision,
+                    "before_metrics": before_metrics,
+                    "after_metrics": after_metrics,
+                    "diff_metrics": diff_metrics,
+                }
 
             matched_entry: Dict[str, Any] = {
                 id_key: ext_id,
@@ -1026,7 +1368,15 @@ class AdsUploadService:
                 "after_metrics": after_metrics,
                 "diff_metrics": diff_metrics,
             }
-            if channel == "TIKTOK":
+            if channel == "ML":
+                matched_entry["campaign_name"] = it.get("campaign_name") or None
+                matched_entry["platform_acos"] = m.get("platform_acos")
+                matched_entry["platform_roas"] = m.get("platform_roas")
+                matched_entry["direct_orders"] = m.get("direct_orders", 0)
+                matched_entry["indirect_orders"] = m.get("indirect_orders", 0)
+                matched_entry["direct_revenue"] = m.get("direct_revenue", 0.0)
+                matched_entry["indirect_revenue"] = m.get("indirect_revenue", 0.0)
+            elif channel == "TIKTOK":
                 matched_entry["platform_roas"] = m.get("platform_roas")
             else:
                 matched_entry["shopee_acos"] = m["shopee_acos"]
@@ -1050,7 +1400,7 @@ class AdsUploadService:
                 ),
             )
 
-        fmt = "xlsx" if (filename.lower().endswith(".xlsx") or content.startswith(b"PK  ")) else "csv"
+        fmt = "xlsx" if (filename.lower().endswith(".xlsx") or content.startswith(b"PK\x03\x04")) else "csv"
 
         has_manual_collision = len(manual_collision_skus) > 0
         if has_manual_collision:
@@ -1557,10 +1907,11 @@ class AdsUploadService:
                     session.add_all(new_group_items_to_create)
                     session.flush()
 
-            ad_spends: List[AdSpendCreate] = []
+            ad_spends_by_sku: Dict[str, AdSpendCreate] = {}
             inserted_count = 0
             updated_count = 0
             skipped_count = inspection["summary"]["ignored_rows_count"]
+            seen_sku_actions: Set[str] = set()
 
             for match in applicable_matches:
                 p_sku = match["product_sku"]
@@ -1569,17 +1920,19 @@ class AdsUploadService:
                 row_category = "CAMPANHA" if is_campaign else "DIARIO"
                 action = match.get("action", "insert")
 
-                if action == "update":
-                    updated_count += 1
-                elif action == "identical":
-                    skipped_count += 1
+                if p_sku not in seen_sku_actions:
+                    seen_sku_actions.add(p_sku)
+                    if action == "update":
+                        updated_count += 1
+                    elif action == "identical":
+                        skipped_count += 1
+                    inserted_count += 1
 
-                inserted_count += 1
-
-                ad_spends.append(
-                    AdSpendCreate(
+                existing_entry = ad_spends_by_sku.get(p_sku)
+                if existing_entry is None:
+                    ad_spends_by_sku[p_sku] = AdSpendCreate(
                         ads_group_id=g_id,
-                        product_sku=match["product_sku"],
+                        product_sku=p_sku,
                         channel=channel,
                         spend_date=target_date,
                         budget=None,
@@ -1593,7 +1946,17 @@ class AdsUploadService:
                         marketplace=channel,
                         ads_category=row_category,
                     )
-                )
+                else:
+                    existing_entry.ads_group_id = existing_entry.ads_group_id or g_id
+                    existing_entry.spent = round((existing_entry.spent or 0.0) + float(match["spent"] or 0.0), 2)
+                    existing_entry.revenue = round((existing_entry.revenue or 0.0) + float(match["gmv"] or 0.0), 2)
+                    existing_entry.orders_with_ads = (existing_entry.orders_with_ads or 0) + int(match["orders"] or 0)
+                    existing_entry.items_sold = (existing_entry.items_sold or 0) + int(match["items_sold"] or 0)
+                    existing_entry.impressions = (existing_entry.impressions or 0) + int(match["impressions"] or 0)
+                    existing_entry.clicks = (existing_entry.clicks or 0) + int(match["clicks"] or 0)
+                    existing_entry.add_to_cart = (existing_entry.add_to_cart or 0) + int(match["add_to_cart"] or 0)
+
+            ad_spends = list(ad_spends_by_sku.values())
 
             if ad_spends:
                 if commit:
@@ -1874,6 +2237,302 @@ class AdsUploadService:
             company_id=company_id,
             content=content,
             filename=file.filename or "tiktok_upload.xlsx",
+            spend_date=spend_date,
+            replace_policy=replace_policy,
+        )
+
+    @staticmethod
+    def _inspect_and_classify_ml_file(
+        session: Session,
+        company_id: int,
+        content: bytes,
+        filename: str = "",
+        spend_date: Optional[date] = None,
+    ) -> Dict[str, Any]:
+        """Análise técnica e conciliação de relatórios Mercado Livre Ads (Product Ads) sem escrita."""
+        raw_sheets = AdsUploadService._extract_raw_sheets(content, filename)
+        raw_rows = [row for sheet in raw_sheets for row in sheet]
+        if not raw_rows:
+            raise HTTPException(status_code=400, detail="Arquivo vazio ou sem dados legíveis.")
+
+        try:
+            period_str, header_row, data_rows = AdsUploadService._parse_ml_table(raw_sheets)
+        except HTTPException:
+            # Fallback para CSV com delimitador alternativo (ex.: ';' ou '\t' quando o glossário contém muitas vírgulas)
+            is_xlsx = filename.lower().endswith(".xlsx") or content.startswith(b"PK\x03\x04")
+            if is_xlsx:
+                raise
+            text = AdsUploadService._decode_csv(content)
+            parsed_alt = None
+            for delim in (";", "\t", "|", ","):
+                alt_rows = [
+                    [c.strip() if isinstance(c, str) else c for c in r]
+                    for r in csv.reader(io.StringIO(text), delimiter=delim)
+                    if r and any(str(c or "").strip() for c in r)
+                ]
+                try:
+                    parsed_alt = AdsUploadService._parse_ml_table(alt_rows)
+                    raw_rows = alt_rows
+                    break
+                except HTTPException:
+                    continue
+            if parsed_alt is None:
+                raise
+            period_str, header_row, data_rows = parsed_alt
+
+        def find_col(exact_names: Set[str], prefix_tokens: Tuple[str, ...] = ()) -> Optional[str]:
+            for col in header_row:
+                norm = re.sub(r"\s+", " ", AdsUploadService._normalize_label(col)).strip()
+                if norm in exact_names or any(norm.startswith(tok) for tok in prefix_tokens):
+                    return col
+            return None
+
+        id_col = find_col(
+            {"codigo do anuncio", "id do anuncio", "codigo anuncio", "ad code", "ad id", "item id", "listing id", "codigo da publicacao", "id da publicacao"},
+            ("codigo do anuncio", "id do anuncio"),
+        ) or "Código do anúncio"
+        name_col = find_col(
+            {"titulo do anuncio patrocinado", "titulo do anuncio", "nome do anuncio", "anuncio patrocinado", "titulo da publicacao", "ad title", "listing title"},
+            ("titulo do anuncio", "nome do anuncio"),
+        ) or "Título do anúncio patrocinado"
+        campaign_col = find_col({"campanha", "campaign"})
+        status_col = find_col({"status", "situacao"})
+        from_col = find_col({"desde", "from"})
+        to_col = find_col({"ate", "to"})
+
+        row_dates: List[date] = []
+        row_has_multi_day_span = False
+        for row in data_rows:
+            if not row or not any(row):
+                continue
+            row_dict = dict(zip(header_row, row))
+            ml_code_raw = str(row_dict.get(id_col) or "").strip()
+            if not ml_code_raw or ml_code_raw == "-":
+                continue
+            d_from_list = AdsUploadService._extract_ml_dates(row_dict.get(from_col)) if from_col else []
+            d_to_list = AdsUploadService._extract_ml_dates(row_dict.get(to_col)) if to_col else []
+            if d_from_list:
+                row_dates.append(d_from_list[0])
+            if d_to_list:
+                row_dates.append(d_to_list[0])
+            if d_from_list and d_to_list and d_from_list[0] != d_to_list[0]:
+                row_has_multi_day_span = True
+
+        period_dates = AdsUploadService._extract_ml_dates(period_str) if period_str else []
+        all_detected_dates = sorted(set(period_dates + row_dates))
+
+        start_date: Optional[date] = None
+        end_date: Optional[date] = None
+        is_multi_day = False
+        date_error: Optional[str] = None
+        date_source = "missing"
+
+        if row_has_multi_day_span or len(all_detected_dates) > 1:
+            start_date = all_detected_dates[0] if all_detected_dates else None
+            end_date = all_detected_dates[-1] if all_detected_dates else None
+            is_multi_day = True
+            date_source = "metadata" if period_dates else "row_dates"
+            range_txt = (
+                f"{start_date.strftime('%d/%m/%Y')} a {end_date.strftime('%d/%m/%Y')}"
+                if start_date and end_date
+                else (period_str or "múltiplos dias")
+            )
+            date_error = (
+                f"Período agregado de múltiplos dias ({range_txt}) detectado. "
+                "Exporte relatórios do Mercado Livre com granularidade de um único dia."
+            )
+        elif spend_date is not None:
+            start_date = spend_date
+            end_date = spend_date
+            date_source = "manual"
+        elif len(all_detected_dates) == 1:
+            start_date = all_detected_dates[0]
+            end_date = all_detected_dates[0]
+            date_source = "metadata" if period_dates else "row_dates"
+        else:
+            date_error = "Período/data não identificado na planilha do Mercado Livre. Informe a data manualmente."
+
+        ml_to_sku, sku_to_group, ml_to_group_legacy = AdsUploadService._resolve_catalog_mappings(
+            session=session,
+            company_id=company_id,
+            channel="ML",
+            profile_field="ml_product_id",
+            group_field="ml_product_id",
+            auto_prefix="MLB",
+        )
+
+        aggregate_rows: List[Dict[str, Any]] = []
+        raw_item_records: List[Dict[str, Any]] = []
+        records_by_ext_id: Dict[str, Dict[str, Any]] = {}
+
+        for row in data_rows:
+            if not row or not any(row):
+                continue
+
+            row_dict = dict(zip(header_row, row))
+            ml_id = AdsUploadService._normalize_ml_product_id(str(row_dict.get(id_col) or ""))
+            ad_name = str(row_dict.get(name_col) or "").strip()
+            campaign_name = str(row_dict.get(campaign_col) or "").strip() if campaign_col else ""
+            status_val = str(row_dict.get(status_col) or "").strip() if status_col else ""
+
+            metrics = AdsUploadService._parse_row_metrics(row_dict, provider="ML")
+            is_aggregate_row = (
+                not ml_id
+                or ml_id == "-"
+                or ad_name.lower() in {"total", "resumo", "summary"}
+            )
+
+            if is_aggregate_row:
+                has_activity = any(
+                    metrics[k] > 0
+                    for k in ("spent", "revenue", "impressions", "clicks", "orders")
+                )
+                if has_activity or ad_name.lower() in {"total", "resumo", "summary"}:
+                    aggregate_rows.append({
+                        "name": ad_name or "Resumo Mercado Livre Ads",
+                        "shopee_product_id": ml_id or "-",
+                        "spent": metrics["spent"],
+                        "gmv": metrics["revenue"],
+                        "impressions": metrics["impressions"],
+                        "clicks": metrics["clicks"],
+                        "orders": metrics["orders"],
+                        "status": status_val,
+                        "row_dict": row_dict,
+                    })
+                continue
+
+            if (
+                metrics["spent"] == 0
+                and metrics["revenue"] == 0
+                and metrics["orders"] == 0
+                and metrics["items_sold"] == 0
+                and metrics["impressions"] == 0
+                and metrics["clicks"] == 0
+                and metrics["add_to_cart"] == 0
+            ):
+                continue
+
+            existing_rec = records_by_ext_id.get(ml_id)
+            if existing_rec is not None:
+                ex_m = existing_rec["metrics"]
+                for key in ("spent", "revenue", "direct_revenue", "indirect_revenue"):
+                    ex_m[key] = round(ex_m.get(key, 0.0) + metrics.get(key, 0.0), 2)
+                for key in ("impressions", "clicks", "items_sold", "orders", "add_to_cart", "direct_orders", "indirect_orders"):
+                    ex_m[key] = ex_m.get(key, 0) + metrics.get(key, 0)
+                if campaign_name and campaign_name not in existing_rec["campaigns"]:
+                    existing_rec["campaigns"].append(campaign_name)
+                    existing_rec["campaign_name"] = ", ".join(existing_rec["campaigns"])
+            else:
+                campaigns = [campaign_name] if campaign_name else []
+                rec = {
+                    "external_id": ml_id,
+                    "ml_id": ml_id,
+                    "name": ad_name or f"Anúncio {ml_id}",
+                    "campaign_name": campaign_name,
+                    "campaigns": campaigns,
+                    "status": status_val,
+                    "metrics": metrics,
+                    "row_dict": row_dict,
+                }
+                records_by_ext_id[ml_id] = rec
+                raw_item_records.append(rec)
+
+        return AdsUploadService._classify_and_build_inspection(
+            session=session,
+            company_id=company_id,
+            channel="ML",
+            id_key="ml_product_id",
+            group_field="ml_product_id",
+            auto_prefix="MLB",
+            unmapped_reason="Código MLB não mapeado no ProductProfile ou catálogo de SKU",
+            content=content,
+            filename=filename,
+            raw_rows=raw_rows,
+            raw_item_records=raw_item_records,
+            aggregate_rows=aggregate_rows,
+            start_date=start_date,
+            end_date=end_date,
+            is_multi_day=is_multi_day,
+            date_error=date_error,
+            report_type="ML_PRODUCT",
+            ext_to_sku=ml_to_sku,
+            sku_to_group=sku_to_group,
+            ext_to_group_legacy=ml_to_group_legacy,
+            date_source=date_source,
+            has_revenue_column=AdsUploadService._detect_revenue_column(header_row, provider="ML"),
+        )
+
+    @staticmethod
+    def preview_ml_file(
+        session: Session,
+        company_id: int,
+        content: bytes,
+        filename: str = "",
+        spend_date: Optional[date] = None,
+    ) -> Dict[str, Any]:
+        """Gera prévia completa do relatório Mercado Livre Ads sem escrita em banco de dados."""
+        inspection = AdsUploadService._inspect_and_classify_ml_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+            spend_date=spend_date,
+        )
+
+        return {
+            "success": True,
+            "summary": inspection["summary"],
+            "matches": inspection["matches"],
+            "unmapped_products": inspection["unmapped_products"],
+            "aggregate_rows": inspection["aggregate_rows"],
+            "updated_skus": sorted(set(inspection.get("updated_skus", []))),
+            "replace_policy_options": ["upsert"],
+        }
+
+    @staticmethod
+    def process_ml_file(
+        session: Session,
+        company_id: int,
+        content: bytes,
+        filename: str = "",
+        spend_date: Optional[date] = None,
+        replace_policy: str = "upsert",
+        commit: bool = True,
+    ) -> Dict[str, Any]:
+        """Executa a ingestão segura e atômica dos registros Mercado Livre Ads no banco via upsert."""
+        inspection = AdsUploadService._inspect_and_classify_ml_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=filename,
+            spend_date=spend_date,
+        )
+        return AdsUploadService._confirm_inspection_upload(
+            session=session,
+            company_id=company_id,
+            inspection=inspection,
+            channel="ML",
+            id_key="ml_product_id",
+            group_field="ml_product_id",
+            auto_prefix="MLB",
+            commit=commit,
+        )
+
+    @staticmethod
+    async def process_ml_csv(
+        session: Session,
+        company_id: int,
+        file: UploadFile,
+        spend_date: Optional[date] = None,
+        replace_policy: str = "upsert",
+    ) -> Dict[str, Any]:
+        """Versão assíncrona de ingestão para arquivos .csv e .xlsx do Mercado Livre Ads."""
+        content = await file.read()
+        return AdsUploadService.process_ml_file(
+            session=session,
+            company_id=company_id,
+            content=content,
+            filename=file.filename or "mercadolivre_upload.csv",
             spend_date=spend_date,
             replace_policy=replace_policy,
         )

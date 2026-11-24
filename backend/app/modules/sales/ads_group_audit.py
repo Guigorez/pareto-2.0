@@ -31,6 +31,7 @@ def group_audit_snapshot(group: Optional[AdsProductGroup], *, include_tiktok: bo
     }
     if include_tiktok:
         snapshot["tiktok_product_id"] = group.tiktok_product_id
+        snapshot["ml_product_id"] = group.ml_product_id
     return snapshot
 
 

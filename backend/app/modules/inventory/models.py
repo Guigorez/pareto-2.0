@@ -122,6 +122,7 @@ class ProductProfile(SQLModel, table=True):
     cost_price: Optional[float] = Field(default=None, sa_type=Numeric(14, 4, asdecimal=False))
     shopee_product_id: Optional[str] = Field(default=None)
     tiktok_product_id: Optional[str] = Field(default=None)
+    ml_product_id: Optional[str] = Field(default=None)
     tags: str = Field(default="[]", sa_type=Text)
 
     created_at: datetime = Field(default_factory=utcnow)

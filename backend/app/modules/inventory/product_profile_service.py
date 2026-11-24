@@ -150,6 +150,7 @@ class ProductProfileService:
                     cost_price=profile.cost_price if profile and profile.cost_price is not None else row.cost_price,
                     shopee_product_id=profile.shopee_product_id if profile else None,
                     tiktok_product_id=profile.tiktok_product_id if profile else None,
+                    ml_product_id=profile.ml_product_id if profile else None,
                     tax_credit=profile.tax_credit if profile else 0.0,
                     product_group_id=group.id if group else None,
                     product_group_name=group.name if group else None,
@@ -261,6 +262,7 @@ class ProductProfileService:
             cost_price=profile.cost_price if (profile and profile.cost_price is not None) else (inv_row.cost_price if inv_row else 0.0),
             shopee_product_id=profile.shopee_product_id if profile else None,
             tiktok_product_id=profile.tiktok_product_id if profile else None,
+            ml_product_id=profile.ml_product_id if profile else None,
             tax_credit=profile.tax_credit if profile else 0.0,
             product_group_id=group.id if group else None,
             product_group_name=group.name if group else None,
@@ -334,6 +336,8 @@ class ProductProfileService:
             profile.shopee_product_id = payload.shopee_product_id.strip() if payload.shopee_product_id else None
         if "tiktok_product_id" in fields_set:
             profile.tiktok_product_id = payload.tiktok_product_id.strip() if payload.tiktok_product_id else None
+        if "ml_product_id" in fields_set:
+            profile.ml_product_id = payload.ml_product_id.strip() if payload.ml_product_id else None
         if payload.is_hidden is not None:
             profile.is_hidden = payload.is_hidden
         if payload.is_virtual_kit is not None:

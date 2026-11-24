@@ -295,7 +295,7 @@ export default function MarketingPage() {
             {/* KPI 1: Faturamento Ads */}
             <section className="min-w-0 py-4 xl:px-5 xl:first:pl-0" aria-label="Faturamento via Ads">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-medium text-muted-foreground">Faturamento Shopee Ads</h2>
+                <h2 className="text-xs font-medium text-muted-foreground">Faturamento via Ads</h2>
                 {adsRevenueVar && (
                   <Badge
                     variant={adsRevenueVar.isPositive ? "success" : "warning"}
@@ -335,7 +335,7 @@ export default function MarketingPage() {
                 </div>
               )}
               <div className="mt-2 text-[10px] text-muted-foreground">
-                Base: Faturamento direto Shopee Ads vs Faturamento Total Loja
+                Base: Faturamento atribuído via Ads vs Faturamento Total Loja
               </div>
             </section>
 
@@ -382,7 +382,7 @@ export default function MarketingPage() {
                 </div>
               )}
               <div className="mt-2 text-[10px] text-muted-foreground">
-                Base: Conversões atribuídas Shopee Ads vs Total de Pedidos da Operação
+                Base: Conversões atribuídas via Ads vs Total de Pedidos da Operação
               </div>
             </section>
 

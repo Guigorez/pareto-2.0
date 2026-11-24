@@ -1564,6 +1564,17 @@
             ],
             "title": "Marketplace"
           },
+          "ml_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ml Product Id"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1765,6 +1776,17 @@
             ],
             "title": "Marketplace"
           },
+          "ml_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ml Product Id"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -1853,6 +1875,17 @@
               }
             ],
             "title": "Marketplace"
+          },
+          "ml_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ml Product Id"
           },
           "name": {
             "anyOf": [
@@ -2677,6 +2710,20 @@
         "title": "Body_parse_boleto_api_v1_finance_parse_boleto_post",
         "type": "object"
       },
+      "Body_preview_mercadolivre_upload_api_v1_ads_upload_mercadolivre_preview_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_mercadolivre_upload_api_v1_ads_upload_mercadolivre_preview_post",
+        "type": "object"
+      },
       "Body_preview_shopee_upload_api_v1_ads_upload_shopee_preview_post": {
         "properties": {
           "file": {
@@ -2759,6 +2806,20 @@
           "file"
         ],
         "title": "Body_upload_marketplace_file_api_v1_finance_marketplace_upload__marketplace__post",
+        "type": "object"
+      },
+      "Body_upload_mercadolivre_file_api_v1_ads_upload_mercadolivre_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_mercadolivre_file_api_v1_ads_upload_mercadolivre_post",
         "type": "object"
       },
       "Body_upload_product_photo_api_v1_purchase_upload_photo_post": {
@@ -12444,6 +12505,406 @@
         "title": "MemberUpdate",
         "type": "object"
       },
+      "MercadoLivreUploadConfirmResponse": {
+        "properties": {
+          "inserted_count": {
+            "title": "Inserted Count",
+            "type": "integer"
+          },
+          "inserted_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Inserted Skus",
+            "type": "array"
+          },
+          "no_changes": {
+            "default": false,
+            "title": "No Changes",
+            "type": "boolean"
+          },
+          "overlap_notes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Overlap Notes",
+            "type": "array"
+          },
+          "period": {
+            "title": "Period",
+            "type": "string"
+          },
+          "replace_policy": {
+            "default": "upsert",
+            "title": "Replace Policy",
+            "type": "string"
+          },
+          "report_type": {
+            "title": "Report Type",
+            "type": "string"
+          },
+          "skipped_count": {
+            "default": 0,
+            "title": "Skipped Count",
+            "type": "integer"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "total_gmv": {
+            "title": "Total Gmv",
+            "type": "number"
+          },
+          "total_spent": {
+            "title": "Total Spent",
+            "type": "number"
+          },
+          "unmapped_products": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MercadoLivreUploadPreviewUnmappedItem"
+            },
+            "title": "Unmapped Products",
+            "type": "array"
+          },
+          "updated_count": {
+            "default": 0,
+            "title": "Updated Count",
+            "type": "integer"
+          },
+          "updated_skus": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Updated Skus",
+            "type": "array"
+          }
+        },
+        "required": [
+          "period",
+          "report_type",
+          "inserted_count",
+          "total_spent",
+          "total_gmv"
+        ],
+        "title": "MercadoLivreUploadConfirmResponse",
+        "type": "object"
+      },
+      "MercadoLivreUploadPreviewMatchItem": {
+        "properties": {
+          "action": {
+            "default": "insert",
+            "title": "Action",
+            "type": "string"
+          },
+          "ad_name": {
+            "title": "Ad Name",
+            "type": "string"
+          },
+          "add_to_cart": {
+            "default": 0,
+            "title": "Add To Cart",
+            "type": "integer"
+          },
+          "after_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After Metrics"
+          },
+          "before_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before Metrics"
+          },
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
+          },
+          "category": {
+            "default": "DIARIO",
+            "title": "Category",
+            "type": "string"
+          },
+          "clicks": {
+            "default": 0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "diff_metrics": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diff Metrics"
+          },
+          "direct_orders": {
+            "default": 0,
+            "title": "Direct Orders",
+            "type": "integer"
+          },
+          "direct_revenue": {
+            "default": 0.0,
+            "title": "Direct Revenue",
+            "type": "number"
+          },
+          "gmv": {
+            "default": 0.0,
+            "title": "Gmv",
+            "type": "number"
+          },
+          "group_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "has_divergent_collision": {
+            "default": false,
+            "title": "Has Divergent Collision",
+            "type": "boolean"
+          },
+          "has_manual_collision": {
+            "default": false,
+            "title": "Has Manual Collision",
+            "type": "boolean"
+          },
+          "impressions": {
+            "default": 0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "indirect_orders": {
+            "default": 0,
+            "title": "Indirect Orders",
+            "type": "integer"
+          },
+          "indirect_revenue": {
+            "default": 0.0,
+            "title": "Indirect Revenue",
+            "type": "number"
+          },
+          "items_sold": {
+            "default": 0,
+            "title": "Items Sold",
+            "type": "integer"
+          },
+          "ml_product_id": {
+            "title": "Ml Product Id",
+            "type": "string"
+          },
+          "orders": {
+            "default": 0,
+            "title": "Orders",
+            "type": "integer"
+          },
+          "platform_acos": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Acos"
+          },
+          "platform_roas": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Platform Roas"
+          },
+          "product_sku": {
+            "title": "Product Sku",
+            "type": "string"
+          },
+          "provenance_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provenance Status"
+          },
+          "spent": {
+            "default": 0.0,
+            "title": "Spent",
+            "type": "number"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "ml_product_id",
+          "ad_name",
+          "product_sku"
+        ],
+        "title": "MercadoLivreUploadPreviewMatchItem",
+        "type": "object"
+      },
+      "MercadoLivreUploadPreviewResponse": {
+        "properties": {
+          "aggregate_rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ShopeeUploadPreviewAggregateItem"
+            },
+            "title": "Aggregate Rows",
+            "type": "array"
+          },
+          "matches": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MercadoLivreUploadPreviewMatchItem"
+            },
+            "title": "Matches",
+            "type": "array"
+          },
+          "replace_policy_options": {
+            "default": [
+              "upsert"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "title": "Replace Policy Options",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ShopeeUploadSummary"
+          },
+          "unmapped_products": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/MercadoLivreUploadPreviewUnmappedItem"
+            },
+            "title": "Unmapped Products",
+            "type": "array"
+          }
+        },
+        "required": [
+          "summary"
+        ],
+        "title": "MercadoLivreUploadPreviewResponse",
+        "type": "object"
+      },
+      "MercadoLivreUploadPreviewUnmappedItem": {
+        "properties": {
+          "campaign_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Campaign Name"
+          },
+          "clicks": {
+            "default": 0,
+            "title": "Clicks",
+            "type": "integer"
+          },
+          "gmv": {
+            "default": 0.0,
+            "title": "Gmv",
+            "type": "number"
+          },
+          "impressions": {
+            "default": 0,
+            "title": "Impressions",
+            "type": "integer"
+          },
+          "ml_product_id": {
+            "title": "Ml Product Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "orders": {
+            "default": 0,
+            "title": "Orders",
+            "type": "integer"
+          },
+          "reason": {
+            "default": "Código MLB não mapeado no catálogo ou ProductProfile",
+            "title": "Reason",
+            "type": "string"
+          },
+          "spent": {
+            "default": 0.0,
+            "title": "Spent",
+            "type": "number"
+          }
+        },
+        "required": [
+          "ml_product_id",
+          "name"
+        ],
+        "title": "MercadoLivreUploadPreviewUnmappedItem",
+        "type": "object"
+      },
       "MicrosoftStatusResponse": {
         "description": "Status of the Microsoft 365 / Teams connection.",
         "properties": {
@@ -15897,6 +16358,17 @@
             ],
             "title": "Length Cm"
           },
+          "ml_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ml Product Id"
+          },
           "ncm": {
             "anyOf": [
               {
@@ -16199,6 +16671,17 @@
             ],
             "title": "Length Cm"
           },
+          "ml_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ml Product Id"
+          },
           "ncm": {
             "anyOf": [
               {
@@ -16474,6 +16957,17 @@
               }
             ],
             "title": "Length Cm"
+          },
+          "ml_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ml Product Id"
           },
           "ncm": {
             "anyOf": [
@@ -29458,6 +29952,142 @@
           }
         },
         "summary": "Delete Ad Spend",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
+    "/api/v1/ads/upload/mercadolivre": {
+      "post": {
+        "operationId": "upload_mercadolivre_file_api_v1_ads_upload_mercadolivre_post",
+        "parameters": [
+          {
+            "description": "Data manual opcional caso o arquivo não contenha período",
+            "in": "query",
+            "name": "spend_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data manual opcional caso o arquivo não contenha período",
+              "title": "Spend Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "replace_policy",
+            "required": false,
+            "schema": {
+              "default": "upsert",
+              "title": "Replace Policy",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_mercadolivre_file_api_v1_ads_upload_mercadolivre_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MercadoLivreUploadConfirmResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload Mercado Livre Ads (CSV ou XLSX)",
+        "tags": [
+          "ADS / Marketing",
+          "ADS / Marketing"
+        ]
+      }
+    },
+    "/api/v1/ads/upload/mercadolivre/preview": {
+      "post": {
+        "operationId": "preview_mercadolivre_upload_api_v1_ads_upload_mercadolivre_preview_post",
+        "parameters": [
+          {
+            "description": "Data manual opcional caso o arquivo não contenha período",
+            "in": "query",
+            "name": "spend_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Data manual opcional caso o arquivo não contenha período",
+              "title": "Spend Date"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_mercadolivre_upload_api_v1_ads_upload_mercadolivre_preview_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MercadoLivreUploadPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prévia de Upload Mercado Livre Ads (Dry-run sem escrita)",
         "tags": [
           "ADS / Marketing",
           "ADS / Marketing"

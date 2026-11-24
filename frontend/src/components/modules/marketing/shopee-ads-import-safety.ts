@@ -12,6 +12,7 @@ export interface ShopeeAdsBeforeAfterItem {
   product_sku: string;
   shopee_product_id?: string;
   tiktok_product_id?: string;
+  ml_product_id?: string;
   ad_name: string;
   action:
     | "update"
