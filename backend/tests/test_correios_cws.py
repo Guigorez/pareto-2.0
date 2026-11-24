@@ -61,12 +61,20 @@ def test_build_create_payload_forward_pac():
     assert payload["remetente"]["cpfCnpj"] == "12345678909"
     assert payload["remetente"]["endereco"]["cep"] == "88316001"
     assert payload["remetente"]["endereco"]["uf"] == "SC"
+    assert "pais" not in payload["remetente"]["endereco"]
+    assert "pais" not in payload["destinatario"]["endereco"]
     assert payload["destinatario"]["dddCelular"] == "47"
     assert payload["destinatario"]["celular"] == "999998888"
     assert payload["chaveNFe"] == "42261134028316000103990010795125891406128844"
     assert payload["listaServicoAdicional"] == [
-        {"codigoServicoAdicional": "019", "valorDeclarado": "150.00"}
+        {"codigoServicoAdicional": "064", "valorDeclarado": "150.00"}
     ]
+
+    # SEDEX uses 019 and Mini Envios uses 065
+    req.codigo_servico = "03220"
+    assert CorreiosCwsService.build_create_payload(req)["listaServicoAdicional"][0]["codigoServicoAdicional"] == "019"
+    req.codigo_servico = "04227"
+    assert CorreiosCwsService.build_create_payload(req)["listaServicoAdicional"][0]["codigoServicoAdicional"] == "065"
 
 
 def test_build_create_payload_reversa_requires_sender_email_and_formats_dates():

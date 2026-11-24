@@ -158,7 +158,31 @@ def _build_party_from_setup(row: Dict[str, Any], *, reverse: bool = False) -> Co
     )
 
 
+_VALOR_DECLARADO_BY_SERVICE: Dict[str, str] = {
+    # PAC / Reversa PAC -> 064
+    "03298": "064",
+    "03301": "064",
+    "03310": "064",
+    "04000": "064",
+    "06637": "064",
+    # Mini Envios -> 065
+    "04227": "065",
+    "04960": "065",
+    # SEDEX / Reversa SEDEX -> 019
+    "03220": "019",
+    "03247": "019",
+    "03271": "019",
+    "04090": "019",
+    "05991": "019",
+}
+
+
+def _resolve_valor_declarado_codigo(codigo_servico: str) -> str:
+    return _VALOR_DECLARADO_BY_SERVICE.get((codigo_servico or "").strip(), "019")
+
+
 def _party_to_cws_dto(party: CorreiosPartySchema, *, is_destinatario: bool = False) -> Dict[str, Any]:
+    _ = is_destinatario
     addr: Dict[str, Any] = {
         "cep": _digits_only(party.endereco.cep)[:8],
         "logradouro": _clean_text(party.endereco.logradouro, 50),
@@ -169,8 +193,6 @@ def _party_to_cws_dto(party: CorreiosPartySchema, *, is_destinatario: bool = Fal
     }
     if party.endereco.complemento:
         addr["complemento"] = _clean_text(party.endereco.complemento, 30)
-    if not is_destinatario:
-        addr["pais"] = _clean_text(party.endereco.pais or "Brasil", 50)
 
     dto: Dict[str, Any] = {
         "nome": _clean_text(party.nome, 50),
@@ -808,10 +830,9 @@ class CorreiosCwsService:
             payload["dataValidadeLogReversa"] = val_lr_fmt
 
         if req.valor_declarado and req.valor_declarado > 0:
-            # 019 = Valor Declarado Nacional Encomenda (ou 064 conforme serviço)
             payload["listaServicoAdicional"] = [
                 {
-                    "codigoServicoAdicional": "019",
+                    "codigoServicoAdicional": _resolve_valor_declarado_codigo(req.codigo_servico),
                     "valorDeclarado": f"{req.valor_declarado:.2f}",
                 }
             ]
