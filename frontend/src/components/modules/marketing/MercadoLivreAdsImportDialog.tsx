@@ -40,7 +40,9 @@ import {
 import { toast } from "sonner";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
 import {
+  useProductGroups,
   useProductProfileCatalog,
+  useUpdateProductGroup,
   useUpsertProductProfile,
 } from "@/hooks/use-product-profile";
 import {
@@ -154,7 +156,9 @@ export function MercadoLivreAdsImportDialog({
   const [linkingId, setLinkingId] = useState<string | null>(null);
 
   const { data: catalog = [] } = useProductProfileCatalog(undefined, true, 2000);
+  const { data: productGroups = [] } = useProductGroups();
   const upsertProfileMutation = useUpsertProductProfile();
+  const updateProductGroupMutation = useUpdateProductGroup();
 
   const sortedCatalog = useMemo(
     () =>
@@ -170,6 +174,11 @@ export function MercadoLivreAdsImportDialog({
   const catalogBySku = useMemo(
     () => new Map(catalog.map((item) => [item.product_sku, item])),
     [catalog],
+  );
+
+  const groupById = useMemo(
+    () => new Map(productGroups.map((group) => [group.id, group])),
+    [productGroups],
   );
 
   const resetState = () => {
@@ -261,16 +270,27 @@ export function MercadoLivreAdsImportDialog({
       return;
     }
 
-    const existingIds = catalogBySku.get(productSku)?.ml_product_id;
-    const mergedIds = mergeMlProductIds(existingIds, mlProductId);
+    const catalogItem = catalogBySku.get(productSku);
+    const groupId = catalogItem?.product_group_id;
+    const group = groupId ? groupById.get(groupId) : undefined;
 
     setLinkingId(mlProductId);
     try {
-      await upsertProfileMutation.mutateAsync({
-        productSku,
-        payload: { ml_product_id: mergedIds },
-      });
-      toast.success(`Código ${mlProductId} vinculado ao SKU ${productSku}!`);
+      if (group) {
+        const mergedIds = mergeMlProductIds(group.ml_product_id, mlProductId);
+        await updateProductGroupMutation.mutateAsync({
+          groupId: group.id,
+          payload: { ml_product_id: mergedIds },
+        });
+        toast.success(`Código ${mlProductId} vinculado ao grupo "${group.name}"!`);
+      } else {
+        const mergedIds = mergeMlProductIds(catalogItem?.ml_product_id, mlProductId);
+        await upsertProfileMutation.mutateAsync({
+          productSku,
+          payload: { ml_product_id: mergedIds },
+        });
+        toast.success(`Código ${mlProductId} vinculado ao SKU ${productSku}!`);
+      }
       if (selectedFile) {
         await runPreview(selectedFile, manualDate);
       }

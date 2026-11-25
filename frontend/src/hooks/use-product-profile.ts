@@ -245,6 +245,9 @@ export function useCreateProductGroup() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['product-groups'] })
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-range-grid'] })
         },
     })
 }
@@ -276,6 +279,9 @@ export function useUpdateProductGroup() {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['product-groups'] })
+            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
+            queryClient.invalidateQueries({ queryKey: ['ads-range-grid'] })
         },
     })
 }

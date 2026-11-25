@@ -8,6 +8,7 @@ from datetime import date
 import pytest
 from sqlmodel import Session, create_engine, select
 
+from app.modules.finance.marketplace.models import MarketplaceSalesUpload  # noqa: F401
 from app.modules.inventory.models import Inventory, ProductProfile
 from app.modules.sales.ads_service import AdsService
 from app.modules.sales.ads_upload_service import AdsUploadService
@@ -378,3 +379,44 @@ def test_ml_multisheet_xlsx_and_semicolon_csv(session: Session):
     )
     assert semi_preview["summary"]["can_import"] is True
     assert semi_preview["matches"][0]["ml_product_id"] == "MLB7844770118"
+
+
+def test_ml_voltage_group_unifies_both_voltages_onto_primary_sku(session: Session):
+    grp = AdsProductGroup(
+        company_id=1,
+        code="AIR_FRYER_2_LITROS",
+        name="Air Fryer 2 litros",
+        channel="GLOBAL",
+        ml_product_id="MLB4519108927, MLB4524560579",
+    )
+    session.add(grp)
+    session.flush()
+    session.add_all([
+        AdsProductGroupItem(company_id=1, group_id=grp.id, product_sku="5018", is_primary=True),
+        AdsProductGroupItem(company_id=1, group_id=grp.id, product_sku="5019", is_primary=False),
+    ])
+    session.commit()
+
+    csv_bytes = (
+        "Período,23 novembro 2026 - 23 novembro 2026\n"
+        "Desde,Até,Campanha,Título do anúncio patrocinado,Código do anúncio,Status,Impressões,Cliques,Receita (Moeda local),Investimento (Moeda local),Vendas por publicidade\n"
+        "23-nov-2026,23-nov-2026,Teste,Mini Air Fryer 127v,MLB4519108927,Ativo,35863,31,347.8,6.59,2\n"
+        "23-nov-2026,23-nov-2026,Teste,Mini Air Fryer 220v,MLB4524560579,Ativo,89840,146,1265.2,27.25,8\n"
+    ).encode("utf-8")
+
+    result = AdsUploadService.process_ml_file(
+        session=session,
+        company_id=1,
+        content=csv_bytes,
+        filename="ml_voltages.csv",
+    )
+    assert result["inserted_count"] == 1
+    spends = session.exec(select(AdSpend).where(AdSpend.channel == "ML")).all()
+    assert len(spends) == 1
+    assert spends[0].product_sku == "5018"
+    assert spends[0].ads_group_id == grp.id
+    assert spends[0].spent == pytest.approx(33.84)
+    assert spends[0].revenue == pytest.approx(1613.0)
+    assert spends[0].orders_with_ads == 10
+    assert spends[0].impressions == 35863 + 89840
+    assert spends[0].clicks == 31 + 146
