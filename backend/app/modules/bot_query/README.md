@@ -7,10 +7,10 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
 ### Modelo de acesso e segurança
 
 - **Quem entra**: usuários autenticados no **Clerk** que pertençam à(s) empresa(s) no Pareto (`UserCompany`, `TeamCompany` ou superusuário explícito).
-- **O que pode fazer**: uma vez autenticado em uma empresa autorizada, o usuário tem acesso completo de leitura e escrita às ferramentas MCP daquela empresa, sem necessidade de configurar capabilities manuais (`mcp.access` / capabilities de ERP) por ferramenta. Toda operação grava `AuditEvent` com `actor_id` real do usuário, `actor_type="agent"` e `source_client="mcp"`.
+- **O que pode fazer.** O usuário autenticado usa as ferramentas MCP da empresa autorizada. As consultas de Correios exigem `operations.view`. As escritas de Correios exigem `operations.manage` e as de inventário exigem `inventory.update`. As operações de escrita registram `AuditEvent` com o `actor_id` real do usuário, `actor_type="agent"` e `source_client="mcp"`.
 - **Escopos OAuth (Clerk)**:
   - `pareto:read`: obrigatório para estabelecer sessão MCP e executar consultas (`GET /api/v1/bot-query*`).
-  - `pareto:write`: obrigatório para ferramentas e rotas de escrita (`POST`/`PATCH` em `/api/v1/bot-query/tasks*` e `/api/v1/bot-query/cases*`). Tokens de sessão Clerk (não-OAuth) também possuem acesso completo nas rotas `/api/v1/bot-query*`.
+  - `pareto:write` é obrigatório para ferramentas e rotas de escrita com token OAuth. Tokens de sessão Clerk usam as permissões do usuário e da empresa.
 - **Compatibilidade com Clerk Public OAuth App**: tokens OAuth do cliente configurado (`PARETO_MCP_OAUTH_CLIENT_ID`) são aceitos com `aud == PARETO_MCP_HTTP_RESOURCE_URL`, `aud == PARETO_MCP_OAUTH_CLIENT_ID`, ou `aud` ausente quando `client_id` corresponde ao cliente esperado. Tokens com `aud` divergente ou `client_id` inválido continuam sendo rejeitados com `401`.
 - **Isolamento multiempresa sem separar servidores**:
   - `GET /api/v1/bot-query/companies` e a ferramenta `pareto_companies_list` listam apenas as empresas autorizadas para o usuário autenticado.
@@ -43,6 +43,12 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
   - `POST /api/v1/bot-query/marketing/spend` e `DELETE /api/v1/bot-query/marketing/spend`: cria/atualiza planejamento semanal ou execução diária e remove planejamentos (com proteção `import_managed` e `AuditEvent`).
   - `POST /api/v1/bot-query/marketing/groups`: cria/atualiza/remove grupos de Ads e vínculos de SKUs (`127V/220V`).
   - `POST /api/v1/bot-query/marketing/reprocess`: reprocessa snapshots diários e/ou perfis de segurança de cancelamento.
+  - `GET /api/v1/bot-query/sales/dashboard` consulta o dashboard de Vendas por período, produto e canais, com comparação e meta opcionais.
+  - `GET /api/v1/bot-query/sales/margin/simulation` calcula a margem de um preço informado ou estima um preço para a margem-alvo.
+  - `GET /api/v1/bot-query/inventory/catalog` busca produtos no catálogo. `GET /api/v1/bot-query/inventory/product` consulta o detalhe pelo parâmetro `sku`.
+  - `GET /api/v1/bot-query/correios/prepostagens`, `/correios/tracking` e `/correios/embalagens` consultam pré-postagens, rastreio e embalagens. Essas rotas preservam a exigência de `operations.view` do módulo Correios.
+  - `PATCH /api/v1/bot-query/inventory/product` atualiza os campos informados de um produto existente. `POST /api/v1/bot-query/inventory/movements` registra uma entrada manual de estoque.
+  - `POST /api/v1/bot-query/correios/prepostagens` emite uma pré-postagem. `POST /api/v1/bot-query/correios/prepostagens/cancel` solicita o cancelamento pelo ID da pré-postagem.
 
 ## Ferramentas MCP expostas
 
@@ -58,6 +64,13 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
 - `pareto_luneta_cycles_list`: lista ciclos mensais de metas `/vendas/luneta` (`company_slug` opcional).
 - `pareto_luneta_period_get`: consulta metas, semanas, performance por SKU, progresso e recomendações táticas da `/vendas/luneta` (`company_slug` opcional).
 - `pareto_luneta_logs_list`: lista logs de alterações e notas de um ciclo `/vendas/luneta` (`company_slug` opcional).
+- `pareto_sales_dashboard_get` consulta KPIs, séries, produtos, canais e desempenho por região de `/vendas`. Use `comparison="custom"` com `previous_start` e `previous_end` para comparar com datas específicas.
+- `pareto_sales_margin_simulate` simula a viabilidade de `/vendas/viabilidade-margem` com as configurações financeiras da empresa. No objeto `scenario`, informe `volume`, um dos campos `unit_price` e `target_margin_percent`, e pelo menos um dos campos `sku` e `unit_cost`. `ads_cost` e `other_costs` são totais do cenário em BRL. `freight_per_unit` e `tax_credit_per_unit` substituem a premissa padrão quando informados.
+- `pareto_inventory_catalog_list` busca por SKU, ID do material, nome ou grupo. Informe `include_hidden=true` para incluir itens ocultos. `has_more=true` indica que o limite cortou a lista.
+- `pareto_inventory_product_get` consulta saldos, reservas, custo, dimensões e perfil por SKU exato ou ID numérico do material.
+- `pareto_correios_prepostagens_list` consulta status e prazos de postagem por código de objeto, e-ticket ou filtros de status e logística reversa. A paginação começa em zero e o retorno limita os campos a informações operacionais.
+- `pareto_correios_tracking_get` consulta eventos e previsão de entrega pelo código do objeto.
+- `pareto_correios_embalagens_list` consulta as embalagens disponíveis, com dimensões e pesos.
 
 ### Escrita (`read_only_hint=False`, `pareto:write` em tokens OAuth)
 - `pareto_marketing_spend_upsert`: salva planejamento semanal ou execução diária de Ads (`company_slug` opcional).
@@ -71,6 +84,12 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
 - `pareto_case_resolve`: resolve caso operacional com evidência factual (respeitando trava HITL; `company_slug` opcional).
 - `pareto_luneta_goal_save`: cria ou atualiza meta mensal e `weekly_config` por SKU em `/vendas/luneta` (`company_slug` opcional).
 - `pareto_luneta_log_create`: registra nota/evento manual no log de atividades de `/vendas/luneta` (`company_slug` opcional).
+- `pareto_inventory_product_update` edita os campos informados no perfil de um produto existente. Requer `inventory.update`.
+- `pareto_inventory_stock_entry_create` registra uma entrada no estoque do Pareto, atualiza o custo médio e mantém o histórico. Requer `inventory.update`.
+- `pareto_correios_prepostagem_create` emite uma pré-postagem normal ou reversa. Informe os dados do envio e a confirmação do remetente sobre o conteúdo. Requer `operations.manage`.
+- `pareto_correios_prepostagem_cancel` solicita o cancelamento pelo ID retornado na emissão ou na listagem. Requer `operations.manage`.
+
+Para entrada de estoque, emissão e cancelamento, use uma `idempotency_key` única por operação e reutilize a mesma chave ao repetir a chamada. A mesma chave com outros dados retorna conflito. Se uma chamada de Correios retornar `locked` após uma falha de comunicação, confirme o estado no serviço antes de reenviar.
 
 ## Deploy em produção no Azure (integrado em `app.main:app`)
 

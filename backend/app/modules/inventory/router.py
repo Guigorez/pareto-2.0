@@ -1,5 +1,6 @@
 import json
 from datetime import date, timedelta
+from math import isfinite
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -189,18 +190,24 @@ async def create_inventory_entry(
 ):
     """Registers a manual stock entry and updates the current weighted cost."""
     await require_capability(request, session, "inventory.update", allow_any_active_team=True)
+    result = await record_inventory_entry(request, product_sku, payload, session)
+    await session.commit()
+    AnalyticsService.clear_cache()
+    return result
+
+
+async def record_inventory_entry(
+    request: Request,
+    product_sku: str,
+    payload: InventoryMovementCreate,
+    session: AsyncSession,
+    *,
+    source_client: str = "web",
+) -> InventoryMovementResponse:
     company_id = request.state.company["id"]
     clean_sku = product_sku.strip()
 
-    inv_query = select(Inventory).where(Inventory.company_id == company_id)
-    if clean_sku.isdigit():
-        inv_query = inv_query.where(
-            (func.trim(Inventory.sku) == clean_sku)
-            | (Inventory.material_id == int(clean_sku))
-        )
-    else:
-        inv_query = inv_query.where(func.trim(Inventory.sku) == clean_sku)
-
+    inv_query = ProductProfileService.inventory_item_query(company_id, clean_sku).limit(1).with_for_update()
     item = (await session.execute(inv_query)).scalars().first()
     if not item:
         raise HTTPException(status_code=404, detail="Produto não encontrado no inventário")
@@ -213,6 +220,8 @@ async def create_inventory_entry(
         if new_quantity > 0
         else payload.unit_cost
     )
+    if not isfinite(new_quantity) or not isfinite(new_cost):
+        raise HTTPException(status_code=422, detail="A entrada gerou saldo ou custo inválido.")
 
     item.quantity = new_quantity
     item.cost_price = new_cost
@@ -262,6 +271,9 @@ async def create_inventory_entry(
             )
         )
 
+    audit = _audit_sync_context(request)
+    if source_client == "mcp":
+        audit["actor_type"] = "agent"
     record_audit_event(
         session,
         company_id=company_id,
@@ -275,11 +287,9 @@ async def create_inventory_entry(
             "quantity_added": payload.quantity,
             "unit_cost": payload.unit_cost,
         },
-        **_audit_sync_context(request),
+        source_client=source_client,
+        **audit,
     )
-    await session.commit()
-    from app.modules.sales.analytics_service import AnalyticsService
-    AnalyticsService.clear_cache()
 
     return InventoryMovementResponse(
         product_sku=(item.sku or clean_sku).strip(),
@@ -297,6 +307,19 @@ async def upsert_product_profile(
     session: AsyncSession = Depends(get_tenant_db),
 ):
     await require_capability(request, session, "inventory.update", allow_any_active_team=True)
+    profile = await record_product_profile_update(request, product_sku, payload, session)
+    await session.commit()
+    return profile
+
+
+async def record_product_profile_update(
+    request: Request,
+    product_sku: str,
+    payload: ProductProfileUpsert,
+    session: AsyncSession,
+    *,
+    source_client: str = "web",
+) -> ProductProfile:
     company_id = request.state.company["id"]
 
     def _run_upsert(sync_s):
@@ -309,6 +332,9 @@ async def upsert_product_profile(
         return before, profile
 
     before, profile = await run_sync_sqlmodel(session, _run_upsert)
+    audit = _audit_sync_context(request)
+    if source_client == "mcp":
+        audit["actor_type"] = "agent"
     record_audit_event(
         session,
         company_id=company_id,
@@ -321,9 +347,9 @@ async def upsert_product_profile(
             "before": before,
             "after": _profile_audit_snapshot(profile),
         },
-        **_audit_sync_context(request),
+        source_client=source_client,
+        **audit,
     )
-    await session.commit()
     return profile
 
 

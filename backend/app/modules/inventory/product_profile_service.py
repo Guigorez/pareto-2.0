@@ -21,6 +21,18 @@ class BulkVisibilityPayload(BaseModel):
 
 class ProductProfileService:
     @staticmethod
+    def inventory_item_query(company_id: int, sku: str):
+        exact_sku = func.trim(Inventory.sku) == sku
+        query = select(Inventory).where(Inventory.company_id == company_id)
+        numeric_sku = sku.lstrip("0") or "0"
+        material_id = int(numeric_sku) if len(numeric_sku) <= 10 and numeric_sku.isdecimal() else None
+        if material_id is not None and material_id <= 2_147_483_647:
+            return query.where(exact_sku | (Inventory.material_id == material_id)).order_by(
+                exact_sku.desc().nulls_last(), Inventory.material_id,
+            )
+        return query.where(exact_sku).order_by(Inventory.material_id)
+
+    @staticmethod
     def list_catalog(
         session: Session,
         company_id: int,
@@ -169,15 +181,7 @@ class ProductProfileService:
         clean_sku = product_sku.strip()
         
         # 1. Search Inventory item by sku or material_id
-        inv_query = select(Inventory).where(Inventory.company_id == company_id)
-        if clean_sku.isdigit():
-            inv_query = inv_query.where(
-                (func.trim(Inventory.sku) == clean_sku) | (Inventory.material_id == int(clean_sku))
-            )
-        else:
-            inv_query = inv_query.where(func.trim(Inventory.sku) == clean_sku)
-            
-        inv_row = session.execute(inv_query).scalars().first()
+        inv_row = session.execute(ProductProfileService.inventory_item_query(company_id, clean_sku)).scalars().first()
         
         # 2. Search ProductProfile by sku
         actual_sku = inv_row.sku.strip() if (inv_row and inv_row.sku) else clean_sku

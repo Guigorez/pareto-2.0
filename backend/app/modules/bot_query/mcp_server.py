@@ -284,6 +284,7 @@ from app.modules.bot_query.mcp_tools import (
     register_core_tools,
     register_luneta_tools,
     register_marketing_tools,
+    register_page_tools,
 )
 
 
@@ -298,6 +299,7 @@ def _create_server(
     register_core_tools(server, config, _request_api, transport=transport)
     register_luneta_tools(server, config, _request_api, transport=transport)
     register_marketing_tools(server, config, _request_api, transport=transport)
+    register_page_tools(server, config, _request_api, transport=transport)
     return server
 
 def create_server(

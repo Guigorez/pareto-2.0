@@ -205,6 +205,7 @@ def register_sqlmodel_metadata() -> None:
     migration bootstrap command from seeing different dependency graphs.
     """
     import app.modules.auth.models  # noqa: F401
+    import app.modules.bot_query.models  # noqa: F401
     import app.modules.config.models  # noqa: F401
     import app.modules.finance.marketplace.models  # noqa: F401
     import app.modules.finance.models  # noqa: F401

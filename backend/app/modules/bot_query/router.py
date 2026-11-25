@@ -1,12 +1,27 @@
 from datetime import date
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.capability_guard import require_capability
 from app.core.database import get_async_session
 from app.core.dependencies import get_tenant_db, resolve_task_actor
+from app.modules.bot_query.page_contracts import (
+    BotPrepostagemCancel,
+    BotPrepostagemCreate,
+    BotProductProfileUpdate,
+    BotStockEntry,
+    CorreiosStatus,
+    MarginScenario,
+    SKU,
+    TrackingCode,
+)
+from app.modules.bot_query.services._common import _run_sync_sqlmodel
+from app.modules.bot_query.services.margin import simulate_margin
+from app.modules.bot_query.services.write_operations import reserve_write
 from app.modules.bot_query.service import (
     MAX_INVENTORY_ROWS,
     MAX_LIST_ROWS,
@@ -34,6 +49,12 @@ from app.modules.bot_query.service import (
     update_company_task,
     upsert_company_marketing_spend,
 )
+from app.modules.inventory import router as inventory_router
+from app.modules.inventory.product_profile_service import ProductProfileService
+from app.modules.inventory.schemas import ProductProfileResponse
+from app.modules.sales.analytics_service import AnalyticsService
+from app.modules.shipping import correios_router
+from app.modules.shipping.correios_service import CorreiosCwsService, CorreiosError
 from app.modules.tasks import service as tasks_service
 from app.modules.tasks.schemas import TaskStatus
 
@@ -724,3 +745,268 @@ async def reprocess_bot_marketing(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/sales/dashboard")
+async def read_bot_sales_dashboard(
+    request: Request,
+    start_date: date,
+    end_date: date,
+    product_search: str | None = Query(None, min_length=1, max_length=120),
+    channels: str | None = Query(None, min_length=1, max_length=400),
+    comparison: Literal["previous_period", "same_period_last_year", "custom"] | None = None,
+    previous_start: date | None = None,
+    previous_end: date | None = None,
+    include_products: bool = True,
+    include_goal: bool = False,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    from app.modules.sales.dashboard_service import DashboardService
+
+    company_id = _validate_bot_request(request)
+    if start_date > end_date or (end_date - start_date).days >= MAX_PERIOD_DAYS:
+        raise HTTPException(status_code=400, detail="Período inválido ou superior a 366 dias.")
+    if comparison == "custom":
+        if (
+            previous_start is None or previous_end is None or previous_start > previous_end
+            or (previous_end - previous_start).days >= MAX_PERIOD_DAYS
+        ):
+            raise HTTPException(status_code=400, detail="Informe um período comparativo válido de até 366 dias.")
+    elif previous_start is not None or previous_end is not None:
+        raise HTTPException(status_code=400, detail="Datas comparativas exigem comparison=custom.")
+
+    dashboard = await _run_sync_sqlmodel(
+        db,
+        lambda session: DashboardService.get_dashboard(
+            session=session,
+            company_id=company_id,
+            start_date=start_date,
+            end_date=end_date,
+            product_search=product_search,
+            channels=channels,
+            include_products=include_products,
+            include_previous=comparison is not None,
+            comparison_type=comparison,
+            previous_start=previous_start,
+            previous_end=previous_end,
+            include_goal=include_goal,
+        ),
+    )
+    return {"start_date": start_date, "end_date": end_date, **dashboard.model_dump()}
+
+
+@router.get("/sales/margin/simulation")
+async def read_bot_margin_simulation(
+    request: Request,
+    scenario: Annotated[MarginScenario, Query()],
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id = _validate_bot_request(request)
+    try:
+        return await _run_sync_sqlmodel(db, lambda session: simulate_margin(session, company_id, scenario))
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.get("/inventory/catalog")
+async def read_bot_inventory_catalog(
+    request: Request,
+    search: str | None = Query(None, min_length=1, max_length=120),
+    limit: int = Query(50, ge=1, le=MAX_INVENTORY_ROWS),
+    include_hidden: bool = False,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id = _validate_bot_request(request)
+    items = await _run_sync_sqlmodel(
+        db,
+        lambda session: ProductProfileService.list_catalog(
+            session, company_id, search=search, limit=limit + 1, include_hidden=include_hidden,
+        ),
+    )
+    return {"items": items[:limit], "count": min(limit, len(items)), "has_more": len(items) > limit}
+
+
+@router.get("/inventory/product")
+async def read_bot_inventory_product(
+    request: Request,
+    sku: Annotated[SKU, Query()],
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id = _validate_bot_request(request)
+    product = await _run_sync_sqlmodel(
+        db, lambda session: ProductProfileService.get_product_detail(session, company_id, sku),
+    )
+    if product is None:
+        raise HTTPException(status_code=404, detail="Produto não encontrado.")
+    return product
+
+
+@router.get("/correios/prepostagens")
+async def read_bot_correios_prepostagens(
+    request: Request,
+    status: CorreiosStatus = "PREPOSTADO",
+    codigo_objeto: Annotated[TrackingCode | None, Query()] = None,
+    eticket: str | None = Query(None, min_length=1, max_length=40),
+    logistica_reversa: Literal["S", "N"] | None = None,
+    page: int = Query(0, ge=0),
+    size: int = Query(20, ge=1, le=50),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    _validate_bot_request(request)
+    if codigo_objeto and eticket:
+        raise HTTPException(status_code=400, detail="Informe codigo_objeto ou eticket.")
+    result = await correios_router.list_prepostagens(
+        request, status=status, codigo_objeto=codigo_objeto, eticket=eticket,
+        logistica_reversa=logistica_reversa, page=page, size=size, session=db,
+    )
+    return result.model_dump(include={
+        "page": True,
+        "size": True,
+        "has_next": True,
+        "itens": {"__all__": {
+            "id", "codigo_objeto", "eticket", "codigo_servico", "servico", "status_atual",
+            "desc_status_atual", "data_hora", "prazo_postagem", "logistica_reversa",
+            "remetente_cidade_uf", "destinatario_cidade_uf",
+        }},
+    })
+
+
+@router.get("/correios/tracking")
+async def read_bot_correios_tracking(
+    request: Request,
+    codigo_objeto: Annotated[TrackingCode, Query()],
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    _validate_bot_request(request)
+    return await correios_router.track_objeto(codigo_objeto, request, session=db)
+
+
+@router.get("/correios/embalagens")
+async def read_bot_correios_embalagens(
+    request: Request,
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    _validate_bot_request(request)
+    items = await correios_router.list_embalagens(request, session=db)
+    return {"items": items, "count": len(items)}
+
+
+@router.patch("/inventory/product")
+async def update_bot_inventory_product(
+    request: Request,
+    payload: BotProductProfileUpdate,
+    db: AsyncSession = Depends(get_tenant_db),
+) -> ProductProfileResponse:
+    company_id = _validate_bot_request(request, require_write=True)
+    await require_capability(request, db, "inventory.update", allow_any_active_team=True)
+    item = (await db.execute(
+        ProductProfileService.inventory_item_query(company_id, payload.sku).limit(1).with_for_update()
+    )).scalars().first()
+    sku = (item.sku or payload.sku).strip() if item else payload.sku
+    if item is None and await _run_sync_sqlmodel(
+        db, lambda session: ProductProfileService.get_profile(session, company_id, sku),
+    ) is None:
+        raise HTTPException(status_code=404, detail="Produto não encontrado.")
+    profile = await inventory_router.record_product_profile_update(
+        request, sku, payload.changes, db, source_client="mcp",
+    )
+    result = ProductProfileResponse.model_validate(profile)
+    await db.commit()
+    AnalyticsService.clear_cache()
+    return result
+
+
+@router.post("/inventory/movements", status_code=201)
+async def create_bot_inventory_entry(
+    request: Request,
+    payload: BotStockEntry,
+    db: AsyncSession = Depends(get_tenant_db),
+) -> dict[str, Any]:
+    company_id = _validate_bot_request(request, require_write=True)
+    await require_capability(request, db, "inventory.update", allow_any_active_team=True)
+    record, replay = await reserve_write(
+        db, company_id=company_id, operation="inventory.entry", idempotency_key=payload.idempotency_key,
+        payload=payload.model_dump(exclude={"idempotency_key"}),
+    )
+    if replay is not None:
+        return replay
+    movement = await inventory_router.record_inventory_entry(request, payload.sku, payload, db, source_client="mcp")
+    result = movement.model_dump(mode="json")
+    record.response = result
+    await db.commit()
+    AnalyticsService.clear_cache()
+    return result
+
+
+@router.post("/correios/prepostagens", status_code=201)
+async def create_bot_correios_prepostagem(
+    request: Request,
+    payload: BotPrepostagemCreate,
+    db: AsyncSession = Depends(get_tenant_db),
+) -> dict[str, Any]:
+    company_id = _validate_bot_request(request, require_write=True)
+    actor = await require_capability(request, db, "operations.manage", allow_any_active_team=True)
+    try:
+        CorreiosCwsService.build_create_payload(payload.payload)
+    except (CorreiosError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="Dados inválidos para emissão da pré-postagem.") from exc
+    record, replay = await reserve_write(
+        db, company_id=company_id, operation="correios.create", idempotency_key=payload.idempotency_key,
+        payload=payload.payload.model_dump(mode="json"), external=True,
+    )
+    if replay is not None:
+        return replay
+    try:
+        created = await correios_router.record_prepostagem_creation(
+            payload.payload, request, db, actor_id=actor["id"], source_client="mcp",
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Correios não confirmou a emissão.") from exc
+    except HTTPException as exc:
+        if 400 <= exc.status_code < 500:
+            await db.delete(record)
+            await db.commit()
+        raise
+    if not (created.id or created.codigo_objeto or created.eticket):
+        raise HTTPException(status_code=502, detail="Correios não retornou um identificador da pré-postagem.")
+    result = created.model_dump(exclude={"raw"}, mode="json")
+    record.response = result
+    await db.commit()
+    return result
+
+
+@router.post("/correios/prepostagens/cancel")
+async def cancel_bot_correios_prepostagem(
+    request: Request,
+    payload: BotPrepostagemCancel,
+    db: AsyncSession = Depends(get_tenant_db),
+) -> dict[str, Any]:
+    company_id = _validate_bot_request(request, require_write=True)
+    actor = await require_capability(request, db, "operations.manage", allow_any_active_team=True)
+    record, replay = await reserve_write(
+        db, company_id=company_id, operation="correios.cancel", idempotency_key=payload.idempotency_key,
+        payload={"prepostagem_id": payload.prepostagem_id}, external=True,
+    )
+    if replay is not None:
+        return replay
+    try:
+        provider_result = await correios_router.record_prepostagem_cancellation(
+            payload.prepostagem_id, request, db, actor_id=actor["id"], source_client="mcp",
+        )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail="Correios não confirmou o cancelamento.") from exc
+    except HTTPException as exc:
+        if 400 <= exc.status_code < 500:
+            await db.delete(record)
+            await db.commit()
+        raise
+    result = {
+        "prepostagem_id": payload.prepostagem_id,
+        "request_accepted": True,
+        "resultado_cancelamento": provider_result.get("resultadoCancelamento"),
+    }
+    record.response = result
+    await db.commit()
+    return result

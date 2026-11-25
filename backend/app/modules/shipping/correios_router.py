@@ -126,6 +126,19 @@ async def create_prepostagem(
     session: AsyncSession = Depends(get_tenant_db),
 ):
     actor = await require_capability(request, session, "operations.manage", allow_any_active_team=True)
+    created = await record_prepostagem_creation(payload, request, session, actor_id=actor["id"])
+    await session.commit()
+    return created
+
+
+async def record_prepostagem_creation(
+    payload: CorreiosPrepostagemCreateRequest,
+    request: Request,
+    session: AsyncSession,
+    *,
+    actor_id: str,
+    source_client: str = "web",
+) -> CorreiosCreateResponse:
     creds = _resolve_erp_creds(request)
     company_id = request.state.company["id"]
     try:
@@ -137,8 +150,8 @@ async def create_prepostagem(
     record_audit_event(
         session,
         company_id=company_id,
-        actor_type=ctx["actor_type"] or "user",
-        actor_id=actor["id"],
+        actor_type="agent" if source_client == "mcp" else "user",
+        actor_id=actor_id,
         actor_name_snapshot=ctx["actor_name_snapshot"],
         action="correios.prepostagem_created",
         entity_type="correios_prepostagem",
@@ -152,10 +165,10 @@ async def create_prepostagem(
             "destinatario": payload.destinatario.nome,
         },
         metadata={"route": "operacoes/correios"},
+        source_client=source_client,
         request_id=ctx["request_id"],
         deployment_sha=ctx["deployment_sha"],
     )
-    await session.commit()
     return created
 
 
@@ -218,6 +231,19 @@ async def cancel_prepostagem(
     session: AsyncSession = Depends(get_tenant_db),
 ):
     actor = await require_capability(request, session, "operations.manage", allow_any_active_team=True)
+    result = await record_prepostagem_cancellation(prepostagem_id, request, session, actor_id=actor["id"])
+    await session.commit()
+    return result
+
+
+async def record_prepostagem_cancellation(
+    prepostagem_id: str,
+    request: Request,
+    session: AsyncSession,
+    *,
+    actor_id: str,
+    source_client: str = "web",
+) -> dict:
     creds = _resolve_erp_creds(request)
     company_id = request.state.company["id"]
     try:
@@ -229,8 +255,8 @@ async def cancel_prepostagem(
     record_audit_event(
         session,
         company_id=company_id,
-        actor_type=ctx["actor_type"] or "user",
-        actor_id=actor["id"],
+        actor_type="agent" if source_client == "mcp" else "user",
+        actor_id=actor_id,
         actor_name_snapshot=ctx["actor_name_snapshot"],
         action="correios.prepostagem_cancelled",
         entity_type="correios_prepostagem",
@@ -238,10 +264,10 @@ async def cancel_prepostagem(
         entity_label_snapshot=prepostagem_id,
         changes={"resultado": res},
         metadata={"route": "operacoes/correios"},
+        source_client=source_client,
         request_id=ctx["request_id"],
         deployment_sha=ctx["deployment_sha"],
     )
-    await session.commit()
     return res
 
 

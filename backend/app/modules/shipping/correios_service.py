@@ -859,7 +859,8 @@ class CorreiosCwsService:
             timeout=25.0,
         )
         if resp.status_code not in (200, 201):
-            raise CorreiosError(_extract_error_message(resp), 400 if resp.status_code < 500 else 502)
+            status = 502 if resp.status_code == 408 or resp.status_code >= 500 else 400
+            raise CorreiosError(_extract_error_message(resp), status)
 
         data = resp.json()
         return CorreiosCreateResponse(
@@ -991,7 +992,8 @@ class CorreiosCwsService:
             timeout=15.0,
         )
         if resp.status_code not in (200, 202, 204):
-            raise CorreiosError(_extract_error_message(resp), 400 if resp.status_code < 500 else 502)
+            status = 502 if resp.status_code == 408 or resp.status_code >= 500 else 400
+            raise CorreiosError(_extract_error_message(resp), status)
         if resp.status_code == 204 or not resp.text:
             return {"resultadoCancelamento": "OK", "mensagem": "Pré-postagem cancelada."}
         return resp.json()
