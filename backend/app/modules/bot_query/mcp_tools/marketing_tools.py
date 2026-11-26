@@ -347,7 +347,7 @@ def register_marketing_tools(
 
     @server.tool(
         name="pareto_marketing_excel_export",
-        description="Export the /marketing ADS Excel workbook (.xlsx) with tabs Geral, Shopee, Mercado Livre, TikTok, Mês - Por Canal, and Mês - Por Produto (always including current month totals independent of selected day). Returns filename, mime_type, size_bytes, sheets, and file_base64.",
+        description="Generate the /marketing ADS Excel workbook (.xlsx) with tabs Geral, Shopee, Mercado Livre, TikTok, Mês - Por Canal, and Mês - Por Produto (always including current month totals independent of selected day). Returns a clean .xlsx download_url (no auth header required, valid 15 min, ready to attach/send as a document or share as a link) plus compact period_summary and current_month_summary metrics (totals and by-channel ACOS/TACOS) so the bot does not need to parse binary .xlsx.",
         structured_output=True,
         annotations=ToolAnnotations(
             read_only_hint=True,
@@ -362,7 +362,7 @@ def register_marketing_tools(
         end_date: date | None = None,
         product_sku: Annotated[str, Field(max_length=120)] | None = None,
         channel: Annotated[str, Field(max_length=80)] | None = None,
-        include_base64: bool = True,
+        include_base64: bool = False,
         company_slug: Annotated[str, Field(max_length=120)] | None = None,
     ) -> dict[str, Any]:
         resolved_start = start_date or date.today()

@@ -2404,6 +2404,13 @@ async def test_marketing_mcp_tools_isolation_scope_and_audit(monkeypatch, tmp_pa
                         )
                         excel_payload = exported_excel.structured_content
                         assert excel_payload["filename"] == "Ads 13-11 a 14-11 Geral.xlsx"
+                        assert "file_base64" not in excel_payload
+                        assert excel_payload["download_url"].startswith(
+                            f"{origin}/api/v1/bot-query/marketing/export-excel/download/"
+                        )
+                        assert excel_payload["download_url"].endswith("/Ads_13-11_a_14-11_Geral.xlsx")
+                        assert excel_payload["period_summary"]["totals"]["spent"] >= 0
+                        assert excel_payload["current_month_summary"]["totals"]["spent"] >= 0
                         assert excel_payload["sheets"] == [
                             "Dados",
                             "Geral",
@@ -2414,8 +2421,21 @@ async def test_marketing_mcp_tools_isolation_scope_and_audit(monkeypatch, tmp_pa
                             "Mês - Por Produto",
                         ]
                         assert excel_payload["rows_count"] >= 1
-                        import base64 as _b64, io as _io, openpyxl as _openpyxl
-                        wb = _openpyxl.load_workbook(_io.BytesIO(_b64.b64decode(excel_payload["file_base64"])))
+
+                        # Download URL works without Authorization header via signed token
+                        async with httpx.AsyncClient(transport=asgi_transport) as anon_client:
+                            dl_resp = await anon_client.get(excel_payload["download_url"])
+                            assert dl_resp.status_code == 200
+                            assert "spreadsheetml" in dl_resp.headers["content-type"]
+                            assert len(dl_resp.content) == excel_payload["size_bytes"]
+
+                            bad_dl_resp = await anon_client.get(
+                                f"{origin}/api/v1/bot-query/marketing/export-excel/download/invalid.tampered.token/file.xlsx",
+                            )
+                            assert bad_dl_resp.status_code == 401
+
+                        import io as _io, openpyxl as _openpyxl
+                        wb = _openpyxl.load_workbook(_io.BytesIO(dl_resp.content))
                         assert wb.sheetnames == excel_payload["sheets"]
                         assert wb["Dados"].sheet_state == "hidden"
                         assert wb["Geral"].cell(row=1, column=1).value == "🔽 SELECIONE O DIA:"

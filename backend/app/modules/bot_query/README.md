@@ -38,7 +38,7 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
   - `POST /api/v1/bot-query/luneta/{year}/{month}/logs`: cria nota ou registro manual no histórico da Luneta, gravando `AuditEvent`.
   - `GET /api/v1/bot-query/marketing/dashboard`: retorna KPIs consolidados de `/marketing` (Receita Ads ancorada no ERP, ACOS, TACOS, ROAS, CPA, margens, orçamento vs realizado), quebra por canal e comparação com período anterior.
   - `GET /api/v1/bot-query/marketing/grid`: retorna a grade diária/semanal por produto (com grupos `127V/220V`, canais e métricas diárias/semanais).
-  - `GET /api/v1/bot-query/marketing/export-excel`: gera e exporta a planilha `.xlsx` de Ads (`Dados`, `Geral`, `Shopee`, `Mercado Livre`, `TikTok`, `Mês - Por Canal`, `Mês - Por Produto`), retornando JSON com `file_base64` (`response_format=base64`) ou download binário direto (`response_format=binary`).
+  - `GET /api/v1/bot-query/marketing/export-excel`: gera a planilha `.xlsx` de Ads (`Dados`, `Geral`, `Shopee`, `Mercado Livre`, `TikTok`, `Mês - Por Canal`, `Mês - Por Produto`) e retorna metadados + `download_url` assinado temporário (15 min), ou `file_base64` (`include_base64=true`) / download direto (`response_format=binary`). `GET /api/v1/bot-query/marketing/export-excel/download?token=...` serve o arquivo `.xlsx` via token assinado.
   - `GET /api/v1/bot-query/marketing/groups`: lista grupos de produtos `127V/220V` e campanhas de Ads com seus SKUs vinculados.
   - `GET /api/v1/bot-query/marketing/guidance`: retorna orientações operacionais de Ads (`AdsGuidanceService`), perfis de cancelamento (`AdsSafetyService`) e snapshots diários opcionais.
   - `POST /api/v1/bot-query/marketing/spend` e `DELETE /api/v1/bot-query/marketing/spend`: cria/atualiza planejamento semanal ou execução diária e remove planejamentos (com proteção `import_managed` e `AuditEvent`).
@@ -60,7 +60,7 @@ O módulo `app.modules.bot_query` expõe endpoints dedicados sob `/api/v1/bot-qu
 - `pareto_marketing_grid_get`: lê a grade semanal/diária consolidada por grupo `127V/220V` e marketplace (`company_slug` opcional).
 - `pareto_marketing_groups_list`: lista grupos `127V/220V` e campanhas de Ads com seus SKUs (`company_slug` opcional).
 - `pareto_marketing_guidance_get`: lê orientações operacionais, perfis de cancelamento e snapshots diários de Ads (`company_slug` opcional).
-- `pareto_marketing_excel_export`: gera a planilha `.xlsx` de Ads completa (incluindo `Geral`, canais e `Mês - Por Canal` / `Mês - Por Produto`) e retorna `filename`, `mime_type`, `sheets` e `file_base64` (`company_slug` opcional).
+- `pareto_marketing_excel_export`: gera a planilha `.xlsx` de Ads completa (incluindo `Geral`, canais e `Mês - Por Canal` / `Mês - Por Produto`) e retorna `filename`, `sheets` e `download_url` temporário assinado (`include_base64=true` opcional; `company_slug` opcional).
 - `pareto_tasks_list`: lista tarefas da empresa (`company_slug` opcional).
 - `pareto_cases_list`: lista casos operacionais da empresa (`company_slug` opcional).
 - `pareto_luneta_cycles_list`: lista ciclos mensais de metas `/vendas/luneta` (`company_slug` opcional).

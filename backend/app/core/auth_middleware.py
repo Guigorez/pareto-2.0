@@ -87,6 +87,8 @@ class CompanyMiddleware(BaseHTTPMiddleware):
             request.url.path in ["/health", "/"] or
             request.url.path == "/mcp" or
             request.url.path.startswith("/mcp/") or
+            request.url.path == "/api/v1/bot-query/marketing/export-excel/download" or
+            request.url.path.startswith("/api/v1/bot-query/marketing/export-excel/download/") or
             request.url.path.startswith("/.well-known/")
         ):
             return await call_next(request)

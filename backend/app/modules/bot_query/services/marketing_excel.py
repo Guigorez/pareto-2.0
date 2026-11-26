@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
+import time
 from datetime import date, timedelta
 from typing import Any
 
+import jwt
 import openpyxl
 from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
@@ -15,9 +18,134 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import Session as SQLModelSession
 
+from app.core.config import settings
 from app.modules.bot_query.constants import MAX_PERIOD_DAYS
 from app.modules.bot_query.services._common import _normalize_optional_sku, _run_sync_sqlmodel
 from app.modules.sales.ads_service import AdsService
+
+DOWNLOAD_TOKEN_TTL_SECONDS = 900
+_DOWNLOAD_TOKEN_TYP = "marketing_excel_download"
+
+
+def _download_signing_key() -> bytes:
+    return hashlib.sha256(
+        f"pareto:marketing_excel_download:{settings.SECRET_KEY}".encode("utf-8")
+    ).digest()
+
+
+def create_marketing_excel_download_token(
+    *,
+    company_id: int,
+    schema_name: str,
+    start_date: str,
+    end_date: str,
+    product_sku: str | None = None,
+    channel: str | None = None,
+    ttl_seconds: int = DOWNLOAD_TOKEN_TTL_SECONDS,
+) -> str:
+    """Create a short-lived compact signed token scoped strictly to one Ads Excel export."""
+    now = int(time.time())
+    claims: dict[str, Any] = {
+        "t": _DOWNLOAD_TOKEN_TYP,
+        "c": int(company_id),
+        "s": start_date,
+        "e": end_date,
+        "iat": now,
+        "exp": now + ttl_seconds,
+    }
+    if product_sku:
+        claims["k"] = product_sku
+    if channel:
+        claims["m"] = channel
+    return jwt.encode(claims, _download_signing_key(), algorithm="HS256")
+
+
+def verify_marketing_excel_download_token(token: str) -> dict[str, Any]:
+    """Verify and decode a signed Ads Excel download token."""
+    payload = jwt.decode(
+        token,
+        _download_signing_key(),
+        algorithms=["HS256"],
+        options={"require": ["exp"]},
+    )
+    tok_type = payload.get("t") or payload.get("typ")
+    if tok_type != _DOWNLOAD_TOKEN_TYP:
+        raise jwt.InvalidTokenError("Invalid download token type")
+    return {
+        "company_id": int(payload.get("c") if "c" in payload else payload["company_id"]),
+        "start_date": str(payload.get("s") or payload["start_date"]),
+        "end_date": str(payload.get("e") or payload["end_date"]),
+        "product_sku": payload.get("k") if "k" in payload else payload.get("product_sku"),
+        "channel": payload.get("m") if "m" in payload else payload.get("channel"),
+    }
+
+
+def _summarize_consolidated_rows(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Build compact totals and per-channel ACOS/TACOS summary from consolidated rows."""
+    by_channel: dict[str, dict[str, Any]] = {}
+    tot_spent = 0.0
+    tot_ads_orders = 0
+    tot_orders = 0
+    tot_ads_rev = 0.0
+    tot_sales_rev = 0.0
+
+    for row in rows:
+        code = (row.get("marketplace") or row.get("channel") or "GLOBAL").strip().upper()
+        bucket = by_channel.setdefault(
+            code,
+            {
+                "channel": _format_marketplace_label(code),
+                "channel_code": code,
+                "spent": 0.0,
+                "ads_orders": 0,
+                "total_orders": 0,
+                "ads_revenue": 0.0,
+                "total_revenue": 0.0,
+            },
+        )
+        spent = float(row.get("weekly_spent") or 0.0)
+        ads_orders = int(row.get("total_orders_with_ads") or 0)
+        orders = int(row.get("total_orders") or 0)
+        ads_rev = float(row.get("weekly_revenue") or 0.0)
+        sales_rev = float(row.get("weekly_total_sales_revenue") or 0.0)
+
+        bucket["spent"] += spent
+        bucket["ads_orders"] += ads_orders
+        bucket["total_orders"] += orders
+        bucket["ads_revenue"] += ads_rev
+        bucket["total_revenue"] += sales_rev
+
+        tot_spent += spent
+        tot_ads_orders += ads_orders
+        tot_orders += orders
+        tot_ads_rev += ads_rev
+        tot_sales_rev += sales_rev
+
+    def _finalize(entry: dict[str, Any]) -> dict[str, Any]:
+        sp = round(entry["spent"], 2)
+        ar = round(entry["ads_revenue"], 2)
+        tr = round(entry["total_revenue"], 2)
+        return {
+            **entry,
+            "spent": sp,
+            "ads_revenue": ar,
+            "total_revenue": tr,
+            "acos_percent": round(sp / ar * 100, 2) if ar > 0 else None,
+            "tacos_percent": round(sp / tr * 100, 2) if tr > 0 else None,
+        }
+
+    return {
+        "totals": _finalize(
+            {
+                "spent": tot_spent,
+                "ads_orders": tot_ads_orders,
+                "total_orders": tot_orders,
+                "ads_revenue": tot_ads_rev,
+                "total_revenue": tot_sales_rev,
+            }
+        ),
+        "by_channel": [_finalize(b) for b in sorted(by_channel.values(), key=lambda x: x["channel"])],
+    }
 
 _WEEKDAY_SHORT = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sab"]
 _WEEKDAY_FULL = [
@@ -1022,7 +1150,7 @@ async def export_company_marketing_excel(
         else today
     )
 
-    def _load_and_build(sm: SQLModelSession) -> tuple[bytes, list[str], int, int]:
+    def _load_and_build(sm: SQLModelSession) -> tuple[bytes, list[str], int, int, dict[str, Any], dict[str, Any]]:
         raw_active = AdsService.get_weekly_grid_range(
             sm,
             company_id,
@@ -1061,9 +1189,16 @@ async def export_company_marketing_excel(
             month_start=month_start,
             month_end=month_end,
         )
-        return xlsx_bytes, sheet_names, len(active_data), len(month_grid)
+        return (
+            xlsx_bytes,
+            sheet_names,
+            len(active_data),
+            len(month_grid),
+            _summarize_consolidated_rows(active_data),
+            _summarize_consolidated_rows(month_grid),
+        )
 
-    xlsx_bytes, sheet_names, rows_count, month_rows_count = await _run_sync_sqlmodel(
+    xlsx_bytes, sheet_names, rows_count, month_rows_count, period_summary, month_summary = await _run_sync_sqlmodel(
         db, _load_and_build
     )
 
@@ -1092,6 +1227,8 @@ async def export_company_marketing_excel(
         "sheets": sheet_names,
         "rows_count": rows_count,
         "month_rows_count": month_rows_count,
+        "period_summary": period_summary,
+        "current_month_summary": month_summary,
         "xlsx_bytes": xlsx_bytes,
         "read_only": True,
     }

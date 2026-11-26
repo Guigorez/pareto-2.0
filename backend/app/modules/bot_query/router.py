@@ -1,13 +1,18 @@
 from datetime import date
+import os
 from typing import Annotated, Any, Literal
+from urllib.parse import quote, urlsplit
 
 import httpx
+import jwt
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import select
 
 from app.core.capability_guard import require_capability
-from app.core.database import get_async_session
+from app.core.company import Company
+from app.core.database import get_async_session, get_tenant_session
 from app.core.dependencies import get_tenant_db, resolve_task_actor
 from app.modules.bot_query.page_contracts import (
     BotPrepostagemCancel,
@@ -21,7 +26,12 @@ from app.modules.bot_query.page_contracts import (
 )
 from app.modules.bot_query.services._common import _run_sync_sqlmodel
 from app.modules.bot_query.services.margin import simulate_margin
-from app.modules.bot_query.services.marketing_excel import export_company_marketing_excel
+from app.modules.bot_query.services.marketing_excel import (
+    DOWNLOAD_TOKEN_TTL_SECONDS,
+    create_marketing_excel_download_token,
+    export_company_marketing_excel,
+    verify_marketing_excel_download_token,
+)
 from app.modules.bot_query.services.write_operations import reserve_write
 from app.modules.bot_query.service import (
     MAX_INVENTORY_ROWS,
@@ -595,6 +605,19 @@ async def read_bot_marketing_grid(
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+def _resolve_public_origin(request: Request) -> str:
+    fwd_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip()
+    fwd_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
+    if fwd_proto and fwd_host:
+        return f"{fwd_proto}://{fwd_host}".rstrip("/")
+    mcp_resource_url = os.environ.get("PARETO_MCP_HTTP_RESOURCE_URL", "").strip()
+    if mcp_resource_url:
+        parsed_mcp = urlsplit(mcp_resource_url)
+        if parsed_mcp.scheme and parsed_mcp.netloc:
+            return f"{parsed_mcp.scheme}://{parsed_mcp.netloc}".rstrip("/")
+    return str(request.base_url).rstrip("/")
+
+
 @router.get("/marketing/export-excel")
 async def export_bot_marketing_excel(
     request: Request,
@@ -603,7 +626,7 @@ async def export_bot_marketing_excel(
     product_sku: str | None = Query(None, max_length=120),
     channel: str | None = Query(None, max_length=80),
     response_format: Literal["base64", "binary"] = Query("base64"),
-    include_base64: bool = Query(True),
+    include_base64: bool = Query(False),
     db: AsyncSession = Depends(get_tenant_db),
 ):
     company_id, _ = await _resolve_mcp_actor(request, db, require_write=False)
@@ -627,7 +650,78 @@ async def export_bot_marketing_excel(
             media_type=result["mime_type"],
             headers={"Content-Disposition": f'attachment; filename="{result["filename"]}"'},
         )
+
+    company = getattr(request.state, "company", None) or {}
+    token = create_marketing_excel_download_token(
+        company_id=company_id,
+        schema_name=str(company.get("schema_name") or "public"),
+        start_date=result["period"]["start"],
+        end_date=result["period"]["end"],
+        product_sku=result.get("sku"),
+        channel=None if result.get("channel") == "ALL" else result.get("channel"),
+    )
+    origin = _resolve_public_origin(request)
+    url_filename = result["filename"].replace(" ", "_")
+    result["download_url"] = f"{origin}/api/v1/bot-query/marketing/export-excel/download/{token}/{quote(url_filename, safe='')}"
+    result["download_url_expires_in_seconds"] = DOWNLOAD_TOKEN_TTL_SECONDS
     return result
+
+
+async def _serve_marketing_excel_download(token: str, meta_db: AsyncSession) -> Response:
+    try:
+        claims = verify_marketing_excel_download_token(token)
+        company_id = int(claims["company_id"])
+        dl_start = date.fromisoformat(str(claims["start_date"]))
+        dl_end = date.fromisoformat(str(claims["end_date"]))
+    except (jwt.InvalidTokenError, ValueError, TypeError, KeyError):
+        raise HTTPException(status_code=401, detail="Link de download inválido ou expirado.")
+
+    company_row = (
+        await meta_db.execute(
+            select(Company).where(Company.id == company_id, Company.is_active == True)
+        )
+    ).scalar_one_or_none()
+    if not company_row:
+        raise HTTPException(status_code=403, detail="Empresa não autorizada.")
+
+    schema_name = company_row.schema_name or "public"
+    async for tenant_db in get_tenant_session(schema_name):
+        result = await export_company_marketing_excel(
+            tenant_db,
+            company_id=company_id,
+            start_date=dl_start,
+            end_date=dl_end,
+            product_sku=claims.get("product_sku"),
+            channel=claims.get("channel"),
+            include_base64=False,
+        )
+        xlsx_bytes = result.pop("xlsx_bytes")
+        return Response(
+            content=xlsx_bytes,
+            media_type=result["mime_type"],
+            headers={
+                "Content-Disposition": f'attachment; filename="{result["filename"]}"',
+                "Cache-Control": "no-store",
+            },
+        )
+    raise HTTPException(status_code=500, detail="Falha ao abrir sessão da empresa.")
+
+
+@router.get("/marketing/export-excel/download")
+async def download_bot_marketing_excel_query(
+    token: str = Query(..., min_length=10),
+    meta_db: AsyncSession = Depends(get_async_session),
+):
+    return await _serve_marketing_excel_download(token, meta_db)
+
+
+@router.get("/marketing/export-excel/download/{token}/{filename}")
+async def download_bot_marketing_excel_path(
+    token: str = Path(..., min_length=10),
+    filename: str = Path(..., min_length=1),
+    meta_db: AsyncSession = Depends(get_async_session),
+):
+    return await _serve_marketing_excel_download(token, meta_db)
 
 
 @router.get("/marketing/groups")
