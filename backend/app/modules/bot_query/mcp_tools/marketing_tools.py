@@ -345,3 +345,47 @@ def register_marketing_tools(
             company_slug=company_slug,
         )
 
+    @server.tool(
+        name="pareto_marketing_excel_export",
+        description="Export the /marketing ADS Excel workbook (.xlsx) with tabs Geral, Shopee, Mercado Livre, TikTok, Mês - Por Canal, and Mês - Por Produto (always including current month totals independent of selected day). Returns filename, mime_type, size_bytes, sheets, and file_base64.",
+        structured_output=True,
+        annotations=ToolAnnotations(
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
+    )
+    async def pareto_marketing_excel_export(
+        ctx: Context,
+        start_date: date | None = None,
+        end_date: date | None = None,
+        product_sku: Annotated[str, Field(max_length=120)] | None = None,
+        channel: Annotated[str, Field(max_length=80)] | None = None,
+        include_base64: bool = True,
+        company_slug: Annotated[str, Field(max_length=120)] | None = None,
+    ) -> dict[str, Any]:
+        resolved_start = start_date or date.today()
+        resolved_end = end_date or resolved_start
+        if resolved_start > resolved_end or (resolved_end - resolved_start).days >= MAX_PERIOD_DAYS:
+            return {"error": "Invalid date period", "error_code": "validation_error"}
+        params: dict[str, Any] = {
+            "start_date": resolved_start.isoformat(),
+            "end_date": resolved_end.isoformat(),
+            "response_format": "base64",
+            "include_base64": str(include_base64).lower(),
+        }
+        if product_sku is not None:
+            params["product_sku"] = product_sku
+        if channel is not None:
+            params["channel"] = channel
+        return await _request_api(
+            config,
+            ctx,
+            "GET",
+            "/api/v1/bot-query/marketing/export-excel",
+            params=params,
+            transport=transport,
+            company_slug=company_slug,
+        )
+

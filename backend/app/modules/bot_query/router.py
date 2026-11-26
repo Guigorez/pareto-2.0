@@ -2,7 +2,7 @@ from datetime import date
 from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +21,7 @@ from app.modules.bot_query.page_contracts import (
 )
 from app.modules.bot_query.services._common import _run_sync_sqlmodel
 from app.modules.bot_query.services.margin import simulate_margin
+from app.modules.bot_query.services.marketing_excel import export_company_marketing_excel
 from app.modules.bot_query.services.write_operations import reserve_write
 from app.modules.bot_query.service import (
     MAX_INVENTORY_ROWS,
@@ -592,6 +593,41 @@ async def read_bot_marketing_grid(
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+
+@router.get("/marketing/export-excel")
+async def export_bot_marketing_excel(
+    request: Request,
+    start_date: date | None = Query(None),
+    end_date: date | None = Query(None),
+    product_sku: str | None = Query(None, max_length=120),
+    channel: str | None = Query(None, max_length=80),
+    response_format: Literal["base64", "binary"] = Query("base64"),
+    include_base64: bool = Query(True),
+    db: AsyncSession = Depends(get_tenant_db),
+):
+    company_id, _ = await _resolve_mcp_actor(request, db, require_write=False)
+    try:
+        result = await export_company_marketing_excel(
+            db,
+            company_id=company_id,
+            start_date=start_date,
+            end_date=end_date,
+            product_sku=product_sku,
+            channel=channel,
+            include_base64=include_base64 and response_format != "binary",
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    xlsx_bytes = result.pop("xlsx_bytes")
+    if response_format == "binary":
+        return Response(
+            content=xlsx_bytes,
+            media_type=result["mime_type"],
+            headers={"Content-Disposition": f'attachment; filename="{result["filename"]}"'},
+        )
+    return result
 
 
 @router.get("/marketing/groups")

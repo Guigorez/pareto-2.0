@@ -315,6 +315,7 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
     import time
     from pathlib import Path
     from types import SimpleNamespace
+    from unittest.mock import AsyncMock
 
     import httpx
     import jwt
@@ -329,10 +330,13 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
     from app.core.company import Company, UserCompany
     import app.core.auth_middleware as auth_middleware
     from app.core.auth_middleware import CompanyMiddleware
+    from app.modules.audit.models import AuditEvent
     from app.modules.auth.models import Team, TeamCompany, TeamMember
+    from app.modules.bot_query.models import McpWriteOperation
     from app.modules.bot_query.router import router
+    from app.modules.config.models import AppConfig
     from app.modules.finance.marketplace.models import MarketplaceSalesUpload
-    from app.modules.inventory.models import Inventory
+    from app.modules.inventory.models import Inventory, InventoryItemHistory, ProductProfile
     from app.modules.organization.models import (
         AccessCapability,
         AccessRole,
@@ -345,8 +349,38 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
         UserAccessRoleAssignment,
         UserResponsibilityAssignment,
     )
-    from app.modules.sales.models import AdSpend, Sale, SaleItem
+    from app.modules.purchase.models import PurchaseItem
+    from app.modules.sales.models import AdSpend, AdsProductGroup, AdsProductGroupItem, DailySummary, Sale, SaleItem
+    from app.modules.shipping.correios_schemas import CorreiosCreateResponse, CorreiosPrepostagemItem, CorreiosPrepostagemListResponse, CorreiosTrackingResponse
+    from app.modules.shipping.correios_service import CorreiosCwsService, CorreiosError
     from app.core import database
+
+    new_tools = [
+        "pareto_sales_dashboard_get",
+        "pareto_sales_margin_simulate",
+        "pareto_inventory_catalog_list",
+        "pareto_inventory_product_get",
+        "pareto_correios_prepostagens_list",
+        "pareto_correios_tracking_get",
+        "pareto_correios_embalagens_list",
+    ]
+    write_tools = [
+        "pareto_inventory_product_update",
+        "pareto_inventory_stock_entry_create",
+        "pareto_correios_prepostagem_create",
+        "pareto_correios_prepostagem_cancel",
+    ]
+    tracking_code = "AB123456789BR"
+    prepostagens = AsyncMock(return_value=CorreiosPrepostagemListResponse(
+        itens=[CorreiosPrepostagemItem(id="pre-1", codigo_objeto=tracking_code, destinatario_nome="Synthetic recipient")],
+    ))
+    tracking = AsyncMock(return_value=CorreiosTrackingResponse(codigo_objeto=tracking_code))
+    issue = AsyncMock(return_value=CorreiosCreateResponse(id="pre-1", codigo_objeto=tracking_code, raw={"address": "Synthetic address"}))
+    cancel = AsyncMock(return_value={"resultadoCancelamento": "OK"})
+    monkeypatch.setattr(CorreiosCwsService, "list_prepostagens", prepostagens)
+    monkeypatch.setattr(CorreiosCwsService, "get_tracking", tracking)
+    monkeypatch.setattr(CorreiosCwsService, "create_prepostagem", issue)
+    monkeypatch.setattr(CorreiosCwsService, "cancel_prepostagem", cancel)
 
     db_path = tmp_path / "synthetic-api.sqlite3"
     engine = create_async_engine(f"sqlite+aiosqlite:///{db_path.as_posix()}")
@@ -365,7 +399,8 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
               CoverageAssignment, CoveragePlan, OperationalResponsibility,
               OrganizationTeamMembership, ResponsibilityCapability,
               UserResponsibilityAssignment, Inventory, Sale, SaleItem, AdSpend,
-              MarketplaceSalesUpload]
+              MarketplaceSalesUpload, AppConfig, ProductProfile, PurchaseItem, AdsProductGroup,
+              AdsProductGroupItem, DailySummary, AuditEvent, InventoryItemHistory, McpWriteOperation]
     async with engine.begin() as connection:
         for model in tables:
             await connection.run_sync(lambda sync, table=model.__table__: table.create(sync, checkfirst=True))
@@ -383,6 +418,9 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
             AccessCapability(id=2, key="marketing.view", resource="marketing", action="view"),
             AccessCapability(id=3, key="inventory.view", resource="inventory", action="view"),
             AccessCapability(id=4, key="mcp.access", resource="mcp", action="access", is_sensitive=True),
+            AccessCapability(id=5, key="operations.view", resource="operations", action="view"),
+            AccessCapability(id=6, key="inventory.update", resource="inventory", action="update"),
+            AccessCapability(id=7, key="operations.manage", resource="operations", action="manage"),
             AccessRole(id=1, company_id=1, slug="reader", name="Reader", default_scope="company"),
             AccessRoleCapability(id=1, role_id=1, capability_id=1),
             AccessRoleCapability(id=2, role_id=1, capability_id=2),
@@ -392,6 +430,9 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
             AccessRoleCapability(id=5, role_id=2, capability_id=1),
             AccessRoleCapability(id=6, role_id=2, capability_id=2),
             AccessRoleCapability(id=7, role_id=2, capability_id=3),
+            AccessRoleCapability(id=8, role_id=1, capability_id=5),
+            AccessRoleCapability(id=9, role_id=1, capability_id=6),
+            AccessRoleCapability(id=10, role_id=1, capability_id=7),
             UserAccessRoleAssignment(company_id=1, user_id="user-allowed", role_id=1),
             UserAccessRoleAssignment(company_id=1, user_id="user-no-cap", role_id=2),
             Sale(id=1, company_id=1, erp_order_id=1, issue_date=date(2026,1,10), total_value=125, channel="SHOP", status="PAID"),
@@ -400,6 +441,8 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
             AdSpend(id=2, company_id=2, product_sku="SKU-2", channel="SHOP", spend_date=date(2026,1,10), spent=90, revenue=300),
             Inventory(id=1, company_id=1, material_id=1, product_name="Synthetic one", sku="SKU-1", quantity=4, reserved=1),
             Inventory(id=2, company_id=2, material_id=2, product_name="Synthetic two", sku="SKU-2", quantity=99, reserved=0),
+            ProductProfile(company_id=1, product_sku="SKU-1", cost_price=30, tax_credit=2),
+            AppConfig(company_id=1, key="marketplace_MERCADO LIVRE_commission", value="20"),
         ])
         await db.commit()
 
@@ -440,6 +483,24 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
             assert (await api.get(path, headers={**headers, "x-company-slug": "company-2"})).status_code == 403
             no_caps = {"Authorization": f"Bearer {make_token('clerk-no-cap')}", "x-company-slug": "company-1"}
             assert (await api.get(path, headers=no_caps)).status_code == 200
+            shipping_path = "/api/v1/bot-query/correios/prepostagens"
+            assert (await api.get(shipping_path, headers=no_caps)).status_code == 403
+            assert (await api.get(shipping_path, headers={**headers, "x-company-slug": "company-2"})).status_code == 403
+            prepostagens.assert_not_awaited()
+            profile_path = "/api/v1/bot-query/inventory/product"
+            profile_changes = {"sku": "SKU-1", "changes": {"display_name": "Updated"}}
+            assert (await api.patch(profile_path, headers=no_caps, json=profile_changes)).status_code == 403
+            assert (await api.patch(profile_path, headers=headers, json={**profile_changes, "sku": "SKU-2"})).status_code == 404
+            assert (await api.post(f"{shipping_path}/cancel", headers=no_caps, json={
+                "prepostagem_id": "pre-1", "idempotency_key": "forbidden-cancel-0001",
+            })).status_code == 403
+            cancel.assert_not_awaited()
+            invalid_margin = await api.get(
+                "/api/v1/bot-query/sales/margin/simulation",
+                params={"volume": 1, "sku": "SKU-1", "unit_price": 100, "target_margin_percent": 20},
+                headers=headers,
+            )
+            assert invalid_margin.status_code == 422
             companies_resp = await api.get(
                 "/api/v1/bot-query/companies",
                 headers={"Authorization": f"Bearer {make_token('clerk-no-cap')}"},
@@ -477,9 +538,51 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
                     "pareto_marketing_spend_delete",
                     "pareto_marketing_group_manage",
                     "pareto_marketing_reprocess",
+                    "pareto_marketing_excel_export",
+                    *new_tools,
+                    *write_tools,
                 ]
                 result = await client.call_tool("pareto_query", {"start_date": "2026-01-01", "end_date": "2026-01-31"})
                 assert result.structured_content == expected
+
+                async def call(name, args=None):
+                    result = await client.call_tool(name, args or {})
+                    assert not result.is_error, result.content
+                    return result.structured_content
+
+                sales_dates = {"start_date": "2026-01-01", "end_date": "2026-01-31"}
+                sales = await call("pareto_sales_dashboard_get", {**sales_dates, "comparison": "previous_period"})
+                assert sales["kpis"]["total_revenue"] == 125
+                assert sales["previous"]["kpis"]["total_revenue"] == 0
+                invalid_comparison = await call("pareto_sales_dashboard_get", {**sales_dates, "comparison": "custom"})
+                assert invalid_comparison["error_code"] == "validation_error"
+
+                inventory = await call("pareto_inventory_catalog_list")
+                assert [item["product_sku"] for item in inventory["items"]] == ["SKU-1"]
+                product = await call("pareto_inventory_product_get", {"sku": "1"})
+                assert (product["quantity"], product["reserved"], product["cost_price"]) == (4, 1, 30)
+                missing = await call("pareto_inventory_product_get", {"sku": "SKU-2"})
+                assert missing["error_code"] == "not_found"
+                long_numeric_sku = await call("pareto_inventory_product_get", {"sku": "9" * 30})
+                assert long_numeric_sku["error_code"] == "not_found"
+
+                scenario = {"sku": "SKU-1", "marketplace": "ML", "volume": 10, "ads_cost": 50, "freight_per_unit": 3}
+                margin = await call("pareto_sales_margin_simulate", {"scenario": {**scenario, "unit_price": 100}})
+                assert (margin["commission"], margin["net_profit"], margin["margin_percent"]) == (200, 440, 44)
+                target = await call("pareto_sales_margin_simulate", {"scenario": {**scenario, "target_margin_percent": 20}})
+                assert target["unit_price"] == 60
+                assert target["margin_percent"] == 20
+                impossible = await call("pareto_sales_margin_simulate", {"scenario": {**scenario, "target_margin_percent": 90}})
+                assert impossible["error_code"] == "validation_error"
+
+                shipments = await call("pareto_correios_prepostagens_list", {"codigo_objeto": tracking_code})
+                assert shipments["itens"][0]["codigo_objeto"] == tracking_code
+                assert "destinatario_nome" not in shipments["itens"][0]
+                assert prepostagens.await_args.kwargs["company_id"] == 1
+                assert prepostagens.await_args.kwargs["codigo_objeto"] == tracking_code
+                assert (await call("pareto_correios_tracking_get", {"codigo_objeto": tracking_code}))["codigo_objeto"] == tracking_code
+                assert tracking.await_args.kwargs["company_id"] == 1
+                assert (await call("pareto_correios_embalagens_list"))["count"] > 0
 
         from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
 
@@ -558,11 +661,20 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
                             "pareto_marketing_spend_delete",
                             "pareto_marketing_group_manage",
                             "pareto_marketing_reprocess",
+                            "pareto_marketing_excel_export",
+                            *new_tools,
+                            *write_tools,
                         ]
+                        assert all(tool.annotations.read_only_hint for tool in tools.tools if tool.name in new_tools)
+                        assert all(not tool.annotations.read_only_hint for tool in tools.tools if tool.name in write_tools)
                         result = await client.call_tool("pareto_query", {
                             "start_date": "2026-01-01", "end_date": "2026-01-31",
                         })
                         assert result.structured_content == expected
+                        result = await client.call_tool("pareto_inventory_product_get", {"sku": "SKU-1"})
+                        assert result.structured_content["cost_price"] == 30
+                        blocked = await client.call_tool("pareto_inventory_product_update", profile_changes)
+                        assert blocked.structured_content["error_code"] == "insufficient_scope"
 
             # Without x-company-slug header & public OAuth token without aud: auto-selects single authorized company
             async with create_mcp_http_client(headers={
@@ -592,6 +704,77 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
                             "start_date": "2026-01-01", "end_date": "2026-01-31",
                         })
                         assert denied.structured_content == {"error": "Pareto API request failed"}
+
+            async with create_mcp_http_client(headers={
+                "Authorization": f"Bearer {make_token('clerk-allowed', scope='pareto:read pareto:write', aud=resource_url)}",
+            }) as http_client:
+                async with streamable_http_client(mcp_url, http_client=http_client) as (read_stream, write_stream):
+                    async with ClientSession(read_stream, write_stream) as client:
+                        await client.initialize()
+
+                        async def write(name, arguments):
+                            response = await client.call_tool(name, arguments)
+                            assert not response.is_error, response.content
+                            return response.structured_content
+
+                        updated = await write("pareto_inventory_product_update", {
+                            "sku": "1", "changes": {"display_name": "Updated", "cost_price": 30},
+                        })
+                        assert (updated["product_sku"], updated["display_name"], updated["tax_credit"]) == ("SKU-1", "Updated", 2)
+                        entry = {"sku": "SKU-1", "quantity": 2, "unit_cost": 60, "idempotency_key": "test-stock-entry-0001"}
+                        stock, replay = await asyncio.gather(
+                            write("pareto_inventory_stock_entry_create", entry),
+                            write("pareto_inventory_stock_entry_create", entry),
+                        )
+                        assert stock == replay
+                        assert (stock["quantity"], stock["cost_price"]) == (6, 40)
+                        conflict = await write("pareto_inventory_stock_entry_create", {**entry, "quantity": 3})
+                        assert conflict["error_code"] == "conflict"
+
+                        party = {"nome": "Pessoa de teste", "endereco": {
+                            "cep": "01001000", "logradouro": "Rua de teste", "numero": "1",
+                            "bairro": "Centro", "cidade": "São Paulo", "uf": "SP",
+                        }}
+                        shipment = {"idempotency_key": "test-shipment-create-001", "payload": {
+                            "codigo_servico": "03298", "remetente": party, "destinatario": party,
+                            "formato_objeto": "1", "peso_gramas": 200, "ciente_objeto_nao_proibido": True,
+                            "itens_declaracao_conteudo": [{"conteudo": "Item de teste", "valor": "50.00"}],
+                        }}
+                        issued = await write("pareto_correios_prepostagem_create", shipment)
+                        assert issued["codigo_objeto"] == tracking_code
+                        assert "raw" not in issued
+                        assert await write("pareto_correios_prepostagem_create", shipment) == issued
+                        issue.assert_awaited_once()
+                        assert issue.await_args.kwargs["company_id"] == 1
+
+                        cancellation = {"prepostagem_id": issued["id"], "idempotency_key": "test-shipment-cancel-001"}
+                        cancel.side_effect = [CorreiosError("Rejeição sintética", 400), {"resultadoCancelamento": "OK"}]
+                        rejected = await write("pareto_correios_prepostagem_cancel", cancellation)
+                        assert rejected["status_code"] == 400
+                        cancelled = await write("pareto_correios_prepostagem_cancel", cancellation)
+                        assert cancelled["request_accepted"] is True
+                        assert await write("pareto_correios_prepostagem_cancel", cancellation) == cancelled
+                        assert cancel.await_count == 2
+
+                        issue.side_effect = httpx.ReadTimeout("Synthetic network timeout")
+                        ambiguous = {**shipment, "idempotency_key": "test-shipment-create-002"}
+                        failed = await write("pareto_correios_prepostagem_create", ambiguous)
+                        assert failed["status_code"] == 502
+                        locked = await write("pareto_correios_prepostagem_create", ambiguous)
+                        assert locked["error_code"] == "locked"
+                        assert issue.await_count == 2
+
+            async with sessions() as db:
+                audit_rows = (await db.execute(text(
+                    "SELECT action, actor_type, actor_id, source_client FROM audit_events ORDER BY id"
+                ))).all()
+                assert audit_rows == [
+                    (action, "agent", "user-allowed", "mcp")
+                    for action in (
+                        "inventory.product_profile_updated", "inventory.stock_movement_created",
+                        "correios.prepostagem_created", "correios.prepostagem_cancelled",
+                    )
+                ]
         finally:
             mcp_server.should_exit = True
             try:
@@ -1465,7 +1648,6 @@ async def test_luneta_mcp_tools_isolation_scope_and_audit(tmp_path, monkeypatch)
     from app.modules.auth.models import Team, TeamCompany, TeamMember
     from app.modules.bot_query.router import router as bot_query_router
     from app.modules.config.models import AppConfig
-    from app.modules.guilhermina.models import GuilherminaReport
     from app.modules.inventory.models import Inventory, ProductProfile
     from app.modules.organization.models import (
         AccessCapability,
@@ -1536,7 +1718,6 @@ async def test_luneta_mcp_tools_isolation_scope_and_audit(tmp_path, monkeypatch)
         SOPSheet,
         SOPSheetProduct,
         SOPTarget,
-        GuilherminaReport,
     ]
     async with engine.begin() as conn:
         for model in tables:
@@ -2213,6 +2394,40 @@ async def test_marketing_mcp_tools_isolation_scope_and_audit(monkeypatch, tmp_pa
                         assert len(guidance.structured_content["guidance"]) == 1
                         assert len(guidance.structured_content["safety_profiles"]) >= 1
                         assert len(guidance.structured_content["daily_snapshots"]) >= 1
+
+                        exported_excel = await client.call_tool(
+                            "pareto_marketing_excel_export",
+                            {
+                                "start_date": "2026-11-13",
+                                "end_date": "2026-11-14",
+                            },
+                        )
+                        excel_payload = exported_excel.structured_content
+                        assert excel_payload["filename"] == "Ads 13-11 a 14-11 Geral.xlsx"
+                        assert excel_payload["sheets"] == [
+                            "Dados",
+                            "Geral",
+                            "Shopee",
+                            "Mercado Livre",
+                            "TikTok",
+                            "Mês - Por Canal",
+                            "Mês - Por Produto",
+                        ]
+                        assert excel_payload["rows_count"] >= 1
+                        import base64 as _b64, io as _io, openpyxl as _openpyxl
+                        wb = _openpyxl.load_workbook(_io.BytesIO(_b64.b64decode(excel_payload["file_base64"])))
+                        assert wb.sheetnames == excel_payload["sheets"]
+                        assert wb["Dados"].sheet_state == "hidden"
+                        assert wb["Geral"].cell(row=1, column=1).value == "🔽 SELECIONE O DIA:"
+
+                        binary_resp = await rw_client.get(
+                            f"{origin}/api/v1/bot-query/marketing/export-excel",
+                            params={"start_date": "2026-11-13", "end_date": "2026-11-14", "response_format": "binary"},
+                            headers={"x-company-slug": "animoshop"},
+                        )
+                        assert binary_resp.status_code == 200
+                        assert "spreadsheetml" in binary_resp.headers["content-type"]
+                        assert len(binary_resp.content) == excel_payload["size_bytes"]
 
                         # Deleting an imported Shopee row without confirm_import_managed must fail with 400
                         blocked_import_del = await client.call_tool(

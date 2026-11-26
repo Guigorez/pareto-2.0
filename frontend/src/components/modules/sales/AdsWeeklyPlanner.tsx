@@ -509,13 +509,78 @@ export function AdsWeeklyPlanner({
     const periodDates = enumerateDatesInRange(activeRange.start, activeRange.end);
     if (periodDates.length === 0) return toast.error('Periodo de exportacao invalido');
 
+    const now = new Date();
+    const monthStart = formatDate(new Date(now.getFullYear(), now.getMonth(), 1));
+    const todayStr = formatDate(now);
+    const monthEnd =
+      activeRange.end > todayStr && activeRange.end.slice(0, 7) === monthStart.slice(0, 7)
+        ? activeRange.end
+        : todayStr;
+
+    let monthGrid: AdSpendWeeklyGrid[] = [];
+    try {
+      const rawMonthGrid =
+        activeRange.start === monthStart && activeRange.end === monthEnd
+          ? rawGrid
+          : await queryClient.fetchQuery<AdSpendWeeklyGrid[]>({
+              queryKey: ['ads-weekly-grid', 'range', monthStart, monthEnd],
+              staleTime: 5 * 60 * 1000,
+              queryFn: async () => {
+                const params = new URLSearchParams({
+                  start_date: monthStart,
+                  end_date: monthEnd,
+                });
+                const { data } = await api.get<AdSpendWeeklyGrid[]>(
+                  `/ads/spend/weekly-grid/range?${params.toString()}`,
+                );
+                return data;
+              },
+            });
+      monthGrid = consolidateAdsRangeRows(rawMonthGrid, monthStart, monthEnd);
+      const search = selectedProduct.trim().toLowerCase();
+      if (search) {
+        monthGrid = monthGrid.filter((row) =>
+          [row.product_name, row.product_sku, formatMarketplaceLabel(row.marketplace ?? row.channel), ...(row.member_skus ?? [])]
+            .some((value) => value?.toLowerCase().includes(search)),
+        );
+      }
+    } catch (err) {
+      console.error('Erro ao carregar dados do mês atual para exportação:', err);
+      toast.error('Não foi possível carregar o mês atual completo; usando os dados em tela.');
+      monthGrid = activeData;
+    }
+
     const ExcelJS = (await import('exceljs')).default;
     const workbook = new ExcelJS.Workbook();
 
     const darkBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
     const whiteBold: Partial<ExcelJSType.Font> = { color: { argb: 'FFFFFFFF' }, bold: true, size: 11 };
     const summaryBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
-    const accentBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+    const getMarketplaceStyle = (channel?: string | null): { fill: ExcelJSType.FillPattern; font: Partial<ExcelJSType.Font> } => {
+      const code = (channel || '').trim().toUpperCase();
+      if (code === 'ML') {
+        return {
+          fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFACC15' } },
+          font: { color: { argb: 'FF0F172A' }, bold: true, size: 11 },
+        };
+      }
+      if (code === 'SHOPEE') {
+        return {
+          fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFEE4D2D' } },
+          font: { color: { argb: 'FFFFFFFF' }, bold: true, size: 11 },
+        };
+      }
+      if (code === 'TIKTOK') {
+        return {
+          fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF111827' } },
+          font: { color: { argb: 'FFFFFFFF' }, bold: true, size: 11 },
+        };
+      }
+      return {
+        fill: { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } },
+        font: whiteBold,
+      };
+    };
     const greenBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF86EFAC' } };
     const yellowBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE68A' } };
     const redBg: ExcelJSType.FillPattern = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFCA5A5' } };
@@ -544,7 +609,12 @@ export function AdsWeeklyPlanner({
     });
     const listEndRow = listStartRow + dayOptions.length - 1;
 
-    const categories = new Map<string, { row: typeof activeData[0], originalIndex: number }[]>();
+    const categories = new Map<string, { row: typeof activeData[0], originalIndex: number }[]>([
+      ['Geral', []],
+      ['Shopee', []],
+      ['Mercado Livre', []],
+      ['TikTok', []],
+    ]);
 
     activeData.forEach((row, pIdx) => {
       const dr = wsDados.getRow(pIdx + 2);
@@ -580,21 +650,37 @@ export function AdsWeeklyPlanner({
         }
       });
 
-      const isCampanha = row.ads_category === 'CAMPANHA';
-      let categoryName = 'Ads Diário';
-      if (isCampanha && row.ads_group_id) {
-        categoryName = adsGroups.find(g => g.id === row.ads_group_id)?.name || `Campanha ${row.ads_group_id}`;
-      }
-      const safeName = categoryName.replace(/[\\/?*[\]]/g, '').substring(0, 31);
+      const entry = { row, originalIndex: pIdx };
+      categories.get('Geral')!.push(entry);
 
-      if (!categories.has(safeName)) {
-        categories.set(safeName, []);
+      const mkt = (row.marketplace || row.channel || '').trim().toUpperCase();
+      if (mkt === 'SHOPEE') {
+        categories.get('Shopee')!.push(entry);
+      } else if (mkt === 'ML') {
+        categories.get('Mercado Livre')!.push(entry);
+      } else if (mkt === 'TIKTOK') {
+        categories.get('TikTok')!.push(entry);
       }
-      categories.get(safeName)!.push({ row, originalIndex: pIdx });
     });
 
+    const tabColors: Record<string, string> = {
+      'Shopee': 'FFEE4D2D',
+      'Mercado Livre': 'FFFACC15',
+      'TikTok': 'FF111827',
+    };
+
     categories.forEach((items, categoryName) => {
-      const wsConsulta = workbook.addWorksheet(categoryName);
+      const tabColor = tabColors[categoryName];
+      const wsConsulta = workbook.addWorksheet(
+        categoryName,
+        tabColor ? { properties: { tabColor: { argb: tabColor } } } : undefined,
+      );
+
+      if (items.length === 0) {
+        wsConsulta.getRow(1).getCell(1).value = 'Sem dados para este canal no período.';
+        wsConsulta.getColumn(1).width = 40;
+        return;
+      }
 
       wsConsulta.getRow(1).getCell(1).value = '🔽 SELECIONE O DIA:';
       wsConsulta.getRow(1).getCell(1).font = { bold: true, size: 12 };
@@ -785,18 +871,28 @@ export function AdsWeeklyPlanner({
         superRow.getCell(1).value = 'Dia';
         superRow.getCell(1).fill = darkBg;
         superRow.getCell(1).font = whiteBold;
+        superRow.getCell(1).border = { right: { style: 'medium', color: { argb: 'FFFFFFFF' } } };
 
         let wCol = 2;
-        chunk.forEach(({ row }, pIdx) => {
+        chunk.forEach(({ row }) => {
           const startCol = wCol;
           const endCol = wCol + 4;
           wsConsulta.mergeCells(wCr, startCol, wCr, endCol);
           const title = row.product_name || row.group_code || row.product_sku;
+          const rawChannel = row.marketplace || row.channel;
+          const mktLabel = formatMarketplaceLabel(rawChannel);
+          const mktStyle = getMarketplaceStyle(rawChannel);
           const cell = superRow.getCell(startCol);
-          cell.value = title;
+          cell.value = `${title} — ${mktLabel}`;
           cell.alignment = { horizontal: 'center' };
-          cell.font = whiteBold;
-          cell.fill = pIdx % 2 === 0 ? darkBg : accentBg;
+          cell.font = mktStyle.font;
+          for (let c = startCol; c <= endCol; c++) {
+            superRow.getCell(c).fill = mktStyle.fill;
+            superRow.getCell(c).border = {
+              left: c === startCol ? { style: 'medium', color: { argb: 'FFFFFFFF' } } : undefined,
+              right: c === endCol ? { style: 'medium', color: { argb: 'FFFFFFFF' } } : undefined,
+            };
+          }
           wCol = endCol + 1;
         });
         wCr++;
@@ -860,6 +956,343 @@ export function AdsWeeklyPlanner({
       wsConsulta.getColumn(1).width = 28;
       wsConsulta.getColumn(weeklyStartCol).width = 28;
     });
+
+    // === Helper compartilhado para renderizar faixas diárias (01, 02, 03...) do mês atual ===
+    const monthDates = enumerateDatesInRange(monthStart, monthEnd);
+    const monthLabel = new Date(`${monthStart}T12:00:00`)
+      .toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+      .toUpperCase();
+
+    type DailyBlockSeries = {
+      header: string;
+      channelCode?: string | null;
+      byDate: Map<string, {
+        spent: number;
+        adsOrders: number;
+        totalOrders: number;
+        adsRevenue: number;
+        totalRevenue: number;
+        acos?: number | null;
+        tacos?: number | null;
+      }>;
+      totalSpent: number;
+      totalAdsOrders: number;
+      totalOrders: number;
+      totalAdsRevenue: number;
+      totalSalesRevenue: number;
+    };
+
+    const writeDailyBlockStrip = (
+      ws: ExcelJSType.Worksheet,
+      startRow: number,
+      blocks: DailyBlockSeries[],
+    ): number => {
+      let rowCursor = startRow;
+      const superRow = ws.getRow(rowCursor);
+      superRow.getCell(1).value = 'Dia';
+      superRow.getCell(1).fill = darkBg;
+      superRow.getCell(1).font = whiteBold;
+      superRow.getCell(1).border = { right: { style: 'medium', color: { argb: 'FFFFFFFF' } } };
+
+      let wCol = 2;
+      blocks.forEach((blk) => {
+        const startCol = wCol;
+        const endCol = wCol + 4;
+        ws.mergeCells(rowCursor, startCol, rowCursor, endCol);
+        const mktStyle = getMarketplaceStyle(blk.channelCode);
+        const cell = superRow.getCell(startCol);
+        cell.value = blk.header;
+        cell.alignment = { horizontal: 'center' };
+        cell.font = mktStyle.font;
+        for (let c = startCol; c <= endCol; c++) {
+          superRow.getCell(c).fill = mktStyle.fill;
+          superRow.getCell(c).border = {
+            left: c === startCol ? { style: 'medium', color: { argb: 'FFFFFFFF' } } : undefined,
+            right: c === endCol ? { style: 'medium', color: { argb: 'FFFFFFFF' } } : undefined,
+          };
+        }
+        wCol = endCol + 1;
+      });
+      rowCursor++;
+
+      const subRow = ws.getRow(rowCursor);
+      subRow.getCell(1).value = '';
+      let sc = 2;
+      blocks.forEach(() => {
+        const labels = ['Gasto', 'Vendas por Ads', 'Vendas Totais', 'ACOS', 'TACOS'];
+        labels.forEach((lbl, offset) => {
+          subRow.getCell(sc + offset).value = lbl;
+          subRow.getCell(sc + offset).font = { bold: true, size: 9 };
+          subRow.getCell(sc + offset).alignment = { horizontal: 'center' };
+        });
+        sc += 5;
+      });
+      rowCursor++;
+
+      const dataStartRow = rowCursor;
+      monthDates.forEach((mDate, dIdx) => {
+        const dataRow = ws.getRow(rowCursor);
+        const rowBg = dIdx % 2 === 0 ? 'FFFFFFFF' : 'FFF8FAFC';
+        dataRow.getCell(1).value = `${getWeekdayShort(mDate)} ${formatDateLabel(mDate)}`;
+        dataRow.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+
+        let dc = 2;
+        blocks.forEach((blk) => {
+          const day = blk.byDate.get(mDate);
+          const spent = day?.spent ?? 0;
+          const adsOrders = day?.adsOrders ?? 0;
+          const totalOrders = day?.totalOrders ?? 0;
+          const adsRev = day?.adsRevenue ?? 0;
+          const totRev = day?.totalRevenue ?? 0;
+
+          const acosDec =
+            day?.acos != null
+              ? day.acos / 100
+              : adsRev > 0
+                ? spent / adsRev
+                : null;
+          const tacosDec =
+            day?.tacos != null
+              ? day.tacos / 100
+              : totRev > 0
+                ? spent / totRev
+                : null;
+
+          for (let offset = 0; offset < 5; offset++) {
+            dataRow.getCell(dc + offset).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: rowBg } };
+            dataRow.getCell(dc + offset).alignment = { horizontal: 'center' };
+          }
+
+          dataRow.getCell(dc).value = spent;
+          dataRow.getCell(dc).numFmt = '"R$" #,##0.00';
+          dataRow.getCell(dc + 1).value = adsOrders;
+          dataRow.getCell(dc + 2).value = totalOrders;
+
+          dataRow.getCell(dc + 3).value = acosDec != null ? acosDec : '--';
+          dataRow.getCell(dc + 3).numFmt = '0.0%';
+          if (acosDec != null) {
+            const acosPct = acosDec * 100;
+            if (acosPct < 5) dataRow.getCell(dc + 3).fill = greenBg;
+            else if (acosPct < 7) dataRow.getCell(dc + 3).fill = yellowBg;
+            else dataRow.getCell(dc + 3).fill = redBg;
+          } else if (spent > 0 && adsOrders === 0) {
+            dataRow.getCell(dc + 3).fill = redBg;
+          }
+
+          dataRow.getCell(dc + 4).value = tacosDec != null ? tacosDec : '--';
+          dataRow.getCell(dc + 4).numFmt = '0.0%';
+          if (tacosDec != null) {
+            const tacosPct = tacosDec * 100;
+            if (tacosPct < 3) dataRow.getCell(dc + 4).fill = greenBg;
+            else if (tacosPct < 5) dataRow.getCell(dc + 4).fill = yellowBg;
+            else dataRow.getCell(dc + 4).fill = redBg;
+          } else if (spent > 0 && totalOrders === 0) {
+            dataRow.getCell(dc + 4).fill = redBg;
+          }
+
+          dc += 5;
+        });
+        rowCursor++;
+      });
+
+      const dataEndRow = rowCursor - 1;
+      const totRow = ws.getRow(rowCursor);
+      totRow.getCell(1).value = 'TOTAL DO MÊS';
+      totRow.getCell(1).fill = summaryBg;
+      totRow.getCell(1).font = { bold: true };
+
+      let tc = 2;
+      blocks.forEach((blk) => {
+        const colSpent = buildExcelColumnName(tc);
+        const colAds = buildExcelColumnName(tc + 1);
+        const colTot = buildExcelColumnName(tc + 2);
+
+        totRow.getCell(tc).value =
+          monthDates.length > 0
+            ? { formula: `SUM(${colSpent}${dataStartRow}:${colSpent}${dataEndRow})`, result: blk.totalSpent }
+            : blk.totalSpent;
+        totRow.getCell(tc).numFmt = '"R$" #,##0.00';
+
+        totRow.getCell(tc + 1).value =
+          monthDates.length > 0
+            ? { formula: `SUM(${colAds}${dataStartRow}:${colAds}${dataEndRow})`, result: blk.totalAdsOrders }
+            : blk.totalAdsOrders;
+
+        totRow.getCell(tc + 2).value =
+          monthDates.length > 0
+            ? { formula: `SUM(${colTot}${dataStartRow}:${colTot}${dataEndRow})`, result: blk.totalOrders }
+            : blk.totalOrders;
+
+        const totAcos = blk.totalAdsRevenue > 0 ? blk.totalSpent / blk.totalAdsRevenue : null;
+        const totTacos = blk.totalSalesRevenue > 0 ? blk.totalSpent / blk.totalSalesRevenue : null;
+
+        totRow.getCell(tc + 3).value = totAcos != null ? totAcos : '--';
+        totRow.getCell(tc + 3).numFmt = '0.0%';
+        totRow.getCell(tc + 4).value = totTacos != null ? totTacos : '--';
+        totRow.getCell(tc + 4).numFmt = '0.0%';
+
+        for (let offset = 0; offset < 5; offset++) {
+          totRow.getCell(tc + offset).fill = summaryBg;
+          totRow.getCell(tc + offset).font = { bold: true };
+          totRow.getCell(tc + offset).alignment = { horizontal: 'center' };
+        }
+        if (totAcos != null) {
+          const pct = totAcos * 100;
+          if (pct < 5) totRow.getCell(tc + 3).fill = greenBg;
+          else if (pct < 7) totRow.getCell(tc + 3).fill = yellowBg;
+          else totRow.getCell(tc + 3).fill = redBg;
+        }
+        if (totTacos != null) {
+          const pct = totTacos * 100;
+          if (pct < 3) totRow.getCell(tc + 4).fill = greenBg;
+          else if (pct < 5) totRow.getCell(tc + 4).fill = yellowBg;
+          else totRow.getCell(tc + 4).fill = redBg;
+        }
+
+        tc += 5;
+      });
+
+      return rowCursor + 1;
+    };
+
+    // === ABA 1 DO MÊS ATUAL: "Mês - Por Canal" (dia a dia por canal: 01, 02, 03...) ===
+    const wsMesCanal = workbook.addWorksheet('Mês - Por Canal', {
+      properties: { tabColor: { argb: 'FF2563EB' } },
+    });
+    wsMesCanal.getRow(1).getCell(1).value = `📊 MÊS ATUAL POR CANAL — ${monthLabel} (${formatDateLabel(monthStart)} a ${formatDateLabel(monthEnd)})`;
+    wsMesCanal.getRow(1).getCell(1).font = { bold: true, size: 14 };
+
+    const channelSeriesMap = new Map<string, DailyBlockSeries>([
+      ['ML', { header: 'Mercado Livre', channelCode: 'ML', byDate: new Map(), totalSpent: 0, totalAdsOrders: 0, totalOrders: 0, totalAdsRevenue: 0, totalSalesRevenue: 0 }],
+      ['SHOPEE', { header: 'Shopee', channelCode: 'SHOPEE', byDate: new Map(), totalSpent: 0, totalAdsOrders: 0, totalOrders: 0, totalAdsRevenue: 0, totalSalesRevenue: 0 }],
+      ['TIKTOK', { header: 'TikTok', channelCode: 'TIKTOK', byDate: new Map(), totalSpent: 0, totalAdsOrders: 0, totalOrders: 0, totalAdsRevenue: 0, totalSalesRevenue: 0 }],
+    ]);
+
+    monthGrid.forEach((row) => {
+      const code = (row.marketplace || row.channel || 'GLOBAL').trim().toUpperCase();
+      if (!channelSeriesMap.has(code)) {
+        channelSeriesMap.set(code, {
+          header: formatMarketplaceLabel(row.marketplace ?? row.channel),
+          channelCode: code,
+          byDate: new Map(),
+          totalSpent: 0,
+          totalAdsOrders: 0,
+          totalOrders: 0,
+          totalAdsRevenue: 0,
+          totalSalesRevenue: 0,
+        });
+      }
+      const series = channelSeriesMap.get(code)!;
+      series.totalSpent += Number(row.weekly_spent ?? row.days.reduce((s, d) => s + (d?.spent || 0), 0));
+      series.totalAdsOrders += Number(row.total_orders_with_ads ?? row.days.reduce((s, d) => s + (d?.orders_with_ads || 0), 0));
+      series.totalOrders += Number(row.total_orders ?? row.days.reduce((s, d) => s + (d?.total_orders || 0), 0));
+      series.totalAdsRevenue += Number(row.weekly_revenue ?? row.days.reduce((s, d) => s + (d?.revenue || 0), 0));
+      series.totalSalesRevenue += Number(row.weekly_total_sales_revenue ?? row.days.reduce((s, d) => s + (d?.total_sales_revenue || 0), 0));
+
+      row.days.forEach((d) => {
+        if (!d?.date) return;
+        const prev = series.byDate.get(d.date) ?? {
+          spent: 0,
+          adsOrders: 0,
+          totalOrders: 0,
+          adsRevenue: 0,
+          totalRevenue: 0,
+        };
+        prev.spent += Number(d.spent || 0);
+        prev.adsOrders += Number(d.orders_with_ads || 0);
+        prev.totalOrders += Number(d.total_orders || 0);
+        prev.adsRevenue += Number(d.revenue || 0);
+        prev.totalRevenue += Number(d.total_sales_revenue || 0);
+        series.byDate.set(d.date, prev);
+      });
+    });
+
+    const channelBlocks = Array.from(channelSeriesMap.values());
+    let canalCursor = 3;
+    for (let i = 0; i < channelBlocks.length; i += 3) {
+      if (i > 0) canalCursor += 2;
+      canalCursor = writeDailyBlockStrip(wsMesCanal, canalCursor, channelBlocks.slice(i, i + 3));
+    }
+
+    wsMesCanal.columns.forEach((c) => { c.width = 16; });
+    wsMesCanal.getColumn(1).width = 22;
+
+    // === ABA 2 DO MÊS ATUAL: "Mês - Por Produto" (mesmo produto lado a lado: Shopee | TikTok | Mercado Livre, dia 01, 02, 03...) ===
+    const wsMesProduto = workbook.addWorksheet('Mês - Por Produto', {
+      properties: { tabColor: { argb: 'FF0D9488' } },
+    });
+    wsMesProduto.getRow(1).getCell(1).value = `📊 MÊS ATUAL POR PRODUTO — ${monthLabel} (${formatDateLabel(monthStart)} a ${formatDateLabel(monthEnd)})`;
+    wsMesProduto.getRow(1).getCell(1).font = { bold: true, size: 14 };
+
+    const channelOrder = ['SHOPEE', 'TIKTOK', 'ML'];
+    const rowsByProduct = new Map<string, AdSpendWeeklyGrid[]>();
+    monthGrid.forEach((row) => {
+      const prodName = row.product_name || row.group_code || row.product_sku;
+      if (!rowsByProduct.has(prodName)) rowsByProduct.set(prodName, []);
+      rowsByProduct.get(prodName)!.push(row);
+    });
+
+    const orderedProducts = Array.from(rowsByProduct.keys()).sort((a, b) =>
+      a.localeCompare(b, 'pt-BR'),
+    );
+
+    let prodCursor = 3;
+    if (orderedProducts.length === 0) {
+      wsMesProduto.getRow(3).getCell(1).value = 'Sem dados no mês atual.';
+    } else {
+      orderedProducts.forEach((prodName, pIdx) => {
+        if (pIdx > 0) prodCursor += 2;
+        const prodRows = [...(rowsByProduct.get(prodName) ?? [])].sort((a, b) => {
+          const codeA = (a.marketplace || a.channel || 'GLOBAL').trim().toUpperCase();
+          const codeB = (b.marketplace || b.channel || 'GLOBAL').trim().toUpperCase();
+          const idxA = channelOrder.indexOf(codeA);
+          const idxB = channelOrder.indexOf(codeB);
+          if (idxA !== -1 || idxB !== -1) {
+            return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+          }
+          return formatMarketplaceLabel(a.marketplace ?? a.channel).localeCompare(
+            formatMarketplaceLabel(b.marketplace ?? b.channel),
+            'pt-BR',
+          );
+        });
+
+        const productBlocks: DailyBlockSeries[] = prodRows.map((row) => {
+          const code = (row.marketplace || row.channel || 'GLOBAL').trim().toUpperCase();
+          const mktLabel = formatMarketplaceLabel(row.marketplace ?? row.channel);
+          const byDate: DailyBlockSeries['byDate'] = new Map();
+          row.days.forEach((d) => {
+            if (!d?.date) return;
+            byDate.set(d.date, {
+              spent: Number(d.spent || 0),
+              adsOrders: Number(d.orders_with_ads || 0),
+              totalOrders: Number(d.total_orders || 0),
+              adsRevenue: Number(d.revenue || 0),
+              totalRevenue: Number(d.total_sales_revenue || 0),
+              acos: d.acos,
+              tacos: d.tacos,
+            });
+          });
+          return {
+            header: `${prodName} — ${mktLabel}`,
+            channelCode: code,
+            byDate,
+            totalSpent: Number(row.weekly_spent ?? row.days.reduce((s, d) => s + (d?.spent || 0), 0)),
+            totalAdsOrders: Number(row.total_orders_with_ads ?? row.days.reduce((s, d) => s + (d?.orders_with_ads || 0), 0)),
+            totalOrders: Number(row.total_orders ?? row.days.reduce((s, d) => s + (d?.total_orders || 0), 0)),
+            totalAdsRevenue: Number(row.weekly_revenue ?? row.days.reduce((s, d) => s + (d?.revenue || 0), 0)),
+            totalSalesRevenue: Number(row.weekly_total_sales_revenue ?? row.days.reduce((s, d) => s + (d?.total_sales_revenue || 0), 0)),
+          };
+        });
+
+        for (let i = 0; i < productBlocks.length; i += 3) {
+          if (i > 0) prodCursor += 2;
+          prodCursor = writeDailyBlockStrip(wsMesProduto, prodCursor, productBlocks.slice(i, i + 3));
+        }
+      });
+    }
+
+    wsMesProduto.columns.forEach((c) => { c.width = 16; });
+    wsMesProduto.getColumn(1).width = 22;
 
     const buffer = await workbook.xlsx.writeBuffer();
 
