@@ -1,7 +1,7 @@
 import api from "@/services/api"
 
 import type { WorkItem } from "./types"
-import type { FocusCopilotSuggestion, MyDayState, QuickCapturePayload, TaskFocusPlan, TaskFocusPlanUpdate } from "./my-day-types"
+import type { MyDayState, QuickCapturePayload, TaskFocusPlan, TaskFocusPlanUpdate } from "./my-day-types"
 
 export function localDateKey(date = new Date()): string {
   const year = date.getFullYear()
@@ -78,10 +78,5 @@ export async function updateFocusPlan(taskId: number, payload: TaskFocusPlanUpda
 
 export async function fetchFocusPlan(taskId: number): Promise<TaskFocusPlan> {
   const response = await api.get<TaskFocusPlan>(`/tasks/${taskId}/focus-plan`)
-  return response.data
-}
-
-export async function suggestFocusPlan(taskId: number): Promise<FocusCopilotSuggestion> {
-  const response = await api.post<FocusCopilotSuggestion>(`/tasks/${taskId}/focus-plan/suggest`)
   return response.data
 }

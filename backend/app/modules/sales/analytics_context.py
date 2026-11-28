@@ -12,23 +12,26 @@ from datetime import date
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import Session
 
 from app.modules.inventory.hidden_filter import get_hidden_material_ids
 from app.modules.inventory.models import Inventory, ProductProfile
 from app.modules.sales.image_cache import load_sku_to_image_map
+from app.modules.sales.margin_engine import resolve_billed_weight_kg
 from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
 
 
 def get_financial_configs(session: Session, company_id: int) -> Dict[str, Any]:
     """Retrieve financial configs for the company as a key-value dict."""
     from app.modules.config.models import AppConfig
+    from app.modules.sales.margin_engine import FINANCIAL_CONFIG_DEFAULTS
 
     configs = session.execute(
         select(AppConfig).where(AppConfig.company_id == company_id)
     ).scalars().all()
     result: Dict[str, Any] = {
-        "tax_percent": 0.0,
+        **FINANCIAL_CONFIG_DEFAULTS,
         "commission_percent": 0.0,
         "ads_percent": 0.0,
         "logistics_fixed_per_order": 0.0,
@@ -88,6 +91,139 @@ def get_tax_credits(
     return credits_dict
 
 
+def get_product_weights(
+    session: Session, company_id: int, sku_to_mat_id: Optional[Dict[str, str]] = None
+) -> Dict[str, float]:
+    """Retrieve effective ML billed weights (kg) for products, keyed by SKU and material_id."""
+    profiles = session.execute(
+        select(
+            ProductProfile.product_sku,
+            ProductProfile.weight_kg,
+            ProductProfile.length_cm,
+            ProductProfile.width_cm,
+            ProductProfile.height_cm,
+        ).where(ProductProfile.company_id == company_id)
+    ).all()
+    weights_dict: Dict[str, float] = {}
+    for p in profiles:
+        if not p.product_sku:
+            continue
+        billed = resolve_billed_weight_kg(
+            p.weight_kg, p.length_cm, p.width_cm, p.height_cm
+        )
+        if billed is None or billed <= 0:
+            continue
+        sku_key = str(p.product_sku).strip()
+        weights_dict[sku_key] = billed
+        if sku_to_mat_id:
+            mat_id = sku_to_mat_id.get(sku_key)
+            if mat_id:
+                weights_dict[mat_id] = billed
+    return weights_dict
+
+
+def safe_get_product_weights(
+    session: Session, company_id: int, sku_to_mat_id: Optional[Dict[str, str]] = None
+) -> Dict[str, float]:
+    """Load product billed weights gracefully when optional tables are absent."""
+    try:
+        return get_product_weights(session, company_id, sku_to_mat_id=sku_to_mat_id)
+    except Exception:
+        return {}
+
+
+def safe_get_tax_credits(
+    session: Session, company_id: int, sku_to_mat_id: Optional[Dict[str, str]] = None
+) -> Dict[str, float]:
+    """Load per-SKU tax credits gracefully when optional tables are absent."""
+    try:
+        resolved_map = sku_to_mat_id
+        if resolved_map is None:
+            _, resolved_map = get_inventory_indexes(session, company_id)
+        return get_tax_credits(session, company_id, sku_to_mat_id=resolved_map)
+    except Exception:
+        return {}
+
+
+async def get_financial_configs_async(
+    session: AsyncSession,
+    company_id: int,
+    default_commission_percent: float = 0.0,
+    default_freight_percent: float = 0.0,
+) -> Dict[str, Any]:
+    """Async counterpart to get_financial_configs preserving rule JSON strings."""
+    from app.modules.config.models import AppConfig
+    from app.modules.sales.margin_engine import FINANCIAL_CONFIG_DEFAULTS
+
+    configs = (
+        await session.execute(select(AppConfig).where(AppConfig.company_id == company_id))
+    ).scalars().all()
+    result: Dict[str, Any] = {
+        **FINANCIAL_CONFIG_DEFAULTS,
+        "commission_percent": default_commission_percent,
+        "ads_percent": 0.0,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0,
+        "freight_percent": default_freight_percent,
+    }
+    for c in configs:
+        if c.key.endswith("_commission_rules") or c.key.endswith("_freight_rules"):
+            result[c.key] = c.value
+        else:
+            try:
+                result[c.key] = float(c.value)
+            except (ValueError, TypeError):
+                result[c.key] = c.value
+    return result
+
+
+async def get_product_weights_async(
+    session: AsyncSession, company_id: int
+) -> Dict[str, float]:
+    """Async loader for effective ML billed weights (kg) keyed by SKU and material_id."""
+    try:
+        sku_to_mat_ids: Dict[str, List[str]] = {}
+        inv_rows = (
+            await session.execute(
+                select(Inventory.sku, Inventory.material_id).where(
+                    Inventory.company_id == company_id
+                )
+            )
+        ).all()
+        for inv_sku, inv_mat_id in inv_rows:
+            sku_clean = str(inv_sku or "").strip()
+            if sku_clean and inv_mat_id is not None:
+                sku_to_mat_ids.setdefault(sku_clean, []).append(str(inv_mat_id).strip())
+
+        pp_rows = (
+            await session.execute(
+                select(
+                    ProductProfile.product_sku,
+                    ProductProfile.weight_kg,
+                    ProductProfile.length_cm,
+                    ProductProfile.width_cm,
+                    ProductProfile.height_cm,
+                ).where(
+                    ProductProfile.company_id == company_id,
+                    ProductProfile.weight_kg.is_not(None),
+                )
+            )
+        ).all()
+        weights_dict: Dict[str, float] = {}
+        for p_sku, w_kg, l_cm, wi_cm, h_cm in pp_rows:
+            sku_clean = str(p_sku or "").strip()
+            if not sku_clean:
+                continue
+            billed = resolve_billed_weight_kg(w_kg, l_cm, wi_cm, h_cm)
+            if billed is not None and billed > 0:
+                weights_dict[sku_clean] = billed
+                for mat_id in sku_to_mat_ids.get(sku_clean, ()):
+                    weights_dict[mat_id] = billed
+        return weights_dict
+    except Exception:
+        return {}
+
+
 @dataclass
 class AnalyticsContext:
     company_id: int
@@ -97,6 +233,7 @@ class AnalyticsContext:
     inv_costs: Dict[str, float] = field(default_factory=dict)
     sku_to_material_id: Dict[str, str] = field(default_factory=dict)
     tax_credits: Dict[str, float] = field(default_factory=dict)
+    product_weights: Dict[str, float] = field(default_factory=dict)
     sku_to_image: Dict[str, str] = field(default_factory=dict)
     hidden_material_ids: Set[str] = field(default_factory=set)
     ads_by_key: Dict[str, Dict[str, float]] = field(
@@ -216,6 +353,7 @@ class AnalyticsContext:
             inv_costs=inv_costs,
             sku_to_material_id=sku_to_material_id,
             tax_credits=tax_credits,
+            product_weights=get_product_weights(session, company_id, sku_to_material_id),
             sku_to_image=sku_to_image,
             hidden_material_ids=hidden_ids,
             ads_by_key=ads_by_key,

@@ -348,3 +348,62 @@ export function useDeleteProductGroup() {
         },
     })
 }
+
+export interface ProductWeightBatchItem {
+    product_sku: string
+    weight_kg: number | null
+    height_cm: number | null
+    width_cm: number | null
+    length_cm: number | null
+}
+
+function invalidateWeightDependentQueries(queryClient: ReturnType<typeof useQueryClient>) {
+    const keys = [
+        ['product-profile-catalog'],
+        ['product-detail'],
+        ['sales-dashboard-unified'],
+        ['sales-dashboard'],
+        ['product-channel-stats'],
+        ['ads-dashboard'],
+        ['ads-by-product'],
+        ['goal-progress'],
+        ['goal-performance'],
+    ]
+    keys.forEach((queryKey) => queryClient.invalidateQueries({ queryKey }))
+}
+
+export function useBulkUpdateProductWeights() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (items: ProductWeightBatchItem[]) => {
+            const { data } = await api.post<{ ok: boolean; updated: number }>(
+                '/inventory/product-profiles/weights-batch',
+                { items }
+            )
+            return data
+        },
+        onSuccess: () => {
+            invalidateWeightDependentQueries(queryClient)
+        },
+    })
+}
+
+export function useSyncProductWeightsFromErp() {
+    const queryClient = useQueryClient()
+
+    return useMutation({
+        mutationFn: async (overwrite: boolean = false) => {
+            const { data } = await api.post<{
+                ok: boolean
+                scanned: number
+                created: number
+                updated: number
+            }>(`/inventory/product-profiles/sync-weights-from-erp?overwrite=${overwrite}`)
+            return data
+        },
+        onSuccess: () => {
+            invalidateWeightDependentQueries(queryClient)
+        },
+    })
+}

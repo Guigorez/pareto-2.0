@@ -22,7 +22,7 @@ from app.core.time import utcnow
 from app.modules.config.models import AppConfig
 from app.modules.finance.marketplace.models import MarketplaceSalesRecord
 from app.modules.finance.models import DREPeriodClosing, DRESubcategoryDefinition, FinancialPosting
-from app.modules.inventory.models import Inventory
+from app.modules.inventory.models import Inventory, ProductProfile
 from app.modules.refunds.models import Refund
 from app.modules.sales.models import AdSpend, Sale, SaleItem
 from app.modules.sales.product_filters import (
@@ -178,15 +178,45 @@ class DREService:
         return round((value / base) * 100, 2)
 
     @staticmethod
-    async def _get_configs(session: AsyncSession, company_id: int) -> Dict[str, float]:
+    async def _get_configs(session: AsyncSession, company_id: int) -> Dict[str, object]:
+        from app.modules.sales.margin_engine import DEFAULT_TAX_PERCENT, FINANCIAL_CONFIG_DEFAULTS
+
         stmt = select(AppConfig).where(AppConfig.company_id == company_id)
         result = await session.execute(stmt)
         configs_raw = result.scalars().all()
         config_map: Dict[str, str] = {c.key: c.value for c in configs_raw}
 
+        tax_configs: Dict[str, float] = dict(FINANCIAL_CONFIG_DEFAULTS)
+        for key, val in config_map.items():
+            if key == "tax_percent" or (key.startswith("marketplace_") and key.endswith("_difal")) or (key.startswith("state_") and key.endswith("_difal")):
+                try:
+                    tax_configs[key] = float(val)
+                except (TypeError, ValueError):
+                    pass
+        if "tax_percent" not in config_map and "taxes_percent" in config_map:
+            tax_configs["tax_percent"] = DREService._normalize_rate(
+                config_map["taxes_percent"], DEFAULT_TAX_PERCENT / 100.0
+            ) * 100.0
+
         marketplace_commissions: Dict[str, float] = {}
         marketplace_erp_subsidies: Dict[str, float] = {}
+        margin_configs: Dict[str, object] = dict(FINANCIAL_CONFIG_DEFAULTS)
         for key, val in config_map.items():
+            if key == "commission_percent" or key == "freight_percent" or (
+                key.startswith("marketplace_")
+                and (key.endswith("_commission") or key.endswith("_freight"))
+            ):
+                margin_configs[key] = DREService._normalize_rate(val, 0.0) * 100.0
+            elif key.startswith("marketplace_") and (
+                key.endswith("_commission_rules") or key.endswith("_freight_rules")
+            ):
+                margin_configs[key] = val
+            else:
+                try:
+                    margin_configs[key] = float(val)
+                except (TypeError, ValueError):
+                    margin_configs[key] = val
+
             if key.startswith("marketplace_") and key.endswith("_commission"):
                 channel = key[len("marketplace_") : -len("_commission")].upper()
                 marketplace_commissions[channel] = DREService._normalize_rate(val, 0.175)
@@ -197,10 +227,18 @@ class DREService:
                 except (TypeError, ValueError):
                     marketplace_erp_subsidies[channel] = 0.0
 
+        margin_configs["commission_percent"] = (
+            DREService._normalize_rate(config_map.get("commission_percent", "0.175"), 0.175) * 100.0
+        )
+        margin_configs["freight_percent"] = (
+            DREService._normalize_rate(config_map.get("freight_percent", "0"), 0.0) * 100.0
+        )
+        margin_configs.update(tax_configs)
+
         return {
-            "taxes_percent": DREService._normalize_rate(
-                config_map.get("taxes_percent", "0.108"), 0.108
-            ),
+            "taxes_percent": tax_configs["tax_percent"] / 100.0,
+            "tax_configs": tax_configs,
+            "margin_configs": margin_configs,
             "commission_percent": DREService._normalize_rate(
                 config_map.get("commission_percent", "0.175"), 0.175
             ),
@@ -283,12 +321,25 @@ class DREService:
         fixed_defs = dynamic_subcategories["fixed"]
         financial_defs = dynamic_subcategories["financial"]
 
+        from app.modules.sales.analytics_context import get_product_weights_async
+        from app.modules.sales.margin_engine import (
+            is_sale_status_valid,
+            resolve_commission,
+            resolve_erp_subsidy_credit,
+            resolve_freight,
+            resolve_taxes,
+        )
+
         sales_stmt_full = select(Sale).where(
             Sale.company_id == company_id,
             Sale.issue_date >= first_day,
             Sale.issue_date <= last_day,
         )
-        sales_period = (await session.execute(sales_stmt_full)).scalars().all()
+        sales_period = [
+            s
+            for s in (await session.execute(sales_stmt_full)).scalars().all()
+            if is_sale_status_valid(s.status)
+        ]
         items_by_sale: Dict[int, List[Dict]] = {}
         if sales_period:
             sale_item_rows = (
@@ -311,8 +362,15 @@ class DREService:
                         "quantity": float(si.quantity or 0),
                         "price": float(si.price or 0),
                         "cost": float(si.cost or 0),
+                        "real_commission": si.real_commission,
                     }
                 )
+
+        product_weights: Dict[str, float] = (
+            await get_product_weights_async(session, company_id)
+            if await DREService._table_exists(session, "product_profiles")
+            else {}
+        )
 
         prepared_sales: List[Dict] = []
         for sale in sales_period:
@@ -341,7 +399,19 @@ class DREService:
 
         gross_revenue = sum(item["total_value"] for item in prepared_sales)
 
-        taxes_estimated = gross_revenue * configs["taxes_percent"]
+        tax_configs = configs.get("tax_configs")
+        if isinstance(tax_configs, dict):
+            taxes_estimated = sum(
+                resolve_taxes(
+                    item["total_value"],
+                    tax_configs,
+                    channel_name=item["sale"].channel,
+                    uf=getattr(item["sale"], "uf", None),
+                )
+                for item in prepared_sales
+            )
+        else:
+            taxes_estimated = gross_revenue * float(configs["taxes_percent"])
 
         taxes_real_stmt = select(func.coalesce(func.sum(FinancialPosting.amount), 0.0)).where(
             FinancialPosting.company_id == company_id,
@@ -476,36 +546,105 @@ class DREService:
         frete_estimated = 0.0
         taxas_marketplace_hybrid = 0.0
         frete_hybrid = 0.0
+        margin_configs = configs.get("margin_configs", {})
 
         for prepared in prepared_sales:
             sale = prepared["sale"]
             items = prepared["items"]
             total_value = float(prepared["total_value"])
-            channel = DREService._normalize_channel_name(sale.channel)
-            rate = configs.get(f"commission_{channel}", configs["commission_percent"])
-            erp_subsidy_rate = configs.get(f"erp_subsidy_{channel}", 0.0)
-            net_rate = rate - erp_subsidy_rate
-
-            estimated_freight = float(sale.freight_value or 0)
-            frete_estimated += estimated_freight
-            if sale.real_freight is not None:
-                frete_hybrid += abs(float(sale.real_freight or 0))
-            else:
-                frete_hybrid += estimated_freight
+            real_freight_val = getattr(sale, "real_freight", None)
 
             if items:
-                for item in items:
-                    qty = float(item.get("quantity") or 0)
-                    item_total = float(item.get("total") or 0)
-                    if item_total == 0:
-                        item_total = qty * float(item.get("price") or 0)
-                    estimated_commission = item_total * net_rate
-                    taxas_marketplace_estimated += estimated_commission
-                    taxas_marketplace_hybrid += estimated_commission
+                raw_item_totals = [
+                    float(it.get("total") or 0)
+                    or (float(it.get("quantity") or 0) * float(it.get("price") or 0))
+                    for it in items
+                ]
+                raw_sum = sum(raw_item_totals)
+                for it, raw_total in zip(items, raw_item_totals):
+                    revenue_ratio = (raw_total / raw_sum) if raw_sum > 0 else (1.0 / len(items))
+                    allocated_total = (
+                        total_value * revenue_ratio
+                        if total_value > 0 and raw_sum > 0
+                        else raw_total
+                    )
+                    qty = float(it.get("quantity") or 0)
+                    unit_price = allocated_total / qty if qty > 0 else 0.0
+                    code = str(it.get("code") or "").strip()
+                    weight_kg = product_weights.get(code)
+                    real_comm = it.get("real_commission")
+
+                    taxas_marketplace_estimated += (
+                        resolve_commission(
+                            unit_price, qty, sale.channel, margin_configs, real_commission=None
+                        )
+                        - resolve_erp_subsidy_credit(
+                            allocated_total, sale.channel, margin_configs, real_commission=None
+                        )
+                    )
+                    taxas_marketplace_hybrid += (
+                        resolve_commission(
+                            unit_price, qty, sale.channel, margin_configs, real_commission=real_comm
+                        )
+                        - resolve_erp_subsidy_credit(
+                            allocated_total, sale.channel, margin_configs, real_commission=real_comm
+                        )
+                    )
+                    frete_estimated += resolve_freight(
+                        allocated_total,
+                        revenue_ratio,
+                        margin_configs,
+                        sale.channel,
+                        real_freight=None,
+                        use_raw=True,
+                        unit_price=unit_price,
+                        quantity=qty,
+                        weight_kg=weight_kg,
+                    )
+                    frete_hybrid += resolve_freight(
+                        allocated_total,
+                        revenue_ratio,
+                        margin_configs,
+                        sale.channel,
+                        real_freight=real_freight_val,
+                        use_raw=False,
+                        unit_price=unit_price,
+                        quantity=qty,
+                        weight_kg=weight_kg,
+                    )
             else:
-                estimated_sale_commission = total_value * net_rate
-                taxas_marketplace_estimated += estimated_sale_commission
-                taxas_marketplace_hybrid += estimated_sale_commission
+                qty = max(float(getattr(sale, "items_count", 1) or 1), 1.0)
+                unit_price = total_value / qty
+                comm_no_real = (
+                    resolve_commission(
+                        unit_price, qty, sale.channel, margin_configs, real_commission=None
+                    )
+                    - resolve_erp_subsidy_credit(
+                        total_value, sale.channel, margin_configs, real_commission=None
+                    )
+                )
+                taxas_marketplace_estimated += comm_no_real
+                taxas_marketplace_hybrid += comm_no_real
+                frete_estimated += resolve_freight(
+                    total_value,
+                    1.0,
+                    margin_configs,
+                    sale.channel,
+                    real_freight=None,
+                    use_raw=True,
+                    unit_price=unit_price,
+                    quantity=qty,
+                )
+                frete_hybrid += resolve_freight(
+                    total_value,
+                    1.0,
+                    margin_configs,
+                    sale.channel,
+                    real_freight=real_freight_val,
+                    use_raw=False,
+                    unit_price=unit_price,
+                    quantity=qty,
+                )
 
         if taxes_mode == "actual":
             taxas_marketplace = taxas_marketplace_actual

@@ -1,63 +1,105 @@
+from collections import defaultdict
 from datetime import date
+
 from dateutil.relativedelta import relativedelta
 from sqlmodel import Session, select
-from collections import defaultdict
 
 from app.modules.config.models import AppConfig
+from app.modules.sales.analytics_context import (
+    get_financial_configs,
+    safe_get_product_weights,
+)
 from app.modules.sales.analytics_service import AnalyticsService
+from app.modules.sales.margin_engine import compute_item_economics, is_sale_status_valid
+from app.modules.sales.models import SaleItem
+
 
 def calculate_weighted_taxes(session: Session, company_id: int):
     today = date.today()
     end_date = today
     start_date = end_date - relativedelta(days=30)
-    
+
     sales = AnalyticsService.get_sales_by_period(session, start_date, end_date, company_id)
-    
+    valid_sales = [s for s in sales if is_sale_status_valid(s.status) and float(s.total_value or 0.0) > 0]
+
     channel_sales = defaultdict(float)
     total_sales = 0.0
-    
-    for sale in sales:
+    for sale in valid_sales:
         raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
         channel_name = raw_ch if raw_ch else "OUTROS"
-        total = float(sale.total_value or 0)
+        total = float(sale.total_value or 0.0)
         channel_sales[channel_name] += total
         total_sales += total
-        
+
     if total_sales == 0:
         return {"error": "Sem vendas nos últimos 30 dias para calcular média ponderada."}
-        
-    configs = session.execute(select(AppConfig).where(AppConfig.company_id == company_id)).scalars().all()
-    config_dict = {}
-    for c in configs:
-        try:
-            config_dict[c.key] = float(c.value)
-        except ValueError:
-            pass
-    
-    current_global_commission = config_dict.get("commission_percent", 0.0)
-    current_global_freight = config_dict.get("freight_percent", 0.0)
-    
-    weighted_commission_sum = 0.0
-    weighted_freight_sum = 0.0
-    
-    from app.modules.sales.margin_engine import normalize_channel_for_config
 
-    for channel, revenue in channel_sales.items():
-        norm_ch = normalize_channel_for_config(channel)
-        ch_commission = config_dict.get(
-            f"marketplace_{norm_ch}_commission",
-            config_dict.get(f"marketplace_{channel}_commission", current_global_commission)
-        )
-        ch_freight = config_dict.get(
-            f"marketplace_{norm_ch}_freight",
-            config_dict.get(f"marketplace_{channel}_freight", current_global_freight)
-        )
-        
-        weighted_commission_sum += (revenue * ch_commission)
-        weighted_freight_sum += (revenue * ch_freight)
-        
-    new_global_commission = weighted_commission_sum / total_sales
-    new_global_freight = weighted_freight_sum / total_sales
+    configs = get_financial_configs(session, company_id)
+    product_weights = safe_get_product_weights(session, company_id)
+
+    sale_ids = [s.id for s in valid_sales if s.id is not None]
+    items_by_sale: dict[int, list[SaleItem]] = defaultdict(list)
+    if sale_ids:
+        sale_items = session.execute(
+            select(SaleItem).where(
+                SaleItem.sale_id.in_(sale_ids),  # type: ignore[attr-defined]
+                SaleItem.company_id == company_id,
+            )
+        ).scalars().all()
+        for si in sale_items:
+            if si.sale_id is not None:
+                items_by_sale[si.sale_id].append(si)
+
+    total_commission_brl = 0.0
+    total_freight_brl = 0.0
+
+    for sale in valid_sales:
+        sale_total = float(sale.total_value or 0.0)
+        channel_name = sale.channel or ""
+        sale_items = items_by_sale.get(sale.id, []) if sale.id is not None else []
+
+        if sale_items:
+            raw_items_sum = sum(float(si.price or 0.0) * float(si.quantity or 0.0) for si in sale_items)
+            for si in sale_items:
+                qty = float(si.quantity or 0.0)
+                raw_rev = float(si.price or 0.0) * qty
+                share = (raw_rev / raw_items_sum) if raw_items_sum > 0 else (1.0 / len(sale_items))
+                item_rev = sale_total * share
+                sku_key = str(si.code or "").strip()
+                econ = compute_item_economics(
+                    item_revenue=item_rev,
+                    quantity=qty,
+                    cost_price=0.0,
+                    channel_name=channel_name,
+                    revenue_ratio=share,
+                    configs=configs,
+                    real_commission=getattr(si, "real_commission", None),
+                    real_freight=sale.real_freight,
+                    use_raw=False,
+                    uf=getattr(sale, "uf", None),
+                    weight_kg=product_weights.get(sku_key),
+                )
+                total_commission_brl += max(0.0, econ.commission - econ.erp_subsidy)
+                total_freight_brl += econ.freight
+        else:
+            econ = compute_item_economics(
+                item_revenue=sale_total,
+                quantity=1.0,
+                cost_price=0.0,
+                channel_name=channel_name,
+                revenue_ratio=1.0,
+                configs=configs,
+                real_commission=None,
+                real_freight=sale.real_freight,
+                use_raw=False,
+                uf=getattr(sale, "uf", None),
+                weight_kg=None,
+            )
+            total_commission_brl += max(0.0, econ.commission - econ.erp_subsidy)
+            total_freight_brl += econ.freight
+
+    new_global_commission = (total_commission_brl / total_sales) * 100.0
+    new_global_freight = (total_freight_brl / total_sales) * 100.0
     
     def upsert_config(key: str, value: float, description: str):
         existing = session.exec(

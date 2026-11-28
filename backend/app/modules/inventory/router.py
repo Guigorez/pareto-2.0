@@ -27,6 +27,7 @@ from app.modules.inventory.schemas import (
     ProductProfileCatalogItem,
     ProductProfileResponse,
     ProductProfileUpsert,
+    ProductWeightsBatchPayload,
 )
 from app.modules.purchase.models import PurchaseItem, PurchaseOrder, ImportOperation
 from app.modules.sales.ads_group_service import AdsGroupService
@@ -385,6 +386,69 @@ async def bulk_toggle_visibility(
     )
     await session.commit()
     return {"ok": True, "updated": count}
+
+
+@router.post("/product-profiles/weights-batch")
+async def bulk_update_product_weights(
+    request: Request,
+    payload: ProductWeightsBatchPayload,
+    session: AsyncSession = Depends(get_tenant_db),
+):
+    await require_capability(request, session, "inventory.update", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    count = await run_sync_sqlmodel(
+        session,
+        lambda sync_s: ProductProfileService.bulk_update_weights(
+            sync_s, company_id, payload.items, commit=False
+        ),
+    )
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="inventory.product_weights_bulk_updated",
+        entity_type="product_profile",
+        changes={
+            "requested_count": len(payload.items),
+            "updated_count": count,
+            "sku_sample": [i.product_sku.strip() for i in payload.items[:25] if i.product_sku],
+        },
+        **_audit_sync_context(request),
+    )
+    await session.commit()
+    return {"ok": True, "updated": count}
+
+
+@router.post("/product-profiles/sync-weights-from-erp")
+async def sync_product_weights_erp(
+    request: Request,
+    overwrite: bool = Query(False),
+    session: AsyncSession = Depends(get_tenant_db),
+):
+    from app.core.sync_engine import _get_company_erp_creds, sync_product_weights_from_erp
+
+    await require_capability(request, session, "inventory.update", allow_any_active_team=True)
+    company_id = request.state.company["id"]
+    creds = await _get_company_erp_creds(session, company_id)
+    if not creds:
+        raise HTTPException(
+            status_code=400,
+            detail="Credenciais ERP não configuradas para esta empresa.",
+        )
+
+    summary = await sync_product_weights_from_erp(
+        session, company_id, creds, overwrite=overwrite
+    )
+    AnalyticsService.clear_cache()
+    record_audit_event(
+        session,
+        company_id=company_id,
+        action="inventory.product_weights_erp_synced",
+        entity_type="product_profile",
+        changes={"overwrite": overwrite, **summary},
+        **_audit_sync_context(request),
+    )
+    await session.commit()
+    return {"ok": True, **summary}
 
 
 @router.get("/product-groups", response_model=List[AdsProductGroupResponse])

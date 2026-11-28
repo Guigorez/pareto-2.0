@@ -293,3 +293,75 @@ def test_dual_voltage_variants_tier_rules():
     # Variant 220V (R$ 210.00) resolves to Tier 4 (R$ 26.00 fixed)
     assert v220.shopee_fixed_cost == 26.0
     assert v220.shopee_cost == round(210.0 * 0.14, 2)
+
+
+def test_shopee_zero_pix_subsidy_and_ml_weight_freight_rules():
+    """Explicit pixSubsidyPercent=0 suppresses default 5% coupon and ML freight_rules overrides flat %."""
+    import json
+    from app.modules.sales.margin_engine import DEFAULT_ML_FREIGHT_RULES
+
+    rules_shopee = [
+        {"id": "shopee-default", "minPrice": None, "maxPrice": None, "percent": 14, "fixedFee": 26, "pixSubsidyPercent": 0},
+    ]
+    configs = {
+        "marketplace_SHOPEE_commission_rules": json.dumps(rules_shopee),
+        "marketplace_ML_freight": "15.5",
+        "marketplace_ML_freight_rules": json.dumps(DEFAULT_ML_FREIGHT_RULES),
+    }
+
+    # Case 1: 1.5 kg at R$ 250.00 -> ML freight table lookup (R$ 24.65) + Shopee 0% coupon
+    v127 = SimpleNamespace(id=201, voltage="127V", quantity=10, fob_unit_price=15.0, selling_price=250.0)
+    v220 = SimpleNamespace(id=202, voltage="220V", quantity=10, fob_unit_price=15.0, selling_price=250.0)
+    item = SimpleNamespace(
+        id=30,
+        product_name="Fritadeira 5L",
+        quantity=20,
+        unit_fob=15.0,
+        unit_gross_weight=1500.0,
+        quantity_per_carton=1,
+        sale_price=250.0,
+        voltage_mode="dual",
+        variants=[v127, v220],
+    )
+    calculate_operation_math([item], None, configs, 5.0)
+
+    assert item.channel_metrics["shopee"]["coupon_rate"] == 0.0
+    assert item.channel_metrics["shopee"]["coupon_cost"] == 0.0
+    assert item.shopee_coupon_cost == 0.0
+    assert v127.shopee_coupon_cost == 0.0
+
+    ml = item.channel_metrics["mercado_livre"]
+    assert ml["freight_cost"] == 24.65
+    assert ml["freight_rate"] == round(24.65 / 250.0, 4)
+
+    # Case 2: Under R$ 79 -> ML freight_rules yields R$ 0.00
+    item_cheap = SimpleNamespace(
+        id=31,
+        product_name="Acessorio",
+        quantity=10,
+        unit_fob=3.0,
+        unit_gross_weight=1500.0,
+        quantity_per_carton=1,
+        sale_price=50.0,
+        voltage_mode="single",
+        variants=[],
+    )
+    calculate_operation_math([item_cheap], None, configs, 5.0)
+    assert item_cheap.channel_metrics["mercado_livre"]["freight_cost"] == 0.0
+    assert item_cheap.channel_metrics["mercado_livre"]["freight_rate"] == 0.0
+
+    # Case 3: Weight 0 -> falls back to percentage (15.5%)
+    item_no_weight = SimpleNamespace(
+        id=32,
+        product_name="Sem peso",
+        quantity=10,
+        unit_fob=10.0,
+        unit_gross_weight=0.0,
+        carton_gross_weight=0.0,
+        sale_price=100.0,
+        voltage_mode="single",
+        variants=[],
+    )
+    calculate_operation_math([item_no_weight], None, configs, 5.0)
+    assert item_no_weight.channel_metrics["mercado_livre"]["freight_cost"] == 15.5
+    assert item_no_weight.channel_metrics["mercado_livre"]["freight_rate"] == 0.155

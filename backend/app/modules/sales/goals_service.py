@@ -4,6 +4,12 @@ from typing import Any, Dict, List, Optional, Sequence
 from sqlmodel import Session, desc, select
 
 from app.core.time import utcnow
+from app.modules.sales.analytics_context import get_product_weights, safe_get_tax_credits
+from app.modules.sales.margin_engine import (
+    compute_item_economics,
+    is_sale_status_valid,
+    normalize_channel_for_config,
+)
 from app.modules.sales.models import GoalActivityLog, GoalProduct, SmartGoal, SOPSheet, SOPSheetProduct, SOPTarget
 from app.modules.sales.schemas import SOPPreviewResponse, SOPProductPreviewItem
 
@@ -24,11 +30,67 @@ class GoalsService:
                     "price": item.price,
                     "total": float(item.price or 0) * float(item.quantity or 0),
                     "cost_price": item.cost,
+                    "real_commission": getattr(item, "real_commission", None),
                 }
                 for item in normalized_items
             ]
 
         return AnalyticsService._parse_sale_items(sale)
+
+    @staticmethod
+    def _raw_item_total(item: Dict[str, Any]) -> float:
+        qty = float(item.get("quantity") or 0)
+        line_total = float(item.get("total") or 0)
+        if line_total > 0:
+            return line_total
+        price = float(item.get("unit_price") or item.get("price") or 0)
+        return qty * price
+
+    @staticmethod
+    def _safe_get_tax_credits(
+        session: Session, company_id: int, sku_to_material_id: Dict[str, str]
+    ) -> Dict[str, float]:
+        return safe_get_tax_credits(
+            session, company_id, sku_to_mat_id=sku_to_material_id
+        )
+
+    @staticmethod
+    def _compute_goal_item_margin(
+        sale: Any,
+        item: Dict[str, Any],
+        raw_val: float,
+        sale_total_val: float,
+        channel_name: str,
+        unit_cost: float,
+        tax_credit_unit: float,
+        weight_kg: Optional[float],
+        configs: Dict[str, Any],
+    ) -> tuple[float, float]:
+        """Return (allocated_revenue, contribution_margin) using the unified margin engine."""
+        from app.modules.sales.analytics_service import AnalyticsService
+
+        qty = float(item.get("quantity") or 0)
+        revenue_ratio = (raw_val / sale_total_val) if sale_total_val > 0 else 0.0
+        if sale_total_val > 0 and float(getattr(sale, "total_value", 0) or 0) > 0:
+            item_rev = AnalyticsService._allocate_order_revenue(sale, revenue_ratio)
+        else:
+            item_rev = raw_val
+
+        econ = compute_item_economics(
+            item_revenue=item_rev,
+            quantity=qty,
+            cost_price=unit_cost,
+            channel_name=channel_name,
+            revenue_ratio=revenue_ratio,
+            configs=configs,
+            real_commission=item.get("real_commission"),
+            real_freight=getattr(sale, "real_freight", None),
+            tax_credit_unit=tax_credit_unit,
+            use_raw=False,
+            uf=getattr(sale, "uf", None),
+            weight_kg=weight_kg,
+        )
+        return econ.total_revenue, econ.profit
 
     @staticmethod
     def get_goal_by_period(session: Session, year: int, month: int, company_id: int) -> Optional[SmartGoal]:
@@ -386,54 +448,54 @@ class GoalsService:
         material_to_sku = {str(r.material_id): str(r.sku or "").strip() for r in inventory_rows}
         sku_to_cost = {str(r.sku or "").strip(): float(r.cost_price or 0.0) for r in inventory_rows}
         material_to_cost = {str(r.material_id): float(r.cost_price or 0.0) for r in inventory_rows}
+        sku_to_material_id = {sku: mat for mat, sku in material_to_sku.items() if sku}
+        product_weights = get_product_weights(session, company_id, sku_to_mat_id=sku_to_material_id)
         
         configs = AnalyticsService._get_financial_configs(session, company_id)
-        tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
+        tax_credits = GoalsService._safe_get_tax_credits(session, company_id, sku_to_material_id)
 
         for sale in sales:
-            # Robust status check with trimming
-            status_clean = str(sale.status or "").strip().lower()
-            if status_clean in ['cancelado', 'cancelada', 'devolvido', 'estornado']:
+            if not is_sale_status_valid(sale.status):
                 continue
-            
+
             sale_date = sale.issue_date.date() if isinstance(sale.issue_date, datetime) else sale.issue_date
             sale_period = get_period_number(sale_date)
-            
-            # Channel specific rates
+
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
-            
-            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
-            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
-            
-            order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
-            item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
+
             items = GoalsService._get_goal_sale_items(sale, sale_items_map)
-            sale_total_val = sum((float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))) for i in items)
+            raw_item_vals = [GoalsService._raw_item_total(i) for i in items]
+            sale_total_val = sum(raw_item_vals)
             sale_qty = 0
-            for item in items:
+            for item, raw_val in zip(items, raw_item_vals):
                 raw_code = str(item.get("code") or item.get("sku") or "").strip()
                 code = material_to_sku.get(raw_code, raw_code).strip()
                 qty = float(item.get("quantity") or 0)
-                price = float(item.get("unit_price") or 0)
-                
-                if price == 0 and float(item.get("total") or 0) > 0 and qty > 0:
-                    price = float(item.get("total")) / qty
-                elif price == 0:
-                    price = float(item.get("price") or 0)
-                
-                # Margin calculation (Simplified Contribution Margin)
-                item_rev = qty * price
-                item_cost = (sku_to_cost.get(code) or material_to_cost.get(raw_code) or 0.0) * qty
-                
-                revenue_ratio = (item_rev / sale_total_val) if sale_total_val > 0 else 0
-                logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
-                
-                from app.modules.sales.margin_engine import resolve_erp_subsidy_credit
 
-                erp_subsidy_credit = resolve_erp_subsidy_credit(item_rev, channel_name, configs)
-                item_margin = item_rev * (1 - comm_rate - tax_rate - freight_rate) + erp_subsidy_credit - item_cost - logistics_cost
-                
+                unit_cost = (
+                    sku_to_cost.get(code)
+                    or material_to_cost.get(raw_code)
+                    or float(item.get("cost_price") or item.get("cost") or 0.0)
+                )
+                item_tax_credit_unit = (
+                    tax_credits[code]
+                    if code in tax_credits
+                    else tax_credits.get(raw_code, 0.0)
+                )
+                item_weight = product_weights.get(code) or product_weights.get(raw_code)
+                item_rev, item_margin = GoalsService._compute_goal_item_margin(
+                    sale=sale,
+                    item=item,
+                    raw_val=raw_val,
+                    sale_total_val=sale_total_val,
+                    channel_name=channel_name,
+                    unit_cost=unit_cost,
+                    tax_credit_unit=item_tax_credit_unit,
+                    weight_kg=item_weight,
+                    configs=configs,
+                )
+
                 # Check if it's a goal product
                 if code in goal_products:
                     goal_products[code]["sold_volume"] += int(qty)
@@ -441,11 +503,11 @@ class GoalsService:
                     if "actual_margin_brl" not in goal_products[code]:
                         goal_products[code]["actual_margin_brl"] = 0.0
                     goal_products[code]["actual_margin_brl"] += item_margin
-                    
+
                 total_sold_volume += int(qty)
                 total_actual_revenue += item_rev
                 total_actual_margin_brl += item_margin
-                
+
                 sale_qty += int(qty)
                 
             # Add to evolution
@@ -571,28 +633,27 @@ class GoalsService:
         # 1. Financial Configs
         configs = AnalyticsService._get_financial_configs(session, company_id)
         
-        tax_rate = float(configs.get("tax_percent", 0.0)) / 100.0
-        
         # Build channel rate map
         channel_rates = {}
         for k, v in configs.items():
             if k.startswith("marketplace_") and (k.endswith("_commission") or k.endswith("_freight")):
                 channel_rates[k] = float(v) / 100.0
 
-        tax_credits = AnalyticsService._get_tax_credits(session, company_id)
-
         stmt_inventory = select(Inventory.material_id, Inventory.sku, Inventory.product_name, Inventory.cost_price).where(Inventory.company_id == company_id)
         inventory_rows = session.exec(stmt_inventory).all()
         sku_to_cost = {str(r.sku or "").strip(): float(r.cost_price or 0.0) for r in inventory_rows}
         name_to_cost = {str(r.product_name or "").strip().lower(): float(r.cost_price or 0.0) for r in inventory_rows}
         material_to_sku = {str(r.material_id): str(r.sku or "").strip() for r in inventory_rows}
+        sku_to_material_id = {sku: mat for mat, sku in material_to_sku.items() if sku}
+        tax_credits = GoalsService._safe_get_tax_credits(session, company_id, sku_to_material_id)
+        product_weights = get_product_weights(session, company_id, sku_to_mat_id=sku_to_material_id)
 
-        def get_cost(p_code, p_name):
+        def get_cost(p_code, p_name, fallback=0.0):
             if p_code in sku_to_cost:
                 return sku_to_cost[p_code]
             if p_name and p_name.lower() in name_to_cost:
                 return name_to_cost[p_name.lower()]
-            return 0.0
+            return fallback
 
         month_periods = get_periods_for_month(year, month)
         _, last_day = calendar.monthrange(year, month)
@@ -614,48 +675,46 @@ class GoalsService:
         sale_agg = defaultdict(lambda: {"vol": 0, "rev": 0.0, "margin": 0.0})
         
         for sale in sales:
-            # Robust status check
-            status_clean = str(sale.status or "").strip().lower()
-            if status_clean in ['cancelado', 'cancelada', 'devolvido', 'estornado']:
+            if not is_sale_status_valid(sale.status):
                 continue
-                
+
             items = GoalsService._get_goal_sale_items(sale, sale_items_map)
             sale_date = sale.issue_date.date() if hasattr(sale.issue_date, 'date') and callable(sale.issue_date.date) else sale.issue_date
             period_num = get_period_number(sale_date)
-            
-            # Channel rates
+
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             ch_name = raw_ch if raw_ch else "OUTROS"
-            
-            c_rate = channel_rates.get(f"marketplace_{ch_name}_commission", float(configs.get("commission_percent", 0.0)) / 100.0)
-            f_rate = channel_rates.get(f"marketplace_{ch_name}_freight", float(configs.get("freight_percent", 0.0)) / 100.0)
-            
-            order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
-            item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
-            sale_total_val = sum((float(i.get("total") or 0) or (float(i.get("price") or 0) * float(i.get("quantity") or 0))) for i in items)
-            for item in items:
+
+            raw_item_vals = [GoalsService._raw_item_total(i) for i in items]
+            sale_total_val = sum(raw_item_vals)
+            for item, raw_val in zip(items, raw_item_vals):
                 raw_code = str(item.get("code") or item.get("sku") or "").strip()
                 code = material_to_sku.get(raw_code, raw_code).strip()
                 qty = float(item.get("quantity") or 0)
-                
-                line_total = float(item.get("total") or 0)
-                if line_total == 0:
-                    line_total = float(item.get("price") or 0) * qty
-                
-                if code:
-                    cost = get_cost(code, item.get("name"))
-                    item_cost = cost * qty
-                    # Full margin calculation
-                    revenue_ratio = (line_total / sale_total_val) if sale_total_val > 0 else 0
-                    logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
-                    item_tax_credit = tax_credits.get(code, 0.0) * qty
-                    from app.modules.sales.margin_engine import resolve_erp_subsidy_credit
 
-                    erp_subsidy_credit = resolve_erp_subsidy_credit(line_total, ch_name, configs)
-                    item_margin = line_total * (1 - c_rate - tax_rate - f_rate) + erp_subsidy_credit - item_cost - logistics_cost + item_tax_credit
-                    
+                if code:
+                    fallback_cost = float(item.get("cost_price") or item.get("cost") or 0.0)
+                    unit_cost = get_cost(code, item.get("name"), fallback=fallback_cost)
+                    item_tax_credit_unit = (
+                        tax_credits[code]
+                        if code in tax_credits
+                        else tax_credits.get(raw_code, 0.0)
+                    )
+                    item_weight = product_weights.get(code) or product_weights.get(raw_code)
+                    item_rev, item_margin = GoalsService._compute_goal_item_margin(
+                        sale=sale,
+                        item=item,
+                        raw_val=raw_val,
+                        sale_total_val=sale_total_val,
+                        channel_name=ch_name,
+                        unit_cost=unit_cost,
+                        tax_credit_unit=item_tax_credit_unit,
+                        weight_kg=item_weight,
+                        configs=configs,
+                    )
+
                     sale_agg[(code, period_num)]["vol"] += int(qty)
-                    sale_agg[(code, period_num)]["rev"] += line_total
+                    sale_agg[(code, period_num)]["rev"] += item_rev
                     sale_agg[(code, period_num)]["margin"] += item_margin
 
         product_list = []

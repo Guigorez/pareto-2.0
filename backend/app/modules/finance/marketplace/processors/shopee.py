@@ -28,10 +28,25 @@ class ShopeeProcessor(MarketplaceProcessor):
         return self._read_csv_bytes(file_bytes)
 
     def _filter_cancelations(self) -> None:
-        if "Status do pedido" in self.df.columns:
-            self.df = self.df[
-                ~self.df["Status do pedido"].astype(str).str.contains("cancelado", case=False, na=False)
-            ]
+        for status_col in ["Status do pedido", "Order Status"]:
+            if status_col in self.df.columns:
+                self.df = self.df[
+                    ~self.df[status_col]
+                    .astype(str)
+                    .str.contains(r"cancel|devolv|reembols|refund|return", case=False, na=False, regex=True)
+                ]
+                break
+
+        for refund_col in ["Status da Devolução / Reembolso", "Return / Refund Status", "Return/Refund Status"]:
+            if refund_col in self.df.columns:
+                raw = self.df[refund_col].fillna("").astype(str).str.strip()
+                low = raw.str.lower()
+                is_empty_or_rejected = (
+                    low.isin(["", "nan", "none", "-", "não", "nao", "no"])
+                    | low.str.contains(r"cancel|recus|rejeit|reject|declin|sem devol", regex=True)
+                )
+                self.df = self.df[is_empty_or_rejected]
+                break
 
     def _custom_preprocessing(self) -> None:
         self._remove_columns(self.COLUNAS_REMOVER)
@@ -83,11 +98,15 @@ class ShopeeProcessor(MarketplaceProcessor):
         self.df['comissoes'] = self.df['comissoes'].fillna(0.0)
 
         if 'Total global' in self.df.columns:
-             self.df['faturamento'] = pd.to_numeric(self.df['Total global'], errors='coerce').fillna(0.0)
+            total_global = pd.to_numeric(self.df['Total global'], errors='coerce').fillna(0.0)
+            self.df['faturamento'] = (total_global - taxa_envio_comprador).clip(lower=0.0)
+        elif 'Subtotal do produto' in self.df.columns:
+            self.df['faturamento'] = pd.to_numeric(self.df['Subtotal do produto'], errors='coerce').fillna(0.0)
         elif 'Valor Total' in self.df.columns:
-             self.df['faturamento'] = pd.to_numeric(self.df['Valor Total'], errors='coerce').fillna(0.0)
+            valor_total = pd.to_numeric(self.df['Valor Total'], errors='coerce').fillna(0.0)
+            self.df['faturamento'] = (valor_total - taxa_envio_comprador).clip(lower=0.0)
         else:
-             self.df['faturamento'] = 0.0
+            self.df['faturamento'] = 0.0
 
         self.df['lucro_liquido'] = (self.df['faturamento'] - (self.df['comissoes'] + self.df['frete'])).fillna(0.0)
 

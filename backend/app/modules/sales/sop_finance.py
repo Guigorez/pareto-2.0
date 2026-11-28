@@ -13,6 +13,7 @@ from types import SimpleNamespace
 from typing import Any, Iterable, Mapping, Sequence
 
 from app.modules.purchase.math_logic import calculate_operation_math
+from app.modules.sales.margin_engine import DEFAULT_TAX_PERCENT
 
 
 DEFAULT_PURCHASE_PREMISES: dict[str, float] = {
@@ -239,7 +240,12 @@ def calculate_sop_financials(
 
         commission_cost = gross_revenue * _financial_config(configs, "commission_percent")
         freight_cost = gross_revenue * _financial_config(configs, "freight_percent")
-        tax_cost = gross_revenue * _financial_config(configs, "tax_percent")
+        tax_rate = (
+            _financial_config(configs, "tax_percent")
+            if "tax_percent" in configs
+            else (DEFAULT_TAX_PERCENT / 100.0)
+        )
+        tax_cost = gross_revenue * tax_rate
         ads_cost = gross_revenue * _financial_config(configs, "ads_percent")
         logistics_cost = sales_qty * (
             _number(configs.get("logistics_fixed_per_order"))

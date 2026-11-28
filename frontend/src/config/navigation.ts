@@ -147,7 +147,7 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         icon: Megaphone,
         permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD,
         description: "Campanhas, anúncios e calendário comercial",
-        synonyms: ["central de ads", "marketing", "ads", "campanhas", "promoções", "guilhermina", "ia"],
+        synonyms: ["central de ads", "marketing", "ads", "campanhas", "promoções"],
         color: "text-rose-500",
       },
       {

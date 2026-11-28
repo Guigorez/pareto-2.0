@@ -33,6 +33,14 @@ def fixture_dashboard_reconciliation_db():
     SaleItem.__table__.create(engine)
 
     with Session(engine) as session:
+        # Fixture sem impostos/DIFAL para validar faturamento bruto - CMV
+        session.add_all([
+            AppConfig(company_id=1, key="tax_percent", value="0.0"),
+            AppConfig(company_id=1, key="marketplace_ML_difal", value="0.0"),
+            AppConfig(company_id=1, key="marketplace_SHOPEE_difal", value="0.0"),
+            AppConfig(company_id=1, key="state_PE_difal", value="0.0"),
+        ])
+
         # Sale 1: Concluida - Channel: MERCADO LIVRE - Items: R$ 100, Freight: R$ 20 -> Total: R$ 120
         # UF: SP, City: Sao Paulo
         s1 = Sale(
@@ -199,6 +207,7 @@ def test_dashboard_reconciliation_realistic_expenses_and_ads_breakdown():
     with Session(engine) as session:
         session.add_all([
             AppConfig(company_id=2, key="tax_percent", value="10.0"),
+            AppConfig(company_id=2, key="marketplace_ML_difal", value="0.0"),
             AppConfig(company_id=2, key="commission_percent", value="15.0"),
             AppConfig(company_id=2, key="marketplace_MERCADO LIVRE_commission", value="16.0"),
             AppConfig(company_id=2, key="freight_percent", value="5.0"),
@@ -311,6 +320,7 @@ def test_dashboard_reconciliation_product_search_margin_symmetry_with_expenses_a
     with Session(engine) as session:
         session.add_all([
             AppConfig(company_id=3, key="tax_percent", value="10.0"),
+            AppConfig(company_id=3, key="marketplace_ML_difal", value="0.0"),
             AppConfig(company_id=3, key="commission_percent", value="15.0"),
             AppConfig(company_id=3, key="marketplace_MERCADO LIVRE_commission", value="16.0"),
             AppConfig(company_id=3, key="freight_percent", value="5.0"),
@@ -423,6 +433,7 @@ def test_dashboard_reconciliation_multi_item_order_no_double_proration_and_ads_i
     with Session(engine) as session:
         session.add_all([
             AppConfig(company_id=4, key="tax_percent", value="10.0"),
+            AppConfig(company_id=4, key="marketplace_ML_difal", value="0.0"),
             AppConfig(company_id=4, key="commission_percent", value="15.0"),
             AppConfig(company_id=4, key="marketplace_MERCADO LIVRE_commission", value="16.0"),
             AppConfig(company_id=4, key="freight_percent", value="5.0"),
@@ -525,6 +536,7 @@ def test_dashboard_reconciliation_missing_inventory_costs_falls_back_gracefully(
     with Session(engine) as session:
         session.add_all([
             AppConfig(company_id=5, key="tax_percent", value="10.0"),
+            AppConfig(company_id=5, key="marketplace_ML_difal", value="0.0"),
             AppConfig(company_id=5, key="commission_percent", value="16.0"),
             AppConfig(company_id=5, key="freight_percent", value="5.0"),
         ])

@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   AlertTriangle,
   Calendar,
-  Bot,
   Ship,
   Calculator,
   MoreVertical,
@@ -29,7 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { SOPScenarioSimulator } from "./SOPScenarioSimulator";
-import { SOPMatrixRow, SOPMonthData, SOPSheet, NalaMonthlyAdjustment, SOPConsolidatedMonthTotal } from "./types";
+import { SOPMatrixRow, SOPMonthData, SOPSheet, SOPConsolidatedMonthTotal } from "./types";
 import { 
   getProductCbmMetrics, 
   calculatePurchaseCbm, 
@@ -68,9 +67,6 @@ interface SOPTableProps {
   onMoveProductToSheet?: (materialId: number, targetSheetId: number) => void;
   onAddMonth?: () => void;
   onRemoveMonth?: () => void;
-  isNalaPreviewActive?: boolean;
-  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>;
-  nalaModifiedPeriodsSet?: Set<string>;
   consolidatedTotals?: SOPConsolidatedMonthTotal[];
   activeSheetName?: string;
 }
@@ -244,24 +240,6 @@ function getStockHealth(projectedStock: number, targetSales: number) {
   };
 }
 
-function getEffectivePurchase(
-  row: SOPMatrixRow,
-  month: SOPMonthData,
-  isNalaPreviewActive?: boolean,
-  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>,
-) {
-  const nalaKey = `${row.material_id}-${month.year}-${month.month}`;
-  const nalaAdjustment = nalaAdjustmentsMap?.get(nalaKey);
-  const hasNalaAdjustment = Boolean(
-    isNalaPreviewActive
-    && nalaAdjustment
-    && nalaAdjustment.suggested_purchase_qty !== month.planned_purchase_qty,
-  );
-  return hasNalaAdjustment
-    ? nalaAdjustment!.suggested_purchase_qty
-    : month.planned_purchase_qty;
-}
-
 function getTargetSales(
   month: SOPMonthData,
   currentYear: number,
@@ -281,12 +259,10 @@ function getRunningStock(
   monthIndex: number,
   currentYear: number,
   currentMonth: number,
-  isNalaPreviewActive?: boolean,
-  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>,
   simulationPercent?: number,
 ) {
   return row.months.slice(0, monthIndex + 1).reduce((stock, month, index, months) => {
-    const purchase = getEffectivePurchase(row, month, isNalaPreviewActive, nalaAdjustmentsMap);
+    const purchase = month.planned_purchase_qty;
     if (index === 0) return row.initial_stock + purchase;
 
     const previousMonth = months[index - 1];
@@ -778,8 +754,6 @@ export function analyzeMonthlyContainerShipments(
   allRows: SOPMatrixRow[],
   year: number,
   month: number,
-  isNalaPreviewActive?: boolean,
-  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>
 ): Map<number, ContainerShipmentInfo> {
   const result = new Map<number, ContainerShipmentInfo>();
 
@@ -797,10 +771,7 @@ export function analyzeMonthlyContainerShipments(
     const m = r.months.find((item) => item.year === year && item.month === month);
     if (!m) return;
 
-    const nalaKey = `${r.material_id}-${m.year}-${m.month}`;
-    const nalaAdj = nalaAdjustmentsMap?.get(nalaKey);
-    const isModifiedByNala = Boolean(isNalaPreviewActive && nalaAdj && nalaAdj.suggested_purchase_qty !== m.planned_purchase_qty);
-    const effectivePurchase = isModifiedByNala ? nalaAdj!.suggested_purchase_qty : m.planned_purchase_qty;
+    const effectivePurchase = m.planned_purchase_qty;
 
     if (effectivePurchase > 0) {
       const cbmMetrics = getProductCbmMetrics(r.material_id, r.product_sku, r.product_name, r.unit_cbm, r.units_per_pallet);
@@ -879,8 +850,6 @@ const SupplyRow = memo(function SupplyRow({
   cellHighlights,
   currentYear,
   currentMonth,
-  isNalaPreviewActive,
-  nalaAdjustmentsMap,
   simulationPercent = 0,
   onToggleRowHighlight,
   onToggleCellHighlight,
@@ -895,8 +864,6 @@ const SupplyRow = memo(function SupplyRow({
   cellHighlights: Map<string, HighlightColor>;
   currentYear: number;
   currentMonth: number;
-  isNalaPreviewActive: boolean;
-  nalaAdjustmentsMap?: Map<string, NalaMonthlyAdjustment>;
   simulationPercent?: number;
   onToggleRowHighlight: (materialId: number, color?: HighlightColor) => void;
   onToggleCellHighlight: (key: string) => void;
@@ -924,10 +891,7 @@ const SupplyRow = memo(function SupplyRow({
 
       {row.months.map((m, mIdx) => {
         const isPast = m.year < currentYear || (m.year === currentYear && m.month < currentMonth);
-        const nalaKey = `${row.material_id}-${m.year}-${m.month}`;
-        const nalaAdj = nalaAdjustmentsMap?.get(nalaKey);
-        const isModifiedByNala = Boolean(isNalaPreviewActive && nalaAdj && nalaAdj.suggested_purchase_qty !== m.planned_purchase_qty);
-        const effectivePurchase = isModifiedByNala ? nalaAdj!.suggested_purchase_qty : m.planned_purchase_qty;
+        const effectivePurchase = m.planned_purchase_qty;
         
         const isSimulated = !isPast && simulationPercent !== 0;
         const targetSales = isPast
@@ -941,18 +905,16 @@ const SupplyRow = memo(function SupplyRow({
           mIdx,
           currentYear,
           currentMonth,
-          isNalaPreviewActive,
-          nalaAdjustmentsMap,
           simulationPercent,
         );
 
-        const effectiveProjectedStock = isNalaPreviewActive || simulationPercent !== 0 ? runningStock : m.projected_stock;
+        const effectiveProjectedStock = simulationPercent !== 0 ? runningStock : m.projected_stock;
         const health = getStockHealth(effectiveProjectedStock, targetSales);
         const cbmMetrics = getProductCbmMetrics(row.material_id, row.product_sku, row.product_name, row.unit_cbm, row.units_per_pallet);
         const unitCost = row.unit_cost || 71.82;
         const cbmCalc = calculatePurchaseCbm(effectivePurchase, cbmMetrics, unitCost);
 
-        const shipmentAnalysis = analyzeMonthlyContainerShipments(allRows, m.year, m.month, isNalaPreviewActive, nalaAdjustmentsMap);
+        const shipmentAnalysis = analyzeMonthlyContainerShipments(allRows, m.year, m.month);
         const shipmentInfo = shipmentAnalysis.get(row.material_id);
         
         const hasPurchase = effectivePurchase > 0;
@@ -1005,12 +967,7 @@ const SupplyRow = memo(function SupplyRow({
 
                   {/* Bottom: Chegada Planejada (Identificação Solo vs Compartilhado) */}
                   <div className="mt-1 flex items-center justify-center w-full min-h-[18px]">
-                    {isModifiedByNala ? (
-                      <Badge variant="indigo" size="xs" dot className="font-mono font-semibold gap-1">
-                        <Bot className="w-2.5 h-2.5 shrink-0" />
-                        <span>+{effectivePurchase}</span>
-                      </Badge>
-                    ) : hasPurchase ? (
+                    {hasPurchase ? (
                       <div className="flex items-center justify-center gap-1">
                         <TagBadge
                           color={shipmentInfo?.isSolo ? "#2563eb" : "#4f46e5"}
@@ -1262,9 +1219,6 @@ export function SOPTable({
   onMoveProductToSheet,
   onAddMonth,
   onRemoveMonth,
-  isNalaPreviewActive = false,
-  nalaAdjustmentsMap,
-  nalaModifiedPeriodsSet,
   consolidatedTotals = [],
   activeSheetName,
 }: SOPTableProps) {
@@ -1700,13 +1654,6 @@ export function SOPTable({
               <span>Adicionar Mês</span>
             </Button>
           )}
-
-          {isNalaPreviewActive && (
-            <div className="flex items-center gap-1.5 border-l border-zinc-200/80 dark:border-zinc-800/80 pl-3 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
-              <StatusDot variant="ai" size="sm" />
-              <span>Sugestão Nala</span>
-            </div>
-          )}
         </div>
       </div>
 
@@ -1788,7 +1735,6 @@ export function SOPTable({
                     </TableHead>
                     {months.map((m, idx) => {
                       const periodKey = `${m.year}-${m.month}`;
-                      const isNalaPeriod = Boolean(isNalaPreviewActive && nalaModifiedPeriodsSet?.has(periodKey));
                       const colHighlight = colHighlights.get(periodKey);
 
                       return (
@@ -1799,7 +1745,6 @@ export function SOPTable({
                             "px-3 py-2 text-center min-w-[125px] font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900 transition-colors",
                             isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-zinc-400",
                             colHighlight && HIGHLIGHT_PALETTE[colHighlight].bg,
-                            isNalaPeriod && "bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300"
                           )}
                           title={isHighlightToolActive ? "Clique para destacar esta coluna" : undefined}
                         >
@@ -1969,7 +1914,6 @@ export function SOPTable({
                     )}
                     {months.map((m, idx) => {
                       const periodKey = `${m.year}-${m.month}`;
-                      const isNalaPeriod = Boolean(isNalaPreviewActive && nalaModifiedPeriodsSet?.has(periodKey));
                       const colHighlight = colHighlights.get(periodKey);
 
                       return (
@@ -1980,7 +1924,6 @@ export function SOPTable({
                             "px-3 py-2 text-center min-w-[125px] font-mono border-b border-r border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900 transition-colors",
                             isHighlightToolActive && "cursor-pointer hover:ring-2 hover:ring-zinc-400",
                             colHighlight && HIGHLIGHT_PALETTE[colHighlight].bg,
-                            isNalaPeriod && "bg-indigo-50/70 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300"
                           )}
                           title={isHighlightToolActive ? "Clique para destacar esta coluna" : undefined}
                         >
@@ -2014,8 +1957,6 @@ export function SOPTable({
                       cellHighlights={cellHighlights}
                       currentYear={currentYear}
                       currentMonth={currentMonth}
-                      isNalaPreviewActive={isNalaPreviewActive}
-                      nalaAdjustmentsMap={nalaAdjustmentsMap}
                       simulationPercent={simulationPercent}
                       onToggleRowHighlight={toggleRowHighlight}
                       onToggleCellHighlight={toggleCellHighlight}

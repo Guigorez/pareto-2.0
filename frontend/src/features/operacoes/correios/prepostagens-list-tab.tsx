@@ -87,6 +87,10 @@ export function PrepostagensListTab() {
 
   const handleDownloadPdf = async (item: CorreiosPrepostagemItem) => {
     setDownloadingId(item.id)
+    const isReversa = item.logistica_reversa === "S" || item.servico.toUpperCase().includes("REVERS")
+    const pessoaNome = isReversa
+      ? item.remetente_nome || item.destinatario_nome
+      : item.destinatario_nome || item.remetente_nome
     try {
       await downloadCorreiosLabelPdf({
         codigo_objeto: item.codigo_objeto || undefined,
@@ -94,6 +98,7 @@ export function PrepostagensListTab() {
         tipo_rotulo: labelPreset === "REDUZIDO" ? "R" : "P",
         formato_rotulo: "ET",
         layout_impressao: labelPreset === "LINEAR_100_150" ? "LINEAR_100_150" : "PADRAO",
+        pessoa_nome: pessoaNome,
       })
       toast.success("Etiqueta PDF gerada e baixada.")
     } catch (err: unknown) {

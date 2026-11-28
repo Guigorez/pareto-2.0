@@ -8,22 +8,18 @@ from app.modules.bot_query.page_contracts import MarginScenario
 from app.modules.inventory.product_profile_service import ProductProfileService
 from app.modules.sales.analytics_context import get_financial_configs
 from app.modules.sales.margin_engine import (
+    DEFAULT_MARKETPLACE_COMMISSION_PERCENT,
     estimate_marketplace_target_price,
+    resolve_billed_weight_kg,
     resolve_commission,
     resolve_freight,
     resolve_logistics,
+    resolve_tax_rate,
     resolve_taxes,
 )
 
 
-# Same marketplace defaults as /vendas/viabilidade-margem.
-_DEFAULT_COMMISSION_PERCENT = {
-    "ML": 16,
-    "SHOPEE": 18,
-    "AMAZON": 12,
-    "MAGALU": 15,
-    "SITE": 5,
-}
+_DEFAULT_COMMISSION_PERCENT = DEFAULT_MARKETPLACE_COMMISSION_PERCENT
 
 
 def _marketplace_configs(configs: dict[str, Any], channel: str) -> dict[str, Any]:
@@ -35,21 +31,21 @@ def _marketplace_configs(configs: dict[str, Any], channel: str) -> dict[str, Any
     )
     aliases = {"ML": "MERCADO", "MAGALU": "MAGAZINE"}
     alias = aliases.get(channel)
-    source = next(
-        (
-            name
-            for name in marketplace_names
-            if name.upper() == channel or (alias and alias in name.upper())
-        ),
-        None,
-    )
+    matching_sources = [
+        name
+        for name in marketplace_names
+        if name.upper() == channel or (alias and alias in name.upper())
+    ]
     resolved = dict(configs)
-    for field in ("commission", "commission_rules", "freight"):
+    for field in ("commission", "commission_rules", "freight", "freight_rules", "difal"):
         canonical_key = f"marketplace_{channel}_{field}"
-        resolved.pop(canonical_key, None)
-        source_key = f"marketplace_{source}_{field}"
-        if source is not None and source_key in configs:
-            resolved[canonical_key] = configs[source_key]
+        if canonical_key in configs:
+            continue
+        for source in matching_sources:
+            source_key = f"marketplace_{source}_{field}"
+            if source_key in configs:
+                resolved[canonical_key] = configs[source_key]
+                break
     if channel in _DEFAULT_COMMISSION_PERCENT:
         resolved.setdefault(
             f"marketplace_{channel}_commission", _DEFAULT_COMMISSION_PERCENT[channel]
@@ -90,6 +86,16 @@ def simulate_margin(
     logistics_per_unit = resolve_logistics(1, 1, configs)
     price = scenario.unit_price
     target_margin = scenario.target_margin_percent
+    billed_weight_kg = (
+        resolve_billed_weight_kg(
+            product.weight_kg,
+            product.length_cm,
+            product.width_cm,
+            product.height_cm,
+        )
+        if product is not None
+        else None
+    )
 
     if target_margin is not None:
         estimated_price = estimate_marketplace_target_price(
@@ -104,12 +110,15 @@ def simulate_margin(
             freight_rate=resolve_freight(1, 1, configs, channel)
             if freight_per_unit is None
             else 0,
-            tax_rate=resolve_taxes(1, configs),
+            tax_rate=resolve_tax_rate(
+                configs, channel_name=channel, include_state_difal=False
+            ),
             logistics_rate=0,
             ads_rate=0,
             target_margin_pct=target_margin / 100,
             config_ch=channel,
             configs=configs,
+            weight_kg=None if freight_per_unit is not None else billed_weight_kg,
         )
         if not isfinite(estimated_price) or estimated_price > 1_000_000_000:
             raise ValueError(
@@ -126,12 +135,22 @@ def simulate_margin(
     cmv = unit_cost * volume
     commission = resolve_commission(price, volume, channel, configs)
     freight = (
-        resolve_freight(revenue, 1, configs, channel)
+        resolve_freight(
+            revenue,
+            1,
+            configs,
+            channel,
+            unit_price=price,
+            quantity=volume,
+            weight_kg=billed_weight_kg,
+        )
         if freight_per_unit is None
         else freight_per_unit * volume
     )
     logistics = logistics_per_unit * volume
-    taxes = resolve_taxes(revenue, configs)
+    taxes = resolve_taxes(
+        revenue, configs, channel_name=channel, include_state_difal=False
+    )
     credits = tax_credit * volume
     total_costs = cmv + commission + freight + logistics + taxes + fixed_costs
     profit = revenue - total_costs + credits

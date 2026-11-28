@@ -51,6 +51,22 @@ STATUS_CANCELADOS = [
     "Cancelada pelo comprador",
     "Pacote cancelado pelo Mercado Livre",
     "Você cancelou a venda",
+    "Cancelad",
+    "Devolução",
+    "Devoluc",
+    "Devolvid",
+    "Reembols",
+    "Devolvemos o dinheiro",
+    "Pacote não entregue",
+    "Pacote nao entregue",
+]
+
+FINANCIAL_PRESENCE_COLUMNS = [
+    "Receita por produtos (BRL)",
+    "Tarifa de venda e impostos (BRL)",
+    "Receita por envio (BRL)",
+    "Tarifas de envio (BRL)",
+    "Total (BRL)",
 ]
 
 
@@ -97,6 +113,15 @@ class MercadoLivreProcessor(MarketplaceProcessor):
             self.df = self.df[
                 ~estado_series.astype(str).str.contains(regex_cancelados, case=False, na=False)
             ]
+
+        # Descarta linhas sem nenhum dado financeiro preenchido (ex: pacotes/pedidos ainda sem faturamento de tarifa)
+        present_fin_cols = [c for c in FINANCIAL_PRESENCE_COLUMNS if c in self.df.columns]
+        if present_fin_cols and not self.df.empty:
+            has_any_financial = pd.Series(False, index=self.df.index)
+            for col in present_fin_cols:
+                vals = self.df[col].astype(object).astype(str).str.strip().str.lower()
+                has_any_financial = has_any_financial | ~vals.isin(["", "nan", "none", "<na>", "-"])
+            self.df = self.df[has_any_financial]
 
     def _custom_preprocessing(self) -> None:
         # Remove colunas Unnamed ou geradas para cabecalhos vazios (col_N)

@@ -61,18 +61,6 @@ export interface TaskFocusPlanUpdate {
   source?: "manual" | "ai" | "imported"
 }
 
-export interface FocusCopilotSuggestion {
-  task_id: number
-  objective: string
-  next_action?: string | null
-  completion_criteria: FocusCompletionCriterion[]
-  evidence: FocusEvidence[]
-  rationale: string
-  risks: string[]
-  provider: string
-  model: string
-}
-
 export interface MyDayState {
   date: string
   timezone: string

@@ -39,11 +39,6 @@ class Settings(BaseSettings):
     # Sentry Observability
     SENTRY_DSN: str = ""
 
-    # AI & Agents
-    GEMINI_API_KEY: str = ""
-    OPENROUTER_API_KEY: str = ""
-    NALA_OPENROUTER_API_KEY: str = ""
-
     # Forecasting safety gates.  Official purchase creation remains disabled
     # unless an operator explicitly enables it after the procurement controls
     # and deployment checks are complete.
@@ -52,7 +47,7 @@ class Settings(BaseSettings):
     # WhatsApp (Evolution API)
     EVOLUTION_API_URL: str = "http://localhost:8080"
     EVOLUTION_API_KEY: str = ""
-    WHATSAPP_INSTANCE: str = "guilhermina"
+    WHATSAPP_INSTANCE: str = ""
     WHATSAPP_TO: str = ""
 
     # Microsoft Graph Integration (Teams & Outlook Calendar)

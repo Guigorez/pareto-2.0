@@ -23,7 +23,9 @@ PrepostagemID = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,128}
 class MarginScenario(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    marketplace: Literal["GERAL", "ML", "SHOPEE", "AMAZON", "MAGALU", "SITE"] = "GERAL"
+    marketplace: Literal[
+        "GERAL", "ML", "SHOPEE", "AMAZON", "MAGALU", "SITE", "TIKTOK"
+    ] = "GERAL"
     volume: int = Field(ge=1, le=10_000_000)
     sku: SKU | None = None
     unit_cost: DecimalAmount | None = None

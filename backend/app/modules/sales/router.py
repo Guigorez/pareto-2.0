@@ -3,7 +3,6 @@ from datetime import date, datetime, timedelta
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
-from pydantic import BaseModel
 import structlog
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -38,7 +37,6 @@ from app.modules.sales.schemas import (
 )
 
 from app.modules.sales.sop_router import router as sop_router
-from app.modules.sales.ads_agent.agent_service import run_daily_analysis
 from app.modules.sales.retrospective_schemas import MonthlyRetrospectiveResponse
 from app.modules.sales.retrospective_service import MonthlyRetrospectiveService
 
@@ -62,100 +60,6 @@ def _goal_audit_snapshot(goal: Optional[SmartGoal]) -> Optional[dict]:
         "target_items": goal.target_items,
         "target_orders": goal.target_orders,
     }
-
-
-class AdsAgentRequest(BaseModel):
-    date: Optional[str] = None
-    target_date: Optional[str] = None
-    report: Optional[Dict[str, Any]] = None
-    excel_b64: Optional[str] = None
-
-
-@router.post("/ads_agent/run")
-async def trigger_ads_agent(
-    request: Request,
-    payload: AdsAgentRequest,
-    session: AsyncSession = Depends(get_tenant_db),
-):
-    """
-    Aciona manualmente a análise da Guilhermina Megatron para um dia específico.
-    Se a data não for fornecida, analisa o dia de ontem.
-    """
-    await require_capability(request, session, "ai.execute_analysis", allow_any_active_team=True)
-    raw_date = payload.date or payload.target_date
-    if raw_date:
-        try:
-            target_date = datetime.strptime(raw_date.split("T")[0], "%Y-%m-%d").date()
-        except Exception:
-            target_date = date.today() - timedelta(days=1)
-    else:
-        target_date = date.today() - timedelta(days=1)
-
-    try:
-        company_id = request.state.company["id"]
-        report = await run_daily_analysis(session, target_date, company_id)
-        record_audit_event(
-            session,
-            company_id=company_id,
-            action="agent.daily_analysis_run",
-            entity_type="sales_analysis",
-            entity_label_snapshot=str(target_date),
-            metadata={"agent": "guilhermina", "dispatch": False},
-            **_audit_sync_context(request),
-        )
-        await session.commit()
-        return {"date": target_date, "report": report}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
-
-
-@router.post("/ads_agent/dispatch")
-async def trigger_ads_agent_dispatch(
-    request: Request,
-    payload: AdsAgentRequest,
-    session: AsyncSession = Depends(get_tenant_db),
-):
-    """
-    Aciona manualmente a análise da Guilhermina e envia para o WhatsApp.
-    """
-    await require_capability(request, session, "ai.execute_analysis", allow_any_active_team=True)
-    raw_date = payload.date or payload.target_date
-    if raw_date:
-        try:
-            target_date = datetime.strptime(raw_date.split("T")[0], "%Y-%m-%d").date()
-        except Exception:
-            target_date = date.today() - timedelta(days=1)
-    else:
-        target_date = date.today() - timedelta(days=1)
-
-    try:
-        from app.modules.sales.ads_agent.whatsapp_dispatch import dispatch_guilhermina_report
-        company_id = request.state.company["id"]
-        success, msg = await dispatch_guilhermina_report(
-            db=session,
-            target_date=target_date,
-            company_id=company_id,
-            pre_generated_report=payload.report,
-            excel_b64=payload.excel_b64,
-        )
-        if not success:
-            raise HTTPException(status_code=500, detail=msg)
-        record_audit_event(
-            session,
-            company_id=company_id,
-            action="agent.daily_analysis_dispatched",
-            entity_type="sales_analysis",
-            entity_label_snapshot=str(target_date),
-            metadata={"agent": "guilhermina", "channel": "whatsapp"},
-            **_audit_sync_context(request),
-        )
-        await session.commit()
-        return {"success": True, "date": target_date, "message": msg}
-    except HTTPException:
-        raise
-    except Exception as e:
-        log.exception("sales_ads_agent_dispatch_failed", company_id=request.state.company["id"])
-        raise HTTPException(status_code=500, detail=f"Erro no disparo: {str(e)}")
 
 
 def get_default_date_range() -> tuple[date, date]:
@@ -929,29 +833,6 @@ async def create_goal_activity_log(
     )
     await session.commit()
     return log_entry
-
-
-@router.get("/goals/ai-analysis/{year}/{month}")
-async def get_luneta_ai_insights_endpoint(
-    request: Request,
-    year: int,
-    month: int,
-    force_refresh: bool = Query(False, description="Força reanálise com Gemini 3.8 Flash"),
-    session: AsyncSession = Depends(get_tenant_db),
-):
-    """Gera ou recupera do cache o diagnóstico tático da Luneta via GuilherminaService."""
-    if force_refresh:
-        await require_capability(request, session, "ai.execute_analysis", allow_any_active_team=True)
-    company_id = request.state.company["id"]
-    from app.modules.guilhermina.service import GuilherminaService
-    return await GuilherminaService.get_or_generate_luneta_report(
-        session=session,
-        company_id=company_id,
-        year=year,
-        month=month,
-        force_refresh=force_refresh,
-        generated_by="manual_user" if force_refresh else "cache",
-    )
 
 
 @router.get("/analytics/period-comparison", response_model=PeriodComparisonResponse)

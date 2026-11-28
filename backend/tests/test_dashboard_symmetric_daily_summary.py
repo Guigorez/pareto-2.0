@@ -41,6 +41,7 @@ def test_dashboard_reconciliation_symmetric_margins_with_daily_summary_present()
         # 1. Configuracoes Financeiras (10% imposto, 16% comissao ML, 5% frete)
         session.add_all([
             AppConfig(company_id=6, key="tax_percent", value="10.0"),
+            AppConfig(company_id=6, key="marketplace_ML_difal", value="0.0"),
             AppConfig(company_id=6, key="commission_percent", value="15.0"),
             AppConfig(company_id=6, key="marketplace_MERCADO LIVRE_commission", value="16.0"),
             AppConfig(company_id=6, key="freight_percent", value="5.0"),

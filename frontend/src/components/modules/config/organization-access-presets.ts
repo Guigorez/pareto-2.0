@@ -5,7 +5,6 @@ export type ResponsibilityPresetGroup =
   | 'marketing'
   | 'procurement'
   | 'operations'
-  | 'ai'
   | 'management'
 
 export type ResponsibilityPreset = {
@@ -51,7 +50,6 @@ export const OPERATIONAL_MANAGEMENT_CAPABILITY_KEYS = [
   'sales.goals_activity',
   'sales.sop_manage',
   'sales.sop_export',
-  'ai.execute_analysis',
   'finance.manage',
   'finance.categories_manage',
   'finance.dre_manage',
@@ -218,13 +216,6 @@ export const RESPONSIBILITY_PRESETS: ResponsibilityPreset[] = [
     capabilityKeys: ['rma.manage'],
   },
   {
-    id: 'ai-analysis',
-    name: 'Análises assistidas por IA',
-    group: 'ai',
-    description: 'Executar análises com os recursos de IA disponíveis no Pareto.',
-    capabilityKeys: ['ai.execute_analysis'],
-  },
-  {
     id: 'operational-management',
     name: 'Gerência operacional geral',
     group: 'tasks',
@@ -240,6 +231,5 @@ export const responsibilityPresetGroupLabels: Record<ResponsibilityPresetGroup, 
   marketing: 'Marketing',
   procurement: 'Suprimentos e importação',
   operations: 'Operação e logística',
-  ai: 'IA',
   management: 'Gestão',
 }

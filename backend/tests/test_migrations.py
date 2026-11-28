@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-ALEMBIC_HEAD = "20261124100000"
+ALEMBIC_HEAD = "20261125150000"
 
 
 def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
@@ -56,6 +56,7 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
         }
         assert {
             "audit_events",
+            "mcp_write_operations",
             "ads_import_batches",
             "ads_import_contributions",
             "daily_plans",
@@ -83,6 +84,8 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
             "forecast_decisions",
             "forecast_alerts",
         } <= tables
+        assert "guilhermina_reports" not in tables
+        assert "nala_reports" not in tables
         forecast_decision_columns = {
             row[1]
             for row in connection.execute(
@@ -186,6 +189,7 @@ def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> Non
         "connection.execute(text('DROP TABLE IF EXISTS daily_plan_items')); "
         "connection.execute(text('DROP TABLE IF EXISTS daily_plans')); "
         "connection.execute(text('DROP TABLE IF EXISTS task_focus_plans')); "
+        "connection.execute(text('DROP TABLE IF EXISTS mcp_write_operations')); "
         "connection.execute(text('CREATE TABLE alembic_version "
         "(version_num VARCHAR(32) NOT NULL)')); "
         "connection.execute(text('DROP INDEX IF EXISTS ix_sales_company_issue_date')); "
@@ -225,6 +229,7 @@ def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> Non
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
         assert version == (ALEMBIC_HEAD,)
+        assert connection.execute("PRAGMA table_info('mcp_write_operations')").fetchall()
         sales_indexes = {
             row[1]
             for row in connection.execute("PRAGMA index_list('sales')").fetchall()

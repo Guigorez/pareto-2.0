@@ -1,12 +1,19 @@
 import json
 import pytest
 from app.modules.sales.margin_engine import (
+    DEFAULT_ML_FREIGHT_RULES,
+    FINANCIAL_CONFIG_DEFAULTS,
     normalize_channel_for_config,
+    resolve_billed_weight_kg,
     resolve_commission_rule,
     resolve_commission,
     resolve_erp_subsidy_credit,
     resolve_freight,
+    resolve_freight_rule_amount,
     resolve_logistics,
+    resolve_tax_breakdown,
+    resolve_tax_rate,
+    resolve_taxes,
     compute_item_economics,
     estimate_marketplace_target_price,
 )
@@ -209,3 +216,187 @@ def test_erp_subsidy_applies_only_to_realized_erp_sales_not_simulators():
     )
     # (80 + 20) / (1 - (0.14 + 0.06 + 0.20)) = 100 / 0.60 = 166.67
     assert abs(target_price - (100.0 / 0.60)) < 0.05
+
+
+def test_resolve_taxes_with_channel_and_pe_difal_stacking():
+    configs = dict(FINANCIAL_CONFIG_DEFAULTS)
+    assert configs["tax_percent"] == 8.5
+    assert configs["marketplace_SHOPEE_difal"] == 1.0
+    assert configs["marketplace_ML_difal"] == 1.5
+    assert configs["state_PE_difal"] == 5.0
+
+    # Fora de PE: 8.5% geral + DIFAL do canal
+    assert resolve_tax_rate(configs, channel_name="MAGALU", uf="SP") == pytest.approx(0.085)
+    assert resolve_tax_rate(configs, channel_name="SHOPEE ANIMO SHOP", uf="SP") == pytest.approx(0.095)
+    assert resolve_tax_rate(configs, channel_name="MERCADO LIVRE", uf="RJ") == pytest.approx(0.100)
+
+    # Em Pernambuco (PE): soma +5.0% sobre imposto geral e DIFAL do canal
+    assert resolve_tax_rate(configs, channel_name="MAGALU", uf="PE") == pytest.approx(0.135)
+    assert resolve_tax_rate(configs, channel_name="SHOPEE", uf="pe") == pytest.approx(0.145)
+    assert resolve_tax_rate(configs, channel_name="MERCADO LIVRE", uf="PE") == pytest.approx(0.150)
+
+    # Simuladores / Luneta (sem UF): include_state_difal=False ignora PE
+    base_pct, ch_pct, uf_pct, total_pct = resolve_tax_breakdown(
+        configs, channel_name="SHOPEE", uf="PE", include_state_difal=False
+    )
+    assert (base_pct, ch_pct, uf_pct, total_pct) == (8.5, 1.0, 0.0, 9.5)
+    assert resolve_taxes(1000.0, configs, channel_name="MERCADO LIVRE", uf="PE") == pytest.approx(150.0)
+
+    eco = compute_item_economics(
+        item_revenue=100.0,
+        quantity=1,
+        cost_price=40.0,
+        channel_name="SHOPEE",
+        revenue_ratio=1.0,
+        configs=configs,
+        uf="PE",
+    )
+    assert eco.taxes == pytest.approx(14.5)
+    assert eco.profit == pytest.approx(100.0 - 40.0 - 14.5)
+
+
+def test_resolve_billed_weight_kg_and_ml_freight_rules():
+    # Cubic weight under 5 kg -> uses physical weight
+    assert resolve_billed_weight_kg(1.5, 33.0, 10.0, 33.0) == 1.5
+    # Cubic weight >= 5 kg (60*27*60/6000 = 16.2) -> uses max(physical, cubic)
+    assert resolve_billed_weight_kg(1.1, 60.0, 27.0, 60.0) == pytest.approx(16.2)
+    assert resolve_billed_weight_kg(None, None, None, None) is None
+
+    configs = {
+        "marketplace_ML_commission": 16.0,
+        "marketplace_ML_freight": 15.5,
+        "marketplace_ML_freight_rules": json.dumps(DEFAULT_ML_FREIGHT_RULES),
+        "tax_percent": 8.5,
+        "marketplace_ML_difal": 1.5,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0,
+    }
+
+    # Price under R$ 79 -> freight R$ 0.00 when rules & weight exist
+    assert resolve_freight_rule_amount(75.0, 1.5, "MERCADO LIVRE", configs) == 0.0
+    assert resolve_freight(75.0, 1.0, configs, "MERCADO LIVRE", unit_price=75.0, quantity=1, weight_kg=1.5) == 0.0
+
+    # Price R$ 110 (tier 100-119.99), weight 1.5 kg -> R$ 16.85/unit * qty 2 = 33.70
+    assert resolve_freight(
+        220.0, 1.0, configs, "MERCADO LIVRE", unit_price=110.0, quantity=2, weight_kg=1.5
+    ) == pytest.approx(33.70)
+
+    # Without weight -> falls back to percentage (15.5% of 220 = 34.10)
+    assert resolve_freight(
+        220.0, 1.0, configs, "MERCADO LIVRE", unit_price=110.0, quantity=2, weight_kg=None
+    ) == pytest.approx(34.10)
+
+    # Real order freight still wins over rule table
+    assert resolve_freight(
+        220.0, 0.5, configs, "MERCADO LIVRE", real_freight=-40.0, use_raw=False, unit_price=110.0, quantity=2, weight_kg=1.5
+    ) == pytest.approx(20.0)
+
+    # Economics and target price use weight-based freight
+    eco = compute_item_economics(
+        item_revenue=110.0,
+        quantity=1,
+        cost_price=50.0,
+        channel_name="MERCADO LIVRE",
+        revenue_ratio=1.0,
+        configs=configs,
+        weight_kg=1.5,
+    )
+    assert eco.freight == pytest.approx(16.85)
+    assert eco.taxes == pytest.approx(11.0)  # 8.5% + 1.5% ML DIFAL
+
+    target_price = estimate_marketplace_target_price(
+        seed_price=110.0,
+        fixed_unit_costs=50.0,
+        freight_rate=0.155,
+        tax_rate=0.10,
+        logistics_rate=0.0,
+        ads_rate=0.0,
+        target_margin_pct=0.20,
+        config_ch="ML",
+        configs=configs,
+        weight_kg=1.5,
+    )
+    # In tier R$120-149.99, 1.5kg -> 19.25: (50 + 19.25) / (1 - (0.16 + 0.10 + 0.20)) = 69.25 / 0.54
+    assert target_price == pytest.approx(69.25 / 0.54, abs=0.05)
+
+
+def test_golden_margin_parity_contract():
+    """Validate backend margin_engine against the shared Frontend/Backend golden parity fixture."""
+    from pathlib import Path
+    from app.modules.sales.margin_engine import normalize_channel_for_config
+
+    fixture_path = Path(__file__).resolve().parents[2] / "docs" / "contracts" / "margin_parity_golden.json"
+    golden = json.loads(fixture_path.read_text(encoding="utf-8"))
+
+    for case in golden["economics_cases"]:
+        cfg_key = normalize_channel_for_config(case["channel"])
+        mkt_cfg = case["marketplace_config"]
+        configs = {
+            **case["global_configs"],
+            f"marketplace_{cfg_key}_commission": mkt_cfg.get("commission", 0.0),
+            f"marketplace_{cfg_key}_freight": mkt_cfg.get("freight", 0.0),
+            f"marketplace_{cfg_key}_difal": mkt_cfg.get("difal", 0.0),
+        }
+        if mkt_cfg.get("commissionRules"):
+            configs[f"marketplace_{cfg_key}_commission_rules"] = json.dumps(mkt_cfg["commissionRules"])
+        if case.get("use_default_ml_freight_rules"):
+            configs[f"marketplace_{cfg_key}_freight_rules"] = json.dumps(DEFAULT_ML_FREIGHT_RULES)
+
+        if "physical_weight_kg" in case:
+            billed_weight = resolve_billed_weight_kg(
+                case["physical_weight_kg"],
+                case.get("length_cm"),
+                case.get("width_cm"),
+                case.get("height_cm"),
+            )
+        else:
+            billed_weight = case.get("weight_kg")
+
+        eco = compute_item_economics(
+            item_revenue=case["unit_price"] * case["volume"],
+            quantity=case["volume"],
+            cost_price=case["cmv"],
+            channel_name=case["channel"],
+            revenue_ratio=1.0,
+            configs=configs,
+            tax_credit_unit=case.get("tax_credit_per_unit", 0.0),
+            weight_kg=billed_weight,
+        )
+        exp = case["expected"]
+        assert eco.commission == pytest.approx(exp["commission"], abs=0.01), case["name"]
+        assert eco.freight == pytest.approx(exp["freight"], abs=0.01), case["name"]
+        assert eco.taxes == pytest.approx(exp["taxes"], abs=0.01), case["name"]
+        assert eco.profit == pytest.approx(exp["net_profit"], abs=0.01), case["name"]
+        assert eco.margin_pct == pytest.approx(exp["margin_pct"], abs=0.02), case["name"]
+
+    for tcase in golden["target_price_cases"]:
+        cfg_key = normalize_channel_for_config(tcase["channel"])
+        mkt_cfg = tcase["marketplace_config"]
+        configs = {
+            **tcase["global_configs"],
+            f"marketplace_{cfg_key}_commission": mkt_cfg.get("commission", 0.0),
+            f"marketplace_{cfg_key}_freight": mkt_cfg.get("freight", 0.0),
+            f"marketplace_{cfg_key}_difal": mkt_cfg.get("difal", 0.0),
+        }
+        if mkt_cfg.get("commissionRules"):
+            configs[f"marketplace_{cfg_key}_commission_rules"] = json.dumps(mkt_cfg["commissionRules"])
+        if tcase.get("use_default_ml_freight_rules"):
+            configs[f"marketplace_{cfg_key}_freight_rules"] = json.dumps(DEFAULT_ML_FREIGHT_RULES)
+
+        freight_rate = mkt_cfg.get("freight", tcase["global_configs"]["freight_percent"]) / 100.0
+        tax_rate = (tcase["global_configs"]["tax_percent"] + mkt_cfg.get("difal", 0.0)) / 100.0
+        fixed_unit_costs = tcase["cmv"] - tcase.get("tax_credit_per_unit", 0.0)
+
+        target_price = estimate_marketplace_target_price(
+            seed_price=tcase["seed_price"],
+            fixed_unit_costs=fixed_unit_costs,
+            freight_rate=freight_rate,
+            tax_rate=tax_rate,
+            logistics_rate=0.0,
+            ads_rate=0.0,
+            target_margin_pct=tcase["target_margin_pct"] / 100.0,
+            config_ch=cfg_key,
+            configs=configs,
+            weight_kg=tcase.get("weight_kg"),
+        )
+        assert target_price == pytest.approx(tcase["expected_target_price"], abs=0.02), tcase["name"]

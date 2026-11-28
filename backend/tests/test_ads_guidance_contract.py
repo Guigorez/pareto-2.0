@@ -8,22 +8,18 @@ Verifies:
 4. Downstream Decision Invalidation (L1-05) reflected in signal.
 5. Data governance transparency (Gate GF and Gate GR PENDING).
 6. Zero stock without inbound -> INVESTIGATE / REQUEST_REVIEW.
-7. Strict tenant isolation between companies.
-8. Context parity with LunetaContextBuilder (AI persona and frontend consistency).
+8. Strict tenant isolation between companies.
 """
 
 from __future__ import annotations
 
 import asyncio
 from datetime import date, datetime, timedelta
-from unittest.mock import patch
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlmodel import Session, SQLModel, create_engine
-from sqlmodel.pool import StaticPool
+from sqlmodel import SQLModel
 
 from app.core.company import Company
 from app.core.time import utcnow
-from app.modules.guilhermina.context.luneta_context_builder import LunetaContextBuilder
 from app.modules.inventory.models import Inventory
 from app.modules.purchase.models import ImportOperation, PurchaseItem, PurchaseOrder
 from app.modules.sales.ads_guidance.contracts import (
@@ -394,105 +390,3 @@ def test_data_governance_gates_gf_and_gr():
         await engine.dispose()
 
     asyncio.run(_test())
-
-
-def test_luneta_context_builder_parity():
-    """8. LunetaContextBuilder includes supply_gap in sku_analytics (AI and frontend parity)."""
-    sync_engine = create_engine(
-        "sqlite:///:memory:",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    tables = [
-        Company.__table__,
-        Inventory.__table__,
-        ImportOperation.__table__,
-        PurchaseOrder.__table__,
-        PurchaseItem.__table__,
-    ]
-    SQLModel.metadata.create_all(sync_engine, tables=tables)
-
-    ref_date = date(2026, 9, 1)
-    arrival_date = ref_date + timedelta(days=25)
-
-    with Session(sync_engine) as session:
-        session.add(Company(
-            id=1,
-            name="Empresa 1",
-            slug="empresa-1",
-            erp_server="localhost",
-            erp_database="erp_1",
-            erp_user="user_1",
-            erp_password="pwd",
-            schema_name="company_1",
-        ))
-        session.add(Inventory(
-            company_id=1,
-            material_id=9,
-            product_name="Item com Paridade IA",
-            sku="SKU-AI-PARITY",
-            quantity=50,
-            reserved=0,
-        ))
-        op = ImportOperation(
-            id=101,
-            company_id=1,
-            name="Importacao IA",
-            status="embarcado",
-            date_entregue=datetime.combine(arrival_date, datetime.min.time()),
-        )
-        session.add(op)
-        session.flush()
-
-        order = PurchaseOrder(id=101, company_id=1, operation_id=op.id, name="PO-101")
-        session.add(order)
-        session.flush()
-
-        session.add(PurchaseItem(
-            id=101,
-            company_id=1,
-            order_id=order.id,
-            product_name="Item com Paridade IA",
-            product_sku="SKU-AI-PARITY",
-            ncm_code="8471.30.12",
-            quantity=500,
-        ))
-        session.commit()
-
-        # Mock GoalsService.get_goal_performance_detail so that SKU-AI-PARITY is processed
-        mock_perf = {
-            "products": [
-                {
-                    "product_code": "SKU-AI-PARITY",
-                    "product_name": "Item com Paridade IA",
-                    "target_volume": 100,
-                    "periods": [
-                        {
-                            "period": 1,
-                            "real_vol": 50,
-                            "plan_price": 40.0,
-                            "real_price": 40.0,
-                        }
-                    ],
-                }
-            ],
-            "periods": [{"period": 1}],
-        }
-
-        with patch("app.modules.sales.goals_service.GoalsService.get_goal_performance_detail", return_value=mock_perf):
-            context = LunetaContextBuilder.build_context(
-                session=session,
-                year=2026,
-                month=9,
-                company_id=1,
-                target_date=ref_date,
-            )
-
-        assert "skus" in context
-        skus = context["skus"]
-        assert len(skus) == 1
-        sku_data = skus[0]
-        assert sku_data["sku"] == "SKU-AI-PARITY"
-        assert "supply_gap" in sku_data
-        assert sku_data["supply_gap"]["has_gap"] is True
-        assert "Risco de ruptura" in sku_data["supply_gap"]["guidance"]

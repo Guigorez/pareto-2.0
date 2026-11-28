@@ -219,8 +219,6 @@ from app.modules.observability.router import router as observability_router
 from app.modules.cron.router import router as cron_router
 from app.modules.mercado_livre.router import router as mercado_livre_router
 from app.modules.rma.router import router as rma_router
-from app.modules.guilhermina.router import router as guilhermina_router
-from app.modules.nala.router import router as nala_router
 from app.modules.integrations.microsoft.router import router as microsoft_router
 from app.modules.shipping.router import router as shipping_router
 from app.modules.shipping.correios_router import router as correios_router
@@ -266,8 +264,6 @@ app.include_router(bot_query_router)
 app.include_router(cron_router, prefix=f"{settings.API_V1_STR}/cron", tags=["Cron Jobs"])
 app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", tags=["Inventory Analytics"])
 app.include_router(mercado_livre_router, prefix=f"{settings.API_V1_STR}/ml", tags=["Mercado Livre"])
-app.include_router(guilhermina_router, prefix=f"{settings.API_V1_STR}", tags=["Guilhermina Megatron AI"])
-app.include_router(nala_router, prefix=f"{settings.API_V1_STR}", tags=["Nala AI - Compras & COMEX"])
 app.include_router(microsoft_router, prefix=f"{settings.API_V1_STR}", tags=["Integrations - Microsoft"])
 app.include_router(shipping_router, prefix=f"{settings.API_V1_STR}/shipping", tags=["Shipping"])
 app.include_router(correios_router, prefix=f"{settings.API_V1_STR}/correios", tags=["Correios CWS"])

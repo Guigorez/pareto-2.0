@@ -218,7 +218,9 @@ async def sync_inventory_from_erp(company_id: int):
             # 4. Create Per-Product History Snapshot (individual SKUs + newly zeroed items)
             await _create_inventory_item_snapshot(db, df, company_id, zeroed_items)
 
-            
+            # 5. Backfill blank product weights & dimensions from ERP MATERIAIS
+            await sync_product_weights_from_erp(db, company_id, creds, overwrite=False)
+
             await db.commit()
             from app.modules.sales.analytics_service import AnalyticsService
             AnalyticsService.clear_cache()
@@ -251,6 +253,120 @@ def _fetch_inventory_polars(creds: Optional[dict] = None) -> pl.DataFrame:
         GROUP BY e.MATERIAL_ID
     """
     return read_erp_polars(query, creds=creds)
+
+
+def _fetch_erp_material_weights(creds: Optional[dict] = None) -> list[dict]:
+    """Fetch product physical weight (kg) and dimensions (cm) from ERP MATERIAIS."""
+    from app.core.erp_gateway import query_rows
+
+    return query_rows(
+        """
+        SELECT
+            LTRIM(RTRIM(COD_INTERNO)) AS sku,
+            CAST(PESO AS FLOAT) AS weight_kg,
+            CAST(ALTURA AS FLOAT) AS height_cm,
+            CAST(LARGURA AS FLOAT) AS width_cm,
+            CAST(COMPRIMENTO AS FLOAT) AS length_cm
+        FROM dbo.MATERIAIS WITH (NOLOCK)
+        WHERE COD_INTERNO IS NOT NULL
+          AND LTRIM(RTRIM(COD_INTERNO)) <> ''
+          AND (
+              COALESCE(PESO, 0) > 0
+              OR COALESCE(COMPRIMENTO, 0) > 0
+              OR COALESCE(ALTURA, 0) > 0
+              OR COALESCE(LARGURA, 0) > 0
+          )
+        ORDER BY CODID
+        """,
+        creds=creds,
+    )
+
+
+async def sync_product_weights_from_erp(
+    db: AsyncSession,
+    company_id: int,
+    creds: dict,
+    overwrite: bool = False,
+) -> dict[str, int]:
+    """
+    Import weights (kg) and box dimensions (cm) from ERP dbo.MATERIAIS into product_profiles.
+    By default preserves manually edited non-null values (overwrite=False).
+    """
+    from app.modules.inventory.models import ProductProfile
+    from sqlmodel import func, select as sm_select
+
+    erp_rows = await asyncio.to_thread(_fetch_erp_material_weights, creds)
+    by_sku: dict[str, dict[str, Optional[float]]] = {}
+    for row in erp_rows:
+        sku = str(row.get("sku") or "").strip()
+        if not sku:
+            continue
+        parsed = {
+            "weight_kg": float(row["weight_kg"]) if row.get("weight_kg") and float(row["weight_kg"]) > 0 else None,
+            "height_cm": float(row["height_cm"]) if row.get("height_cm") and float(row["height_cm"]) > 0 else None,
+            "width_cm": float(row["width_cm"]) if row.get("width_cm") and float(row["width_cm"]) > 0 else None,
+            "length_cm": float(row["length_cm"]) if row.get("length_cm") and float(row["length_cm"]) > 0 else None,
+        }
+        if not any(v is not None for v in parsed.values()):
+            continue
+        prev = by_sku.get(sku)
+        if prev is None:
+            by_sku[sku] = parsed
+        else:
+            for key, val in parsed.items():
+                if prev.get(key) is None and val is not None:
+                    prev[key] = val
+
+    if not by_sku:
+        return {"scanned": 0, "created": 0, "updated": 0}
+
+    existing_rows = (
+        await db.execute(
+            sm_select(ProductProfile).where(
+                ProductProfile.company_id == company_id,
+                func.trim(ProductProfile.product_sku).in_(list(by_sku.keys())),
+            )
+        )
+    ).scalars().all()
+    profiles_by_sku = {
+        p.product_sku.strip(): p for p in existing_rows if p.product_sku
+    }
+
+    now = utcnow()
+    created = 0
+    updated = 0
+    for sku, erp_vals in by_sku.items():
+        profile = profiles_by_sku.get(sku)
+        if profile is None:
+            profile = ProductProfile(
+                company_id=company_id,
+                product_sku=sku,
+                weight_kg=erp_vals["weight_kg"],
+                height_cm=erp_vals["height_cm"],
+                width_cm=erp_vals["width_cm"],
+                length_cm=erp_vals["length_cm"],
+                created_at=now,
+                updated_at=now,
+            )
+            db.add(profile)
+            created += 1
+            continue
+
+        changed = False
+        for field in ("weight_kg", "height_cm", "width_cm", "length_cm"):
+            new_val = erp_vals[field]
+            cur_val = getattr(profile, field)
+            if new_val is not None and (overwrite or cur_val is None or cur_val <= 0):
+                if cur_val != new_val:
+                    setattr(profile, field, new_val)
+                    changed = True
+        if changed:
+            profile.updated_at = now
+            db.add(profile)
+            updated += 1
+
+    await db.flush()
+    return {"scanned": len(by_sku), "created": created, "updated": updated}
 
 
 async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame, company_id: int) -> int:
@@ -492,10 +608,12 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
             ELSE ISNULL(p.STATUS, 'Indefinido')
         END as status,
         -- Faturamento alinhado ao BI: TOTAL_PEDIDO inclui o frete pago pelo comprador (VLRFRETE),
-        -- EXCETO para TikTok, onde o frete do comprador abate a transportadora e não compõe o faturamento.
+        -- EXCETO para TikTok e Shopee, onde o frete do comprador vai direto para o marketplace/transportadora
+        -- e não compõe o faturamento do vendedor.
         -- Fallback para a soma dos itens apenas se o ERP nao informar TOTAL_PEDIDO.
         CASE
             WHEN UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) LIKE '%TIK%'
+              OR UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) LIKE '%SHOPEE%'
             THEN COALESCE(
                 CASE
                     WHEN p.TOTAL_PEDIDO IS NOT NULL
@@ -518,9 +636,21 @@ def _build_sales_query(start_str: str, end_str: str, include_cancellations: bool
         c.CIDADE as city,
         c.GENERO as gender,
         CASE
-            WHEN UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) LIKE '%TIK%' THEN 0
+            WHEN UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) LIKE '%TIK%'
+              OR UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) LIKE '%SHOPEE%' THEN 0
             ELSE COALESCE(p.VLRFRETE, 0)
         END as freight_value,
+        -- Mercado Livre seller shipping cost (Tarifas de envio) comes reliably from ERP VLRFRETE_REAL.
+        -- Other channels (e.g. Shopee) store buyer-paid freight in VLRFRETE_REAL and must not populate real_freight.
+        CASE
+            WHEN (
+                UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) LIKE '%MERCADO%'
+                OR UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) LIKE 'ML %'
+                OR UPPER(LTRIM(RTRIM(COALESCE(e.ORIGEM_NOME, '')))) = 'ML'
+            ) AND COALESCE(p.VLRFRETE_REAL, 0) > 0
+            THEN CAST(p.VLRFRETE_REAL AS FLOAT)
+            ELSE NULL
+        END as real_freight,
         COALESCE(nf.NF_VLR_VICMSUFDEST, 0) + COALESCE(nf.NF_VLR_VFCPUFDEST, 0) as difal_amount,
         -- External marketplace order ID (market identification)
         COALESCE(
@@ -716,10 +846,22 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
         channel_name = (record["channel"] or "").strip()
         raw_total = float(record["total_value"] or 0)
         raw_freight = float(record.get("freight_value") or 0)
-        if "TIKTOK" in channel_name.upper() or "TIK TOK" in channel_name.upper():
-            # TikTok buyer-paid shipping does not compose seller revenue.
+        upper_ch = channel_name.upper()
+        if "TIKTOK" in upper_ch or "TIK TOK" in upper_ch or "SHOPEE" in upper_ch:
+            # TikTok & Shopee buyer-paid shipping does not compose seller revenue.
             raw_total = max(0.0, raw_total - raw_freight)
             raw_freight = 0.0
+
+        is_ml_channel = "MERCADO" in upper_ch or upper_ch == "ML" or upper_ch.startswith("ML ")
+        raw_real_freight = record.get("real_freight")
+        real_freight_val = None
+        if is_ml_channel and raw_real_freight is not None:
+            try:
+                rf_float = float(raw_real_freight)
+                if rf_float > 0:
+                    real_freight_val = round(rf_float, 2)
+            except (TypeError, ValueError):
+                real_freight_val = None
 
         params_list.append({
             "company_id": company_id,
@@ -736,6 +878,7 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
             "city": record.get("city"),
             "gender": record.get("gender"),
             "freight_value": raw_freight,
+            "real_freight": real_freight_val,
             "difal_amount": float(record.get("difal_amount") or 0),
             "marketplace_order_id": record.get("marketplace_order_id") or None,
             "synced_at": now
@@ -747,17 +890,17 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
         db_url = str(db.get_bind().url) if hasattr(db, "get_bind") else ""
         is_postgres = "postgresql" in db_url
 
-        # SQLite caps bound host parameters at ~999 (50 * 17 cols = 850); Postgres handles 500+ easily.
+        # SQLite caps bound host parameters at ~999 (50 * 18 cols = 900); Postgres handles 500+ easily.
         BATCH_SIZE = 500 if is_postgres else 50
         total_upserted = 0
 
-        from sqlalchemy import bindparam, func as sa_func
+        from sqlalchemy import bindparam, case as sa_case, func as sa_func
         from sqlalchemy.dialects.postgresql import insert as pg_insert
         from app.modules.sales.models import Sale
 
         upsert_sales_sql = """
-            INSERT INTO sales (company_id, erp_order_id, issue_date, order_hour, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, difal_amount, marketplace_order_id, synced_at)
-            VALUES (:company_id, :erp_order_id, :issue_date, :order_hour, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :difal_amount, :marketplace_order_id, :synced_at)
+            INSERT INTO sales (company_id, erp_order_id, issue_date, order_hour, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, real_freight, difal_amount, marketplace_order_id, synced_at)
+            VALUES (:company_id, :erp_order_id, :issue_date, :order_hour, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :real_freight, :difal_amount, :marketplace_order_id, :synced_at)
             ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
                 issue_date = :issue_date,
                 order_hour = :order_hour,
@@ -771,6 +914,10 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                 city = :city,
                 gender = :gender,
                 freight_value = :freight_value,
+                real_freight = CASE
+                    WHEN sales.consolidated_at IS NOT NULL THEN sales.real_freight
+                    ELSE COALESCE(:real_freight, sales.real_freight)
+                END,
                 difal_amount = :difal_amount,
                 marketplace_order_id = COALESCE(:marketplace_order_id, sales.marketplace_order_id),
                 synced_at = :synced_at
@@ -797,6 +944,13 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                         "city": pg_stmt.excluded.city,
                         "gender": pg_stmt.excluded.gender,
                         "freight_value": pg_stmt.excluded.freight_value,
+                        "real_freight": sa_case(
+                            (Sale.consolidated_at.is_not(None), Sale.real_freight),
+                            else_=sa_func.coalesce(
+                                pg_stmt.excluded.real_freight,
+                                Sale.real_freight,
+                            ),
+                        ),
                         "difal_amount": pg_stmt.excluded.difal_amount,
                         "marketplace_order_id": sa_func.coalesce(
                             pg_stmt.excluded.marketplace_order_id,
@@ -855,25 +1009,70 @@ async def _upsert_sale_items(
     if not sale_id_map:
         return
 
-    item_params = []
+    from sqlalchemy import bindparam
+
+    # Aggregate duplicate (sale_id, code) rows within the same ERP order so that
+    # multi-line same-SKU orders (e.g. TikTok split discount lines) sum quantities
+    # instead of overwriting earlier lines on ON CONFLICT (sale_id, code).
+    aggregated: dict[tuple[int, str | None], dict] = {}
+    synced_sale_ids_with_items: set[int] = set()
+
     for erp_order_id, items in items_by_order.items():
         sale_id = sale_id_map.get(erp_order_id)
-        if sale_id is None:
+        if sale_id is None or not items:
             continue
+        synced_sale_ids_with_items.add(sale_id)
         for item in items:
             code = str(item.get("code") or "").strip() or None
+            name = (item.get("name") or "").strip() or None
             qty = float(item.get("quantity") or 0)
             price = float(item.get("price") or 0)
             cost = float(item.get("cost") or 0)
-            item_params.append({
-                "sale_id": sale_id,
-                "company_id": company_id,
-                "code": code,
-                "name": (item.get("name") or "").strip() or None,
-                "quantity": qty,
-                "price": price,
-                "cost": cost,
-            })
+            key = (sale_id, code)
+            existing = aggregated.get(key)
+            if existing is None:
+                aggregated[key] = {
+                    "sale_id": sale_id,
+                    "company_id": company_id,
+                    "code": code,
+                    "name": name,
+                    "quantity": qty,
+                    "price_weighted_sum": price * qty,
+                    "cost_weighted_sum": cost * qty,
+                    "fallback_price": price,
+                    "fallback_cost": cost,
+                }
+            else:
+                existing["quantity"] += qty
+                existing["price_weighted_sum"] += price * qty
+                existing["cost_weighted_sum"] += cost * qty
+                if not existing["name"] and name:
+                    existing["name"] = name
+
+    item_params = []
+    active_keys: set[tuple[int, str | None]] = set()
+    for key, agg in aggregated.items():
+        total_qty = agg["quantity"]
+        unit_price = (
+            round(agg["price_weighted_sum"] / total_qty, 2)
+            if total_qty > 0
+            else round(agg["fallback_price"], 2)
+        )
+        unit_cost = (
+            round(agg["cost_weighted_sum"] / total_qty, 4)
+            if total_qty > 0
+            else round(agg["fallback_cost"], 4)
+        )
+        active_keys.add(key)
+        item_params.append({
+            "sale_id": agg["sale_id"],
+            "company_id": agg["company_id"],
+            "code": agg["code"],
+            "name": agg["name"],
+            "quantity": total_qty,
+            "price": unit_price,
+            "cost": unit_cost,
+        })
 
     if not item_params:
         return
@@ -905,6 +1104,37 @@ async def _upsert_sale_items(
             """),
             batch
         )
+
+    # Prune stale non-consolidated items (e.g. ghost code='-1' after ERP SKU mapping)
+    # whose (sale_id, code) no longer exists in the synced ERP order items.
+    sale_ids_list = sorted(synced_sale_ids_with_items)
+    stale_item_ids: list[int] = []
+    select_existing_stmt = text(
+        "SELECT id, sale_id, code FROM sale_items "
+        "WHERE company_id = :company_id "
+        "  AND real_commission IS NULL "
+        "  AND sale_id IN :sale_ids"
+    ).bindparams(bindparam("sale_ids", expanding=True))
+
+    for i in range(0, len(sale_ids_list), ITEM_BATCH_SIZE):
+        chunk = sale_ids_list[i:i + ITEM_BATCH_SIZE]
+        rows = (
+            await db.execute(
+                select_existing_stmt,
+                {"company_id": company_id, "sale_ids": chunk},
+            )
+        ).fetchall()
+        for row in rows:
+            if (row[1], row[2]) not in active_keys:
+                stale_item_ids.append(row[0])
+
+    if stale_item_ids:
+        delete_stale_stmt = text(
+            "DELETE FROM sale_items WHERE id IN :stale_ids"
+        ).bindparams(bindparam("stale_ids", expanding=True))
+        for i in range(0, len(stale_item_ids), ITEM_BATCH_SIZE):
+            chunk = stale_item_ids[i:i + ITEM_BATCH_SIZE]
+            await db.execute(delete_stale_stmt, {"stale_ids": chunk})
 
 
 async def _update_daily_summary(db: AsyncSession, start_date: date, end_date: date, company_id: int):

@@ -29,6 +29,7 @@ import { cn } from "@/lib/utils"
 import { LunetaTable, CreateTagDialog, calcMarketplaceMargins, type LunetaProduct, type LunetaPeriod, suggestSpendMargin, getProductStrategy } from "@/components/modules/sales/goals/LunetaTable"
 import { LunetaPerformanceChart } from "@/components/modules/sales/goals/LunetaPerformanceChart"
 import { calcMarketplacePrices, distributeVolume } from "@/components/modules/sales/goals/goal-utils"
+import { resolveBilledWeightKg } from "@/lib/marketplace-rules"
 import { AddProductDialog } from "@/components/modules/sales/goals/AddProductDialog"
 import { ImportSOPDialog } from "@/components/modules/sales/goals/ImportSOPDialog"
 import { useProductProfileCatalog, useUpsertProductProfile, type ProductProfileCatalogItem } from "@/hooks/use-product-profile"
@@ -182,6 +183,21 @@ export default function GoalsPage() {
         })
         return m
     }, [catalogData])
+
+    const billedWeightMap = useMemo(() => {
+        const m: Record<string, number | null> = {};
+        (catalogData as ProductProfileCatalogItem[]).forEach((item) => {
+            if (item.product_sku) {
+                m[item.product_sku.trim()] = resolveBilledWeightKg(
+                    item.weight_kg,
+                    item.length_cm,
+                    item.width_cm,
+                    item.height_cm
+                )
+            }
+        })
+        return m
+    }, [catalogData])
     
     const leadTimeMap = useMemo(() => {
         const m: Record<string, number> = {};
@@ -263,6 +279,7 @@ export default function GoalsPage() {
                 const sku = (p.product_code || '').trim()
                 const cost = inv?.cost_price || p.cost || 0
                 const taxCredit = taxCreditMap[sku] || 0
+                const billedWeightKg = billedWeightMap[sku] ?? null
                 const tags = tagsMap[sku] || []
                 const stock = inv?.quantity || 0
                 const salesPeriod = inv?.sales_period || 0
@@ -277,6 +294,7 @@ export default function GoalsPage() {
                     stock,
                     cost,
                     taxCredit,
+                    billedWeightKg,
                     targetVolume: p.target_volume,
                     tags,
                     salesPeriod,
@@ -289,7 +307,7 @@ export default function GoalsPage() {
                                 return w.target_margin
                             }
                             if (w && w.price > 0 && cost > 0 && !financialConfigs.isLoading) {
-                                const margins = calcMarketplaceMargins(w.price, cost, taxCredit, financialConfigs, marketplaceConfigs || {})
+                                const margins = calcMarketplaceMargins(w.price, cost, taxCredit, financialConfigs, marketplaceConfigs || {}, billedWeightKg)
                                 const siteMargin = margins.find(m => m.id === 'mgl')?.marginPct ?? 20
                                 return Number(siteMargin.toFixed(1))
                             }
@@ -328,15 +346,16 @@ export default function GoalsPage() {
         setHasChanges(false)
         setInitialized(true)
         initializationRef.current = initKey
-    }, [savedGoal, inventory, periods, goalLoading, periodsLoading, inventoryLoading, selectedPeriod, financialConfigs, marketplaceConfigs, taxCreditMap])
+    }, [savedGoal, inventory, periods, goalLoading, periodsLoading, inventoryLoading, selectedPeriod, financialConfigs, marketplaceConfigs, taxCreditMap, billedWeightMap])
 
     useEffect(() => {
-        if (Object.keys(taxCreditMap).length === 0) return
+        if (Object.keys(taxCreditMap).length === 0 && Object.keys(billedWeightMap).length === 0) return
         setProducts(prev => prev.map(p => ({
             ...p,
-            taxCredit: taxCreditMap[p.sku?.trim()] || 0
+            taxCredit: taxCreditMap[p.sku?.trim()] || 0,
+            billedWeightKg: billedWeightMap[p.sku?.trim()] ?? null
         })))
-    }, [taxCreditMap])
+    }, [taxCreditMap, billedWeightMap])
 
     const handleTagUpdate = (sku: string, newTags: string[]) => {
         setProducts(prev => prev.map(p => {
@@ -520,12 +539,12 @@ export default function GoalsPage() {
                         let savedMargin = targetMargin
 
                         if (calculationMode === 'margin') {
-                            const calculatedPrices = calcMarketplacePrices(targetMargin, p.cost, p.taxCredit, financialConfigs, marketplaceConfigs || {})
+                            const calculatedPrices = calcMarketplacePrices(targetMargin, p.cost, p.taxCredit, financialConfigs, marketplaceConfigs || {}, p.billedWeightKg)
                             const sitePrice = calculatedPrices.find(cp => cp.id === 'mgl')?.price || 0
                             savedPrice = Number(sitePrice.toFixed(2))
                         } else {
                             if (savedPrice > 0 && p.cost > 0) {
-                                const margins = calcMarketplaceMargins(savedPrice, p.cost, p.taxCredit, financialConfigs, marketplaceConfigs || {})
+                                const margins = calcMarketplaceMargins(savedPrice, p.cost, p.taxCredit, financialConfigs, marketplaceConfigs || {}, p.billedWeightKg)
                                 const siteMargin = margins.find(cp => cp.id === 'mgl')?.marginPct || 0
                                 savedMargin = Number(siteMargin.toFixed(2))
                             }

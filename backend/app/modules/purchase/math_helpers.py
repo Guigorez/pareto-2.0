@@ -5,6 +5,64 @@ from __future__ import annotations
 import json
 import math
 
+from app.modules.sales.margin_engine import (
+    normalize_channel_for_config,
+    parse_freight_rules,
+    resolve_billed_weight_kg,
+    resolve_freight_rule_amount,
+)
+
+
+def _resolve_item_billed_weight_kg(item) -> float | None:
+    """Resolve per-unit billed weight (kg) without inflating via multi-unit master cartons."""
+    gw_g = float(getattr(item, "unit_gross_weight", 0.0) or 0.0)
+    qty_per_carton = int(getattr(item, "quantity_per_carton", 0) or 0)
+    carton_gw = float(getattr(item, "carton_gross_weight", 0.0) or 0.0)
+    if gw_g <= 0 and qty_per_carton > 0 and carton_gw > 0:
+        gw_g = (carton_gw / qty_per_carton) * 1000.0
+    weight_kg = (gw_g / 1000.0) if gw_g > 0 else 0.0
+    if weight_kg <= 0:
+        return None
+    if qty_per_carton == 1:
+        return resolve_billed_weight_kg(
+            weight_kg,
+            getattr(item, "carton_length", None),
+            getattr(item, "carton_width", None),
+            getattr(item, "carton_height", None),
+        )
+    return resolve_billed_weight_kg(weight_kg)
+
+
+def _resolve_channel_freight(
+    channel_key: str,
+    sale_price: float,
+    weight_kg: float | None,
+    default_freight_rate: float,
+    parsed_freight_rules_by_channel: dict,
+) -> tuple[float, float]:
+    """Resolve channel freight (currency, effective decimal rate) using freight_rules when present."""
+    if (
+        sale_price > 0
+        and weight_kg is not None
+        and weight_kg > 0
+        and parsed_freight_rules_by_channel
+    ):
+        rules = parsed_freight_rules_by_channel.get(channel_key.lower())
+        if rules is not None:
+            norm_ch = normalize_channel_for_config(channel_key)
+            rule_amount = resolve_freight_rule_amount(
+                unit_price=sale_price,
+                weight_kg=weight_kg,
+                channel_name=norm_ch,
+                configs={f"marketplace_{norm_ch}_freight_rules": rules},
+            )
+            if rule_amount is not None:
+                c_freight = round(rule_amount, 2)
+                eff_rate = (c_freight / sale_price) if sale_price > 0 else 0.0
+                return c_freight, eff_rate
+    c_freight = round(sale_price * default_freight_rate, 2)
+    return c_freight, default_freight_rate
+
 
 def round_excel(val: float, decimals: int = 2) -> float:
     factor = 10 ** decimals
@@ -233,6 +291,7 @@ def parse_channel_config(configs: dict) -> dict:
     total_share = sum(ch["share"] for ch in channels_def) or 1.0
 
     parsed_rules_by_channel: dict = {}
+    parsed_freight_rules_by_channel: dict = {}
     if configs:
         aliases = {
             "shopee": "shopee",
@@ -255,6 +314,12 @@ def parse_channel_config(configs: dict) -> dict:
                         parsed_rules_by_channel[canonical] = parsed
                 except Exception:
                     pass
+            elif k.startswith("marketplace_") and k.endswith("_freight_rules") and v:
+                mkt_raw = k[len("marketplace_") : -len("_freight_rules")].lower()
+                canonical = aliases.get(mkt_raw, mkt_raw)
+                parsed = parse_freight_rules(v)
+                if parsed is not None:
+                    parsed_freight_rules_by_channel[canonical] = parsed
 
     return {
         "cfg_difal": get_cfg_rate("difal_rate", 0.14),
@@ -263,6 +328,7 @@ def parse_channel_config(configs: dict) -> dict:
         "channels_def": channels_def,
         "total_share": total_share,
         "parsed_rules_by_channel": parsed_rules_by_channel,
+        "parsed_freight_rules_by_channel": parsed_freight_rules_by_channel,
     }
 
 
@@ -276,8 +342,14 @@ def compute_item_basics(all_items: list, usd_rate: float) -> tuple[float, float,
     for item in all_items:
         if item.quantity_per_carton > 0:
             item.carton_quantity = item.quantity / item.quantity_per_carton
-            item.unit_net_weight = (item.carton_net_weight / item.quantity_per_carton) * 1000
-            item.unit_gross_weight = (item.carton_gross_weight / item.quantity_per_carton) * 1000
+            if item.carton_net_weight > 0:
+                item.unit_net_weight = (item.carton_net_weight / item.quantity_per_carton) * 1000
+            elif getattr(item, "unit_net_weight", None) is None:
+                item.unit_net_weight = 0.0
+            if item.carton_gross_weight > 0:
+                item.unit_gross_weight = (item.carton_gross_weight / item.quantity_per_carton) * 1000
+            elif getattr(item, "unit_gross_weight", None) is None:
+                item.unit_gross_weight = 0.0
 
         if item.carton_length > 0 and item.carton_width > 0 and item.carton_height > 0:
             item.carton_cbm = (item.carton_length * item.carton_width * item.carton_height) / 1_000_000.0
@@ -480,6 +552,8 @@ def compute_item_profitability_and_variants(
     channels_def = ch_cfg["channels_def"]
     total_share = ch_cfg["total_share"]
     parsed_rules_by_channel = ch_cfg["parsed_rules_by_channel"]
+    parsed_freight_rules_by_channel = ch_cfg.get("parsed_freight_rules_by_channel") or {}
+    item_billed_weight_kg = _resolve_item_billed_weight_kg(item)
 
     cbm_ratio = (item.total_cbm / global_cbm_sum) if global_cbm_sum > 0 else 0
     nw_ratio = (item.total_net_weight / global_nw_sum) if global_nw_sum > 0 else 0
@@ -551,24 +625,34 @@ def compute_item_profitability_and_variants(
     item.ipi_acre_cost = ipi_acre
 
     if not getattr(item, "our_price", None) or item.our_price == 0:
-        gw_g = item.unit_gross_weight or (
-            (item.carton_gross_weight / item.quantity_per_carton * 1000) if item.quantity_per_carton > 0 else 0
-        )
-        if item.sale_price > 79:
-            if gw_g < 501:
-                shipping = 26.95
-            elif gw_g < 1001:
-                shipping = 29.95
-            elif gw_g < 2001:
-                shipping = 34.95
-            elif gw_g < 5001:
-                shipping = 42.45
-            elif gw_g < 9001:
-                shipping = 55.45
-            else:
-                shipping = 79.95
+        ml_freight_rules = parsed_freight_rules_by_channel.get("mercado_livre")
+        if ml_freight_rules is not None and item_billed_weight_kg is not None and item.sale_price > 0:
+            shipping, _ = _resolve_channel_freight(
+                "mercado_livre",
+                item.sale_price,
+                item_billed_weight_kg,
+                0.0,
+                parsed_freight_rules_by_channel,
+            )
         else:
-            shipping = 0.0
+            gw_g = item.unit_gross_weight or (
+                (item.carton_gross_weight / item.quantity_per_carton * 1000) if item.quantity_per_carton > 0 else 0
+            )
+            if item.sale_price > 79:
+                if gw_g < 501:
+                    shipping = 26.95
+                elif gw_g < 1001:
+                    shipping = 29.95
+                elif gw_g < 2001:
+                    shipping = 34.95
+                elif gw_g < 5001:
+                    shipping = 42.45
+                elif gw_g < 9001:
+                    shipping = 55.45
+                else:
+                    shipping = 79.95
+            else:
+                shipping = 0.0
         val_op = (item.sale_price - shipping) * 0.9
         mround_val = round(val_op / 5.0) * 5.0
         item.our_price = max(0.0, round(mround_val - 0.1, 2))
@@ -584,12 +668,17 @@ def compute_item_profitability_and_variants(
             default_fixed_fee=ch["fixed"],
             default_coupon_rate=ch["coupon"],
         )
-        c_coupon_rate = ch_pix_subsidy if ch_pix_subsidy > 0 else ch["coupon"]
-        c_freight_rate = ch["freight"]
+        c_coupon_rate = ch_pix_subsidy
+        c_freight, c_freight_rate = _resolve_channel_freight(
+            ckey,
+            item.sale_price,
+            item_billed_weight_kg,
+            ch["freight"],
+            parsed_freight_rules_by_channel,
+        )
 
         c_comm = round(item.sale_price * ch_comm_rate, 2)
         c_coupon = round(item.sale_price * c_coupon_rate, 2)
-        c_freight = round(item.sale_price * c_freight_rate, 2)
 
         c_marketplace_total = c_comm + c_coupon + c_freight + ch_fixed_fee
         c_sales_taxes = item.difal_venda_cost + item.icms_venda_cost + item.pis_cofins_venda_cost + c_marketplace_total
@@ -816,6 +905,8 @@ def _compute_variant_margins(
     channels_def = ch_cfg["channels_def"]
     total_share = ch_cfg["total_share"]
     parsed_rules_by_channel = ch_cfg["parsed_rules_by_channel"]
+    parsed_freight_rules_by_channel = ch_cfg.get("parsed_freight_rules_by_channel") or {}
+    item_billed_weight_kg = _resolve_item_billed_weight_kg(item)
 
     for v in item.variants:
         if (not v.fob_unit_price or v.fob_unit_price <= 0) and item.unit_fob > 0:
@@ -858,15 +949,21 @@ def _compute_variant_margins(
                 default_coupon_rate=ch["coupon"],
             )
             v_c_comm = round(v_price * v_comm_rate, 2)
-            v_c_coupon_rate = v_pix_sub if v_pix_sub > 0 else ch["coupon"]
+            v_c_coupon_rate = v_pix_sub
             v_c_coupon = round(v_price * v_c_coupon_rate, 2)
-            v_c_freight = round(v_price * ch["freight"], 2)
+            v_c_freight, v_c_freight_rate = _resolve_channel_freight(
+                v_ckey,
+                v_price,
+                item_billed_weight_kg,
+                ch["freight"],
+                parsed_freight_rules_by_channel,
+            )
             v_c_fixed = v_fixed_fee
 
             v_channel_metrics[v_ckey] = {
                 "commission_rate": round(v_comm_rate, 4),
                 "coupon_rate": round(v_c_coupon_rate, 4),
-                "freight_rate": round(ch["freight"], 4),
+                "freight_rate": round(v_c_freight_rate, 4),
                 "commission_cost": v_c_comm,
                 "coupon_cost": v_c_coupon,
                 "freight_cost": v_c_freight,

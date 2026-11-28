@@ -114,20 +114,6 @@ class TaskFocusPlanResponse(BaseModel):
     updated_at: datetime
 
 
-class FocusCopilotSuggestionResponse(BaseModel):
-    """An explainable, non-persisted focus plan proposal from the copilot."""
-
-    task_id: int
-    objective: str
-    next_action: Optional[str] = None
-    completion_criteria: List[FocusCompletionCriterion] = Field(default_factory=list)
-    evidence: List[FocusEvidence] = Field(default_factory=list)
-    rationale: str
-    risks: List[str] = Field(default_factory=list, max_length=8)
-    provider: str = "gemini"
-    model: str = "google/gemini-3.8-flash"
-
-
 class FocusSessionResponse(BaseModel):
     id: int
     task_id: int

@@ -320,23 +320,37 @@ export function useDeleteCorreiosEmbalagem() {
   })
 }
 
+export function buildCorreiosLabelFilename(pessoaNome?: string, identifier?: string): string {
+  const safeId = (identifier || "correios").trim() || "correios"
+  const safeName = (pessoaNome || "")
+    .replace(/[\\/:*?"<>|\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+  if (!safeName) {
+    return `etiqueta_${safeId}.pdf`
+  }
+  return `${safeName}_${safeId}.pdf`
+}
+
 export async function downloadCorreiosLabelPdf(params: {
   codigo_objeto?: string
   id_prepostagem?: string
   tipo_rotulo?: "P" | "R"
   formato_rotulo?: "ET" | "EV"
   layout_impressao?: "PADRAO" | "LINEAR_100_150" | "LINEAR_100_80" | "LINEAR_A4"
+  pessoa_nome?: string
 }) {
+  const { pessoa_nome, ...queryParams } = params
   const response = await api.get("/correios/prepostagens/rotulo/pdf", {
-    params,
+    params: queryParams,
     responseType: "blob",
   })
   const blob = new Blob([response.data], { type: "application/pdf" })
   const url = window.URL.createObjectURL(blob)
   const link = document.createElement("a")
-  const identifier = params.codigo_objeto || params.id_prepostagem || "correios"
+  const identifier = queryParams.codigo_objeto || queryParams.id_prepostagem || "correios"
   link.href = url
-  link.setAttribute("download", `etiqueta_${identifier}.pdf`)
+  link.setAttribute("download", buildCorreiosLabelFilename(pessoa_nome, identifier))
   document.body.appendChild(link)
   link.click()
   link.remove()

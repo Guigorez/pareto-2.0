@@ -203,66 +203,6 @@ async def trigger_ads_safety_rebuild(
     }
 
 
-@router.post("/guilhermina/daily-report")
-async def trigger_guilhermina_daily_report(
-    background_tasks: BackgroundTasks,
-    company_id: int = 1,
-    x_cron_secret: Optional[str] = Header(None),
-):
-    """
-    Executa a análise diária da Guilhermina e envia via WhatsApp.
-    Disparado pelo Render Cron Job às 09:00 AM (BRT).
-    Protegido por X-Cron-Secret header.
-    """
-    _require_cron_secret(x_cron_secret)
-
-    from datetime import date
-    from app.core.database import async_session_factory
-    from app.modules.sales.ads_agent.whatsapp_dispatch import dispatch_guilhermina_report
-
-    async def run():
-        today = date.today()
-        async with async_session_factory() as db:
-            ok, msg = await dispatch_guilhermina_report(db, today, company_id)
-            log.info(
-                "cron.guilhermina_whatsapp_dispatch",
-                ok=ok,
-                detail=msg,
-                date=str(today),
-                company_id=company_id,
-            )
-
-    background_tasks.add_task(run)
-
-    return {
-        "status": "accepted",
-        "message": "Guilhermina daily report started in background.",
-        "company_id": company_id,
-    }
-
-
-@router.post("/guilhermina/daily-8am")
-async def trigger_guilhermina_daily_8am(
-    background_tasks: BackgroundTasks,
-    x_cron_secret: Optional[str] = Header(None),
-):
-    """
-    Executa a análise diária das 08:00 AM da Guilhermina (Luneta & Comercial)
-    para todas as empresas e salva no banco de dados para acesso instantâneo com custo zero.
-    """
-    _require_cron_secret(x_cron_secret)
-    from app.modules.guilhermina.service import GuilherminaService
-
-    async def run():
-        await GuilherminaService.run_daily_8am_cron_all_companies()
-
-    background_tasks.add_task(run)
-    return {
-        "status": "accepted",
-        "message": "Guilhermina 8 AM daily analysis started across all companies."
-    }
-
-
 @router.post("/forecast/inventory-health-audit")
 async def trigger_inventory_health_audit_cron(
     background_tasks: BackgroundTasks,

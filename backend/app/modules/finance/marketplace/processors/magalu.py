@@ -38,6 +38,21 @@ class MagaluProcessor(MarketplaceProcessor):
             return df_csv
         return self._read_csv_bytes(file_bytes, sep=";", encoding="latin-1")
 
+    def _filter_cancelations(self) -> None:
+        for col in self.df.columns:
+            norm = (
+                str(col).lower().strip()
+                .replace("í", "i").replace("ú", "u").replace("é", "e")
+                .replace("á", "a").replace("ó", "o").replace("ç", "c")
+            )
+            if norm in ("ultimo evento", "status", "status do pedido"):
+                self.df = self.df[
+                    ~self.df[col]
+                    .astype(str)
+                    .str.contains(r"cancel|devolv|reembols|estorn", case=False, na=False, regex=True)
+                ]
+                break
+
     def _custom_preprocessing(self) -> None:
         def normalize_col(c: str) -> str:
             c = str(c).lower().strip()
@@ -53,8 +68,9 @@ class MagaluProcessor(MarketplaceProcessor):
         mapping = {
             'data do pacote': 'data do pedido',
             'numero do pedido': 'id do pedido unificado',
-            'valor total do pacote': 'faturamento',
             'valor total dos itens do pedido': 'faturamento',
+            'valor total do item': 'faturamento',
+            'valor total do pacote': 'faturamento',
             'valor bruto do pedido': 'faturamento',
             'titulo do produto': 'produto',
             'quantidade de itens do pacote': 'qtd_pacote',
@@ -72,10 +88,28 @@ class MagaluProcessor(MarketplaceProcessor):
         if "produto" in self.df.columns:
              self.df.rename(columns={"produto": "Produto"}, inplace=True)
 
+        self._service_fee_cols = [
+            c for c in [
+                'servicos do marketplace (1+2+3+4) (forma de pagamento 1)',
+                'servicos do marketplace (1+2+3+4) (forma de pagamento 2)',
+                'servicos do marketplace (1+2+3) (forma de pagamento 1)',
+                'servicos do marketplace (1+2+3) (forma de pagamento 2)',
+                'servicos do marketplace (1+2+3+4)',
+                'servicos do marketplace (1+2+3)',
+                'taxa de comissao',
+            ] if c in self.df.columns
+        ]
+        self._fixed_fee_cols = [
+            c for c in [
+                'tarifa fixa (forma de pagamento 1)',
+                'tarifa fixa (forma de pagamento 2)',
+                'tarifa fixa',
+            ] if c in self.df.columns
+        ]
+        self._has_commission_cols = bool(self._service_fee_cols or self._fixed_fee_cols)
+
         essential_cols = [
             'faturamento',
-            'servicos do marketplace (1+2+3)',
-            'tarifa fixa',
             'coparticipacao de fretes estimada',
             'valor liquido estimado a receber',
             'data do pedido',
@@ -88,23 +122,25 @@ class MagaluProcessor(MarketplaceProcessor):
     def _calculate_metrics(self) -> None:
         cols_numericas = [
             'faturamento',
-            'servicos do marketplace (1+2+3)',
-            'tarifa fixa',
             'coparticipacao de fretes estimada',
-            'valor liquido estimado a receber'
+            'valor liquido estimado a receber',
+            *getattr(self, '_service_fee_cols', []),
+            *getattr(self, '_fixed_fee_cols', []),
         ]
         for c in cols_numericas:
             self._clean_numeric_col(c)
 
         self.df["frete"] = pd.to_numeric(self.df["coparticipacao de fretes estimada"], errors="coerce").fillna(0.0).abs()
-        self.df["comissoes"] = (
-            pd.to_numeric(self.df["servicos do marketplace (1+2+3)"], errors="coerce").fillna(0.0).abs() + 
-            pd.to_numeric(self.df["tarifa fixa"], errors="coerce").fillna(0.0).abs()
-        )
-        
-        mask_missing = (self.df['comissoes'] == 0) & (self.df['faturamento'] > 0)
-        if mask_missing.any():
-            self.df.loc[mask_missing, 'comissoes'] = (self.df.loc[mask_missing, 'faturamento'] * 0.16) + 5.0
+
+        comissoes_series = pd.Series(0.0, index=self.df.index)
+        for c in [*getattr(self, '_service_fee_cols', []), *getattr(self, '_fixed_fee_cols', [])]:
+            comissoes_series = comissoes_series + pd.to_numeric(self.df[c], errors="coerce").fillna(0.0).abs()
+        self.df["comissoes"] = comissoes_series
+
+        if not getattr(self, '_has_commission_cols', False):
+            mask_missing = (self.df['comissoes'] == 0) & (self.df['faturamento'] > 0)
+            if mask_missing.any():
+                self.df.loc[mask_missing, 'comissoes'] = (self.df.loc[mask_missing, 'faturamento'] * 0.16) + 5.0
             
         self.df['outros'] = 0.0
 

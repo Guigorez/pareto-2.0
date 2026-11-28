@@ -76,6 +76,18 @@ class ProductProfileUpsert(ProductProfileBase):
     is_virtual_kit: Optional[bool] = None
 
 
+class ProductWeightBatchItem(BaseModel):
+    product_sku: str
+    weight_kg: Optional[float] = Field(default=None, ge=0)
+    height_cm: Optional[float] = Field(default=None, ge=0)
+    width_cm: Optional[float] = Field(default=None, ge=0)
+    length_cm: Optional[float] = Field(default=None, ge=0)
+
+
+class ProductWeightsBatchPayload(BaseModel):
+    items: List[ProductWeightBatchItem]
+
+
 class InventoryMovementCreate(BaseModel):
     quantity: float = Field(gt=0)
     unit_cost: float = Field(ge=0)

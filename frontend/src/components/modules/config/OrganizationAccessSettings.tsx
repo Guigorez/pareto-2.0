@@ -91,7 +91,6 @@ const capabilityResourceLabels: Record<string, string> = {
   finance: 'Financeiro',
   it: 'TI',
   access: 'Organização e acessos',
-  ai: 'IA',
 }
 
 const capabilityActionLabels: Record<string, string> = {
@@ -120,7 +119,6 @@ const capabilityActionLabels: Record<string, string> = {
   tags_manage: 'Gerenciar etiquetas',
   calendar_manage: 'Gerenciar calendário',
   activity_view: 'Consultar histórico',
-  focus_ai_suggest: 'Executar sugestão de foco',
   block_manage: 'Gerenciar bloqueios',
   sync: 'Sincronizar',
   goals_manage: 'Gerenciar metas',
@@ -159,7 +157,6 @@ const capabilityActionLabels: Record<string, string> = {
   functions_manage: 'Gerenciar funções',
   assignments_manage: 'Gerenciar atribuições',
   export: 'Exportar',
-  execute_analysis: 'Executar análise',
 }
 
 function capabilityDisplayName(key: string) {

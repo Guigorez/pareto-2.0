@@ -1,9 +1,8 @@
 import json
 from typing import Any
 
-from sqlalchemy import desc
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import Session as SQLModelSession, select
+from sqlmodel import Session as SQLModelSession
 
 from app.modules.audit.service import record_audit_event
 from app.modules.bot_query.services._common import (
@@ -11,7 +10,6 @@ from app.modules.bot_query.services._common import (
     _normalize_optional_sku,
     _run_sync_sqlmodel,
 )
-from app.modules.guilhermina.models import GuilherminaReport
 from app.modules.sales.goals_service import GoalsService
 from app.modules.sales.period_utils import get_current_period, get_periods_for_month
 
@@ -103,29 +101,7 @@ async def get_company_luneta_period(
 
         ai_insights: dict[str, Any] | None = None
         if include_ai_insights:
-            cached = sm.exec(
-                select(GuilherminaReport)
-                .where(
-                    GuilherminaReport.company_id == company_id,
-                    GuilherminaReport.agent_type == "luneta",
-                    GuilherminaReport.period == period_str,
-                )
-                .order_by(desc(GuilherminaReport.updated_at))
-                .limit(1)
-            ).first()
-            if cached:
-                ai_insights = {
-                    "macro": cached.get_macro(),
-                    "micro": cached.get_micro(),
-                    "metadata": {
-                        "is_cached": True,
-                        "report_id": cached.id,
-                        "generated_at": cached.updated_at.strftime("%d/%m/%Y às %H:%M"),
-                        "generated_by": cached.generated_by,
-                    },
-                }
-            else:
-                ai_insights = _json_safe(GoalsService.get_luneta_ai_insights(sm, year, month, company_id))
+            ai_insights = _json_safe(GoalsService.get_luneta_ai_insights(sm, year, month, company_id))
 
         sop_preview: dict[str, Any] | None = None
         if include_sop_preview:

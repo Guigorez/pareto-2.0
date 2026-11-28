@@ -6,7 +6,10 @@ import React, { useState, useRef, useEffect } from "react"
 import { Trash2, ChevronDown, ChevronUp, Tag, X, Plus, Search, Check, Bot } from "lucide-react"
 import { GoalMarginSimulator } from "./GoalMarginSimulator"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
-import { resolveMarketplaceCommission, type MarketplaceConfig } from "@/lib/marketplace-rules"
+import {
+    simulateChannelEconomics,
+    type MarketplaceConfig,
+} from "@/lib/marketplace-rules"
 import { marketplaces, type GlobalConfigsShape, calcMarketplacePrices, distributeVolume } from "./goal-utils"
 import { ParetoDelete } from "@/components/ui/pareto-delete"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
@@ -24,6 +27,7 @@ export interface LunetaProduct {
     stock: number
     cost: number
     taxCredit: number
+    billedWeightKg?: number | null
     targetVolume: number
     weeklyTargetMargins: number[]
     weeklySpendMargins: number[]
@@ -140,31 +144,24 @@ export function calcMarketplaceMargins(
     cost: number,
     taxCredit: number = 0,
     globalConfigs: GlobalConfigsShape,
-    marketplaceConfigs: Record<string, MarketplaceConfig>
+    marketplaceConfigs: Record<string, MarketplaceConfig>,
+    weightKg?: number | null
 ) {
     if (price <= 0) return marketplaces.map(mp => ({ ...mp, marginPct: 0 }))
-    
-    const KEY_MAP: Record<string, string> = {
-        'AMZN': 'AMAZON',
-        'MELI': 'ML',
-        'SHOP': 'SHOPEE',
-        'MGL': 'MAGALU',
-        'SITE': 'SITE',
-        'TIKTOK': 'TIKTOK',
-    }
 
     return marketplaces.map(mp => {
-        const configKey = KEY_MAP[mp.name] || mp.name
-        const mkpConfig = marketplaceConfigs[configKey] || {}
-        const resolvedComm = resolveMarketplaceCommission(price, mkpConfig, mp.commission || globalConfigs.commission_percent)
-        
-        const tax = price * ((globalConfigs.tax_percent || 0) / 100)
-        const freightRate = mkpConfig.freight ?? globalConfigs.freight_percent ?? 0
-        const freight = price * (freightRate / 100)
-        const ads = price * ((globalConfigs.ads_percent || 0) / 100)
-        const logistics = (globalConfigs.logistics_fixed_per_order || 0) + (globalConfigs.logistics_fixed_per_item || 0)
-        const profit = price - cost - tax - resolvedComm.totalFeeAmount - freight - logistics - ads + taxCredit
-        return { ...mp, marginPct: (profit / price) * 100 }
+        const res = simulateChannelEconomics({
+            price,
+            volume: 1,
+            cmv: cost,
+            channel: mp.name,
+            marketplaceConfigs,
+            globalConfigs,
+            taxCreditPerUnit: taxCredit,
+            weightKg,
+            adsRatePercent: globalConfigs.ads_percent || 0,
+        })
+        return { ...mp, marginPct: res.marginPct }
     })
 }
 
@@ -815,15 +812,15 @@ export function LunetaTable({
                                                             const finalMinMargin = targetMargin - targetSpendMargin
                                                             
                                                             const calculatedPrices = calculationMode === 'margin' 
-                                                                ? calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                                ? calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs, product.billedWeightKg)
                                                                 : []
                                                                 
                                                             const calculatedMinPrices = calculationMode === 'margin' && targetSpendMargin > 0
-                                                                ? calcMarketplacePrices(finalMinMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                                ? calcMarketplacePrices(finalMinMargin, product.cost, product.taxCredit, configs, marketplaceConfigs, product.billedWeightKg)
                                                                 : []
                                                                 
                                                             const calculatedMargins = calculationMode === 'price'
-                                                                ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                                ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs, product.billedWeightKg)
                                                                 : []
 
                                                             const pPerf = perf?.periods.find(p => p.period === period.number)
@@ -1098,13 +1095,13 @@ export function LunetaTable({
                                                 const finalMinMargin = targetMargin - targetSpendMargin
 
                                                 const calculatedPrices = calculationMode === 'margin'
-                                                    ? calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                    ? calcMarketplacePrices(targetMargin, product.cost, product.taxCredit, configs, marketplaceConfigs, product.billedWeightKg)
                                                     : []
                                                 const calculatedMinPrices = calculationMode === 'margin' && targetSpendMargin > 0
-                                                    ? calcMarketplacePrices(finalMinMargin, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                    ? calcMarketplacePrices(finalMinMargin, product.cost, product.taxCredit, configs, marketplaceConfigs, product.billedWeightKg)
                                                     : []
                                                 const calculatedMargins = calculationMode === 'price'
-                                                    ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs)
+                                                    ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs, product.billedWeightKg)
                                                     : []
                                                 const pPerf = perf?.periods.find(p => p.period === period.number)
 

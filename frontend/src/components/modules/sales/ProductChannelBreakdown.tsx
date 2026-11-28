@@ -8,7 +8,12 @@ import Link from "next/link"
 import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react"
 import { cn, formatNumber } from "@/lib/utils"
 import { useMarketplaceConfigs, useFinancialConfigs } from "@/hooks/use-app-config"
-import { resolveMarketplaceCommission, type MarketplaceConfig } from "@/lib/marketplace-rules"
+import {
+    normalizeMarketplaceKey,
+    resolveEffectiveTaxPercent,
+    resolveMarketplaceCommission,
+    type MarketplaceConfig,
+} from "@/lib/marketplace-rules"
 import { useProductChannelStats } from "@/hooks/use-sales"
 import { Badge } from "@/components/ui/badge"
 import { MarginBadge } from "@/components/ui/margin-badge"
@@ -75,17 +80,7 @@ function ChannelV1({
     renderMode = 'table',
 }: ChannelV1Props) {
     const [showDRE, setShowDRE] = useState(false)
-    const rawNameRaw = channel.channel.split(' ')[0].toUpperCase()
-    const nameMap: Record<string, string> = {
-        'MERCADO': 'ML',
-        'MELI': 'ML',
-        'AMZN': 'AMAZON',
-        'SHOP': 'SHOPEE',
-        'MGL': 'MAGALU',
-        'SITE': 'SITE',
-        'TRAY': 'SITE',
-    }
-    const rawName = nameMap[rawNameRaw] || rawNameRaw
+    const rawName = normalizeMarketplaceKey(channel.channel)
     const mkpConfig = marketplaceConfigs[rawName] || {}
 
     const avgPrice = channel.items_sold > 0 ? channel.total_revenue / channel.items_sold : 0
@@ -106,7 +101,10 @@ function ChannelV1({
         fixedFeeAmount = 0
     }
 
-    const taxRate = globalConfigs.tax_percent
+    const taxRate =
+        (channel.total_revenue || 0) > 0 && (channel.tax_amount ?? 0) > 0
+            ? ((channel.tax_amount || 0) / channel.total_revenue) * 100
+            : resolveEffectiveTaxPercent(globalConfigs.tax_percent, rawName, marketplaceConfigs)
     const taxCreditValue = channel.tax_credit || 0
     const erpSubsidyValue = channel.erp_subsidy_amount || 0
 

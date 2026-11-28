@@ -9,6 +9,7 @@ from app.modules.inventory.models import Inventory, ProductProfile
 from app.modules.inventory.schemas import (
     ProductProfileCatalogItem,
     ProductProfileUpsert,
+    ProductWeightBatchItem,
 )
 from app.modules.purchase.models import PurchaseItem
 from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
@@ -407,6 +408,57 @@ class ProductProfileService:
             profile.updated_at = utcnow()
             session.add(profile)
             updated += 1
+        flush = getattr(session, "flush", None)
+        if callable(flush):
+            flush()
+        if commit:
+            session.commit()
+        from app.modules.sales.analytics_service import AnalyticsService
+        AnalyticsService.clear_cache()
+        return updated
+
+    @staticmethod
+    def bulk_update_weights(
+        session: Session,
+        company_id: int,
+        items: List[ProductWeightBatchItem],
+        commit: bool = True,
+    ) -> int:
+        """Batch-update physical weight and dimensions (cm) for product profiles."""
+        by_sku: Dict[str, ProductWeightBatchItem] = {}
+        for item in items:
+            sku = (item.product_sku or "").strip()
+            if sku:
+                by_sku[sku] = item
+        if not by_sku:
+            return 0
+
+        existing = session.execute(
+            select(ProductProfile).where(
+                ProductProfile.company_id == company_id,
+                func.trim(ProductProfile.product_sku).in_(list(by_sku.keys())),
+            )
+        ).scalars().all()
+        profiles_by_sku = {
+            profile.product_sku.strip(): profile
+            for profile in existing
+            if profile.product_sku
+        }
+
+        now = utcnow()
+        updated = 0
+        for sku, item in by_sku.items():
+            profile = profiles_by_sku.get(sku)
+            if not profile:
+                profile = ProductProfile(company_id=company_id, product_sku=sku)
+            profile.weight_kg = float(item.weight_kg) if item.weight_kg and item.weight_kg > 0 else None
+            profile.height_cm = float(item.height_cm) if item.height_cm and item.height_cm > 0 else None
+            profile.width_cm = float(item.width_cm) if item.width_cm and item.width_cm > 0 else None
+            profile.length_cm = float(item.length_cm) if item.length_cm and item.length_cm > 0 else None
+            profile.updated_at = now
+            session.add(profile)
+            updated += 1
+
         flush = getattr(session, "flush", None)
         if callable(flush):
             flush()

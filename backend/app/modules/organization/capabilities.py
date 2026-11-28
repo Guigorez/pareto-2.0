@@ -22,7 +22,6 @@ DEFAULT_CAPABILITIES: tuple[dict[str, object], ...] = (
     {"key": "tasks.tags_manage", "resource": "tasks", "action": "tags_manage", "description": "Gerenciar etiquetas"},
     {"key": "tasks.calendar_manage", "resource": "tasks", "action": "calendar_manage", "description": "Gerenciar calendário"},
     {"key": "tasks.activity_view", "resource": "tasks", "action": "activity_view", "description": "Consultar histórico de tarefas"},
-    {"key": "tasks.focus_ai_suggest", "resource": "tasks", "action": "focus_ai_suggest", "description": "Executar sugestão de foco"},
     {"key": "tasks.block_manage", "resource": "tasks", "action": "block_manage", "description": "Gerenciar bloqueios de tarefas"},
     {"key": "teams.view", "resource": "teams", "action": "view", "description": "Visualizar equipes"},
     {"key": "teams.manage_members", "resource": "teams", "action": "manage_members", "description": "Gerenciar membros de equipes"},
@@ -92,7 +91,6 @@ DEFAULT_CAPABILITIES: tuple[dict[str, object], ...] = (
     {"key": "config.manage", "resource": "config", "action": "manage", "description": "Gerenciar configurações da empresa", "is_sensitive": True},
     {"key": "integrations.microsoft_manage", "resource": "integrations", "action": "microsoft_manage", "description": "Gerenciar integração Microsoft", "is_sensitive": True},
     {"key": "integrations.mercadolivre_manage", "resource": "integrations", "action": "mercadolivre_manage", "description": "Gerenciar integração Mercado Livre", "is_sensitive": True},
-    {"key": "ai.execute_analysis", "resource": "ai", "action": "execute_analysis", "description": "Executar análise de IA"},
     {"key": "mcp.access", "resource": "mcp", "action": "access", "description": "Acessar servidor e ferramentas MCP", "is_sensitive": True},
 )
 
@@ -112,7 +110,6 @@ IMPLEMENTED_CAPABILITY_KEYS = frozenset(
         "tasks.columns_manage",
         "tasks.tags_manage",
         "tasks.calendar_manage",
-        "tasks.focus_ai_suggest",
         "procurement.taxes_manage",
         "procurement.orders_manage",
         "procurement.operations_manage",
@@ -145,7 +142,6 @@ IMPLEMENTED_CAPABILITY_KEYS = frozenset(
         "sales.goals_activity",
         "sales.sop_manage",
         "sales.sop_export",
-        "ai.execute_analysis",
         "mcp.access",
         "finance.manage",
         "finance.categories_manage",

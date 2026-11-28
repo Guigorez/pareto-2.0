@@ -13,7 +13,6 @@ import {
   removeMyDayItem,
   reorderMyDay,
   startFocus,
-  suggestFocusPlan,
   updateFocusPlan,
   updateMyDayItemSchedule,
 } from "./my-day-api"
@@ -463,8 +462,3 @@ export function useUpdateFocusPlan(date: string) {
   })
 }
 
-export function useSuggestFocusPlan() {
-  return useMutation({
-    mutationFn: (taskId: number) => suggestFocusPlan(taskId),
-  })
-}

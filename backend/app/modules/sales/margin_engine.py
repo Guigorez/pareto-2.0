@@ -11,6 +11,60 @@ from typing import Any, Dict, Optional, Tuple
 from sqlalchemy import and_, func
 from app.modules.sales.models import Sale
 
+DEFAULT_TAX_PERCENT: float = 8.5
+DEFAULT_MARKETPLACE_DIFAL_PERCENT: Dict[str, float] = {
+    "SHOPEE": 1.0,
+    "ML": 1.5,
+}
+DEFAULT_MARKETPLACE_COMMISSION_PERCENT: Dict[str, float] = {
+    "ML": 16.0,
+    "SHOPEE": 18.0,
+    "AMAZON": 13.0,
+    "MAGALU": 13.0,
+    "SITE": 5.0,
+    "TIKTOK": 10.0,
+}
+DEFAULT_STATE_DIFAL_PERCENT: Dict[str, float] = {
+    "PE": 5.0,
+}
+DEFAULT_ML_FREIGHT_RULES: Dict[str, Any] = {
+    "priceTiers": [
+        {"minPrice": 79.0, "maxPrice": 99.99, "label": "R$79-99,99"},
+        {"minPrice": 100.0, "maxPrice": 119.99, "label": "R$100-119,99"},
+        {"minPrice": 120.0, "maxPrice": 149.99, "label": "R$120-149,99"},
+        {"minPrice": 150.0, "maxPrice": 199.99, "label": "R$150-199,99"},
+        {"minPrice": 200.0, "maxPrice": None, "label": "R$200+"},
+    ],
+    "weightRows": [
+        {"minWeightKg": 0.0, "values": [12.35, 14.35, 16.45, 18.45, 20.95]},
+        {"minWeightKg": 0.3, "values": [13.25, 15.45, 17.65, 19.85, 22.55]},
+        {"minWeightKg": 0.5, "values": [13.85, 16.15, 18.45, 20.75, 23.65]},
+        {"minWeightKg": 1.0, "values": [14.15, 16.45, 18.85, 21.15, 24.65]},
+        {"minWeightKg": 1.5, "values": [14.45, 16.85, 19.25, 21.65, 24.65]},
+        {"minWeightKg": 2.0, "values": [15.75, 18.35, 21.05, 23.65, 26.25]},
+        {"minWeightKg": 3.0, "values": [17.05, 19.85, 22.65, 25.55, 28.35]},
+        {"minWeightKg": 4.0, "values": [18.45, 21.55, 24.65, 27.75, 30.75]},
+        {"minWeightKg": 5.0, "values": [25.45, 28.55, 32.65, 35.75, 39.75]},
+        {"minWeightKg": 6.0, "values": [27.05, 31.05, 36.05, 40.05, 44.05]},
+        {"minWeightKg": 7.0, "values": [28.85, 33.65, 38.45, 43.25, 48.05]},
+        {"minWeightKg": 8.0, "values": [29.65, 34.55, 39.55, 44.45, 49.35]},
+        {"minWeightKg": 9.0, "values": [41.25, 48.05, 54.95, 61.75, 68.65]},
+        {"minWeightKg": 11.0, "values": [42.15, 49.25, 56.25, 63.25, 70.25]},
+        {"minWeightKg": 13.0, "values": [45.05, 52.45, 59.95, 67.45, 74.95]},
+        {"minWeightKg": 15.0, "values": [48.55, 56.05, 63.55, 70.75, 78.65]},
+        {"minWeightKg": 17.0, "values": [54.75, 63.85, 72.95, 82.05, 91.15]},
+        {"minWeightKg": 20.0, "values": [64.05, 75.05, 84.75, 95.35, 105.95]},
+        {"minWeightKg": 25.0, "values": [65.95, 75.45, 85.55, 96.25, 106.95]},
+        {"minWeightKg": 30.0, "values": [67.75, 78.95, 88.95, 99.15, 107.05]},
+    ],
+}
+
+FINANCIAL_CONFIG_DEFAULTS: Dict[str, float] = {
+    "tax_percent": DEFAULT_TAX_PERCENT,
+    **{f"marketplace_{ch}_difal": val for ch, val in DEFAULT_MARKETPLACE_DIFAL_PERCENT.items()},
+    **{f"state_{uf}_difal": val for uf, val in DEFAULT_STATE_DIFAL_PERCENT.items()},
+}
+
 # Maps raw ERP channel names (after uppercase + strip) to the config key prefix
 # e.g. "MERCADO LIVRE" -> "ML" so we look up marketplace_ML_commission, marketplace_ML_freight
 CHANNEL_CONFIG_MAP: Dict[str, str] = {
@@ -81,17 +135,29 @@ _is_valid_sale_status = is_valid_sale_status
 
 def normalize_channel_for_config(raw_channel: str) -> str:
     """Return the config-key version of a channel name.
-    E.g. 'MERCADO LIVRE' -> 'ML', 'TIKTOK NOVOON' -> 'TIKTOK', 'SHOPEE' -> 'SHOPEE'."""
+    E.g. 'MERCADO LIVRE' -> 'ML', 'TIKTOK NOVOON' -> 'TIKTOK', 'SHOPEE ANIMO SHOP' -> 'SHOPEE'."""
     if not raw_channel:
         return raw_channel
-    clean = raw_channel.strip().upper()
+    clean = (
+        raw_channel.strip()
+        .upper()
+        .replace(" ANIMO SHOP", "")
+        .replace(" ANIMO FILIAL", "")
+        .strip()
+    )
     if clean in CHANNEL_CONFIG_MAP:
         return CHANNEL_CONFIG_MAP[clean]
     if clean.startswith("TIKTOK") or clean.startswith("TIK TOK"):
         return "TIKTOK"
     if clean.startswith("MERCADO LIVRE") or clean.startswith("MERCADOLIVRE") or clean.startswith("MERCADO_LIVRE"):
         return "ML"
-    return CHANNEL_CONFIG_MAP.get(raw_channel, raw_channel)
+    if clean.startswith("SHOPEE"):
+        return "SHOPEE"
+    if clean.startswith("MAGALU") or clean.startswith("MAGAZINE"):
+        return "MAGALU"
+    if clean.startswith("AMAZON"):
+        return "AMAZON"
+    return CHANNEL_CONFIG_MAP.get(raw_channel, clean or raw_channel)
 
 
 def resolve_commission_rule(
@@ -194,6 +260,107 @@ def resolve_erp_subsidy_credit(
     return item_total * (subsidy_pct / 100.0)
 
 
+def resolve_billed_weight_kg(
+    weight_kg: Optional[float],
+    length_cm: Optional[float] = None,
+    width_cm: Optional[float] = None,
+    height_cm: Optional[float] = None,
+) -> Optional[float]:
+    """
+    Resolve effective ML billed weight in kg.
+    When all dimensions (cm) are present and cubic weight (L*W*H/6000) >= 5 kg,
+    ML charges max(physical, cubic). Otherwise uses physical weight.
+    """
+    physical = _safe_float(weight_kg, 0.0)
+    length = _safe_float(length_cm, 0.0)
+    width = _safe_float(width_cm, 0.0)
+    height = _safe_float(height_cm, 0.0)
+
+    if length > 0 and width > 0 and height > 0:
+        cubic = (length * width * height) / 6000.0
+        if cubic >= 5.0:
+            return round(max(physical, cubic), 4)
+
+    return physical if physical > 0 else None
+
+
+def parse_freight_rules(raw_rules: Any) -> Optional[Dict[str, Any]]:
+    """Parse JSON or dict marketplace freight rules (priceTiers × weightRows)."""
+    if not raw_rules:
+        return None
+    parsed: Any = raw_rules
+    if isinstance(raw_rules, str):
+        try:
+            parsed = json.loads(raw_rules)
+        except Exception:
+            return None
+    if not isinstance(parsed, dict):
+        return None
+    price_tiers = parsed.get("priceTiers")
+    weight_rows = parsed.get("weightRows")
+    if not isinstance(price_tiers, list) or not isinstance(weight_rows, list):
+        return None
+    if not price_tiers or not weight_rows:
+        return None
+    return parsed
+
+
+def resolve_freight_rule_amount(
+    unit_price: float,
+    weight_kg: Optional[float],
+    channel_name: str,
+    configs: Dict[str, Any],
+) -> Optional[float]:
+    """
+    Look up per-unit fixed freight (R$) from marketplace weight × price-tier matrix.
+    Returns:
+      - float (>= 0) when freight rules apply and product weight is known
+        (0.0 when unit_price is below the first tier minPrice, e.g. < R$ 79)
+      - None when channel has no freight rules or weight is unknown (> fallback to %).
+    """
+    if weight_kg is None or weight_kg <= 0 or unit_price <= 0:
+        return None
+
+    config_ch = normalize_channel_for_config(channel_name)
+    parsed = parse_freight_rules(configs.get(f"marketplace_{config_ch}_freight_rules"))
+    if parsed is None:
+        return None
+
+    price_tiers = sorted(
+        parsed["priceTiers"],
+        key=lambda t: _safe_float(t.get("minPrice"), 0.0),
+    )
+    weight_rows = sorted(
+        parsed["weightRows"],
+        key=lambda r: _safe_float(r.get("minWeightKg"), 0.0),
+    )
+    if not price_tiers or not weight_rows:
+        return None
+
+    first_min_price = _safe_float(price_tiers[0].get("minPrice"), 0.0)
+    if unit_price < first_min_price:
+        return 0.0
+
+    tier_idx = 0
+    for idx, tier in enumerate(price_tiers):
+        if unit_price >= _safe_float(tier.get("minPrice"), 0.0):
+            tier_idx = idx
+        else:
+            break
+
+    matched_row = weight_rows[0]
+    for row in weight_rows:
+        if weight_kg >= _safe_float(row.get("minWeightKg"), 0.0):
+            matched_row = row
+        else:
+            break
+
+    values = matched_row.get("values") or []
+    if tier_idx >= len(values):
+        return None
+    return _safe_float(values[tier_idx], 0.0)
+
+
 def resolve_freight(
     item_total: float,
     revenue_ratio: float,
@@ -201,10 +368,16 @@ def resolve_freight(
     channel_name: str,
     real_freight: Optional[float] = None,
     use_raw: bool = False,
+    unit_price: Optional[float] = None,
+    quantity: float = 1.0,
+    weight_kg: Optional[float] = None,
 ) -> float:
     """
-    Resolves freight cost for an item. If real_freight is available on the order and not using raw sales,
-    freight is proportional to the item's share of order revenue. Otherwise, uses channel freight %.
+    Resolves freight cost for an item.
+    Priority:
+      1. Real order freight (proportional by revenue_ratio) when available and not raw.
+      2. Fixed weight × price-tier rule (per unit × quantity) when rules & product weight exist.
+      3. Channel percentage fallback (`marketplace_<ch>_freight`).
     """
     config_ch = normalize_channel_for_config(channel_name)
     freight_rate = (
@@ -219,6 +392,20 @@ def resolve_freight(
 
     if not use_raw and real_freight is not None:
         return abs(float(real_freight)) * revenue_ratio
+
+    if weight_kg is not None and weight_kg > 0:
+        eff_qty = float(quantity or 0.0)
+        eff_unit_price = (
+            float(unit_price)
+            if unit_price is not None
+            else (item_total / eff_qty if eff_qty > 0 else float(item_total or 0.0))
+        )
+        rule_unit_freight = resolve_freight_rule_amount(
+            eff_unit_price, weight_kg, config_ch, configs
+        )
+        if rule_unit_freight is not None:
+            return rule_unit_freight * (eff_qty if eff_qty > 0 else 1.0)
+
     return item_total * freight_rate
 
 
@@ -233,12 +420,95 @@ def resolve_logistics(
     return (order_fixed * revenue_ratio) + (item_fixed * quantity)
 
 
-def resolve_taxes(item_total: float, configs: Dict[str, Any]) -> float:
+def _safe_float(value: Any, default: float = 0.0) -> float:
+    try:
+        return float(value if value is not None else default)
+    except (TypeError, ValueError):
+        return default
+
+
+def lookup_sku_metric(
+    mapping: Dict[str, float],
+    code: Optional[str],
+    sku_to_material_id: Optional[Dict[str, str]] = None,
+    default: Optional[float] = None,
+) -> Optional[float]:
+    """Look up a SKU-indexed metric (e.g. billed weight or tax credit) with material_id fallback."""
+    clean_code = str(code or "").strip()
+    if clean_code:
+        if clean_code in mapping:
+            return mapping[clean_code]
+        if sku_to_material_id:
+            mat_id = sku_to_material_id.get(clean_code)
+            if mat_id and mat_id in mapping:
+                return mapping[mat_id]
+    return default
+
+
+def resolve_tax_breakdown(
+    configs: Dict[str, Any],
+    channel_name: Optional[str] = None,
+    uf: Optional[str] = None,
+    include_state_difal: bool = True,
+) -> Tuple[float, float, float, float]:
     """
-    Taxes based on tax_percent config.
+    Resolve managerial tax percentage components (in percentage points):
+    (base_tax_pct, channel_difal_pct, state_difal_pct, total_tax_pct).
+    Channel DIFAL and state DIFAL stack additively on top of base tax_percent.
     """
-    taxes_rate = float(configs.get("tax_percent", 0.0)) / 100.0
-    return item_total * taxes_rate
+    base_tax_pct = _safe_float(configs.get("tax_percent"), 0.0)
+
+    channel_difal_pct = 0.0
+    if channel_name:
+        config_ch = normalize_channel_for_config(channel_name)
+        channel_difal_pct = _safe_float(
+            configs.get(
+                f"marketplace_{config_ch}_difal",
+                configs.get(f"marketplace_{channel_name.strip().upper()}_difal", 0.0),
+            ),
+            0.0,
+        )
+
+    state_difal_pct = 0.0
+    if include_state_difal and uf:
+        uf_clean = str(uf).strip().upper()
+        if uf_clean:
+            state_difal_pct = _safe_float(configs.get(f"state_{uf_clean}_difal"), 0.0)
+
+    total_pct = base_tax_pct + channel_difal_pct + state_difal_pct
+    return base_tax_pct, channel_difal_pct, state_difal_pct, total_pct
+
+
+def resolve_tax_rate(
+    configs: Dict[str, Any],
+    channel_name: Optional[str] = None,
+    uf: Optional[str] = None,
+    include_state_difal: bool = True,
+) -> float:
+    """Return effective decimal tax rate (e.g. 0.095 for 9.50%)."""
+    _, _, _, total_pct = resolve_tax_breakdown(
+        configs=configs,
+        channel_name=channel_name,
+        uf=uf,
+        include_state_difal=include_state_difal,
+    )
+    return total_pct / 100.0
+
+
+def resolve_taxes(
+    item_total: float,
+    configs: Dict[str, Any],
+    channel_name: Optional[str] = None,
+    uf: Optional[str] = None,
+    include_state_difal: bool = True,
+) -> float:
+    """Taxes based on tax_percent + marketplace DIFAL + state DIFAL (e.g. PE)."""
+    return item_total * resolve_tax_rate(
+        configs=configs,
+        channel_name=channel_name,
+        uf=uf,
+        include_state_difal=include_state_difal,
+    )
 
 
 def resolve_difal(sale_difal: Optional[float], revenue_ratio: float) -> float:
@@ -283,6 +553,9 @@ def compute_item_economics(
     tax_credit_unit: float = 0.0,
     ads_spend: float = 0.0,
     use_raw: bool = False,
+    uf: Optional[str] = None,
+    include_state_difal: bool = True,
+    weight_kg: Optional[float] = None,
 ) -> ItemEconomics:
     """
     Calculates the full economics for a sale item.
@@ -312,9 +585,18 @@ def compute_item_economics(
         channel_name=channel_name,
         real_freight=real_freight,
         use_raw=use_raw,
+        unit_price=unit_price,
+        quantity=qty,
+        weight_kg=weight_kg,
     )
 
-    taxes = resolve_taxes(item_revenue, configs)
+    taxes = resolve_taxes(
+        item_revenue,
+        configs,
+        channel_name=channel_name,
+        uf=uf,
+        include_state_difal=include_state_difal,
+    )
     logistics = resolve_logistics(revenue_ratio, qty, configs)
     difal = resolve_difal(sale_difal, revenue_ratio)
     tax_credit = float(tax_credit_unit or 0.0) * qty
@@ -358,21 +640,26 @@ def estimate_marketplace_target_price(
     target_margin_pct: float,
     config_ch: str,
     configs: Dict[str, Any],
+    weight_kg: Optional[float] = None,
 ) -> float:
     """
-    Iterative solver to find the optimal marketplace target price based on commission brackets.
+    Iterative solver to find the optimal marketplace target price based on commission
+    and weight-based freight brackets.
     """
     guess = seed_price if seed_price > 0 else max(fixed_unit_costs * 2, 1)
 
-    for _ in range(8):
+    for _ in range(16):
         commission_percent, fixed_fee, pix_subsidy_percent = resolve_commission_rule(
             guess, config_ch, configs
         )
+        rule_freight = resolve_freight_rule_amount(guess, weight_kg, config_ch, configs)
+        effective_freight_rate = 0.0 if rule_freight is not None else freight_rate
+        effective_fixed_freight = rule_freight if rule_freight is not None else 0.0
 
         total_var_rates = (
             (commission_percent / 100.0)
             + (pix_subsidy_percent / 100.0)
-            + freight_rate
+            + effective_freight_rate
             + tax_rate
             + logistics_rate
             + ads_rate
@@ -382,7 +669,9 @@ def estimate_marketplace_target_price(
         if total_var_rates >= 1.0:
             return guess
 
-        next_guess = (fixed_unit_costs + fixed_fee) / (1.0 - total_var_rates)
+        next_guess = (fixed_unit_costs + fixed_fee + effective_fixed_freight) / (
+            1.0 - total_var_rates
+        )
 
         if abs(next_guess - guess) < 0.01:
             return next_guess

@@ -159,7 +159,7 @@ export default function CorreiosWorkspace() {
   const [itemValor, setItemValor] = useState("")
 
   // Last created result
-  const [createdResult, setCreatedResult] = useState<CorreiosCreateResponse | null>(null)
+  const [createdResult, setCreatedResult] = useState<(CorreiosCreateResponse & { pessoa_nome?: string }) | null>(null)
   const [labelLayout, setLabelLayout] = useState<"PADRAO" | "LINEAR_100_150">("PADRAO")
 
   const lisaLogParty = useMemo(() => buildLisaLogParty(DEFAULT_REMETENTE_EMAIL), [])
@@ -355,7 +355,10 @@ export default function CorreiosWorkspace() {
         pedido_externo_origem: orderQuery.trim() || undefined,
       })
 
-      setCreatedResult(created)
+      const pessoaNome = logisticaReversa
+        ? remetente.nome || destinatario.nome
+        : destinatario.nome || remetente.nome
+      setCreatedResult({ ...created, pessoa_nome: pessoaNome })
       toast.success("Pré-postagem gravada nos Correios!", {
         description: created.codigo_objeto
           ? `Objeto: ${created.codigo_objeto}${created.eticket ? ` · e-Ticket: ${created.eticket}` : ""}`
@@ -369,6 +372,7 @@ export default function CorreiosWorkspace() {
           tipo_rotulo: "P",
           formato_rotulo: "ET",
           layout_impressao: labelLayout,
+          pessoa_nome: pessoaNome,
         })
       }
     } catch (err: unknown) {
@@ -528,6 +532,7 @@ export default function CorreiosWorkspace() {
                         tipo_rotulo: "P",
                         formato_rotulo: "ET",
                         layout_impressao: labelLayout,
+                        pessoa_nome: createdResult.pessoa_nome,
                       })
                     }
                     className="h-8 text-xs gap-1.5"

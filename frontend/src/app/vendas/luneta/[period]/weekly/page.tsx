@@ -17,13 +17,14 @@ import {
     TableRow
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
-import { GoalPriceSimulator } from "@/components/modules/sales/goals/GoalPriceSimulator"
+import { GoalMarginSimulator } from "@/components/modules/sales/goals/GoalMarginSimulator"
 import { useInventory } from "@/hooks/use-inventory"
 import { useGoalByPeriod, saveGoal, useGoalPeriods } from "@/hooks/use-sales"
 import { useQueryClient } from "@tanstack/react-query"
 import { calcMarketplaceMargins } from "@/components/modules/sales/goals/LunetaTable"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import { useProductProfileCatalog, type ProductProfileCatalogItem } from "@/hooks/use-product-profile"
+import { resolveBilledWeightKg } from "@/lib/marketplace-rules"
 
 interface PeriodResponse {
     number: number
@@ -110,6 +111,21 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
         const m: Record<string, number> = {};
         (catalogData as ProductProfileCatalogItem[]).forEach((item) => {
             if (item.product_sku) m[item.product_sku.trim()] = item.tax_credit || 0
+        })
+        return m
+    }, [catalogData])
+
+    const billedWeightMap = useMemo(() => {
+        const m: Record<string, number | null> = {};
+        (catalogData as ProductProfileCatalogItem[]).forEach((item) => {
+            if (item.product_sku) {
+                m[item.product_sku.trim()] = resolveBilledWeightKg(
+                    item.weight_kg,
+                    item.length_cm,
+                    item.width_cm,
+                    item.height_cm
+                )
+            }
         })
         return m
     }, [catalogData])
@@ -208,6 +224,10 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     interface SimulationState {
         productId: string
         productName: string
+        sku: string
+        cost: number
+        taxCredit: number
+        currentMargin: number
         weekNumber: number
         weekIndex: number
         volumeGoal: number
@@ -219,9 +239,18 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
     const [activeSimulation, setActiveSimulation] = useState<SimulationState | null>(null)
 
     const openSimulator = (product: Product, weekIndex: number, currentPrice: number, volume: number) => {
+        const taxCredit = taxCreditMap[product.sku?.trim()] || 0
+        const billedWeight = billedWeightMap[product.sku?.trim()] ?? null
+        const margins = calcMarketplaceMargins(currentPrice, product.cost, taxCredit, configs, marketplaceConfigs || {}, billedWeight)
+        const currentMargin = Number((margins.find(m => m.id === 'mgl')?.marginPct ?? 20).toFixed(1))
+
         setActiveSimulation({
             productId: product.id,
             productName: product.name,
+            sku: product.id,
+            cost: product.cost,
+            taxCredit,
+            currentMargin,
             weekNumber: weeks[weekIndex].number,
             weekIndex,
             volumeGoal: volume,
@@ -251,7 +280,8 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
                 const weeklyConfig = weeks.map((period, i: number) => {
                     const price = prices[i] || 0
                     const taxCredit = taxCreditMap[p.sku?.trim()] || 0
-                    const margins = calcMarketplaceMargins(price, p.cost, taxCredit, configs, marketplaceConfigs || {})
+                    const billedWeight = billedWeightMap[p.sku?.trim()] ?? null
+                    const margins = calcMarketplaceMargins(price, p.cost, taxCredit, configs, marketplaceConfigs || {}, billedWeight)
                     const siteMargin = margins.find(m => m.id === 'mgl')?.marginPct ?? 20
 
                     return {
@@ -460,14 +490,24 @@ export default function WeeklyGoalsPage({ params }: WeeklyGoalsPageProps) {
             </Card>
 
             {activeSimulation && (
-                <GoalPriceSimulator
+                <GoalMarginSimulator
                     isOpen={simulatorOpen}
                     onOpenChange={setSimulatorOpen}
                     productName={activeSimulation.productName}
+                    sku={activeSimulation.sku}
                     weekNumber={activeSimulation.weekNumber}
                     volumeGoal={activeSimulation.volumeGoal}
-                    currentPrice={activeSimulation.currentPrice}
-                    onSave={handleSimulatorSave}
+                    currentMargin={activeSimulation.currentMargin}
+                    cost={activeSimulation.cost}
+                    taxCredit={activeSimulation.taxCredit}
+                    initialPrice={activeSimulation.currentPrice}
+                    initialInputType="price"
+                    initialMarketplaceId="GERAL"
+                    onSave={(_, newPrice) => {
+                        if (typeof newPrice === 'number' && Number.isFinite(newPrice) && newPrice > 0) {
+                            handleSimulatorSave(newPrice)
+                        }
+                    }}
                 />
             )}
         </div>

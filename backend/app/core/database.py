@@ -225,8 +225,6 @@ def register_sqlmodel_metadata() -> None:
     import app.modules.audit.models  # noqa: F401
     import app.modules.workflow.models  # noqa: F401
     import app.modules.home.models  # noqa: F401
-    import app.modules.guilhermina.models  # noqa: F401
-    import app.modules.nala.models  # noqa: F401
 
     import app.core.company  # noqa: F401
     import app.core.jobs  # noqa: F401

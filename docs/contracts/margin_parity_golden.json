@@ -1,0 +1,265 @@
+{
+  "economics_cases": [
+    {
+      "name": "shopee_tier_fixed_difal",
+      "channel": "SHOPEE",
+      "unit_price": 199.9,
+      "volume": 1,
+      "cmv": 80.0,
+      "tax_credit_per_unit": 5.0,
+      "weight_kg": 1.2,
+      "global_configs": {
+        "tax_percent": 8.5,
+        "commission_percent": 14.0,
+        "freight_percent": 0.0,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0
+      },
+      "marketplace_config": {
+        "commission": 18.0,
+        "freight": 0.0,
+        "difal": 1.0,
+        "commissionRules": [
+          {
+            "id": "shopee-100-199",
+            "minPrice": 100.0,
+            "maxPrice": 199.99,
+            "percent": 14.0,
+            "fixedFee": 20.0,
+            "pixSubsidyPercent": 0.0
+          }
+        ]
+      },
+      "expected": {
+        "commission": 47.986,
+        "freight": 0.0,
+        "taxes": 18.9905,
+        "net_profit": 57.9235,
+        "margin_pct": 28.97623811905953
+      }
+    },
+    {
+      "name": "ml_weight_tier_above_79",
+      "channel": "MERCADO LIVRE",
+      "unit_price": 110.0,
+      "volume": 2,
+      "cmv": 40.0,
+      "tax_credit_per_unit": 0.0,
+      "weight_kg": 1.5,
+      "use_default_ml_freight_rules": true,
+      "global_configs": {
+        "tax_percent": 8.5,
+        "commission_percent": 16.0,
+        "freight_percent": 15.5,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0
+      },
+      "marketplace_config": {
+        "commission": 16.0,
+        "freight": 15.5,
+        "difal": 1.5
+      },
+      "expected": {
+        "commission": 35.2,
+        "freight": 33.7,
+        "taxes": 22.0,
+        "net_profit": 49.1,
+        "margin_pct": 22.318181818181817
+      }
+    },
+    {
+      "name": "ml_below_79_free_shipping_exempt",
+      "channel": "ML",
+      "unit_price": 75.0,
+      "volume": 1,
+      "cmv": 30.0,
+      "tax_credit_per_unit": 0.0,
+      "weight_kg": 1.5,
+      "use_default_ml_freight_rules": true,
+      "global_configs": {
+        "tax_percent": 8.5,
+        "commission_percent": 16.0,
+        "freight_percent": 15.5,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0
+      },
+      "marketplace_config": {
+        "commission": 16.0,
+        "freight": 15.5,
+        "difal": 1.5
+      },
+      "expected": {
+        "commission": 12.0,
+        "freight": 0.0,
+        "taxes": 7.5,
+        "net_profit": 25.5,
+        "margin_pct": 34.0
+      }
+    },
+    {
+      "name": "ml_cubic_weight_above_5kg",
+      "channel": "MERCADO LIVRE",
+      "unit_price": 250.0,
+      "volume": 1,
+      "cmv": 90.0,
+      "tax_credit_per_unit": 0.0,
+      "physical_weight_kg": 1.1,
+      "length_cm": 60.0,
+      "width_cm": 27.0,
+      "height_cm": 60.0,
+      "use_default_ml_freight_rules": true,
+      "global_configs": {
+        "tax_percent": 8.5,
+        "commission_percent": 16.0,
+        "freight_percent": 15.5,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0
+      },
+      "marketplace_config": {
+        "commission": 16.0,
+        "freight": 15.5,
+        "difal": 1.5
+      },
+      "expected": {
+        "commission": 40.0,
+        "freight": 78.65,
+        "taxes": 25.0,
+        "net_profit": 16.35,
+        "margin_pct": 6.54
+      }
+    },
+    {
+      "name": "tiktok_commission_affiliate_freight",
+      "channel": "TIKTOK",
+      "unit_price": 100.0,
+      "volume": 1,
+      "cmv": 35.0,
+      "tax_credit_per_unit": 0.0,
+      "weight_kg": 1.0,
+      "global_configs": {
+        "tax_percent": 8.5,
+        "commission_percent": 10.0,
+        "freight_percent": 6.0,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0
+      },
+      "marketplace_config": {
+        "commission": 10.0,
+        "freight": 6.0,
+        "difal": 0.0,
+        "commissionRules": [
+          {
+            "id": "tt-default",
+            "minPrice": null,
+            "maxPrice": null,
+            "percent": 6.0,
+            "fixedFee": 2.0,
+            "pixSubsidyPercent": 5.4
+          }
+        ]
+      },
+      "expected": {
+        "commission": 13.4,
+        "freight": 6.0,
+        "taxes": 8.5,
+        "net_profit": 37.1,
+        "margin_pct": 37.1
+      }
+    },
+    {
+      "name": "magalu_commission_fixed_freight_tax_credit",
+      "channel": "MAGALU",
+      "unit_price": 150.0,
+      "volume": 1,
+      "cmv": 55.0,
+      "tax_credit_per_unit": 3.0,
+      "weight_kg": 2.0,
+      "global_configs": {
+        "tax_percent": 8.5,
+        "commission_percent": 13.0,
+        "freight_percent": 20.5,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0
+      },
+      "marketplace_config": {
+        "commission": 13.0,
+        "freight": 20.5,
+        "difal": 0.0,
+        "commissionRules": [
+          {
+            "id": "mgl-default",
+            "minPrice": null,
+            "maxPrice": null,
+            "percent": 13.0,
+            "fixedFee": 5.0,
+            "pixSubsidyPercent": 0.0
+          }
+        ]
+      },
+      "expected": {
+        "commission": 24.5,
+        "freight": 30.75,
+        "taxes": 12.75,
+        "net_profit": 30.0,
+        "margin_pct": 20.0
+      }
+    }
+  ],
+  "target_price_cases": [
+    {
+      "name": "ml_target_price_weight_1_5kg",
+      "channel": "ML",
+      "seed_price": 110.0,
+      "cmv": 50.0,
+      "tax_credit_per_unit": 0.0,
+      "target_margin_pct": 20.0,
+      "weight_kg": 1.5,
+      "use_default_ml_freight_rules": true,
+      "global_configs": {
+        "tax_percent": 8.5,
+        "commission_percent": 16.0,
+        "freight_percent": 15.5,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0
+      },
+      "marketplace_config": {
+        "commission": 16.0,
+        "freight": 15.5,
+        "difal": 1.5
+      },
+      "expected_target_price": 128.24074074074073
+    },
+    {
+      "name": "shopee_target_price_tier",
+      "channel": "SHOPEE",
+      "seed_price": 120.0,
+      "cmv": 40.0,
+      "tax_credit_per_unit": 2.0,
+      "target_margin_pct": 20.0,
+      "weight_kg": 1.0,
+      "global_configs": {
+        "tax_percent": 8.5,
+        "commission_percent": 14.0,
+        "freight_percent": 0.0,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0
+      },
+      "marketplace_config": {
+        "commission": 18.0,
+        "freight": 0.0,
+        "difal": 1.0,
+        "commissionRules": [
+          {
+            "id": "shopee-100-199",
+            "minPrice": 100.0,
+            "maxPrice": 199.99,
+            "percent": 14.0,
+            "fixedFee": 20.0,
+            "pixSubsidyPercent": 0.0
+          }
+        ]
+      },
+      "expected_target_price": 102.65486725663717
+    }
+  ]
+}

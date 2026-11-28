@@ -239,13 +239,15 @@ class MarketplaceService:
                 rows_text += " " + " ".join([str(x) for x in row.values if pd.notna(x)]).lower()
             all_text = f"{all_text} {cols_text} {rows_text}"
 
-        # TikTok Shop: "creator handle", "tiktok", "package id", "delivery option", ou termos específicos de status
+        # TikTok Shop: "creator handle", "tiktok", "package id", "delivery option", ou extrato financeiro merchant_statement_profit_loss
         if (
             "creator handle" in all_text
             or "tiktok" in all_text
             or "tiktok" in filename.lower()
+            or "merchant_statement_profit_loss" in filename.lower()
             or ("order id" in all_text and ("package id" in all_text or "creator handle" in all_text or "delivery option" in all_text or "buyer username" in all_text or "warehouse name" in all_text))
             or "saldo do tiktok shop" in all_text
+            or "taxa de serviço do sfp" in all_text
             or ("a ser enviado" in all_text and "aguardando coleta" in all_text)
             or "platform unique order id" in all_text
         ):
@@ -773,34 +775,20 @@ class MarketplaceService:
         for si in all_sale_items:
             items_by_sale.setdefault(si.sale_id, []).append(si)
 
-        # Load AppConfig for estimated rates
-        from app.modules.config.models import AppConfig
-        configs_result = await session.execute(
-            select(AppConfig).where(AppConfig.company_id == company_id)
+        # Load AppConfig + product weights via shared analytics_context loaders
+        from app.modules.sales.analytics_context import (
+            get_financial_configs_async,
+            get_product_weights_async,
         )
-        configs_raw = list(configs_result.scalars().all())
-        configs: Dict[str, float] = {
-            "commission_percent": 0.175,
-            "freight_percent": 0.08,
-        }
-        for c in configs_raw:
-            try:
-                configs[c.key] = float(c.value)
-            except Exception:
-                pass
-        comm_rate = configs.get(
-            f"marketplace_{channel_key}_commission",
-            configs.get("commission_percent", 0.175),
-        )
-        if comm_rate > 1.0:
-            comm_rate = comm_rate / 100.0
+        from app.modules.sales.margin_engine import compute_item_economics
 
-        freight_rate = configs.get(
-            f"marketplace_{channel_key}_freight",
-            configs.get("freight_percent", 0.08),
+        margin_configs = await get_financial_configs_async(
+            session,
+            company_id,
+            default_commission_percent=17.5,
+            default_freight_percent=8.0,
         )
-        if freight_rate > 1.0:
-            freight_rate = freight_rate / 100.0
+        product_weights = await get_product_weights_async(session, company_id)
 
 
         import re
@@ -873,36 +861,71 @@ class MarketplaceService:
             # Found a match!
             sale_items = items_by_sale.get(sale.id or 0, [])
             total_val = float(sale.total_value or 0)
-            estimated_freight = total_val * freight_rate
-            
+            use_raw_freight = sale.consolidated_at is not None
+
             # Aggregate totals from ALL records for this order ID in spreadsheet.
             # We treat these as negative values because they are COSTS.
             total_real_freight = -sum(float(r.frete or 0) for r in rec_list)
             total_real_commission = -sum(float(r.comissoes or 0) for r in rec_list)
 
-            # Build match items with hybrid commission distribution
+            # Build match items with margin_engine estimated commission & freight
             match_items: List[ConsolidationMatchItem] = []
-            total_item_revenue = sum(
+            raw_item_revenue = sum(
                 float(si.price or 0) * float(si.quantity or 0) for si in sale_items
-            ) or 1.0
+            )
+            estimated_freight = 0.0
 
-            for si in sale_items:
-                item_total = float(si.price or 0) * float(si.quantity or 0)
-                share = item_total / total_item_revenue
-                item_real_commission = total_real_commission * share
-                item_estimated_commission = -(item_total * comm_rate)
-                
-                match_items.append(
-                    ConsolidationMatchItem(
-                        sale_item_id=si.id or 0,
-                        sku=si.code,
-                        product_name=si.name,
-                        quantity=float(si.quantity or 0),
-                        estimated_commission=round(item_estimated_commission, 2),
-                        real_commission=round(item_real_commission, 2),
-                        commission_delta=round(item_real_commission - item_estimated_commission, 2),
+            if sale_items:
+                for si in sale_items:
+                    qty = float(si.quantity or 0)
+                    item_total = float(si.price or 0) * qty
+                    share = (item_total / raw_item_revenue) if raw_item_revenue > 0 else (1.0 / len(sale_items))
+                    alloc_rev = (total_val * share) if total_val > 0 else item_total
+                    weight_kg = product_weights.get(str(si.code or "").strip())
+
+                    item_real_commission = total_real_commission * share
+                    econ = compute_item_economics(
+                        item_revenue=alloc_rev,
+                        quantity=qty,
+                        cost_price=0.0,
+                        channel_name=sale.channel or "",
+                        revenue_ratio=share,
+                        configs=margin_configs,
+                        real_commission=None,
+                        real_freight=sale.real_freight,
+                        use_raw=use_raw_freight,
+                        uf=getattr(sale, "uf", None),
+                        weight_kg=weight_kg,
                     )
+                    item_estimated_commission = -max(0.0, econ.commission - econ.erp_subsidy)
+                    estimated_freight += econ.freight
+
+                    match_items.append(
+                        ConsolidationMatchItem(
+                            sale_item_id=si.id or 0,
+                            sku=si.code,
+                            product_name=si.name,
+                            quantity=qty,
+                            estimated_commission=round(item_estimated_commission, 2),
+                            real_commission=round(item_real_commission, 2),
+                            commission_delta=round(item_real_commission - item_estimated_commission, 2),
+                        )
+                    )
+            else:
+                econ = compute_item_economics(
+                    item_revenue=total_val,
+                    quantity=1.0,
+                    cost_price=0.0,
+                    channel_name=sale.channel or "",
+                    revenue_ratio=1.0,
+                    configs=margin_configs,
+                    real_commission=None,
+                    real_freight=sale.real_freight,
+                    use_raw=use_raw_freight,
+                    uf=getattr(sale, "uf", None),
+                    weight_kg=None,
                 )
+                estimated_freight = econ.freight
 
             matched_sale_ids.add(sale.id)
             for r in rec_list:

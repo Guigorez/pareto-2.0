@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useMemo, useEffect, useCallback } from "react"
+import React, { useState, useMemo, useEffect } from "react"
 import Image from "next/image"
 import { motion } from "framer-motion"
 import {
@@ -26,7 +26,12 @@ import { cn } from "@/lib/utils"
 import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
-import { resolveMarketplaceCommission, estimateMarketplaceTargetPrice, type MarketplaceConfig } from "@/lib/marketplace-rules"
+import {
+    resolveBilledWeightKg,
+    resolveChannelConfig,
+    simulateChannelEconomics,
+    estimateMarketplaceTargetPrice,
+} from "@/lib/marketplace-rules"
 
 const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
 
@@ -50,9 +55,11 @@ interface GoalMarginSimulatorProps {
     currentMargin: number
     cost: number
     taxCredit: number
-    onSave: (newMargin: number) => void
+    onSave: (newMargin: number, newPrice?: number) => void
     initialMarketplaceId?: string
     lockMarketplace?: boolean
+    initialPrice?: number
+    initialInputType?: 'price' | 'margin'
 }
 
 export function GoalMarginSimulator({
@@ -67,6 +74,8 @@ export function GoalMarginSimulator({
     taxCredit: initialTaxCredit,
     onSave,
     initialMarketplaceId = 'mgl',
+    initialPrice,
+    initialInputType = 'margin',
 }: GoalMarginSimulatorProps) {
     // Mapeia mgl para MAGALU, etc.
     const initialMkt = useMemo(() => {
@@ -112,13 +121,16 @@ export function GoalMarginSimulator({
             setTaxCredit(initialTaxCredit || 0)
             setTaxCreditOverride(null)
             setMarginInput(currentMargin || 20)
-            setInputType('margin')
+            setInputType(initialInputType)
+            if (initialInputType === 'price' && initialPrice !== undefined && initialPrice > 0) {
+                setPrice(initialPrice)
+            }
             setMarketplace(initialMkt)
             setAds(0)
             setOtherCosts(0)
             setIsCompareMode(false)
         }
-    }, [isOpen, initialProductName, initialSku, volumeGoal, initialCost, initialTaxCredit, currentMargin, initialMkt])
+    }, [isOpen, initialProductName, initialSku, volumeGoal, initialCost, initialTaxCredit, currentMargin, initialMkt, initialPrice, initialInputType])
 
     const taxCreditMap = useMemo(() => {
         const m: Record<string, number> = {}
@@ -139,59 +151,36 @@ export function GoalMarginSimulator({
         ? (taxCreditOverride ?? selectedTaxCredit ?? taxCredit)
         : taxCredit
 
-    // Helper para obter configuração e taxas de qualquer marketplace
-    const getMarketplaceConfig = useCallback((mkt: string) => {
-        const upperK = mkt.toUpperCase()
-        const KEY_MAP: Record<string, string> = {
-            'ML': 'ML',
-            'MERCADOLIVRE': 'ML',
-            'SHOPEE': 'SHOPEE',
-            'SHOP': 'SHOPEE',
-            'AMAZON': 'AMAZON',
-            'AMZ': 'AMAZON',
-            'MAGALU': 'MAGALU',
-            'MGL': 'MAGALU',
-            'SITE': 'SITE',
-            'TIKTOK': 'TIKTOK',
-            'TIK TOK': 'TIKTOK',
-        }
-        const mapped = KEY_MAP[upperK] || upperK
-        const mktKey = Object.keys(marketplaceConfigs || {}).find(k => {
-            const uk = k.toUpperCase()
-            if (mapped === 'ML') return uk === 'ML' || uk.includes('MERCADO')
-            if (mapped === 'MAGALU') return uk === 'MAGALU' || uk.includes('MAGAZINE')
-            return uk === mapped
+    const selectedBilledWeightKg = useMemo(() => {
+        const currentItem = selectedSku
+            ? inventory.find(i => i.material_id.toString() === selectedSku)
+            : undefined
+        const skuToLook = (currentItem?.sku || selectedSku || "").trim().toLowerCase()
+        const nameToLook = (productName || currentItem?.product_name || "").trim().toLowerCase()
+        const profile = catalogData.find((c) => {
+            const cSku = (c.product_sku || "").trim().toLowerCase()
+            if (skuToLook && cSku === skuToLook) return true
+            if (nameToLook && c.erp_name?.trim().toLowerCase() === nameToLook) return true
+            return false
         })
-        const config = mktKey ? (marketplaceConfigs || {})[mktKey] : undefined
+        if (!profile) return null
+        return resolveBilledWeightKg(
+            profile.weight_kg,
+            profile.length_cm,
+            profile.width_cm,
+            profile.height_cm
+        )
+    }, [selectedSku, inventory, catalogData, productName])
 
-        let fallbackCommission = (configs.commission_percent || 0)
-        const fallbackFreight = (configs.freight_percent || 0)
-
-        if (config?.commission !== undefined) {
-            fallbackCommission = config.commission
-        } else {
-            switch (mapped) {
-                case 'ML': fallbackCommission = 16; break
-                case 'SHOPEE': fallbackCommission = 18; break
-                case 'AMAZON': fallbackCommission = 12; break
-                case 'MAGALU': fallbackCommission = 15; break
-                case 'SITE': fallbackCommission = 5; break
-                case 'TIKTOK': fallbackCommission = 10; break
-            }
-        }
-
-        const freightRate = (config?.freight !== undefined ? config.freight : fallbackFreight) / 100
-
-        return {
-            config,
-            fallbackCommission,
-            freightRate,
-        }
-    }, [configs, marketplaceConfigs])
-
-    const currentMktData = useMemo(() => getMarketplaceConfig(marketplace), [marketplace, getMarketplaceConfig])
+    const currentMktData = useMemo(
+        () => resolveChannelConfig(marketplace, marketplaceConfigs, configs),
+        [marketplace, marketplaceConfigs, configs]
+    )
     const freightRate = currentMktData.freightRate
-    const taxRate = (configs.tax_percent || 0) / 100
+    const baseTaxPercent = currentMktData.baseTaxPercent
+    const channelDifalPercent = currentMktData.channelDifalPercent
+    const effectiveTaxPercent = currentMktData.effectiveTaxPercent
+    const taxRate = currentMktData.taxRate
     const logisticsPerUnit = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
 
     const calculatedPrice = useMemo(() => {
@@ -211,72 +200,32 @@ export function GoalMarginSimulator({
             targetMarginPct: targetMargin,
             marketplaceConfig: currentMktData.config,
             fallbackCommissionPercent: currentMktData.fallbackCommission,
+            weightKg: selectedBilledWeightKg,
         })
 
         return targetPrice > 0 ? Number(targetPrice.toFixed(2)) : price
-    }, [inputType, marginInput, volume, cmv, logisticsPerUnit, effectiveTaxCredit, ads, otherCosts, freightRate, taxRate, price, currentMktData])
+    }, [inputType, marginInput, volume, cmv, logisticsPerUnit, effectiveTaxCredit, ads, otherCosts, freightRate, taxRate, price, currentMktData, selectedBilledWeightKg])
 
-    // Matemática do Simulador
     const simulation = useMemo(() => {
         const activePrice = inputType === 'margin' ? calculatedPrice : price
-        const grossRevenue = volume * activePrice
-        const annualRevenue = grossRevenue * 12
-
-        // Resolve regras completas do marketplace (faixas, taxa fixa, subsídio pix)
-        const resolvedComm = resolveMarketplaceCommission(
-            activePrice,
-            currentMktData.config,
-            currentMktData.fallbackCommission
-        )
-
-        // Custos e Créditos
-        const totalCmv = cmv * volume
-        const commissionCost = resolvedComm.totalFeeAmount * volume
-        const freightCost = grossRevenue * freightRate
-        const logisticsCost = volume * logisticsPerUnit
-        const taxCost = grossRevenue * taxRate
-        const adsCost = ads
-        const otherCostTotal = otherCosts
-        const totalTaxCredit = effectiveTaxCredit * volume
-
-        const totalCosts = totalCmv + commissionCost + freightCost + logisticsCost + taxCost + adsCost + otherCostTotal
-        const netProfit = grossRevenue - totalCosts + totalTaxCredit
-
-        const marginPct = grossRevenue > 0 ? (netProfit / grossRevenue) * 100 : 0
-        const breakEven = activePrice > 0 ? Math.ceil((totalCosts - totalTaxCredit) / activePrice) : 0
-
-        // Economia Unitária (Por venda)
-        const revenuePerUnit = activePrice
-        const costPerUnit = volume > 0 ? totalCosts / volume : 0
-        const profitPerUnit = revenuePerUnit - costPerUnit + effectiveTaxCredit
-
-        return {
+        return simulateChannelEconomics({
+            price: activePrice,
             volume,
-            activePrice,
-            grossRevenue,
-            annualRevenue,
-            totalCmv,
-            commissionCost,
-            freightCost,
-            logisticsCost,
-            taxCost,
-            adsCost,
-            otherCostTotal,
-            totalTaxCredit,
-            totalCosts,
-            netProfit,
-            marginPct,
-            breakEven,
-            revenuePerUnit,
-            costPerUnit,
-            profitPerUnit,
-            resolvedComm,
-        }
-    }, [calculatedPrice, price, inputType, volume, cmv, ads, otherCosts, freightRate, taxRate, logisticsPerUnit, effectiveTaxCredit, currentMktData])
+            cmv,
+            channel: marketplace,
+            marketplaceConfigs,
+            globalConfigs: configs,
+            taxCreditPerUnit: effectiveTaxCredit,
+            weightKg: selectedBilledWeightKg,
+            adsTotal: ads,
+            otherCostsTotal: otherCosts,
+        })
+    }, [calculatedPrice, price, inputType, volume, cmv, marketplace, marketplaceConfigs, configs, effectiveTaxCredit, selectedBilledWeightKg, ads, otherCosts])
 
     const handleSave = () => {
         const finalMargin = inputType === 'margin' ? marginInput : simulation.marginPct
-        onSave(Number(finalMargin.toFixed(2)))
+        const finalPrice = simulation.activePrice
+        onSave(Number(finalMargin.toFixed(2)), Number(finalPrice.toFixed(2)))
         onOpenChange(false)
     }
 
@@ -617,7 +566,11 @@ export function GoalMarginSimulator({
                                             </>
                                         ) : (
                                             <>Comissão {simulation.resolvedComm.commissionPercent.toFixed(1)}%</>
-                                        )} • Frete {(freightRate * 100).toFixed(1)}%
+                                        )} • {simulation.resolvedFreight.isRuleApplied
+                                            ? simulation.resolvedFreight.belowFreeShippingMinPrice
+                                                ? "Frete Peso (< R$ 79 — isento)"
+                                                : `Frete por Peso (${selectedBilledWeightKg} kg — ${formatCurrency(simulation.resolvedFreight.amount)}/un)`
+                                            : `Frete ${(freightRate * 100).toFixed(1)}%`}
                                     </p>
                                 </div>
 
@@ -679,20 +632,22 @@ export function GoalMarginSimulator({
 
                                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2">
                                         {['GERAL', 'ML', 'SHOPEE', 'AMAZON', 'MAGALU', 'SITE', 'TIKTOK'].map(mkt => {
-                                            const mktData = getMarketplaceConfig(mkt)
-                                            const mktComm = resolveMarketplaceCommission(simulation.activePrice, mktData.config, mktData.fallbackCommission)
-                                            const gRev = volume * simulation.activePrice
-                                            const cCost = mktComm.totalFeeAmount * volume
-                                            const fCost = gRev * mktData.freightRate
-                                            const tCmv = cmv * volume
-                                            const tLog = volume * logisticsPerUnit
-                                            const tTax = gRev * taxRate
-                                            const tOther = ads + otherCosts
-                                            const tCredit = effectiveTaxCredit * volume
-
-                                            const totalC = tCmv + cCost + fCost + tLog + tTax + tOther
-                                            const nProfit = gRev - totalC + tCredit
-                                            const mPct = gRev > 0 ? (nProfit / gRev) * 100 : 0
+                                            const mktSim = simulateChannelEconomics({
+                                                price: simulation.activePrice,
+                                                volume,
+                                                cmv,
+                                                channel: mkt,
+                                                marketplaceConfigs,
+                                                globalConfigs: configs,
+                                                taxCreditPerUnit: effectiveTaxCredit,
+                                                weightKg: selectedBilledWeightKg,
+                                                adsTotal: ads,
+                                                otherCostsTotal: otherCosts,
+                                            })
+                                            const mktComm = mktSim.resolvedComm
+                                            const mktFreight = mktSim.resolvedFreight
+                                            const nProfit = mktSim.netProfit
+                                            const mPct = mktSim.marginPct
 
                                             return (
                                                 <div 
@@ -712,7 +667,7 @@ export function GoalMarginSimulator({
                                                         {formatCurrency(nProfit)}
                                                     </div>
                                                     <div className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                                                        Taxas: {((mktComm.effectiveRatePercent / 100 + mktData.freightRate) * 100).toFixed(0)}%
+                                                        Taxas: {(mktComm.effectiveRatePercent + mktFreight.effectivePercent).toFixed(0)}%
                                                     </div>
                                                 </div>
                                             )
@@ -743,8 +698,22 @@ export function GoalMarginSimulator({
                                         value: simulation.commissionCost, 
                                         color: "bg-rose-500" 
                                     },
-                                    { label: `Frete Retido (${(freightRate * 100).toFixed(1)}%)`, value: simulation.freightCost, color: "bg-amber-500" },
-                                    { label: `Tributos & Impostos (${(taxRate * 100).toFixed(1)}%)`, value: simulation.taxCost, color: "bg-orange-500" },
+                                    {
+                                        label: simulation.resolvedFreight.isRuleApplied
+                                            ? simulation.resolvedFreight.belowFreeShippingMinPrice
+                                                ? `Frete Peso (< R$ 79 — isento)`
+                                                : `Frete por Peso (${selectedBilledWeightKg} kg — ${formatCurrency(simulation.resolvedFreight.amount)}/un)`
+                                            : `Frete Retido (${(freightRate * 100).toFixed(1)}%)`,
+                                        value: simulation.freightCost,
+                                        color: "bg-amber-500"
+                                    },
+                                    {
+                                        label: channelDifalPercent > 0
+                                            ? `Tributos & Impostos (${effectiveTaxPercent.toFixed(2).replace('.', ',')}% — ${baseTaxPercent.toFixed(2).replace('.', ',')}% + ${channelDifalPercent.toFixed(2).replace('.', ',')}% DIFAL)`
+                                            : `Tributos & Impostos (${effectiveTaxPercent.toFixed(2).replace('.', ',')}%)`,
+                                        value: simulation.taxCost,
+                                        color: "bg-orange-500"
+                                    },
                                     { label: 'Custo da Mercadoria (CMV)', value: simulation.totalCmv, color: "bg-zinc-600 dark:bg-zinc-400" },
                                     { label: 'Investimento em Tráfego (ADS)', value: simulation.adsCost, color: "bg-blue-500" },
                                     { label: 'Manuseio e Logística de Pedidos', value: simulation.logisticsCost, color: "bg-indigo-500" },

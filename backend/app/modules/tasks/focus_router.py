@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.exc import IntegrityError
 
 from app.core.dependencies import get_tenant_db, resolve_task_actor
-from app.modules.tasks import focus_copilot, focus_service, resource_service, service as task_service
+from app.modules.tasks import focus_service, resource_service, service as task_service
 from app.modules.tasks.execution_schemas import (
     ApplyProposalRequest,
     ApplyProposalResponse,
@@ -19,7 +19,6 @@ from app.modules.tasks.execution_schemas import (
 from app.modules.tasks.focus_schemas import (
     BlockCommand,
     FocusCommand,
-    FocusCopilotSuggestionResponse,
     DailyPlanItemResponse,
     FocusStateResponse,
     PlanItemCreate,
@@ -79,30 +78,6 @@ async def update_focus_plan(
         raise HTTPException(status_code=403, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-
-
-@router.post("/{task_id}/focus-plan/suggest", response_model=FocusCopilotSuggestionResponse)
-async def suggest_focus_plan(
-    task_id: int,
-    request: Request,
-    db: AsyncSession = Depends(get_tenant_db),
-):
-    """Suggest an execution plan without persisting or changing the task."""
-    actor = await resolve_task_actor(request, db)
-    try:
-        return await focus_copilot.suggest_focus_plan(
-            db, request.state.company["id"], actor, task_id
-        )
-    except LookupError as exc:
-        raise HTTPException(status_code=404, detail=str(exc))
-    except PermissionError as exc:
-        raise HTTPException(status_code=403, detail=str(exc))
-    except ValueError as exc:
-        # Missing provider credentials and unusable model output are service
-        # availability failures, not malformed user input.
-        raise HTTPException(status_code=503, detail=str(exc))
-    except RuntimeError as exc:
-        raise HTTPException(status_code=503, detail=str(exc))
 
 
 @router.get("/focus-state", response_model=FocusStateResponse)

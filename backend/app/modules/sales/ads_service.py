@@ -22,11 +22,17 @@ from app.modules.sales.schemas import (
     AdSpendWeeklyGrid,
     AdSpendDailyGrid,
 )
+from app.modules.sales.analytics_context import (
+    get_inventory_indexes,
+    safe_get_product_weights,
+    safe_get_tax_credits,
+)
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.sales.margin_engine import (
+    compute_item_economics,
     is_sale_status_valid,
+    lookup_sku_metric,
     normalize_channel_for_config,
-    resolve_erp_subsidy_credit,
 )
 
 
@@ -610,6 +616,68 @@ class AdsService:
         return item_raw
 
     @staticmethod
+    def _compute_item_cost_no_ads(
+        sale: Sale,
+        item: Dict,
+        total_val: float,
+        raw_val: float,
+        sale_total_val: float,
+        channel_name: str,
+        configs: Dict,
+        inv_costs: Dict[str, float],
+        product_weights: Dict[str, float],
+        tax_credits: Dict[str, float],
+        sku_to_material_id: Dict[str, str],
+    ) -> float:
+        """Compute total item cost excluding Ads (CMV + commission - subsidy + freight + taxes + logistics - tax credit)."""
+        qty = float(item.get("quantity") or 0)
+        code = str(item.get("code") or "").strip()
+        cost_price = inv_costs.get(code, float(item.get("cost_price") or item.get("cost") or 0))
+        revenue_ratio = (raw_val / sale_total_val) if sale_total_val > 0 else 0.0
+
+        econ = compute_item_economics(
+            item_revenue=total_val,
+            quantity=qty,
+            cost_price=cost_price,
+            channel_name=channel_name,
+            revenue_ratio=revenue_ratio,
+            configs=configs,
+            real_commission=item.get("real_commission"),
+            real_freight=getattr(sale, "real_freight", None),
+            tax_credit_unit=lookup_sku_metric(
+                tax_credits, code, sku_to_material_id, default=0.0
+            )
+            or 0.0,
+            use_raw=False,
+            uf=getattr(sale, "uf", None),
+            weight_kg=lookup_sku_metric(product_weights, code, sku_to_material_id),
+        )
+        return econ.total_cost + (
+            econ.commission
+            - econ.erp_subsidy
+            + econ.freight
+            + econ.taxes
+            + econ.logistics
+            - econ.tax_credit
+        )
+
+    @staticmethod
+    def _safe_get_product_weights(
+        session: Session, company_id: int, sku_to_material_id: Dict[str, str]
+    ) -> Dict[str, float]:
+        return safe_get_product_weights(
+            session, company_id, sku_to_mat_id=sku_to_material_id
+        )
+
+    @staticmethod
+    def _safe_get_tax_credits(
+        session: Session, company_id: int, sku_to_material_id: Dict[str, str]
+    ) -> Dict[str, float]:
+        return safe_get_tax_credits(
+            session, company_id, sku_to_mat_id=sku_to_material_id
+        )
+
+    @staticmethod
     def get_dashboard(
         session: Session, company_id: int, start_date: date, end_date: date
     ) -> AdsDashboardKPIs:
@@ -626,7 +694,13 @@ class AdsService:
 
         # 2. Get sales data for revenue
         configs = AnalyticsService._get_financial_configs(session, company_id)
-        inv_costs = AnalyticsService._get_inventory_costs(session, company_id)
+        inv_costs, _ads_sku_to_mat = get_inventory_indexes(session, company_id)
+        product_weights = AdsService._safe_get_product_weights(
+            session, company_id, _ads_sku_to_mat
+        )
+        tax_credits = AdsService._safe_get_tax_credits(
+            session, company_id, _ads_sku_to_mat
+        )
 
         sales = session.execute(
             select(Sale).where(
@@ -696,32 +770,25 @@ class AdsService:
             total_orders.add(sale.id)
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
-            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
-            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
             if not items:
                 total_revenue += float(sale.total_value or 0.0)
             for item, raw_val in zip(items, raw_item_vals):
                 total_val = AdsService._allocate_sale_item_revenue(sale, raw_val, sale_total_val)
-                qty = float(item.get("quantity") or 0)
-                code = str(item.get("code") or "").strip()
-
-                cost_price = inv_costs.get(code, float(item.get("cost_price") or item.get("cost") or 0))
-                item_cost = cost_price * qty
-                
-                order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
-                item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
-                revenue_ratio = (raw_val / sale_total_val) if sale_total_val > 0 else 0
-                logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
-
-                deductions_no_ads = (total_val * comm_rate) - \
-                                    resolve_erp_subsidy_credit(total_val, channel_name, configs) + \
-                                    (total_val * freight_rate) + \
-                                    (total_val * (float(configs.get("tax_percent", 0.0)) / 100.0)) + \
-                                    logistics_cost
-
                 total_revenue += total_val
-                total_cost_no_ads += item_cost + deductions_no_ads
+                total_cost_no_ads += AdsService._compute_item_cost_no_ads(
+                    sale=sale,
+                    item=item,
+                    total_val=total_val,
+                    raw_val=raw_val,
+                    sale_total_val=sale_total_val,
+                    channel_name=channel_name,
+                    configs=configs,
+                    inv_costs=inv_costs,
+                    product_weights=product_weights,
+                    tax_credits=tax_credits,
+                    sku_to_material_id=_ads_sku_to_mat,
+                )
 
         if spend_groups:
             shopee_reported_revenue = 0.0
@@ -836,6 +903,12 @@ class AdsService:
 
         # 2. Get sales data
         configs = AnalyticsService._get_financial_configs(session, company_id)
+        product_weights_bp = AdsService._safe_get_product_weights(
+            session, company_id, sku_to_material_id
+        )
+        tax_credits_bp = AdsService._safe_get_tax_credits(
+            session, company_id, sku_to_material_id
+        )
 
         sales_query = select(Sale).where(
             Sale.company_id == company_id,
@@ -853,10 +926,11 @@ class AdsService:
         )
 
         for sale in sales:
+            if not is_sale_status_valid(sale.status):
+                continue
+
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
-            comm_rate = float(configs.get(f"marketplace_{channel_name}_commission", configs.get("commission_percent", 0.0))) / 100.0
-            freight_rate = float(configs.get(f"marketplace_{channel_name}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
             items = AnalyticsService._resolve_sale_items(sale, sale_items_map)
             raw_item_vals = [
@@ -868,27 +942,26 @@ class AdsService:
                 code = str(item.get("code") or "").strip()
                 name = (item.get("name") or "").strip()
                 total_val = AdsService._allocate_sale_item_revenue(sale, raw_val, sale_total_val)
-                qty = float(item.get("quantity") or 0)
-
-                cost_price = inv_costs.get(code, float(item.get("cost_price") or item.get("cost") or 0))
-                
-                order_fixed = float(configs.get("logistics_fixed_per_order", 0.0))
-                item_fixed = float(configs.get("logistics_fixed_per_item", 0.0))
-                revenue_ratio = (raw_val / sale_total_val) if sale_total_val > 0 else 0
-                logistics_cost = (order_fixed * revenue_ratio) + (item_fixed * qty)
-
-                deductions = (total_val * comm_rate) - \
-                             resolve_erp_subsidy_credit(total_val, channel_name, configs) + \
-                             (total_val * freight_rate) + \
-                             (total_val * (float(configs.get("tax_percent", 0.0)) / 100.0)) + \
-                             logistics_cost
+                item_total_cost = AdsService._compute_item_cost_no_ads(
+                    sale=sale,
+                    item=item,
+                    total_val=total_val,
+                    raw_val=raw_val,
+                    sale_total_val=sale_total_val,
+                    channel_name=channel_name,
+                    configs=configs,
+                    inv_costs=inv_costs,
+                    product_weights=product_weights_bp,
+                    tax_credits=tax_credits_bp,
+                    sku_to_material_id=sku_to_material_id,
+                )
 
                 key = (code, channel_name)
                 pd = product_data[key]
                 if not pd["name"]:
                     pd["name"] = name
                 pd["revenue"] += total_val
-                pd["cost"] += (cost_price * qty) + deductions
+                pd["cost"] += item_total_cost
                 pd["orders"].add(sale.id)
 
         product_totals_by_sku: Dict[str, Dict] = defaultdict(

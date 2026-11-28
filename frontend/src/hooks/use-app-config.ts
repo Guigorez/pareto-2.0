@@ -2,7 +2,14 @@ import { useMemo as ReactUseMemo } from "react"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query"
 import api from "@/services/api"
 import { AppConfig } from "@/types/config"
-import { MarketplaceConfig, parseMarketplaceCommissionRules } from "@/lib/marketplace-rules"
+import {
+    DEFAULT_MARKETPLACE_DIFAL,
+    DEFAULT_STATE_PE_DIFAL,
+    DEFAULT_TAX_PERCENT,
+    MarketplaceConfig,
+    parseMarketplaceCommissionRules,
+    parseMarketplaceFreightRules,
+} from "@/lib/marketplace-rules"
 
 export function useAppConfigs() {
     return useQuery<AppConfig[]>({
@@ -30,6 +37,11 @@ function invalidateConfigDependentQueries(queryClient: ReturnType<typeof useQuer
         ['ads-by-product'],
         ['ads-sales-summary'],
         ['home-overview'],
+        ['dre-comparative'],
+        ['dre'],
+        ['goal-progress'],
+        ['goal-performance'],
+        ['sop-matrix'],
     ]
     keys.forEach((queryKey) => {
         queryClient.invalidateQueries({ queryKey })
@@ -74,6 +86,10 @@ export function useMarketplaceConfigs() {
     return ReactUseMemo(() => {
         const marketplaceConfigs: Record<string, MarketplaceConfig> = {}
 
+        Object.entries(DEFAULT_MARKETPLACE_DIFAL).forEach(([marketplace, difal]) => {
+            marketplaceConfigs[marketplace] = { difal }
+        })
+
         if (configs) {
             configs.forEach(c => {
                 if (c.key.startsWith('marketplace_')) {
@@ -91,12 +107,16 @@ export function useMarketplaceConfigs() {
                             marketplaceConfigs[marketplace].commission = parseFloat(c.value)
                         } else if (type === 'freight') {
                             marketplaceConfigs[marketplace].freight = parseFloat(c.value)
+                        } else if (type === 'difal') {
+                            marketplaceConfigs[marketplace].difal = parseFloat(c.value)
                         } else if (type === 'erp_subsidy') {
                             marketplaceConfigs[marketplace].erpSubsidy = parseFloat(c.value)
                         } else if (type === 'multiplier') {
                             marketplaceConfigs[marketplace].multiplier = parseFloat(c.value)
                         } else if (type === 'commission_rules') {
                             marketplaceConfigs[marketplace].commissionRules = parseMarketplaceCommissionRules(c.value)
+                        } else if (type === 'freight_rules') {
+                            marketplaceConfigs[marketplace].freightRules = parseMarketplaceFreightRules(c.value)
                         }
                     }
                 }
@@ -115,7 +135,8 @@ export function useFinancialConfigs() {
 
     return ReactUseMemo(() => {
         const financial = {
-            tax_percent: 0.0,
+            tax_percent: DEFAULT_TAX_PERCENT,
+            state_PE_difal: DEFAULT_STATE_PE_DIFAL,
             commission_percent: 0.0,
             ads_percent: 0.0,
             logistics_fixed_per_order: 0.0,
@@ -127,6 +148,7 @@ export function useFinancialConfigs() {
         if (configs) {
             configs.forEach(c => {
                 if (c.key === 'tax_percent') financial.tax_percent = parseFloat(c.value)
+                if (c.key === 'state_PE_difal') financial.state_PE_difal = parseFloat(c.value)
                 if (c.key === 'commission_percent') financial.commission_percent = parseFloat(c.value)
                 if (c.key === 'ads_percent') financial.ads_percent = parseFloat(c.value)
                 if (c.key === 'logistics_fixed_per_order') financial.logistics_fixed_per_order = parseFloat(c.value)
