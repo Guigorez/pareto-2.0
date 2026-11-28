@@ -689,7 +689,6 @@ class MarketplaceService:
             raise ValueError(f"Upload {upload_id} nao encontrado.")
 
         marketplace = upload.marketplace
-        channel_key = MARKETPLACE_TO_CHANNEL.get(marketplace, marketplace.upper())
 
         # Load all records from this upload
         recs_result = await session.execute(

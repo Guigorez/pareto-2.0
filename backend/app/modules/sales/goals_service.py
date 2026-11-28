@@ -8,7 +8,6 @@ from app.modules.sales.analytics_context import get_product_weights, safe_get_ta
 from app.modules.sales.margin_engine import (
     compute_item_economics,
     is_sale_status_valid,
-    normalize_channel_for_config,
 )
 from app.modules.sales.models import GoalActivityLog, GoalProduct, SmartGoal, SOPSheet, SOPSheetProduct, SOPTarget
 from app.modules.sales.schemas import SOPPreviewResponse, SOPProductPreviewItem

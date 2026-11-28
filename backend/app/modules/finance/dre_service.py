@@ -22,7 +22,7 @@ from app.core.time import utcnow
 from app.modules.config.models import AppConfig
 from app.modules.finance.marketplace.models import MarketplaceSalesRecord
 from app.modules.finance.models import DREPeriodClosing, DRESubcategoryDefinition, FinancialPosting
-from app.modules.inventory.models import Inventory, ProductProfile
+from app.modules.inventory.models import Inventory
 from app.modules.refunds.models import Refund
 from app.modules.sales.models import AdSpend, Sale, SaleItem
 from app.modules.sales.product_filters import (

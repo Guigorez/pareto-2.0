@@ -638,6 +638,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/bot-query/correios/embalagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Correios Embalagens */
+        get: operations["read_bot_correios_embalagens_api_v1_bot_query_correios_embalagens_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/correios/prepostagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Correios Prepostagens */
+        get: operations["read_bot_correios_prepostagens_api_v1_bot_query_correios_prepostagens_get"];
+        put?: never;
+        /** Create Bot Correios Prepostagem */
+        post: operations["create_bot_correios_prepostagem_api_v1_bot_query_correios_prepostagens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/correios/prepostagens/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Bot Correios Prepostagem */
+        post: operations["cancel_bot_correios_prepostagem_api_v1_bot_query_correios_prepostagens_cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/correios/tracking": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Correios Tracking */
+        get: operations["read_bot_correios_tracking_api_v1_bot_query_correios_tracking_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/inventory/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Inventory Catalog */
+        get: operations["read_bot_inventory_catalog_api_v1_bot_query_inventory_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/inventory/movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Bot Inventory Entry */
+        post: operations["create_bot_inventory_entry_api_v1_bot_query_inventory_movements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/inventory/product": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Inventory Product */
+        get: operations["read_bot_inventory_product_api_v1_bot_query_inventory_product_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Bot Inventory Product */
+        patch: operations["update_bot_inventory_product_api_v1_bot_query_inventory_product_patch"];
+        trace?: never;
+    };
     "/api/v1/bot-query/luneta/cycles": {
         parameters: {
             query?: never;
@@ -700,6 +821,57 @@ export interface paths {
         };
         /** Read Bot Marketing Dashboard */
         get: operations["read_bot_marketing_dashboard_api_v1_bot_query_marketing_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/marketing/export-excel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Bot Marketing Excel */
+        get: operations["export_bot_marketing_excel_api_v1_bot_query_marketing_export_excel_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/marketing/export-excel/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Bot Marketing Excel Query */
+        get: operations["download_bot_marketing_excel_query_api_v1_bot_query_marketing_export_excel_download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/marketing/export-excel/download/{token}/{filename}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Bot Marketing Excel Path */
+        get: operations["download_bot_marketing_excel_path_api_v1_bot_query_marketing_export_excel_download__token___filename__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -790,6 +962,40 @@ export interface paths {
         post: operations["upsert_bot_marketing_spend_api_v1_bot_query_marketing_spend_post"];
         /** Delete Bot Marketing Spend */
         delete: operations["delete_bot_marketing_spend_api_v1_bot_query_marketing_spend_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/sales/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Sales Dashboard */
+        get: operations["read_bot_sales_dashboard_api_v1_bot_query_sales_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/bot-query/sales/margin/simulation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Bot Margin Simulation */
+        get: operations["read_bot_margin_simulation_api_v1_bot_query_sales_margin_simulation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1170,49 +1376,6 @@ export interface paths {
          *     para todas as empresas, atualizando actual_value e gerando alertas de drift.
          */
         post: operations["trigger_shadow_accuracy_audit_cron_api_v1_cron_forecast_shadow_accuracy_audit_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cron/guilhermina/daily-8am": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Trigger Guilhermina Daily 8Am
-         * @description Executa a análise diária das 08:00 AM da Guilhermina (Luneta & Comercial)
-         *     para todas as empresas e salva no banco de dados para acesso instantâneo com custo zero.
-         */
-        post: operations["trigger_guilhermina_daily_8am_api_v1_cron_guilhermina_daily_8am_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/cron/guilhermina/daily-report": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Trigger Guilhermina Daily Report
-         * @description Executa a análise diária da Guilhermina e envia via WhatsApp.
-         *     Disparado pelo Render Cron Job às 09:00 AM (BRT).
-         *     Protegido por X-Cron-Secret header.
-         */
-        post: operations["trigger_guilhermina_daily_report_api_v1_cron_guilhermina_daily_report_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2335,68 +2498,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/guilhermina/cron/daily-8am": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Trigger Daily 8Am Report
-         * @description Gera o relatório diário das 8h da manhã para todas as empresas ativas.
-         */
-        post: operations["trigger_daily_8am_report_api_v1_guilhermina_cron_daily_8am_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/guilhermina/luneta/insights": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Luneta Insights
-         * @description Retorna o diagnóstico da Luneta.
-         *     Por padrão busca o relatório salvo no banco (8h da manhã).
-         *     Se force_refresh=True, gera um novo diagnóstico na hora com Gemini 3.8 Flash.
-         */
-        get: operations["get_luneta_insights_api_v1_guilhermina_luneta_insights_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/guilhermina/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Guilhermina Status
-         * @description Returns the operational status of Guilhermina and registered specialist agents.
-         */
-        get: operations["get_guilhermina_status_api_v1_guilhermina_status_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -2756,6 +2857,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/product-profiles/sync-weights-from-erp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sync Product Weights Erp */
+        post: operations["sync_product_weights_erp_api_v1_inventory_product_profiles_sync_weights_from_erp_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/product-profiles/weights-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Bulk Update Product Weights */
+        post: operations["bulk_update_product_weights_api_v1_inventory_product_profiles_weights_batch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/product-profiles/{product_sku}": {
         parameters: {
             query?: never;
@@ -2957,114 +3092,6 @@ export interface paths {
          * @description Redirects user to Mercado Livre OAuth page.
          */
         get: operations["login_redirect_api_v1_ml_auth_login_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/nala/operations/{operation_id}/insights": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Operation Insights
-         * @description Gera parecer executivo de COMEX para um processo de importação específico.
-         *     Audita aproveitamento cúbico (CBM), custos FOB/Frete, impostos NCM e lead times.
-         */
-        get: operations["get_operation_insights_api_v1_nala_operations__operation_id__insights_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/nala/planning/analysis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Planning Analysis
-         * @description Gera o plano estratégico de compras e otimização de contêineres (Full FCL vs Mix FCL)
-         *     baseado em CBM do catálogo, giro de vendas real e lead time internacional.
-         */
-        get: operations["get_planning_analysis_api_v1_nala_planning_analysis_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/nala/planning/sop-matrix-analysis": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Sop Matrix Analysis
-         * @description Analisa a matriz S&OP mês a mês para uma família de produtos específica.
-         *     Retorna a lista de células/colunas modificadas e o relatório explicativo de decisões.
-         */
-        get: operations["get_sop_matrix_analysis_api_v1_nala_planning_sop_matrix_analysis_get"];
-        put?: never;
-        /**
-         * Post Sop Matrix Analysis
-         * @description Analisa a matriz S&OP mês a mês com base nos dados atuais da tabela do cliente (incluindo edições em tela).
-         *     Retorna a lista de células/colunas modificadas e o relatório explicativo de decisões.
-         */
-        post: operations["post_sop_matrix_analysis_api_v1_nala_planning_sop_matrix_analysis_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/nala/procurement/suggestions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Procurement Suggestions
-         * @description Gera sugestões estratégicas de compra e reposição para prevenir rupturas.
-         */
-        get: operations["get_procurement_suggestions_api_v1_nala_procurement_suggestions_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/nala/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Nala Status
-         * @description Retorna o status operacional da Nala AI e modelos configurados.
-         */
-        get: operations["get_nala_status_api_v1_nala_status_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4439,47 +4466,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/sales/ads_agent/dispatch": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Trigger Ads Agent Dispatch
-         * @description Aciona manualmente a análise da Guilhermina e envia para o WhatsApp.
-         */
-        post: operations["trigger_ads_agent_dispatch_api_v1_sales_ads_agent_dispatch_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales/ads_agent/run": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Trigger Ads Agent
-         * @description Aciona manualmente a análise da Guilhermina Megatron para um dia específico.
-         *     Se a data não for fornecida, analisa o dia de ontem.
-         */
-        post: operations["trigger_ads_agent_api_v1_sales_ads_agent_run_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/sales/analytics/buyer-profile": {
         parameters: {
             query?: never;
@@ -4687,26 +4673,6 @@ export interface paths {
          * @description Retorna KPIs e métricas do Dashboard de Vendas com suporte a multi-período unificado e filtro por produto e canal.
          */
         get: operations["get_sales_dashboard_api_v1_sales_dashboard_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/sales/goals/ai-analysis/{year}/{month}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Luneta Ai Insights Endpoint
-         * @description Gera ou recupera do cache o diagnóstico tático da Luneta via GuilherminaService.
-         */
-        get: operations["get_luneta_ai_insights_endpoint_api_v1_sales_goals_ai_analysis__year___month__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6147,26 +6113,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{task_id}/focus-plan/suggest": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Suggest Focus Plan
-         * @description Suggest an execution plan without persisting or changing the task.
-         */
-        post: operations["suggest_focus_plan_api_v1_tasks__task_id__focus_plan_suggest_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/tasks/{task_id}/proposals/{proposal_id}/apply": {
         parameters: {
             query?: never;
@@ -6748,19 +6694,6 @@ export interface components {
              * @default 0
              */
             weekly_total_sales_revenue: number;
-        };
-        /** AdsAgentRequest */
-        AdsAgentRequest: {
-            /** Date */
-            date?: string | null;
-            /** Excel B64 */
-            excel_b64?: string | null;
-            /** Report */
-            report?: {
-                [key: string]: unknown;
-            } | null;
-            /** Target Date */
-            target_date?: string | null;
         };
         /** AdsDailySnapshotResponse */
         AdsDailySnapshotResponse: {
@@ -7607,6 +7540,36 @@ export interface components {
             weekly_entry?: {
                 [key: string]: unknown;
             } | null;
+        };
+        /** BotPrepostagemCancel */
+        BotPrepostagemCancel: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /** Prepostagem Id */
+            prepostagem_id: string;
+        };
+        /** BotPrepostagemCreate */
+        BotPrepostagemCreate: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            payload: components["schemas"]["PrepostagemInput"];
+        };
+        /** BotProductProfileUpdate */
+        BotProductProfileUpdate: {
+            changes: components["schemas"]["ProductProfileChanges"];
+            /** Sku */
+            sku: string;
+        };
+        /** BotStockEntry */
+        BotStockEntry: {
+            /** Idempotency Key */
+            idempotency_key: string;
+            /** Quantity */
+            quantity: number;
+            /** Sku */
+            sku: string;
+            /** Unit Cost */
+            unit_cost: number;
         };
         /** BotTaskCreateRequest */
         BotTaskCreateRequest: {
@@ -9535,36 +9498,6 @@ export interface components {
             required: boolean;
             /** Title */
             title: string;
-        };
-        /**
-         * FocusCopilotSuggestionResponse
-         * @description An explainable, non-persisted focus plan proposal from the copilot.
-         */
-        FocusCopilotSuggestionResponse: {
-            /** Completion Criteria */
-            completion_criteria?: components["schemas"]["FocusCompletionCriterion"][];
-            /** Evidence */
-            evidence?: components["schemas"]["FocusEvidence"][];
-            /**
-             * Model
-             * @default google/gemini-3.8-flash
-             */
-            model: string;
-            /** Next Action */
-            next_action?: string | null;
-            /** Objective */
-            objective: string;
-            /**
-             * Provider
-             * @default gemini
-             */
-            provider: string;
-            /** Rationale */
-            rationale: string;
-            /** Risks */
-            risks?: string[];
-            /** Task Id */
-            task_id: number;
         };
         /** FocusEvidence */
         FocusEvidence: {
@@ -12612,6 +12545,92 @@ export interface components {
              */
             updated_at: string;
         };
+        /** PrepostagemInput */
+        PrepostagemInput: {
+            /** Altura Cm */
+            altura_cm?: number | null;
+            /**
+             * Chave Nfe
+             * @default
+             */
+            chave_nfe: string | null;
+            /**
+             * Ciente Objeto Nao Proibido
+             * @description The sender has confirmed that the contents are eligible for postal shipment.
+             * @constant
+             */
+            ciente_objeto_nao_proibido: true;
+            /** Codigo Objeto Ida */
+            codigo_objeto_ida?: string | null;
+            /** Codigo Servico */
+            codigo_servico: string;
+            /** Comprimento Cm */
+            comprimento_cm?: number | null;
+            /**
+             * Data Validade Log Reversa
+             * @description dd/MM/yyyy ou YYYY-MM-DD
+             */
+            data_validade_log_reversa?: string | null;
+            destinatario: components["schemas"]["CorreiosPartySchema"];
+            /** Diametro Cm */
+            diametro_cm?: number | null;
+            /**
+             * Emite Dce
+             * @default N
+             * @enum {string}
+             */
+            emite_dce: "S" | "N";
+            /**
+             * Formato Objeto
+             * @default 2
+             * @enum {string}
+             */
+            formato_objeto: "1" | "2" | "3";
+            /** Itens Declaracao Conteudo */
+            itens_declaracao_conteudo?: components["schemas"]["CorreiosContentItemSchema"][];
+            /** Largura Cm */
+            largura_cm?: number | null;
+            /**
+             * Logistica Reversa
+             * @default false
+             */
+            logistica_reversa: boolean;
+            /**
+             * Numero Nota Fiscal
+             * @default
+             */
+            numero_nota_fiscal: string | null;
+            /**
+             * Observacao
+             * @default
+             */
+            observacao: string | null;
+            /** Pedido Externo Origem */
+            pedido_externo_origem?: string | null;
+            /** Peso Gramas */
+            peso_gramas: number;
+            /**
+             * Prazo Postagem
+             * @description dd/MM/yyyy ou YYYY-MM-DD
+             */
+            prazo_postagem?: string | null;
+            remetente: components["schemas"]["CorreiosPartySchema"];
+            /**
+             * Rfid Objeto
+             * @default
+             */
+            rfid_objeto: string | null;
+            /**
+             * Solicitar Coleta
+             * @default false
+             */
+            solicitar_coleta: boolean;
+            /**
+             * Valor Declarado
+             * @default 0
+             */
+            valor_declarado: number | null;
+        };
         /** PresenceHeartbeatRequest */
         PresenceHeartbeatRequest: {
             /** Avatar Base64 */
@@ -12889,6 +12908,57 @@ export interface components {
             /** Width Cm */
             width_cm?: number | null;
         };
+        /** ProductProfileChanges */
+        ProductProfileChanges: {
+            /** Cost Price */
+            cost_price?: number | null;
+            /** Display Name */
+            display_name?: string | null;
+            /** Ean */
+            ean?: string | null;
+            /** Height Cm */
+            height_cm?: number | null;
+            /** Image Url */
+            image_url?: string | null;
+            /** Is Hidden */
+            is_hidden?: boolean | null;
+            /** Is Virtual Kit */
+            is_virtual_kit?: boolean | null;
+            /** Length Cm */
+            length_cm?: number | null;
+            /** Ml Product Id */
+            ml_product_id?: string | null;
+            /** Ncm */
+            ncm?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Qc Problems */
+            qc_problems?: string | null;
+            /** Qc Score */
+            qc_score?: number | null;
+            /** Shopee Product Id */
+            shopee_product_id?: string | null;
+            /** Storage Cost M2 */
+            storage_cost_m2?: number | null;
+            /** Supplier Lead Time */
+            supplier_lead_time?: number | null;
+            /** Supplier Moq */
+            supplier_moq?: number | null;
+            /** Supplier Name */
+            supplier_name?: string | null;
+            /** Tags */
+            tags?: string | null;
+            /** Tax Credit */
+            tax_credit?: number | null;
+            /** Tiktok Product Id */
+            tiktok_product_id?: string | null;
+            /** Units Per Pallet */
+            units_per_pallet?: number | null;
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Width Cm */
+            width_cm?: number | null;
+        };
         /** ProductProfileResponse */
         ProductProfileResponse: {
             /** Cost Price */
@@ -13053,6 +13123,24 @@ export interface components {
             items: number;
             /** Revenue */
             revenue: number;
+        };
+        /** ProductWeightBatchItem */
+        ProductWeightBatchItem: {
+            /** Height Cm */
+            height_cm?: number | null;
+            /** Length Cm */
+            length_cm?: number | null;
+            /** Product Sku */
+            product_sku: string;
+            /** Weight Kg */
+            weight_kg?: number | null;
+            /** Width Cm */
+            width_cm?: number | null;
+        };
+        /** ProductWeightsBatchPayload */
+        ProductWeightsBatchPayload: {
+            /** Items */
+            items: components["schemas"]["ProductWeightBatchItem"][];
         };
         /** PromotionalScenarioPeriodDetail */
         PromotionalScenarioPeriodDetail: {
@@ -19257,6 +19345,295 @@ export interface operations {
             };
         };
     };
+    read_bot_correios_embalagens_api_v1_bot_query_correios_embalagens_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    read_bot_correios_prepostagens_api_v1_bot_query_correios_prepostagens_get: {
+        parameters: {
+            query?: {
+                status?: "PREPOSTADO" | "POSTADO" | "PREATENDIDO" | "EXPIRADO" | "CANCELADO";
+                codigo_objeto?: string | null;
+                eticket?: string | null;
+                logistica_reversa?: ("S" | "N") | null;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_bot_correios_prepostagem_api_v1_bot_query_correios_prepostagens_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotPrepostagemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_bot_correios_prepostagem_api_v1_bot_query_correios_prepostagens_cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotPrepostagemCancel"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_correios_tracking_api_v1_bot_query_correios_tracking_get: {
+        parameters: {
+            query: {
+                codigo_objeto: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_inventory_catalog_api_v1_bot_query_inventory_catalog_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                limit?: number;
+                include_hidden?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_bot_inventory_entry_api_v1_bot_query_inventory_movements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotStockEntry"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_inventory_product_api_v1_bot_query_inventory_product_get: {
+        parameters: {
+            query: {
+                sku: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_bot_inventory_product_api_v1_bot_query_inventory_product_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BotProductProfileUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductProfileResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     read_bot_luneta_cycles_api_v1_bot_query_luneta_cycles_get: {
         parameters: {
             query?: never;
@@ -19434,6 +19811,105 @@ export interface operations {
             };
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_bot_marketing_excel_api_v1_bot_query_marketing_export_excel_get: {
+        parameters: {
+            query?: {
+                start_date?: string | null;
+                end_date?: string | null;
+                product_sku?: string | null;
+                channel?: string | null;
+                response_format?: "base64" | "binary";
+                include_base64?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_bot_marketing_excel_query_api_v1_bot_query_marketing_export_excel_download_get: {
+        parameters: {
+            query: {
+                token: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_bot_marketing_excel_path_api_v1_bot_query_marketing_export_excel_download__token___filename__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+                filename: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -19672,6 +20148,85 @@ export interface operations {
                 week_start_date?: string | null;
                 ads_group_id?: number | null;
                 confirm_import_managed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_sales_dashboard_api_v1_bot_query_sales_dashboard_get: {
+        parameters: {
+            query: {
+                start_date: string;
+                end_date: string;
+                product_search?: string | null;
+                channels?: string | null;
+                comparison?: ("previous_period" | "same_period_last_year" | "custom") | null;
+                previous_start?: string | null;
+                previous_end?: string | null;
+                include_products?: boolean;
+                include_goal?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_bot_margin_simulation_api_v1_bot_query_sales_margin_simulation_get: {
+        parameters: {
+            query: {
+                marketplace?: "GERAL" | "ML" | "SHOPEE" | "AMAZON" | "MAGALU" | "SITE" | "TIKTOK";
+                volume: number;
+                sku?: string | null;
+                unit_cost?: number | null;
+                unit_price?: number | null;
+                target_margin_percent?: number | null;
+                tax_credit_per_unit?: number | null;
+                freight_per_unit?: number | null;
+                ads_cost?: number;
+                other_costs?: number;
             };
             header?: never;
             path?: never;
@@ -20430,70 +20985,6 @@ export interface operations {
         parameters: {
             query?: {
                 lookback_days?: number;
-            };
-            header?: {
-                "x-cron-secret"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    trigger_guilhermina_daily_8am_api_v1_cron_guilhermina_daily_8am_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "x-cron-secret"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    trigger_guilhermina_daily_report_api_v1_cron_guilhermina_daily_report_post: {
-        parameters: {
-            query?: {
-                company_id?: number;
             };
             header?: {
                 "x-cron-secret"?: string | null;
@@ -22712,84 +23203,6 @@ export interface operations {
             };
         };
     };
-    trigger_daily_8am_report_api_v1_guilhermina_cron_daily_8am_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    get_luneta_insights_api_v1_guilhermina_luneta_insights_get: {
-        parameters: {
-            query?: {
-                /** @description Formato YYYY-MM, ex: 2026-08 */
-                period?: string | null;
-                /** @description Força reanálise com Gemini 3.8 Flash */
-                force_refresh?: boolean;
-                /** @description Formato YYYY-MM-DD */
-                target_date?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_guilhermina_status_api_v1_guilhermina_status_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
     health_check_api_v1_health_get: {
         parameters: {
             query?: never;
@@ -23421,6 +23834,70 @@ export interface operations {
             };
         };
     };
+    sync_product_weights_erp_api_v1_inventory_product_profiles_sync_weights_from_erp_post: {
+        parameters: {
+            query?: {
+                overwrite?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bulk_update_product_weights_api_v1_inventory_product_profiles_weights_batch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductWeightsBatchPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_product_profile_api_v1_inventory_product_profiles__product_sku__get: {
         parameters: {
             query?: never;
@@ -23796,211 +24273,6 @@ export interface operations {
         };
     };
     login_redirect_api_v1_ml_auth_login_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
-    get_operation_insights_api_v1_nala_operations__operation_id__insights_get: {
-        parameters: {
-            query?: {
-                /** @description Força reanálise com Gemini 3.8 Flash */
-                force_refresh?: boolean;
-            };
-            header?: never;
-            path: {
-                operation_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_planning_analysis_api_v1_nala_planning_analysis_get: {
-        parameters: {
-            query?: {
-                /** @description Ano do ciclo (ex: 2026) */
-                year?: number | null;
-                /** @description Mês do ciclo (ex: 8) */
-                month?: number | null;
-                /** @description Força reanálise com Gemini 3.8 Flash */
-                force_refresh?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_sop_matrix_analysis_api_v1_nala_planning_sop_matrix_analysis_get: {
-        parameters: {
-            query: {
-                /** @description ID da família S&OP */
-                sheet_id: number;
-                /** @description Força reanálise com Gemini 3.8 Flash */
-                force_refresh?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    post_sop_matrix_analysis_api_v1_nala_planning_sop_matrix_analysis_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_procurement_suggestions_api_v1_nala_procurement_suggestions_get: {
-        parameters: {
-            query?: {
-                /** @description Ano do ciclo (ex: 2026) */
-                year?: number | null;
-                /** @description Mês do ciclo (ex: 8) */
-                month?: number | null;
-                /** @description Força reanálise com Gemini 3.8 Flash */
-                force_refresh?: boolean;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_nala_status_api_v1_nala_status_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -27302,72 +27574,6 @@ export interface operations {
             };
         };
     };
-    trigger_ads_agent_dispatch_api_v1_sales_ads_agent_dispatch_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdsAgentRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    trigger_ads_agent_api_v1_sales_ads_agent_run_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AdsAgentRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_buyer_profile_metrics_api_v1_sales_analytics_buyer_profile_get: {
         parameters: {
             query?: {
@@ -27751,41 +27957,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_luneta_ai_insights_endpoint_api_v1_sales_goals_ai_analysis__year___month__get: {
-        parameters: {
-            query?: {
-                /** @description Força reanálise com Gemini 3.8 Flash */
-                force_refresh?: boolean;
-            };
-            header?: never;
-            path: {
-                year: number;
-                month: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -30759,37 +30930,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaskFocusPlanResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    suggest_focus_plan_api_v1_tasks__task_id__focus_plan_suggest_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                task_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FocusCopilotSuggestionResponse"];
                 };
             };
             /** @description Validation Error */

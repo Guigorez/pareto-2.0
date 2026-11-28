@@ -28,7 +28,6 @@ from app.modules.sales.margin_engine import (
     compute_item_economics as _compute_item_economics,
     is_valid_sale_status as _is_valid_sale_status,
     lookup_sku_metric as _lookup_sku_metric,
-    normalize_channel_for_config as _normalize_channel_for_config,
     resolve_erp_subsidy_credit as _resolve_erp_subsidy_credit,
     resolve_freight as _resolve_freight,
     resolve_tax_rate as _resolve_tax_rate,
@@ -530,9 +529,6 @@ class AnalyticsService:
         for sale in sales:
             raw_ch = (sale.channel or "Outros").replace(" ANIMO SHOP", "").strip().upper()
             channel_name = raw_ch if raw_ch else "OUTROS"
-            config_ch = _normalize_channel_for_config(channel_name)
-            
-            freight_rate = float(configs.get(f"marketplace_{config_ch}_freight", configs.get("freight_percent", 0.0))) / 100.0
 
             # Distribute freight proportionally across items in this sale
             sale_item_rows = sale_items_map.get(sale.id or 0, [])

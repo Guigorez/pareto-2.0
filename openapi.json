@@ -1099,57 +1099,6 @@
         "title": "AdSpendWeeklyGrid",
         "type": "object"
       },
-      "AdsAgentRequest": {
-        "properties": {
-          "date": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Date"
-          },
-          "excel_b64": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Excel B64"
-          },
-          "report": {
-            "anyOf": [
-              {
-                "additionalProperties": true,
-                "type": "object"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Report"
-          },
-          "target_date": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Target Date"
-          }
-        },
-        "title": "AdsAgentRequest",
-        "type": "object"
-      },
       "AdsDailySnapshotResponse": {
         "properties": {
           "acos_adjusted": {
@@ -3425,6 +3374,98 @@
           }
         },
         "title": "BotMarketingSpendUpsertRequest",
+        "type": "object"
+      },
+      "BotPrepostagemCancel": {
+        "properties": {
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9_-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "prepostagem_id": {
+            "pattern": "^[A-Za-z0-9_-]{1,128}$",
+            "title": "Prepostagem Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prepostagem_id",
+          "idempotency_key"
+        ],
+        "title": "BotPrepostagemCancel",
+        "type": "object"
+      },
+      "BotPrepostagemCreate": {
+        "properties": {
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9_-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "payload": {
+            "$ref": "#/components/schemas/PrepostagemInput"
+          }
+        },
+        "required": [
+          "payload",
+          "idempotency_key"
+        ],
+        "title": "BotPrepostagemCreate",
+        "type": "object"
+      },
+      "BotProductProfileUpdate": {
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/ProductProfileChanges"
+          },
+          "sku": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Sku",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku",
+          "changes"
+        ],
+        "title": "BotProductProfileUpdate",
+        "type": "object"
+      },
+      "BotStockEntry": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotency_key": {
+            "pattern": "^[A-Za-z0-9_-]{16,128}$",
+            "title": "Idempotency Key",
+            "type": "string"
+          },
+          "quantity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "type": "number"
+          },
+          "sku": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Sku",
+            "type": "string"
+          },
+          "unit_cost": {
+            "exclusiveMaximum": 10000000000.0,
+            "minimum": 0.0,
+            "title": "Unit Cost",
+            "type": "number"
+          }
+        },
+        "required": [
+          "quantity",
+          "unit_cost",
+          "sku",
+          "idempotency_key"
+        ],
+        "title": "BotStockEntry",
         "type": "object"
       },
       "BotTaskCreateRequest": {
@@ -8039,73 +8080,6 @@
           "title"
         ],
         "title": "FocusCompletionCriterion",
-        "type": "object"
-      },
-      "FocusCopilotSuggestionResponse": {
-        "description": "An explainable, non-persisted focus plan proposal from the copilot.",
-        "properties": {
-          "completion_criteria": {
-            "items": {
-              "$ref": "#/components/schemas/FocusCompletionCriterion"
-            },
-            "title": "Completion Criteria",
-            "type": "array"
-          },
-          "evidence": {
-            "items": {
-              "$ref": "#/components/schemas/FocusEvidence"
-            },
-            "title": "Evidence",
-            "type": "array"
-          },
-          "model": {
-            "default": "google/gemini-3.8-flash",
-            "title": "Model",
-            "type": "string"
-          },
-          "next_action": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Next Action"
-          },
-          "objective": {
-            "title": "Objective",
-            "type": "string"
-          },
-          "provider": {
-            "default": "gemini",
-            "title": "Provider",
-            "type": "string"
-          },
-          "rationale": {
-            "title": "Rationale",
-            "type": "string"
-          },
-          "risks": {
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 8,
-            "title": "Risks",
-            "type": "array"
-          },
-          "task_id": {
-            "title": "Task Id",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "task_id",
-          "objective",
-          "rationale"
-        ],
-        "title": "FocusCopilotSuggestionResponse",
         "type": "object"
       },
       "FocusEvidence": {
@@ -15864,6 +15838,245 @@
         "title": "PreferenceUpdateResponse",
         "type": "object"
       },
+      "PrepostagemInput": {
+        "additionalProperties": false,
+        "properties": {
+          "altura_cm": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Altura Cm"
+          },
+          "chave_nfe": {
+            "anyOf": [
+              {
+                "maxLength": 44,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Chave Nfe"
+          },
+          "ciente_objeto_nao_proibido": {
+            "const": true,
+            "description": "The sender has confirmed that the contents are eligible for postal shipment.",
+            "title": "Ciente Objeto Nao Proibido",
+            "type": "boolean"
+          },
+          "codigo_objeto_ida": {
+            "anyOf": [
+              {
+                "maxLength": 13,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codigo Objeto Ida"
+          },
+          "codigo_servico": {
+            "maxLength": 8,
+            "minLength": 4,
+            "title": "Codigo Servico",
+            "type": "string"
+          },
+          "comprimento_cm": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comprimento Cm"
+          },
+          "data_validade_log_reversa": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dd/MM/yyyy ou YYYY-MM-DD",
+            "title": "Data Validade Log Reversa"
+          },
+          "destinatario": {
+            "$ref": "#/components/schemas/CorreiosPartySchema"
+          },
+          "diametro_cm": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Diametro Cm"
+          },
+          "emite_dce": {
+            "default": "N",
+            "enum": [
+              "S",
+              "N"
+            ],
+            "title": "Emite Dce",
+            "type": "string"
+          },
+          "formato_objeto": {
+            "default": "2",
+            "enum": [
+              "1",
+              "2",
+              "3"
+            ],
+            "title": "Formato Objeto",
+            "type": "string"
+          },
+          "itens_declaracao_conteudo": {
+            "items": {
+              "$ref": "#/components/schemas/CorreiosContentItemSchema"
+            },
+            "title": "Itens Declaracao Conteudo",
+            "type": "array"
+          },
+          "largura_cm": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Largura Cm"
+          },
+          "logistica_reversa": {
+            "default": false,
+            "title": "Logistica Reversa",
+            "type": "boolean"
+          },
+          "numero_nota_fiscal": {
+            "anyOf": [
+              {
+                "maxLength": 12,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Numero Nota Fiscal"
+          },
+          "observacao": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Observacao"
+          },
+          "pedido_externo_origem": {
+            "anyOf": [
+              {
+                "maxLength": 50,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pedido Externo Origem"
+          },
+          "peso_gramas": {
+            "maximum": 30000.0,
+            "minimum": 1.0,
+            "title": "Peso Gramas",
+            "type": "integer"
+          },
+          "prazo_postagem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "dd/MM/yyyy ou YYYY-MM-DD",
+            "title": "Prazo Postagem"
+          },
+          "remetente": {
+            "$ref": "#/components/schemas/CorreiosPartySchema"
+          },
+          "rfid_objeto": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "",
+            "title": "Rfid Objeto"
+          },
+          "solicitar_coleta": {
+            "default": false,
+            "title": "Solicitar Coleta",
+            "type": "boolean"
+          },
+          "valor_declarado": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": 0.0,
+            "title": "Valor Declarado"
+          }
+        },
+        "required": [
+          "codigo_servico",
+          "remetente",
+          "destinatario",
+          "peso_gramas",
+          "ciente_objeto_nao_proibido"
+        ],
+        "title": "PrepostagemInput",
+        "type": "object"
+      },
       "PresenceHeartbeatRequest": {
         "properties": {
           "avatar_base64": {
@@ -16584,6 +16797,277 @@
         "title": "ProductProfileCatalogItem",
         "type": "object"
       },
+      "ProductProfileChanges": {
+        "additionalProperties": false,
+        "properties": {
+          "cost_price": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Price"
+          },
+          "display_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "ean": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ean"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "image_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Url"
+          },
+          "is_hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Hidden"
+          },
+          "is_virtual_kit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Is Virtual Kit"
+          },
+          "length_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length Cm"
+          },
+          "ml_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ml Product Id"
+          },
+          "ncm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ncm"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "qc_problems": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qc Problems"
+          },
+          "qc_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qc Score"
+          },
+          "shopee_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Product Id"
+          },
+          "storage_cost_m2": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Storage Cost M2"
+          },
+          "supplier_lead_time": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Lead Time"
+          },
+          "supplier_moq": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Moq"
+          },
+          "supplier_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Supplier Name"
+          },
+          "tags": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tags"
+          },
+          "tax_credit": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Credit"
+          },
+          "tiktok_product_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tiktok Product Id"
+          },
+          "units_per_pallet": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Units Per Pallet"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "width_cm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Cm"
+          }
+        },
+        "title": "ProductProfileChanges",
+        "type": "object"
+      },
       "ProductProfileResponse": {
         "properties": {
           "cost_price": {
@@ -17226,6 +17710,83 @@
           "items"
         ],
         "title": "ProductTrendPoint",
+        "type": "object"
+      },
+      "ProductWeightBatchItem": {
+        "properties": {
+          "height_cm": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "length_cm": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Length Cm"
+          },
+          "product_sku": {
+            "title": "Product Sku",
+            "type": "string"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          },
+          "width_cm": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Width Cm"
+          }
+        },
+        "required": [
+          "product_sku"
+        ],
+        "title": "ProductWeightBatchItem",
+        "type": "object"
+      },
+      "ProductWeightsBatchPayload": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ProductWeightBatchItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ProductWeightsBatchPayload",
         "type": "object"
       },
       "PromotionalScenarioPeriodDetail": {
@@ -31020,6 +31581,471 @@
         ]
       }
     },
+    "/api/v1/bot-query/correios/embalagens": {
+      "get": {
+        "operationId": "read_bot_correios_embalagens_api_v1_bot_query_correios_embalagens_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Read Bot Correios Embalagens",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/correios/prepostagens": {
+      "get": {
+        "operationId": "read_bot_correios_prepostagens_api_v1_bot_query_correios_prepostagens_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "PREPOSTADO",
+              "enum": [
+                "PREPOSTADO",
+                "POSTADO",
+                "PREATENDIDO",
+                "EXPIRADO",
+                "CANCELADO"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "codigo_objeto",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "pattern": "^[A-Za-z]{2}[0-9]{9}[A-Za-z]{2}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Codigo Objeto"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eticket",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 40,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Eticket"
+            }
+          },
+          {
+            "in": "query",
+            "name": "logistica_reversa",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "S",
+                    "N"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Logistica Reversa"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Correios Prepostagens",
+        "tags": [
+          "Bot query"
+        ]
+      },
+      "post": {
+        "operationId": "create_bot_correios_prepostagem_api_v1_bot_query_correios_prepostagens_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotPrepostagemCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Bot Correios Prepostagem Api V1 Bot Query Correios Prepostagens Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Bot Correios Prepostagem",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/correios/prepostagens/cancel": {
+      "post": {
+        "operationId": "cancel_bot_correios_prepostagem_api_v1_bot_query_correios_prepostagens_cancel_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotPrepostagemCancel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Bot Correios Prepostagem Api V1 Bot Query Correios Prepostagens Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Bot Correios Prepostagem",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/correios/tracking": {
+      "get": {
+        "operationId": "read_bot_correios_tracking_api_v1_bot_query_correios_tracking_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "codigo_objeto",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z]{2}[0-9]{9}[A-Za-z]{2}$",
+              "title": "Codigo Objeto",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Correios Tracking",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/inventory/catalog": {
+      "get": {
+        "operationId": "read_bot_inventory_catalog_api_v1_bot_query_inventory_catalog_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_hidden",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Hidden",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Inventory Catalog",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/inventory/movements": {
+      "post": {
+        "operationId": "create_bot_inventory_entry_api_v1_bot_query_inventory_movements_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotStockEntry"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Create Bot Inventory Entry Api V1 Bot Query Inventory Movements Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Bot Inventory Entry",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/inventory/product": {
+      "get": {
+        "operationId": "read_bot_inventory_product_api_v1_bot_query_inventory_product_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "sku",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Sku",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Inventory Product",
+        "tags": [
+          "Bot query"
+        ]
+      },
+      "patch": {
+        "operationId": "update_bot_inventory_product_api_v1_bot_query_inventory_product_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotProductProfileUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductProfileResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Bot Inventory Product",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
     "/api/v1/bot-query/luneta/cycles": {
       "get": {
         "operationId": "read_bot_luneta_cycles_api_v1_bot_query_luneta_cycles_get",
@@ -31474,6 +32500,221 @@
           }
         },
         "summary": "Read Bot Marketing Dashboard",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/marketing/export-excel": {
+      "get": {
+        "operationId": "export_bot_marketing_excel_api_v1_bot_query_marketing_export_excel_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Start Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End Date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Sku"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channel"
+            }
+          },
+          {
+            "in": "query",
+            "name": "response_format",
+            "required": false,
+            "schema": {
+              "default": "base64",
+              "enum": [
+                "base64",
+                "binary"
+              ],
+              "title": "Response Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_base64",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Base64",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Bot Marketing Excel",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/marketing/export-excel/download": {
+      "get": {
+        "operationId": "download_bot_marketing_excel_query_api_v1_bot_query_marketing_export_excel_download_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "minLength": 10,
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Bot Marketing Excel Query",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/marketing/export-excel/download/{token}/{filename}": {
+      "get": {
+        "operationId": "download_bot_marketing_excel_path_api_v1_bot_query_marketing_export_excel_download__token___filename__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "minLength": 10,
+              "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "minLength": 1,
+              "title": "Filename",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Bot Marketing Excel Path",
         "tags": [
           "Bot query"
         ]
@@ -32025,6 +33266,361 @@
           }
         },
         "summary": "Upsert Bot Marketing Spend",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/sales/dashboard": {
+      "get": {
+        "operationId": "read_bot_sales_dashboard_api_v1_bot_query_sales_dashboard_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "start_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Start Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "End Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Product Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channels",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 400,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Channels"
+            }
+          },
+          {
+            "in": "query",
+            "name": "comparison",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "previous_period",
+                    "same_period_last_year",
+                    "custom"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Comparison"
+            }
+          },
+          {
+            "in": "query",
+            "name": "previous_start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Previous Start"
+            }
+          },
+          {
+            "in": "query",
+            "name": "previous_end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Previous End"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_products",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Products",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_goal",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Goal",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Sales Dashboard",
+        "tags": [
+          "Bot query"
+        ]
+      }
+    },
+    "/api/v1/bot-query/sales/margin/simulation": {
+      "get": {
+        "operationId": "read_bot_margin_simulation_api_v1_bot_query_sales_margin_simulation_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "marketplace",
+            "required": false,
+            "schema": {
+              "default": "GERAL",
+              "enum": [
+                "GERAL",
+                "ML",
+                "SHOPEE",
+                "AMAZON",
+                "MAGALU",
+                "SITE",
+                "TIKTOK"
+              ],
+              "title": "Marketplace",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "volume",
+            "required": true,
+            "schema": {
+              "maximum": 10000000,
+              "minimum": 1,
+              "title": "Volume",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sku",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 120,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sku"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit_cost",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000000,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit Cost"
+            }
+          },
+          {
+            "in": "query",
+            "name": "unit_price",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000000,
+                  "minimum": 0.01,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Unit Price"
+            }
+          },
+          {
+            "in": "query",
+            "name": "target_margin_percent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "exclusiveMaximum": 100,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Target Margin Percent"
+            }
+          },
+          {
+            "in": "query",
+            "name": "tax_credit_per_unit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000000,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Tax Credit Per Unit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "freight_per_unit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000000,
+                  "minimum": 0,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Freight Per Unit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ads_cost",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000000,
+              "minimum": 0,
+              "title": "Ads Cost",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "other_costs",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 1000000000,
+              "minimum": 0,
+              "title": "Other Costs",
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Read Bot Margin Simulation",
         "tags": [
           "Bot query"
         ]
@@ -33268,112 +34864,6 @@
           }
         },
         "summary": "Trigger Shadow Accuracy Audit Cron",
-        "tags": [
-          "Cron Jobs"
-        ]
-      }
-    },
-    "/api/v1/cron/guilhermina/daily-8am": {
-      "post": {
-        "description": "Executa a análise diária das 08:00 AM da Guilhermina (Luneta & Comercial)\npara todas as empresas e salva no banco de dados para acesso instantâneo com custo zero.",
-        "operationId": "trigger_guilhermina_daily_8am_api_v1_cron_guilhermina_daily_8am_post",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "x-cron-secret",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Cron-Secret"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Trigger Guilhermina Daily 8Am",
-        "tags": [
-          "Cron Jobs"
-        ]
-      }
-    },
-    "/api/v1/cron/guilhermina/daily-report": {
-      "post": {
-        "description": "Executa a análise diária da Guilhermina e envia via WhatsApp.\nDisparado pelo Render Cron Job às 09:00 AM (BRT).\nProtegido por X-Cron-Secret header.",
-        "operationId": "trigger_guilhermina_daily_report_api_v1_cron_guilhermina_daily_report_post",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "company_id",
-            "required": false,
-            "schema": {
-              "default": 1,
-              "title": "Company Id",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "header",
-            "name": "x-cron-secret",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Cron-Secret"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Trigger Guilhermina Daily Report",
         "tags": [
           "Cron Jobs"
         ]
@@ -36858,133 +38348,6 @@
         ]
       }
     },
-    "/api/v1/guilhermina/cron/daily-8am": {
-      "post": {
-        "description": "Gera o relatório diário das 8h da manhã para todas as empresas ativas.",
-        "operationId": "trigger_daily_8am_report_api_v1_guilhermina_cron_daily_8am_post",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Trigger Daily 8Am Report",
-        "tags": [
-          "Guilhermina Megatron AI",
-          "Guilhermina Megatron AI"
-        ]
-      }
-    },
-    "/api/v1/guilhermina/luneta/insights": {
-      "get": {
-        "description": "Retorna o diagnóstico da Luneta.\nPor padrão busca o relatório salvo no banco (8h da manhã).\nSe force_refresh=True, gera um novo diagnóstico na hora com Gemini 3.8 Flash.",
-        "operationId": "get_luneta_insights_api_v1_guilhermina_luneta_insights_get",
-        "parameters": [
-          {
-            "description": "Formato YYYY-MM, ex: 2026-08",
-            "in": "query",
-            "name": "period",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Formato YYYY-MM, ex: 2026-08",
-              "title": "Period"
-            }
-          },
-          {
-            "description": "Força reanálise com Gemini 3.8 Flash",
-            "in": "query",
-            "name": "force_refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Força reanálise com Gemini 3.8 Flash",
-              "title": "Force Refresh",
-              "type": "boolean"
-            }
-          },
-          {
-            "description": "Formato YYYY-MM-DD",
-            "in": "query",
-            "name": "target_date",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Formato YYYY-MM-DD",
-              "title": "Target Date"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Luneta Insights Api V1 Guilhermina Luneta Insights Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Luneta Insights",
-        "tags": [
-          "Guilhermina Megatron AI",
-          "Guilhermina Megatron AI"
-        ]
-      }
-    },
-    "/api/v1/guilhermina/status": {
-      "get": {
-        "description": "Returns the operational status of Guilhermina and registered specialist agents.",
-        "operationId": "get_guilhermina_status_api_v1_guilhermina_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Guilhermina Status",
-        "tags": [
-          "Guilhermina Megatron AI",
-          "Guilhermina Megatron AI"
-        ]
-      }
-    },
     "/api/v1/health": {
       "get": {
         "operationId": "health_check_api_v1_health_get",
@@ -37925,6 +39288,86 @@
         ]
       }
     },
+    "/api/v1/inventory/product-profiles/sync-weights-from-erp": {
+      "post": {
+        "operationId": "sync_product_weights_erp_api_v1_inventory_product_profiles_sync_weights_from_erp_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "overwrite",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Overwrite",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Sync Product Weights Erp",
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
+    "/api/v1/inventory/product-profiles/weights-batch": {
+      "post": {
+        "operationId": "bulk_update_product_weights_api_v1_inventory_product_profiles_weights_batch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductWeightsBatchPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Bulk Update Product Weights",
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/v1/inventory/product-profiles/{product_sku}": {
       "get": {
         "operationId": "get_product_profile_api_v1_inventory_product_profiles__product_sku__get",
@@ -38452,360 +39895,6 @@
         "tags": [
           "Mercado Livre",
           "Mercado Livre"
-        ]
-      }
-    },
-    "/api/v1/nala/operations/{operation_id}/insights": {
-      "get": {
-        "description": "Gera parecer executivo de COMEX para um processo de importação específico.\nAudita aproveitamento cúbico (CBM), custos FOB/Frete, impostos NCM e lead times.",
-        "operationId": "get_operation_insights_api_v1_nala_operations__operation_id__insights_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "operation_id",
-            "required": true,
-            "schema": {
-              "title": "Operation Id",
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Força reanálise com Gemini 3.8 Flash",
-            "in": "query",
-            "name": "force_refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Força reanálise com Gemini 3.8 Flash",
-              "title": "Force Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Operation Insights Api V1 Nala Operations  Operation Id  Insights Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Operation Insights",
-        "tags": [
-          "Nala AI - Compras & COMEX",
-          "Nala AI - Compras & Importações"
-        ]
-      }
-    },
-    "/api/v1/nala/planning/analysis": {
-      "get": {
-        "description": "Gera o plano estratégico de compras e otimização de contêineres (Full FCL vs Mix FCL)\nbaseado em CBM do catálogo, giro de vendas real e lead time internacional.",
-        "operationId": "get_planning_analysis_api_v1_nala_planning_analysis_get",
-        "parameters": [
-          {
-            "description": "Ano do ciclo (ex: 2026)",
-            "in": "query",
-            "name": "year",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Ano do ciclo (ex: 2026)",
-              "title": "Year"
-            }
-          },
-          {
-            "description": "Mês do ciclo (ex: 8)",
-            "in": "query",
-            "name": "month",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Mês do ciclo (ex: 8)",
-              "title": "Month"
-            }
-          },
-          {
-            "description": "Força reanálise com Gemini 3.8 Flash",
-            "in": "query",
-            "name": "force_refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Força reanálise com Gemini 3.8 Flash",
-              "title": "Force Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Planning Analysis Api V1 Nala Planning Analysis Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Planning Analysis",
-        "tags": [
-          "Nala AI - Compras & COMEX",
-          "Nala AI - Compras & Importações"
-        ]
-      }
-    },
-    "/api/v1/nala/planning/sop-matrix-analysis": {
-      "get": {
-        "description": "Analisa a matriz S&OP mês a mês para uma família de produtos específica.\nRetorna a lista de células/colunas modificadas e o relatório explicativo de decisões.",
-        "operationId": "get_sop_matrix_analysis_api_v1_nala_planning_sop_matrix_analysis_get",
-        "parameters": [
-          {
-            "description": "ID da família S&OP",
-            "in": "query",
-            "name": "sheet_id",
-            "required": true,
-            "schema": {
-              "description": "ID da família S&OP",
-              "title": "Sheet Id",
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Força reanálise com Gemini 3.8 Flash",
-            "in": "query",
-            "name": "force_refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Força reanálise com Gemini 3.8 Flash",
-              "title": "Force Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Sop Matrix Analysis Api V1 Nala Planning Sop Matrix Analysis Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Sop Matrix Analysis",
-        "tags": [
-          "Nala AI - Compras & COMEX",
-          "Nala AI - Compras & Importações"
-        ]
-      },
-      "post": {
-        "description": "Analisa a matriz S&OP mês a mês com base nos dados atuais da tabela do cliente (incluindo edições em tela).\nRetorna a lista de células/colunas modificadas e o relatório explicativo de decisões.",
-        "operationId": "post_sop_matrix_analysis_api_v1_nala_planning_sop_matrix_analysis_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "additionalProperties": true,
-                "title": "Body",
-                "type": "object"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Post Sop Matrix Analysis Api V1 Nala Planning Sop Matrix Analysis Post",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Post Sop Matrix Analysis",
-        "tags": [
-          "Nala AI - Compras & COMEX",
-          "Nala AI - Compras & Importações"
-        ]
-      }
-    },
-    "/api/v1/nala/procurement/suggestions": {
-      "get": {
-        "description": "Gera sugestões estratégicas de compra e reposição para prevenir rupturas.",
-        "operationId": "get_procurement_suggestions_api_v1_nala_procurement_suggestions_get",
-        "parameters": [
-          {
-            "description": "Ano do ciclo (ex: 2026)",
-            "in": "query",
-            "name": "year",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Ano do ciclo (ex: 2026)",
-              "title": "Year"
-            }
-          },
-          {
-            "description": "Mês do ciclo (ex: 8)",
-            "in": "query",
-            "name": "month",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "description": "Mês do ciclo (ex: 8)",
-              "title": "Month"
-            }
-          },
-          {
-            "description": "Força reanálise com Gemini 3.8 Flash",
-            "in": "query",
-            "name": "force_refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Força reanálise com Gemini 3.8 Flash",
-              "title": "Force Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Get Procurement Suggestions Api V1 Nala Procurement Suggestions Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Procurement Suggestions",
-        "tags": [
-          "Nala AI - Compras & COMEX",
-          "Nala AI - Compras & Importações"
-        ]
-      }
-    },
-    "/api/v1/nala/status": {
-      "get": {
-        "description": "Retorna o status operacional da Nala AI e modelos configurados.",
-        "operationId": "get_nala_status_api_v1_nala_status_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Get Nala Status",
-        "tags": [
-          "Nala AI - Compras & COMEX",
-          "Nala AI - Compras & Importações"
         ]
       }
     },
@@ -43388,86 +44477,6 @@
         ]
       }
     },
-    "/api/v1/sales/ads_agent/dispatch": {
-      "post": {
-        "description": "Aciona manualmente a análise da Guilhermina e envia para o WhatsApp.",
-        "operationId": "trigger_ads_agent_dispatch_api_v1_sales_ads_agent_dispatch_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdsAgentRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Trigger Ads Agent Dispatch",
-        "tags": [
-          "Sales"
-        ]
-      }
-    },
-    "/api/v1/sales/ads_agent/run": {
-      "post": {
-        "description": "Aciona manualmente a análise da Guilhermina Megatron para um dia específico.\nSe a data não for fornecida, analisa o dia de ontem.",
-        "operationId": "trigger_ads_agent_api_v1_sales_ads_agent_run_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AdsAgentRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Trigger Ads Agent",
-        "tags": [
-          "Sales"
-        ]
-      }
-    },
     "/api/v1/sales/analytics/buyer-profile": {
       "get": {
         "description": "Retorna métricas de perfil do comprador: Demografia, Geografia e Frete.",
@@ -44640,68 +45649,6 @@
           }
         },
         "summary": "Get Sales Dashboard",
-        "tags": [
-          "Sales"
-        ]
-      }
-    },
-    "/api/v1/sales/goals/ai-analysis/{year}/{month}": {
-      "get": {
-        "description": "Gera ou recupera do cache o diagnóstico tático da Luneta via GuilherminaService.",
-        "operationId": "get_luneta_ai_insights_endpoint_api_v1_sales_goals_ai_analysis__year___month__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "year",
-            "required": true,
-            "schema": {
-              "title": "Year",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "path",
-            "name": "month",
-            "required": true,
-            "schema": {
-              "title": "Month",
-              "type": "integer"
-            }
-          },
-          {
-            "description": "Força reanálise com Gemini 3.8 Flash",
-            "in": "query",
-            "name": "force_refresh",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Força reanálise com Gemini 3.8 Flash",
-              "title": "Force Refresh",
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Get Luneta Ai Insights Endpoint",
         "tags": [
           "Sales"
         ]
@@ -49301,49 +50248,6 @@
           }
         },
         "summary": "Update Focus Plan",
-        "tags": [
-          "Tasks Focus"
-        ]
-      }
-    },
-    "/api/v1/tasks/{task_id}/focus-plan/suggest": {
-      "post": {
-        "description": "Suggest an execution plan without persisting or changing the task.",
-        "operationId": "suggest_focus_plan_api_v1_tasks__task_id__focus_plan_suggest_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "task_id",
-            "required": true,
-            "schema": {
-              "title": "Task Id",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FocusCopilotSuggestionResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Suggest Focus Plan",
         "tags": [
           "Tasks Focus"
         ]
