@@ -1,7 +1,7 @@
 """Drop guilhermina_reports and nala_reports tables.
 
 Revision ID: 20261124150000
-Revises: 20261124100000
+Revises: 20261125150000
 Create Date: 2026-11-24 15:00:00.000000
 
 """
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 
 # revision identifiers, used by Alembic.
 revision: str = "20261124150000"
-down_revision: Union[str, Sequence[str], None] = "20261124100000"
+down_revision: Union[str, Sequence[str], None] = "20261125150000"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

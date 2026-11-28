@@ -443,6 +443,8 @@ async def test_uvicorn_stdio_mcp_integration_uses_real_auth_and_capabilities(tmp
             Inventory(id=2, company_id=2, material_id=2, product_name="Synthetic two", sku="SKU-2", quantity=99, reserved=0),
             ProductProfile(company_id=1, product_sku="SKU-1", cost_price=30, tax_credit=2),
             AppConfig(company_id=1, key="marketplace_MERCADO LIVRE_commission", value="20"),
+            AppConfig(company_id=1, key="tax_percent", value="0"),
+            AppConfig(company_id=1, key="marketplace_ML_difal", value="0"),
         ])
         await db.commit()
 
