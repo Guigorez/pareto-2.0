@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
-from defusedxml.ElementTree import fromstring as xml_fromstring
 from fpdf import FPDF
 
 # Standard ISO/IEC 15417 Code-128 bar/space widths (indices 0..106)
@@ -245,7 +244,11 @@ def parse_nfe_xml(xml_text: str) -> DanfeData:
     """Parse an NF-e (<nfeProc> or <NFe>) XML string into structured DANFE fields."""
     if not xml_text or not xml_text.strip():
         raise ValueError("XML da NF-e vazio.")
-    root = xml_fromstring(xml_text.strip().encode("utf-8"))
+    raw = xml_text.strip()
+    lowered = raw[:512].lower()
+    if "<!doctype" in lowered or "<!entity" in lowered:
+        raise ValueError("XML da NF-e inválido (DTD/Entity não permitido).")
+    root = ET.fromstring(raw.encode("utf-8"))
     if _localname(root.tag) == "nfeProc":
         nfe = _find(root, "NFe")
         prot = _find(root, "protNFe", "infProt")

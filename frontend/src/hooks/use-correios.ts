@@ -363,6 +363,29 @@ function triggerPdfBlobDownload(data: BlobPart, filename: string) {
   setTimeout(() => window.URL.revokeObjectURL(url), 5000)
 }
 
+async function fetchPdfBlob(url: string, params: Record<string, unknown>): Promise<BlobPart> {
+  try {
+    const response = await api.get(url, { params, responseType: "blob" })
+    return response.data
+  } catch (err: unknown) {
+    const respData = (err as { response?: { data?: unknown } })?.response?.data
+    if (typeof Blob !== "undefined" && respData instanceof Blob) {
+      try {
+        const text = await respData.text()
+        const parsed = JSON.parse(text) as { detail?: string }
+        if (parsed?.detail) {
+          throw new Error(parsed.detail)
+        }
+      } catch (inner) {
+        if (inner instanceof Error && !(inner instanceof SyntaxError)) {
+          throw inner
+        }
+      }
+    }
+    throw err
+  }
+}
+
 export async function downloadCorreiosLabelPdf(params: {
   codigo_objeto?: string
   id_prepostagem?: string
@@ -372,12 +395,9 @@ export async function downloadCorreiosLabelPdf(params: {
   pessoa_nome?: string
 }) {
   const { pessoa_nome, ...queryParams } = params
-  const response = await api.get("/correios/prepostagens/rotulo/pdf", {
-    params: queryParams,
-    responseType: "blob",
-  })
+  const data = await fetchPdfBlob("/correios/prepostagens/rotulo/pdf", queryParams)
   const identifier = queryParams.codigo_objeto || queryParams.id_prepostagem || "correios"
-  triggerPdfBlobDownload(response.data, buildCorreiosLabelFilename(pessoa_nome, identifier))
+  triggerPdfBlobDownload(data, buildCorreiosLabelFilename(pessoa_nome, identifier))
 }
 
 export async function downloadCorreiosNotaFiscalPdf(params: {
@@ -387,13 +407,10 @@ export async function downloadCorreiosNotaFiscalPdf(params: {
   pessoa_nome?: string
 }) {
   const { pessoa_nome, ...queryParams } = params
-  const response = await api.get("/correios/prepostagens/nota-fiscal/pdf", {
-    params: queryParams,
-    responseType: "blob",
-  })
+  const data = await fetchPdfBlob("/correios/prepostagens/nota-fiscal/pdf", queryParams)
   const identifier = queryParams.codigo_objeto || queryParams.chave_nfe || "correios"
   triggerPdfBlobDownload(
-    response.data,
+    data,
     buildCorreiosNotaFiscalFilename(pessoa_nome, queryParams.numero_nota_fiscal, identifier)
   )
 }
