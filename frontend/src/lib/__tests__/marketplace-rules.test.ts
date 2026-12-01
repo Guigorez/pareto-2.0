@@ -8,11 +8,13 @@ import {
   DEFAULT_TAX_PERCENT,
   estimateMarketplaceTargetPrice,
   normalizeMarketplaceKey,
+  parseMarketplaceCommissionRules,
   resolveBilledWeightKg,
   resolveChannelConfig,
   resolveChannelDifalPercent,
   resolveEffectiveTaxPercent,
   resolveMarketplaceFreight,
+  serializeMarketplaceCommissionRules,
   simulateChannelEconomics,
 } from "../marketplace-rules";
 import { calcMarketplacePrices, type GlobalConfigsShape } from "@/components/modules/sales/goals/goal-utils";
@@ -259,5 +261,24 @@ describe("golden parity contract with backend margin_engine", () => {
 
       expect(targetPrice, tc.name).toBeCloseTo(tc.expected_target_price, 2);
     }
+  });
+
+  it("parses and serializes optional per-bracket erpSubsidyPercent cleanly", () => {
+    const raw = JSON.stringify([
+      { id: "r1", minPrice: 0, maxPrice: 79.99, percent: 20, fixedFee: 4.5, pixSubsidyPercent: 0, erpSubsidyPercent: 0.82 },
+      { id: "r2", minPrice: 80, maxPrice: 99.99, percent: 14, fixedFee: 16, pixSubsidyPercent: 0, erpSubsidyPercent: 0 },
+      { id: "r3", minPrice: 100, maxPrice: null, percent: 14, fixedFee: 20, pixSubsidyPercent: 0 },
+    ]);
+
+    const parsed = parseMarketplaceCommissionRules(raw);
+    expect(parsed).toHaveLength(3);
+    expect(parsed[0].erpSubsidyPercent).toBe(0.82);
+    expect(parsed[1].erpSubsidyPercent).toBe(0);
+    expect(parsed[2].erpSubsidyPercent).toBeNull();
+
+    const reserialized = JSON.parse(serializeMarketplaceCommissionRules(parsed));
+    expect(reserialized[0].erpSubsidyPercent).toBe(0.82);
+    expect(reserialized[1].erpSubsidyPercent).toBe(0);
+    expect("erpSubsidyPercent" in reserialized[2]).toBe(false);
   });
 });

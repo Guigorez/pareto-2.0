@@ -160,6 +160,38 @@ def normalize_channel_for_config(raw_channel: str) -> str:
     return CHANNEL_CONFIG_MAP.get(raw_channel, clean or raw_channel)
 
 
+def _find_matching_commission_rule(
+    price: float, channel_name: str, configs: Dict[str, Any]
+) -> Optional[Dict[str, Any]]:
+    """
+    Finds the raw commission rule dict matching a channel and unit price, or None.
+    """
+    config_ch = normalize_channel_for_config(channel_name)
+    rules_str = configs.get(f"marketplace_{config_ch}_commission_rules")
+    if not rules_str or not isinstance(rules_str, str):
+        return None
+
+    try:
+        rules = json.loads(rules_str)
+        if not isinstance(rules, list):
+            return None
+        for rule in rules:
+            if not isinstance(rule, dict):
+                continue
+            min_price = rule.get("minPrice")
+            max_price = rule.get("maxPrice")
+
+            above_min = min_price is None or price >= float(min_price)
+            below_max = max_price is None or price <= float(max_price)
+
+            if above_min and below_max:
+                return rule
+    except Exception:
+        return None
+
+    return None
+
+
 def resolve_commission_rule(
     price: float, channel_name: str, configs: Dict[str, Any]
 ) -> Tuple[float, float, float]:
@@ -168,24 +200,7 @@ def resolve_commission_rule(
     from configs for a given channel and unit price.
     """
     config_ch = normalize_channel_for_config(channel_name)
-    rules_str = configs.get(f"marketplace_{config_ch}_commission_rules")
-    applied_rule = None
-
-    if rules_str and isinstance(rules_str, str):
-        try:
-            rules = json.loads(rules_str)
-            for rule in rules:
-                min_price = rule.get("minPrice")
-                max_price = rule.get("maxPrice")
-
-                above_min = min_price is None or price >= float(min_price)
-                below_max = max_price is None or price <= float(max_price)
-
-                if above_min and below_max:
-                    applied_rule = rule
-                    break
-        except Exception:
-            pass
+    applied_rule = _find_matching_commission_rule(price, channel_name, configs)
 
     if applied_rule:
         commission_percent = float(applied_rule.get("percent", 0.0))
@@ -238,19 +253,29 @@ def resolve_erp_subsidy_credit(
     channel_name: str,
     configs: Dict[str, Any],
     real_commission: Optional[float] = None,
+    unit_price: Optional[float] = None,
 ) -> float:
     """
     Returns the ERP subsidy credit (in currency) for realized ERP sales when
-    real_commission is not consolidated yet. Ignored once consolidated and
-    never applied to target-price simulators.
+    real_commission is not consolidated yet. Uses the matching price-bracket
+    `erpSubsidyPercent` when defined, falling back to `marketplace_<CH>_erp_subsidy`.
+    Ignored once consolidated and never applied to target-price simulators.
     """
     if real_commission is not None or item_total <= 0:
         return 0.0
 
-    config_ch = normalize_channel_for_config(channel_name)
-    raw_rate = configs.get(f"marketplace_{config_ch}_erp_subsidy", 0.0)
+    raw_rate = None
+    if unit_price is not None and unit_price > 0:
+        applied_rule = _find_matching_commission_rule(unit_price, channel_name, configs)
+        if applied_rule is not None and applied_rule.get("erpSubsidyPercent") is not None:
+            raw_rate = applied_rule.get("erpSubsidyPercent")
+
+    if raw_rate is None:
+        config_ch = normalize_channel_for_config(channel_name)
+        raw_rate = configs.get(f"marketplace_{config_ch}_erp_subsidy", 0.0)
+
     try:
-        subsidy_pct = max(0.0, float(raw_rate or 0.0))
+        subsidy_pct = max(0.0, float(raw_rate if raw_rate is not None else 0.0))
     except (TypeError, ValueError):
         return 0.0
 
@@ -576,6 +601,7 @@ def compute_item_economics(
         channel_name=channel_name,
         configs=configs,
         real_commission=real_commission,
+        unit_price=unit_price,
     )
 
     freight = resolve_freight(

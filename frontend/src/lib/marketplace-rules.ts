@@ -5,6 +5,7 @@ export interface MarketplaceCommissionRule {
   percent: number
   fixedFee: number
   pixSubsidyPercent: number
+  erpSubsidyPercent?: number | null
 }
 
 export interface MarketplaceFreightPriceTier {
@@ -200,6 +201,7 @@ export function parseMarketplaceCommissionRules(value?: string | null): Marketpl
       percent: toNumber(rule?.percent),
       fixedFee: toNumber(rule?.fixedFee),
       pixSubsidyPercent: toNumber(rule?.pixSubsidyPercent),
+      erpSubsidyPercent: toNullableNumber(rule?.erpSubsidyPercent),
     }))
   } catch {
     return []
@@ -215,6 +217,9 @@ export function serializeMarketplaceCommissionRules(rules: MarketplaceCommission
       percent: rule.percent,
       fixedFee: rule.fixedFee,
       pixSubsidyPercent: rule.pixSubsidyPercent,
+      ...(rule.erpSubsidyPercent !== null && rule.erpSubsidyPercent !== undefined
+        ? { erpSubsidyPercent: rule.erpSubsidyPercent }
+        : {}),
     }))
   )
 }

@@ -49,15 +49,16 @@ function createEmptyCommissionRule(): MarketplaceCommissionRule {
 
 const TIKTOK_DEFAULT_CONFIG: Record<string, string> = {
   marketplace_TIKTOK_commission: "10",
-  marketplace_TIKTOK_freight: "6",
+  marketplace_TIKTOK_freight: "6.34",
+  marketplace_TIKTOK_erp_subsidy: "13.33",
   marketplace_TIKTOK_commission_rules: JSON.stringify([
     {
       id: "tiktok-up-to-50",
       minPrice: null,
       maxPrice: 50,
       percent: 10,
-      fixedFee: 10,
-      pixSubsidyPercent: 0,
+      fixedFee: 4,
+      pixSubsidyPercent: 5.78,
     },
     {
       id: "tiktok-over-50",
@@ -65,7 +66,7 @@ const TIKTOK_DEFAULT_CONFIG: Record<string, string> = {
       maxPrice: null,
       percent: 6,
       fixedFee: 6,
-      pixSubsidyPercent: 0,
+      pixSubsidyPercent: 5.78,
     },
   ]),
 }
@@ -410,7 +411,7 @@ export function ConfigSettings() {
       if (rule.id !== ruleId) return rule
       if (field === 'id') return rule
 
-      if (field === 'minPrice' || field === 'maxPrice') {
+      if (field === 'minPrice' || field === 'maxPrice' || field === 'erpSubsidyPercent') {
         return { ...rule, [field]: value === '' ? null : Number(value) }
       }
 
@@ -662,7 +663,7 @@ export function ConfigSettings() {
                         <div>
                           <p className="text-xs font-semibold text-foreground">{t('settingsModules.config.commissionsPlus')}</p>
                           <p className="text-[11px] text-muted-foreground">
-                            Regras por faixa com percentual, valor fixo e subsídio Pix.
+                            Regras por faixa com percentual, valor fixo, taxa extra/Pix e subsídio ERP.
                           </p>
                         </div>
                         <div className="flex items-center gap-2">
@@ -733,7 +734,7 @@ export function ConfigSettings() {
                                 </div>
                               </div>
 
-                              <div className="grid gap-3 md:grid-cols-3">
+                              <div className="grid gap-3 md:grid-cols-4">
                                 <div className="space-y-1">
                                   <Label className="text-[11px] text-muted-foreground">{t('settingsModules.config.commission')} (%)</Label>
                                   <Input
@@ -765,6 +766,18 @@ export function ConfigSettings() {
                                     className="h-8 text-xs font-mono tabular-nums"
                                     value={rule.pixSubsidyPercent}
                                     onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'pixSubsidyPercent', e.target.value)}
+                                  />
+                                </div>
+                                <div className="space-y-1">
+                                  <Label className="text-[11px] text-muted-foreground">Subsídio ERP (%)</Label>
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    placeholder="Padrão canal"
+                                    className="h-8 text-xs font-mono tabular-nums"
+                                    value={rule.erpSubsidyPercent ?? ''}
+                                    onChange={(e) => updateMarketplaceRule(mkt, rule.id, 'erpSubsidyPercent', e.target.value)}
                                   />
                                 </div>
                               </div>

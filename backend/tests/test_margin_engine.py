@@ -218,6 +218,63 @@ def test_erp_subsidy_applies_only_to_realized_erp_sales_not_simulators():
     assert abs(target_price - (100.0 / 0.60)) < 0.05
 
 
+def test_erp_subsidy_supports_per_bracket_override_with_channel_fallback():
+    configs = {
+        "tax_percent": 0.0,
+        "marketplace_SHOPEE_commission_rules": json.dumps([
+            {"minPrice": 0, "maxPrice": 79.99, "percent": 20.0, "fixedFee": 4.5, "pixSubsidyPercent": 0.0, "erpSubsidyPercent": 0.8},
+            {"minPrice": 80, "maxPrice": 199.99, "percent": 14.0, "fixedFee": 20.0, "pixSubsidyPercent": 0.0, "erpSubsidyPercent": 6.0},
+            {"minPrice": 200, "maxPrice": None, "percent": 14.0, "fixedFee": 26.0, "pixSubsidyPercent": 0.0},
+        ]),
+        "marketplace_SHOPEE_freight": 0.0,
+        "marketplace_SHOPEE_erp_subsidy": 5.8,
+        "logistics_fixed_per_order": 0.0,
+        "logistics_fixed_per_item": 0.0,
+    }
+
+    # <80 bracket uses its own 0.8% subsidy instead of channel-wide 5.8%
+    eco_low = compute_item_economics(
+        item_revenue=50.0,
+        quantity=1,
+        cost_price=20.0,
+        channel_name="SHOPEE",
+        revenue_ratio=1.0,
+        configs=configs,
+    )
+    assert eco_low.erp_subsidy == pytest.approx(50.0 * 0.008)
+
+    # 80-199.99 bracket uses 6.0%
+    eco_mid = compute_item_economics(
+        item_revenue=150.0,
+        quantity=1,
+        cost_price=60.0,
+        channel_name="SHOPEE",
+        revenue_ratio=1.0,
+        configs=configs,
+    )
+    assert eco_mid.erp_subsidy == pytest.approx(150.0 * 0.06)
+
+    # 200+ rule omits erpSubsidyPercent, so it falls back to channel-wide 5.8%
+    eco_high = compute_item_economics(
+        item_revenue=250.0,
+        quantity=1,
+        cost_price=100.0,
+        channel_name="SHOPEE",
+        revenue_ratio=1.0,
+        configs=configs,
+    )
+    assert eco_high.erp_subsidy == pytest.approx(250.0 * 0.058)
+
+    # Explicit 0.0% bracket override must still beat channel fallback
+    configs_zero = {
+        **configs,
+        "marketplace_SHOPEE_commission_rules": json.dumps([
+            {"minPrice": 0, "maxPrice": 79.99, "percent": 20.0, "fixedFee": 4.5, "pixSubsidyPercent": 0.0, "erpSubsidyPercent": 0.0},
+        ]),
+    }
+    assert resolve_erp_subsidy_credit(75.0, "SHOPEE", configs_zero, unit_price=75.0) == 0.0
+
+
 def test_resolve_taxes_with_channel_and_pe_difal_stacking():
     configs = dict(FINANCIAL_CONFIG_DEFAULTS)
     assert configs["tax_percent"] == 8.5
