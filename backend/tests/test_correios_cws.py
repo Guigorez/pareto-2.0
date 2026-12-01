@@ -350,3 +350,181 @@ async def test_get_setup_row_applies_company_override_without_touching_default()
     assert novoon["USUARIO_API"] == "55842202000172"
     assert novoon["ID_CONTRATO"] == "9912683038"
     assert novoon["CARTAO_POSTAGEM"] == "0078992311"
+
+
+_SAMPLE_NFE_XML = """<?xml version="1.0" encoding="UTF-8"?>
+<nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">
+  <NFe xmlns="http://www.portalfiscal.inf.br/nfe">
+    <infNFe Id="NFe42261155842202000172550010000162161000451450" versao="4.00">
+      <ide>
+        <natOp>VENDA PARA CONSUMIDOR FINAL</natOp>
+        <serie>1</serie>
+        <nNF>16216</nNF>
+        <dhEmi>2026-11-29T23:25:21-03:00</dhEmi>
+        <dhSaiEnt>2026-11-29T23:25:21-03:00</dhSaiEnt>
+        <tpNF>1</tpNF>
+      </ide>
+      <emit>
+        <CNPJ>55842202000172</CNPJ>
+        <xNome>NOVOON COMERCIO VAREJISTA DE ELETRODOMESTICOS LTDA</xNome>
+        <enderEmit>
+          <xLgr>RODOVIA DEPUTADO ANTONIO HEIL</xLgr>
+          <nro>1001</nro>
+          <xCpl>KM 01 ARM G3</xCpl>
+          <xBairro>ITAIPAVA</xBairro>
+          <xMun>ITAJAI</xMun>
+          <UF>SC</UF>
+          <CEP>88316000</CEP>
+        </enderEmit>
+        <IE>263026620</IE>
+      </emit>
+      <dest>
+        <CPF>01384587403</CPF>
+        <xNome>GUILHERME ANDRADE OLIVEIRA</xNome>
+        <enderDest>
+          <xLgr>RUA TESTE — CENTRO</xLgr>
+          <nro>143</nro>
+          <xBairro>CENTRO</xBairro>
+          <xMun>Cruz</xMun>
+          <UF>CE</UF>
+          <CEP>62595000</CEP>
+        </enderDest>
+        <indIEDest>9</indIEDest>
+      </dest>
+      <det nItem="1">
+        <prod>
+          <cProd>5013</cProd>
+          <xProd>Air Fryer 2.5L RA311M 1000W - 220V</xProd>
+          <NCM>85166000</NCM>
+          <CFOP>6108</CFOP>
+          <uCom>UN</uCom>
+          <qCom>1.0000</qCom>
+          <vUnCom>199.9000</vUnCom>
+          <vProd>199.90</vProd>
+        </prod>
+        <imposto>
+          <ICMS>
+            <ICMS00>
+              <orig>0</orig>
+              <CST>00</CST>
+              <vBC>199.90</vBC>
+              <pICMS>7.00</pICMS>
+              <vICMS>13.99</vICMS>
+            </ICMS00>
+          </ICMS>
+        </imposto>
+      </det>
+      <total>
+        <ICMSTot>
+          <vBC>199.90</vBC>
+          <vICMS>13.99</vICMS>
+          <vBCST>0.00</vBCST>
+          <vST>0.00</vST>
+          <vProd>199.90</vProd>
+          <vFrete>0.00</vFrete>
+          <vSeg>0.00</vSeg>
+          <vDesc>0.00</vDesc>
+          <vIPI>0.00</vIPI>
+          <vOutro>0.00</vOutro>
+          <vNF>199.90</vNF>
+        </ICMSTot>
+      </total>
+      <transp><modFrete>0</modFrete></transp>
+      <infAdic><infCpl>PEDIDO 15726</infCpl></infAdic>
+    </infNFe>
+  </NFe>
+  <protNFe versao="4.00">
+    <infProt>
+      <chNFe>42261155842202000172550010000162161000451450</chNFe>
+      <dhRecbto>2026-11-29T23:25:50-03:00</dhRecbto>
+      <nProt>242260580093689</nProt>
+    </infProt>
+  </protNFe>
+</nfeProc>"""
+
+
+def test_danfe_code128c_and_pdf_render():
+    from pypdf import PdfReader
+    import io
+    from app.modules.shipping.danfe_pdf import _CODE128_PATTERNS, encode_code128c_bars, render_danfe_pdf
+
+    assert len(_CODE128_PATTERNS) == 107
+    assert all(len(p) == 6 and sum(int(c) for c in p) == 11 for p in _CODE128_PATTERNS[:106])
+    assert len(_CODE128_PATTERNS[106]) == 7 and sum(int(c) for c in _CODE128_PATTERNS[106]) == 13
+
+    bars = encode_code128c_bars("42261155842202000172550010000162161000451450")
+    # 1 start + 22 pairs + 1 checksum = 24*6 widths + 7 stop widths = 151 elements
+    assert len(bars) == 151
+
+    pdf_bytes = render_danfe_pdf(_SAMPLE_NFE_XML)
+    assert pdf_bytes.startswith(b"%PDF")
+    reader = PdfReader(io.BytesIO(pdf_bytes))
+    assert len(reader.pages) >= 1
+    extracted = reader.pages[0].extract_text() or ""
+    assert "DANFE" in extracted
+    assert "GUILHERME ANDRADE OLIVEIRA" in extracted
+    assert "16216" in extracted
+
+
+@pytest.mark.asyncio
+async def test_download_nota_fiscal_pdf_lookup_and_errors():
+    with pytest.raises(CorreiosError) as err_bad:
+        await CorreiosCwsService.download_nota_fiscal_pdf({"server": "x"})
+    assert err_bad.value.status_code == 400
+
+    with patch("app.modules.shipping.correios_service.erp_gateway.query_rows", return_value=[]):
+        with pytest.raises(CorreiosError) as err_missing:
+            await CorreiosCwsService.download_nota_fiscal_pdf(
+                {"server": "x"},
+                chave_nfe="42261155842202000172550010000162161000451450",
+            )
+    assert err_missing.value.status_code == 404
+
+    erp_row = {
+        "NF_NUMERO": "16216",
+        "CHAVE_NFE": "42261155842202000172550010000162161000451450",
+        "NFE_XML": _SAMPLE_NFE_XML,
+    }
+    with patch("app.modules.shipping.correios_service.erp_gateway.query_rows", return_value=[erp_row]):
+        pdf_bytes, filename = await CorreiosCwsService.download_nota_fiscal_pdf(
+            {"server": "x"},
+            chave_nfe="42261155842202000172550010000162161000451450",
+        )
+
+    assert pdf_bytes.startswith(b"%PDF")
+    assert filename == "nf_16216.pdf"
+
+    # Cross-company: chave_nfe on sibling company must win before numero_nota_fiscal fallback
+    class _FakeComp:
+        def __init__(self, server: str, database: str):
+            self.erp_server = server
+            self.erp_database = database
+            self.erp_user = "u"
+            self.erp_password = "p"
+
+    class _FakeScalarAll:
+        def all(self):
+            return [_FakeComp("s1", "db_animo"), _FakeComp("s2", "db_novoon")]
+
+    class _FakeExecCompanies:
+        def scalars(self):
+            return _FakeScalarAll()
+
+    class _FakeSessionCompanies:
+        async def execute(self, stmt):
+            return _FakeExecCompanies()
+
+    def _fake_query(sql, params=(), creds=None):
+        if creds and creds.get("database") == "db_novoon" and "NFE_IDNOTA" in sql:
+            return [erp_row]
+        return []
+
+    with patch("app.modules.shipping.correios_service.erp_gateway.query_rows", side_effect=_fake_query):
+        pdf_sib, fname_sib = await CorreiosCwsService.download_nota_fiscal_pdf(
+            {"server": "s1", "database": "db_animo"},
+            chave_nfe="42261155842202000172550010000162161000451450",
+            numero_nota_fiscal="16216",
+            session=_FakeSessionCompanies(),
+        )
+    assert pdf_sib.startswith(b"%PDF")
+    assert fname_sib == "nf_16216.pdf"

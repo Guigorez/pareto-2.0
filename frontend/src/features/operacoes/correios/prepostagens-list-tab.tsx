@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
+  FileSpreadsheet,
   FileText,
   MapPin,
   RefreshCw,
@@ -45,6 +46,7 @@ import {
 import {
   CorreiosPrepostagemItem,
   downloadCorreiosLabelPdf,
+  downloadCorreiosNotaFiscalPdf,
   openCorreiosDeclaracaoHtml,
   useCancelCorreiosPrepostagem,
   useCorreiosPrepostagens,
@@ -52,6 +54,13 @@ import {
 } from "@/hooks/use-correios"
 
 type LabelPreset = "PADRAO" | "LINEAR_100_150" | "REDUZIDO"
+
+function resolvePrepostagemPessoaNome(item: CorreiosPrepostagemItem): string {
+  const isReversa = item.logistica_reversa === "S" || item.servico.toUpperCase().includes("REVERS")
+  return isReversa
+    ? item.remetente_nome || item.destinatario_nome
+    : item.destinatario_nome || item.remetente_nome
+}
 
 export function PrepostagensListTab() {
   const [statusFilter, setStatusFilter] = useState("PREPOSTADO")
@@ -61,6 +70,7 @@ export function PrepostagensListTab() {
   const [page, setPage] = useState(0)
   const [labelPreset, setLabelPreset] = useState<LabelPreset>("PADRAO")
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
+  const [downloadingNfId, setDownloadingNfId] = useState<string | null>(null)
   const [trackingCode, setTrackingCode] = useState<string | null>(null)
   const [cancelTarget, setCancelTarget] = useState<CorreiosPrepostagemItem | null>(null)
 
@@ -87,10 +97,7 @@ export function PrepostagensListTab() {
 
   const handleDownloadPdf = async (item: CorreiosPrepostagemItem) => {
     setDownloadingId(item.id)
-    const isReversa = item.logistica_reversa === "S" || item.servico.toUpperCase().includes("REVERS")
-    const pessoaNome = isReversa
-      ? item.remetente_nome || item.destinatario_nome
-      : item.destinatario_nome || item.remetente_nome
+    const pessoaNome = resolvePrepostagemPessoaNome(item)
     try {
       await downloadCorreiosLabelPdf({
         codigo_objeto: item.codigo_objeto || undefined,
@@ -108,6 +115,27 @@ export function PrepostagensListTab() {
       toast.error("Erro ao gerar PDF da etiqueta", { description: msg })
     } finally {
       setDownloadingId(null)
+    }
+  }
+
+  const handleDownloadNotaFiscal = async (item: CorreiosPrepostagemItem) => {
+    setDownloadingNfId(item.id)
+    const pessoaNome = resolvePrepostagemPessoaNome(item)
+    try {
+      await downloadCorreiosNotaFiscalPdf({
+        chave_nfe: item.chave_nfe || undefined,
+        numero_nota_fiscal: item.numero_nota_fiscal || undefined,
+        codigo_objeto: item.codigo_objeto || undefined,
+        pessoa_nome: pessoaNome,
+      })
+      toast.success("Nota Fiscal (DANFE PDF) baixada.")
+    } catch (err: unknown) {
+      const msg =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
+        (err instanceof Error ? err.message : "Não foi possível baixar a nota fiscal do pedido.")
+      toast.error("Nota Fiscal indisponível", { description: msg })
+    } finally {
+      setDownloadingNfId(null)
     }
   }
 
@@ -329,6 +357,30 @@ export function PrepostagensListTab() {
                               <Download className="w-3.5 h-3.5" />
                             )}
                             Etiqueta
+                          </Button>
+
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={
+                              downloadingNfId === item.id ||
+                              (!item.chave_nfe && !item.numero_nota_fiscal && !item.codigo_objeto)
+                            }
+                            onClick={() => handleDownloadNotaFiscal(item)}
+                            className="h-7 px-2.5 text-xs gap-1"
+                            title={
+                              item.numero_nota_fiscal
+                                ? `Baixar Nota Fiscal (DANFE PDF · NF ${item.numero_nota_fiscal})`
+                                : "Baixar Nota Fiscal do pedido (DANFE PDF)"
+                            }
+                          >
+                            {downloadingNfId === item.id ? (
+                              <Spinner className="w-3 h-3" />
+                            ) : (
+                              <FileSpreadsheet className="w-3.5 h-3.5" />
+                            )}
+                            Nota Fiscal
                           </Button>
 
                           {item.itens_declaracao_conteudo?.length > 0 && (

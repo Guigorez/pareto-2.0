@@ -34457,6 +34457,85 @@
         ]
       }
     },
+    "/api/v1/correios/prepostagens/nota-fiscal/pdf": {
+      "get": {
+        "operationId": "download_nota_fiscal_pdf_api_v1_correios_prepostagens_nota_fiscal_pdf_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "chave_nfe",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Chave Nfe"
+            }
+          },
+          {
+            "in": "query",
+            "name": "numero_nota_fiscal",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Numero Nota Fiscal"
+            }
+          },
+          {
+            "in": "query",
+            "name": "codigo_objeto",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Codigo Objeto"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Nota Fiscal Pdf",
+        "tags": [
+          "Correios CWS"
+        ]
+      }
+    },
     "/api/v1/correios/prepostagens/rotulo/pdf": {
       "get": {
         "operationId": "download_rotulo_pdf_api_v1_correios_prepostagens_rotulo_pdf_get",

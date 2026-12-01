@@ -205,6 +205,33 @@ async def download_rotulo_pdf(
         raise _handle_correios_error(exc)
 
 
+@router.get("/prepostagens/nota-fiscal/pdf")
+async def download_nota_fiscal_pdf(
+    request: Request,
+    chave_nfe: Optional[str] = Query(default=None),
+    numero_nota_fiscal: Optional[str] = Query(default=None),
+    codigo_objeto: Optional[str] = Query(default=None),
+    session: AsyncSession = Depends(get_tenant_db),
+):
+    await require_capability(request, session, "operations.view", allow_any_active_team=True)
+    creds = _resolve_erp_creds(request)
+    try:
+        pdf_bytes, filename = await CorreiosCwsService.download_nota_fiscal_pdf(
+            creds,
+            chave_nfe=chave_nfe,
+            numero_nota_fiscal=numero_nota_fiscal,
+            codigo_objeto=codigo_objeto,
+            session=session,
+        )
+        return Response(
+            content=pdf_bytes,
+            media_type="application/pdf",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+    except CorreiosError as exc:
+        raise _handle_correios_error(exc)
+
+
 @router.get("/prepostagens/{prepostagem_id}/declaracao")
 async def get_declaracao_conteudo(
     prepostagem_id: str,

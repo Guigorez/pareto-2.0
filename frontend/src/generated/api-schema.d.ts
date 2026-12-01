@@ -1234,6 +1234,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/correios/prepostagens/nota-fiscal/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Nota Fiscal Pdf */
+        get: operations["download_nota_fiscal_pdf_api_v1_correios_prepostagens_nota_fiscal_pdf_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/correios/prepostagens/rotulo/pdf": {
         parameters: {
             query?: never;
@@ -20754,6 +20771,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CorreiosCreateResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_nota_fiscal_pdf_api_v1_correios_prepostagens_nota_fiscal_pdf_get: {
+        parameters: {
+            query?: {
+                chave_nfe?: string | null;
+                numero_nota_fiscal?: string | null;
+                codigo_objeto?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

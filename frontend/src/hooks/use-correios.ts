@@ -320,16 +320,47 @@ export function useDeleteCorreiosEmbalagem() {
   })
 }
 
-export function buildCorreiosLabelFilename(pessoaNome?: string, identifier?: string): string {
-  const safeId = (identifier || "correios").trim() || "correios"
-  const safeName = (pessoaNome || "")
+function sanitizeFilenamePart(value?: string): string {
+  return (value || "")
     .replace(/[\\/:*?"<>|\r\n]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
+}
+
+export function buildCorreiosLabelFilename(pessoaNome?: string, identifier?: string): string {
+  const safeId = (identifier || "correios").trim() || "correios"
+  const safeName = sanitizeFilenamePart(pessoaNome)
   if (!safeName) {
     return `etiqueta_${safeId}.pdf`
   }
   return `${safeName}_${safeId}.pdf`
+}
+
+export function buildCorreiosNotaFiscalFilename(
+  pessoaNome?: string,
+  nfNumero?: string,
+  identifier?: string
+): string {
+  const safeNf = sanitizeFilenamePart(nfNumero)
+  const safeId = sanitizeFilenamePart(identifier) || "correios"
+  const suffix = safeNf ? `NF_${safeNf}` : `NF_${safeId}`
+  const safeName = sanitizeFilenamePart(pessoaNome)
+  if (!safeName) {
+    return `${suffix}.pdf`
+  }
+  return `${safeName}_${suffix}.pdf`
+}
+
+function triggerPdfBlobDownload(data: BlobPart, filename: string) {
+  const blob = new Blob([data], { type: "application/pdf" })
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.setAttribute("download", filename)
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => window.URL.revokeObjectURL(url), 5000)
 }
 
 export async function downloadCorreiosLabelPdf(params: {
@@ -345,16 +376,26 @@ export async function downloadCorreiosLabelPdf(params: {
     params: queryParams,
     responseType: "blob",
   })
-  const blob = new Blob([response.data], { type: "application/pdf" })
-  const url = window.URL.createObjectURL(blob)
-  const link = document.createElement("a")
   const identifier = queryParams.codigo_objeto || queryParams.id_prepostagem || "correios"
-  link.href = url
-  link.setAttribute("download", buildCorreiosLabelFilename(pessoa_nome, identifier))
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => window.URL.revokeObjectURL(url), 5000)
+  triggerPdfBlobDownload(response.data, buildCorreiosLabelFilename(pessoa_nome, identifier))
+}
+
+export async function downloadCorreiosNotaFiscalPdf(params: {
+  chave_nfe?: string
+  numero_nota_fiscal?: string
+  codigo_objeto?: string
+  pessoa_nome?: string
+}) {
+  const { pessoa_nome, ...queryParams } = params
+  const response = await api.get("/correios/prepostagens/nota-fiscal/pdf", {
+    params: queryParams,
+    responseType: "blob",
+  })
+  const identifier = queryParams.codigo_objeto || queryParams.chave_nfe || "correios"
+  triggerPdfBlobDownload(
+    response.data,
+    buildCorreiosNotaFiscalFilename(pessoa_nome, queryParams.numero_nota_fiscal, identifier)
+  )
 }
 
 export async function openCorreiosDeclaracaoHtml(prepostagemId: string, tamFolha: "A4" | "100_150" = "A4") {

@@ -38,6 +38,8 @@ from .correios_schemas import (
     CorreiosTrackingResponse,
 )
 
+from .danfe_pdf import render_danfe_pdf
+
 log = structlog.get_logger("correios_cws")
 
 CORREIOS_BASE_URL = "https://api.correios.com.br"
@@ -952,6 +954,153 @@ class CorreiosCwsService:
                 raise CorreiosError(_extract_error_message(dl), 400 if dl.status_code < 500 else 502)
 
         raise CorreiosError(last_msg, 408)
+
+    @classmethod
+    def _lookup_nfe_xml_sync(
+        cls,
+        erp_creds: Dict[str, Any],
+        *,
+        chave_nfe: Optional[str] = None,
+        numero_nota_fiscal: Optional[str] = None,
+        codigo_objeto: Optional[str] = None,
+    ) -> Optional[Tuple[str, str, str]]:
+        clean_chave = _digits_only(chave_nfe)
+        clean_num = _digits_only(numero_nota_fiscal)
+        clean_obj = (codigo_objeto or "").strip().upper()
+
+        base_select = """
+            SELECT TOP 1
+                CAST(nf.NF_NUMERO as VARCHAR(20)) as NF_NUMERO,
+                LTRIM(RTRIM(CAST(nf.NFE_IDNOTA as VARCHAR(60)))) as CHAVE_NFE,
+                CAST(nf.NFE_XML as VARCHAR(MAX)) as NFE_XML
+        """
+        xml_filter = "nf.NFE_XML IS NOT NULL AND LEN(CAST(nf.NFE_XML as VARCHAR(MAX))) > 50"
+
+        rows: List[Dict[str, Any]] = []
+        if len(clean_chave) == 44:
+            rows = erp_gateway.query_rows(
+                f"""
+                {base_select}
+                FROM dbo.NOTA_FISCAL nf WITH (NOLOCK)
+                WHERE LTRIM(RTRIM(CAST(nf.NFE_IDNOTA as VARCHAR(60)))) = %s
+                  AND {xml_filter}
+                ORDER BY nf.NF_ID DESC
+                """,
+                (clean_chave,),
+                creds=erp_creds,
+            )
+        elif clean_obj:
+            rows = erp_gateway.query_rows(
+                f"""
+                {base_select}
+                FROM dbo.PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
+                INNER JOIN dbo.NOTA_FISCAL nf WITH (NOLOCK) ON p.NF_ID = nf.NF_ID
+                WHERE LTRIM(RTRIM(CAST(p.COD_RASTREAMENTO as VARCHAR(100)))) = %s
+                  AND {xml_filter}
+                ORDER BY nf.NF_ID DESC
+                """,
+                (clean_obj,),
+                creds=erp_creds,
+            )
+        elif clean_num and clean_num.isdigit():
+            rows = erp_gateway.query_rows(
+                f"""
+                {base_select}
+                FROM dbo.NOTA_FISCAL nf WITH (NOLOCK)
+                WHERE nf.NF_NUMERO = %s
+                  AND {xml_filter}
+                ORDER BY nf.NF_ID DESC
+                """,
+                (int(clean_num),),
+                creds=erp_creds,
+            )
+
+        if not rows:
+            return None
+        row = rows[0]
+        xml_text = str(row.get("NFE_XML") or "").strip()
+        if not xml_text:
+            return None
+        nf_num = _digits_only(str(row.get("NF_NUMERO") or "")) or clean_num
+        nf_chave = _digits_only(str(row.get("CHAVE_NFE") or "")) or clean_chave
+        return nf_num, nf_chave, xml_text
+
+    @classmethod
+    async def download_nota_fiscal_pdf(
+        cls,
+        erp_creds: Dict[str, Any],
+        *,
+        chave_nfe: Optional[str] = None,
+        numero_nota_fiscal: Optional[str] = None,
+        codigo_objeto: Optional[str] = None,
+        session: Optional[AsyncSession] = None,
+    ) -> Tuple[bytes, str]:
+        clean_chave = _digits_only(chave_nfe)
+        clean_num = _digits_only(numero_nota_fiscal)
+        clean_obj = (codigo_objeto or "").strip().upper()
+        if len(clean_chave) != 44 and not clean_num and not clean_obj:
+            raise CorreiosError(
+                "Informe a chave da NF-e, o número da nota fiscal ou o código do objeto.",
+                400,
+            )
+
+        candidate_creds: List[Dict[str, Any]] = [erp_creds]
+        seen_keys = {(erp_creds.get("server") or "", erp_creds.get("database") or "")}
+
+        if session is not None:
+            try:
+                from app.core.company import Company
+
+                res = await session.execute(select(Company).where(Company.is_active == True))  # noqa: E712
+                for comp in res.scalars().all():
+                    key = (comp.erp_server or "", comp.erp_database or "")
+                    if comp.erp_server and comp.erp_database and key not in seen_keys:
+                        seen_keys.add(key)
+                        candidate_creds.append(
+                            {
+                                "server": comp.erp_server,
+                                "database": comp.erp_database,
+                                "user": comp.erp_user,
+                                "password": comp.erp_password,
+                            }
+                        )
+            except Exception as exc:
+                log.debug("correios.nfe_sibling_company_lookup_skipped", error=str(exc))
+
+        # Run most-specific lookup strategies across all companies before weaker fallbacks
+        # so an unrelated same-number NF in the active company never shadows exact chave_nfe.
+        strategies: List[Dict[str, Optional[str]]] = []
+        if len(clean_chave) == 44:
+            strategies.append({"chave_nfe": clean_chave})
+        if clean_obj:
+            strategies.append({"codigo_objeto": clean_obj})
+        if clean_num and len(clean_chave) != 44:
+            strategies.append({"numero_nota_fiscal": clean_num})
+
+        found: Optional[Tuple[str, str, str]] = None
+        for strategy in strategies:
+            for creds in candidate_creds:
+                found = await asyncio.to_thread(cls._lookup_nfe_xml_sync, creds, **strategy)
+                if found is not None:
+                    break
+            if found is not None:
+                break
+
+        if found is None:
+            raise CorreiosError(
+                "Nota fiscal (XML/DANFE) não encontrada no ERP para esta pré-postagem.",
+                404,
+            )
+
+        nf_num, nf_chave, xml_text = found
+        try:
+            pdf_bytes = await asyncio.to_thread(render_danfe_pdf, xml_text)
+        except Exception as exc:
+            log.error("correios.danfe_render_failed", nf_num=nf_num, error=str(exc))
+            raise CorreiosError("Falha ao gerar o PDF da Nota Fiscal (DANFE).", 500)
+
+        ident = nf_num or nf_chave or clean_obj or "nota_fiscal"
+        return pdf_bytes, f"nf_{ident}.pdf"
 
     @classmethod
     async def get_content_declaration_html(
