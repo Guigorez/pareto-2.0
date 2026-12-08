@@ -1,0 +1,37 @@
+INSERT INTO access_capabilities(key,resource,action,is_sensitive,created_at,updated_at)
+VALUES ('inventory.update','inventory','update',false,now(),now())
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO access_roles(id,company_id,slug,name,default_scope,is_system,is_active,created_at,updated_at)
+VALUES (9921,1,'bot-inventory-writer','Bot inventory writer','company',true,true,now(),now())
+ON CONFLICT (company_id,slug) DO NOTHING;
+
+INSERT INTO access_role_capabilities(role_id,capability_id,created_at)
+SELECT r.id,c.id,now() FROM access_roles r CROSS JOIN access_capabilities c
+WHERE r.slug='bot-inventory-writer' AND c.key='inventory.update'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO user_access_role_assignments(company_id,user_id,role_id,is_active,created_at,updated_at)
+SELECT 1,'board-manager',r.id,true,now(),now() FROM access_roles r WHERE r.slug='bot-inventory-writer'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO inventory(id,company_id,material_id,product_name,sku,barcode,quantity,reserved,cost_price,synced_at)
+VALUES (99201,1,99201,'Inventory fixture product','BOT-INV-01','000000000001',10,2,12.5,now())
+ON CONFLICT (company_id,material_id) DO UPDATE SET product_name=EXCLUDED.product_name,sku=EXCLUDED.sku,
+  barcode=EXCLUDED.barcode,quantity=EXCLUDED.quantity,reserved=EXCLUDED.reserved,cost_price=EXCLUDED.cost_price;
+
+INSERT INTO product_profiles(company_id,product_sku,display_name,weight_kg,is_hidden,is_virtual_kit,tax_credit,cost_price,tags,created_at,updated_at)
+VALUES (1,'BOT-INV-01','Inventory fixture display',0.5,false,false,1.25,12.5,'[]',now(),now())
+ON CONFLICT (company_id,product_sku) DO UPDATE SET display_name=EXCLUDED.display_name,weight_kg=EXCLUDED.weight_kg,
+  is_hidden=false,tax_credit=EXCLUDED.tax_credit,cost_price=EXCLUDED.cost_price,tags='[]';
+
+INSERT INTO inventory(id,company_id,material_id,product_name,sku,barcode,quantity,reserved,cost_price,synced_at)
+VALUES (99202,1,99202,'Hidden fixture product','BOT-INV-HIDDEN',NULL,4,0,3,now())
+ON CONFLICT (company_id,material_id) DO UPDATE SET product_name=EXCLUDED.product_name,sku=EXCLUDED.sku,quantity=EXCLUDED.quantity;
+INSERT INTO product_profiles(company_id,product_sku,is_hidden,is_virtual_kit,tax_credit,tags,created_at,updated_at)
+VALUES (1,'BOT-INV-HIDDEN',true,false,0,'[]',now(),now())
+ON CONFLICT (company_id,product_sku) DO UPDATE SET is_hidden=true;
+
+INSERT INTO inventory(id,company_id,material_id,product_name,sku,barcode,quantity,reserved,cost_price,synced_at)
+VALUES (99203,2,99203,'Other tenant product','BOT-INV-OTHER',NULL,6,0,7,now())
+ON CONFLICT (company_id,material_id) DO UPDATE SET product_name=EXCLUDED.product_name,sku=EXCLUDED.sku;

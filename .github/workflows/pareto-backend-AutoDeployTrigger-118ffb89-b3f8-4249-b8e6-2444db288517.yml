@@ -10,8 +10,17 @@ on:
     - '**'
     - '.github/workflows/pareto-backend-AutoDeployTrigger-118ffb89-b3f8-4249-b8e6-2444db288517.yml'
 
-  # Allow manual trigger 
-  workflow_dispatch:      
+  # Allow manual trigger (with optional Python rollback)
+  workflow_dispatch:
+    inputs:
+      backend_runtime:
+        description: 'Backend runtime to build and deploy'
+        required: true
+        type: choice
+        default: 'rust'
+        options:
+          - rust
+          - python
 
 jobs:
   build-and-deploy:
@@ -34,8 +43,8 @@ jobs:
       - name: Build and push container image to registry
         uses: azure/container-apps-deploy-action@v2
         with:
-          appSourcePath: ${{ github.workspace }}/backend
-          dockerfilePath: Dockerfile
+          appSourcePath: ${{ (github.event_name == 'workflow_dispatch' && inputs.backend_runtime == 'python') && format('{0}/backend', github.workspace) || github.workspace }}
+          dockerfilePath: ${{ (github.event_name == 'workflow_dispatch' && inputs.backend_runtime == 'python') && 'Dockerfile' || 'backend-rust/Dockerfile' }}
           _targetLabelKey_: _targetLabel_
           registryUrl: crpareto.azurecr.io
           registryUsername: ${{ secrets.PARETOBACKEND_REGISTRY_USERNAME }}
@@ -62,6 +71,7 @@ jobs:
               --name pareto-backend \
               --resource-group rg-pareto \
               --set-env-vars \
+                "ENV=production" \
                 "CRON_SECRET=secretref:cron-secret" \
                 "CLERK_ISSUER=$CLERK_ISSUER_VAL" \
                 "CLERK_JWKS_URL=$CLERK_JWKS_VAL"

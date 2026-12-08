@@ -1,0 +1,23 @@
+-- Supplemental identity and capability rows for the Python half of the
+-- labels export parity run. Apply after SQLModel metadata is created, only
+-- to the runner's disposable loopback PostgreSQL database.
+INSERT INTO "user" (id, email, name, role, is_superuser)
+VALUES ('active-user', 'active@example.invalid', 'Active', 'user', false);
+INSERT INTO "user" (id, email, name, role, is_superuser)
+VALUES ('inactive-user', 'inactive@example.invalid', 'Inactive', 'user', false);
+INSERT INTO account ("accountId", "providerId", "userId")
+VALUES ('active-sub', 'clerk', 'active-user'), ('inactive-sub', 'clerk', 'inactive-user');
+INSERT INTO user_companies (user_id, company_id, role, is_default)
+VALUES ('active-user', 1, 'user', true), ('inactive-user', 1, 'user', false);
+
+INSERT INTO access_capabilities (id, key, resource, action, is_sensitive)
+VALUES (2, 'procurement.labels_export', 'procurement', 'labels_export', false);
+INSERT INTO access_roles (id, company_id, slug, name, default_scope, is_system, is_active)
+VALUES (2, 1, 'labels-export', 'Labels export', 'company', true, true);
+INSERT INTO access_role_capabilities (role_id, capability_id)
+VALUES (2, 2);
+INSERT INTO user_access_role_assignments (company_id, user_id, role_id, is_active)
+VALUES (1, 'active-user', 2, true);
+
+SELECT setval(pg_get_serial_sequence('access_capabilities', 'id'), GREATEST(2, (SELECT max(id) FROM access_capabilities)));
+SELECT setval(pg_get_serial_sequence('access_roles', 'id'), GREATEST(2, (SELECT max(id) FROM access_roles)));

@@ -1,0 +1,13 @@
+-- Apply only after API parity assertions, on the disposable fixture database.
+INSERT INTO "user" (id, email, name) VALUES ('sync-user-2', 'sync2@example.invalid', 'Sync fixture 2');
+INSERT INTO account ("accountId", "providerId", "userId") VALUES ('sync-sub-2', 'clerk', 'sync-user-2');
+INSERT INTO user_companies (user_id, company_id) VALUES ('sync-user-2', 2);
+
+INSERT INTO access_capabilities (id, key, resource, action)
+VALUES (2, 'inventory.sync', 'inventory', 'sync');
+INSERT INTO access_roles (id, company_id, slug, name, default_scope)
+VALUES (2, 1, 'inventory-sync', 'Inventory sync', 'company'),
+       (3, 2, 'inventory-sync', 'Inventory sync', 'company');
+INSERT INTO access_role_capabilities (role_id, capability_id) VALUES (2, 2), (3, 2);
+INSERT INTO user_access_role_assignments (company_id, user_id, role_id)
+VALUES (1, 'active-user', 2), (2, 'sync-user-2', 3);

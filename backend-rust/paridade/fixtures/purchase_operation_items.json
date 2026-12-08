@@ -1,0 +1,26 @@
+{
+  "operation_id": 93001,
+  "other_operation_id": 93002,
+  "create": {
+    "product_name": "Parity Heater",
+    "product_code": "PH-1",
+    "product_sku": "PH-1-127",
+    "ncm_code": "85162900",
+    "quantity": 10,
+    "unit_fob": 12.5,
+    "unit_exw": 11.0,
+    "quantity_per_carton": 5,
+    "voltage_mode": "dual",
+    "variants": [
+      {"voltage": "127V", "quantity": 6, "fob_unit_price": 12.0, "selling_price": 199.9, "sku": "PH-1-127"},
+      {"voltage": "220V", "quantity": 4, "fob_unit_price": 13.25, "selling_price": 209.9, "sku": "PH-1-220"}
+    ]
+  },
+  "patch": {
+    "description": "Updated description",
+    "variants": [
+      {"voltage": "127V", "quantity": 5, "fob_unit_price": 12.0, "selling_price": 199.9, "sku": "PH-1-127"},
+      {"voltage": "220V", "quantity": 5, "fob_unit_price": 13.0, "selling_price": 209.9, "sku": "PH-1-220"}
+    ]
+  }
+}

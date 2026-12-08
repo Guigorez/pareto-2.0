@@ -1,0 +1,29 @@
+UPDATE "user" SET role='admin' WHERE id='board-manager';
+UPDATE user_companies SET role='admin' WHERE user_id='board-manager' AND company_id=1;
+INSERT INTO access_capabilities(key,resource,action,is_sensitive,created_at,updated_at)
+VALUES ('marketing.ads_import','marketing','ads_import',false,now(),now()) ON CONFLICT(key) DO NOTHING;
+INSERT INTO access_roles(id,company_id,slug,name,default_scope,is_system,is_active,created_at,updated_at)
+VALUES (9911,1,'ads-import-manager','Ads Import Manager','company',true,true,now(),now()) ON CONFLICT(company_id,slug) DO NOTHING;
+INSERT INTO access_role_capabilities(role_id,capability_id,created_at)
+SELECT r.id,c.id,now() FROM access_roles r CROSS JOIN access_capabilities c
+WHERE r.company_id=1 AND r.slug='ads-import-manager' AND c.key='marketing.ads_import' ON CONFLICT DO NOTHING;
+INSERT INTO user_access_role_assignments(company_id,user_id,role_id,is_active,created_at,updated_at)
+SELECT 1,'board-manager',r.id,true,now(),now() FROM access_roles r WHERE r.company_id=1 AND r.slug='ads-import-manager' ON CONFLICT DO NOTHING;
+INSERT INTO product_profiles(company_id,product_sku,shopee_product_id,is_hidden,is_virtual_kit,tax_credit,tags,created_at,updated_at)
+VALUES (1,'SKU-SHP-1001','1001',false,false,0,'[]',now(),now()),(1,'SKU-SHP-1002','1002',false,false,0,'[]',now(),now()),
+       (2,'OTHER-SKU-9001','9001',false,false,0,'[]',now(),now());
+INSERT INTO ads_product_groups(company_id,code,name,channel,allocation_rule,shopee_product_id,status,created_at,updated_at)
+VALUES (1,'SHP-1001','Shopee 1001','SHOPEE','equal_split','1001','active',now(),now()),
+       (1,'SHP-1002','Shopee 1002','SHOPEE','equal_split','1002','active',now(),now()),
+       (2,'SHP-9001','Other Shopee 9001','SHOPEE','equal_split','9001','active',now(),now());
+INSERT INTO ads_product_group_items(company_id,group_id,product_sku,is_primary,created_at,updated_at)
+SELECT company_id,id,CASE shopee_product_id WHEN '1001' THEN 'SKU-SHP-1001' WHEN '1002' THEN 'SKU-SHP-1002' ELSE 'OTHER-SKU-9001' END,true,now(),now()
+FROM ads_product_groups WHERE code IN ('SHP-1001','SHP-1002','SHP-9001');
+INSERT INTO ad_spend(company_id,product_sku,channel,spend_date,marketplace,ads_category,import_managed,budget,spent,orders_with_ads,total_orders,impressions,clicks,revenue,items_sold,add_to_cart,created_at,updated_at)
+VALUES (1,'BASELINE-SKU','SHOPEE','2026-12-04','SHOPEE','DIARIO',false,11,7,1,2,10,2,30,1,0,now(),now()),
+       (2,'OTHER-BASELINE','SHOPEE','2026-12-04','SHOPEE','DIARIO',false,13,8,1,3,11,3,31,1,0,now(),now());
+INSERT INTO ad_spend(id,company_id,ads_group_id,product_sku,channel,spend_date,marketplace,ads_category,import_managed,budget,spent,orders_with_ads,total_orders,impressions,clicks,revenue,items_sold,add_to_cart,created_at,updated_at)
+VALUES (810,1,1,'SKU-SHP-1001','SHOPEE','2026-12-06','SHOPEE','DIARIO',true,2,2,0,0,10,2,10,0,0,now(),now());
+INSERT INTO ads_import_contributions(id,company_id,channel,spend_date,source_key,external_id,product_sku,ad_spend_id,batch_id,report_type,revision,metrics_json)
+VALUES (810,1,'SHOPEE','2026-12-06','SHOPEE:DADOS_GERAIS:CAMP-OLD','1001','SKU-SHP-1001',810,NULL,'DADOS_GERAIS',1,
+        '{"spent":200,"revenue":1000,"impressions":10,"clicks":2,"orders":0,"items_sold":0,"add_to_cart":0}');

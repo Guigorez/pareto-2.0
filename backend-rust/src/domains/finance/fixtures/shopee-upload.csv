@@ -1,0 +1,4 @@
+ID do pedido,Nome do Produto,Número de referência SKU,Status do pedido,Status da Devolução / Reembolso,Total global,Taxa de envio pagas pelo comprador,Desconto de Frete Aproximado,Valor estimado do frete,Taxa de comissão líquida,Taxa de serviço líquida,Número de produtos pedidos,Hora do pagamento do pedido
+250101ABC,"Air Fryer, 5L",AF-5L,Concluído,-,"R$ 149,90","R$ 10,00","R$ 2,00","R$ 14,00","-R$ 8,50","-R$ 6,00",1,2026-06-12 10:15:00
+250102XYZ,Mixer portátil,MIX-PORT,Concluído,Não,"R$ 120,00","R$ 0,00","R$ 0,00","R$ 0,00","-R$ 7,00","-R$ 5,00",2,13/06/2026 14:25:00
+250103CANCEL,Cafeteira,CAF-1,Pedido cancelado,-,"R$ 99,00","R$ 0,00","R$ 0,00","R$ 0,00","-R$ 5,00","-R$ 4,00",1,2026-06-13 14:25:00

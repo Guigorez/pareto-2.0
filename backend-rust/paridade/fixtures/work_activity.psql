@@ -1,0 +1,15 @@
+INSERT INTO tasks(id,company_id,title,status,visibility_scope,owner_id,subtasks,tags,assignees,
+                 priority,approval_state,version,created_at,updated_at,requires_evidence)
+SELECT sample.*, 'medium', 'not_required', 1, TIMESTAMP '2026-01-01', TIMESTAMP '2026-01-01', false
+FROM (VALUES (901,1,'Activity shared task','todo','general',NULL,'[]','[]','[]'),
+             (902,1,'Activity private task','todo','private','task-reader','[]','[]','[]'),
+             (903,2,'Activity other company','todo','general',NULL,'[]','[]','[]'),
+             (904,1,'Activity archived task','todo','general',NULL,'[]','[]','[]')) AS sample;
+UPDATE tasks SET archived_at=TIMESTAMP '2026-01-05' WHERE id=904 AND company_id=1;
+INSERT INTO task_activity(id,company_id,task_id,actor_id,event_type,source_client,reason,from_status,to_status,payload,created_at)
+VALUES (901,1,901,'task-manager','task_created','web',NULL,NULL,'todo','{"source":"fixture"}',TIMESTAMP '2026-01-01 10:00:00'),
+       (902,1,901,'task-manager','task_status_changed','web','started','todo','in_progress','["ordered"]',TIMESTAMP '2026-01-02 10:00:00'),
+       (903,1,902,'task-manager','task_created','web',NULL,NULL,'todo','invalid-json',TIMESTAMP '2026-01-03 10:00:00'),
+       (904,2,903,'other-manager','task_created','web',NULL,NULL,'todo','{}',TIMESTAMP '2026-01-04 10:00:00');
+SELECT setval(pg_get_serial_sequence('tasks','id'), GREATEST((SELECT max(id) FROM tasks), 1));
+SELECT setval(pg_get_serial_sequence('task_activity','id'), GREATEST((SELECT max(id) FROM task_activity), 1));

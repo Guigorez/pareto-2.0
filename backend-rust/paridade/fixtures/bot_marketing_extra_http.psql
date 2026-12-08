@@ -1,0 +1,11 @@
+-- Synthetic export and guidance rows for isolated Bot Marketing route parity.
+-- Company 2 intentionally has the same SKU so cross-tenant leakage is visible.
+SELECT setval(pg_get_serial_sequence('ad_spend','id'), coalesce((SELECT max(id) FROM ad_spend), 1));
+INSERT INTO ad_spend(company_id,product_sku,channel,spend_date,marketplace,ads_category,
+    budget,spent,orders_with_ads,total_orders,impressions,clicks,revenue,items_sold,
+    add_to_cart,import_managed,created_at,updated_at)
+VALUES
+    (1,'SKU-MKT-EXTRA','SHOPEE','2026-01-05','SHOPEE','DIARIO',40,12,1,2,600,12,80,1,2,false,now(),now()),
+    -- Current-month data exercises monthly consolidation while the active export stays January-only.
+    (1,'SKU-MKT-EXTRA','SHOPEE',current_date,'SHOPEE','DIARIO',20,3,1,1,300,6,45,1,1,false,now(),now()),
+    (2,'SKU-MKT-EXTRA','SHOPEE','2026-01-05','SHOPEE','DIARIO',900,700,8,10,9000,90,1200,10,12,false,now(),now());

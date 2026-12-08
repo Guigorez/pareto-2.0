@@ -98,7 +98,11 @@ pub fn extrair_shopee_ads_csv(bytes: &[u8]) -> ShopeeAdsResultado {
     let mut delimiter = ',';
 
     for &cand in &candidatos {
-        let count = text.lines().take(20).map(|l| l.matches(cand).count()).sum::<usize>();
+        let count = text
+            .lines()
+            .take(20)
+            .map(|l| l.matches(cand).count())
+            .sum::<usize>();
         if count > max_count {
             max_count = count;
             delimiter = cand;
@@ -131,9 +135,14 @@ pub fn extrair_shopee_ads_csv(bytes: &[u8]) -> ShopeeAdsResultado {
             }
         }
 
-        let norm_cols: Vec<String> = cols.iter().map(|c| remove_diacritics(c).to_lowercase()).collect();
+        let norm_cols: Vec<String> = cols
+            .iter()
+            .map(|c| remove_diacritics(c).to_lowercase())
+            .collect();
         let has_id = norm_cols.iter().any(|c| c.contains("id do produto"));
-        let has_nome = norm_cols.iter().any(|c| c.contains("nome do anuncio") || c.contains("nome do produto"));
+        let has_nome = norm_cols
+            .iter()
+            .any(|c| c.contains("nome do anuncio") || c.contains("nome do produto"));
 
         if has_id && has_nome {
             header_cols = cols;
@@ -167,7 +176,9 @@ pub fn extrair_shopee_ads_csv(bytes: &[u8]) -> ShopeeAdsResultado {
     for (i, col) in header_indices.iter().enumerate() {
         if col.contains("id do produto") && idx_id.is_none() {
             idx_id = Some(i);
-        } else if (col.contains("nome do anuncio") || col.contains("nome do produto")) && idx_nome.is_none() {
+        } else if (col.contains("nome do anuncio") || col.contains("nome do produto"))
+            && idx_nome.is_none()
+        {
             idx_nome = Some(i);
         } else if col == "status" && idx_status.is_none() {
             idx_status = Some(i);
@@ -177,7 +188,9 @@ pub fn extrair_shopee_ads_csv(bytes: &[u8]) -> ShopeeAdsResultado {
             idx_impressoes = Some(i);
         } else if col.contains("clique") && idx_cliques.is_none() {
             idx_cliques = Some(i);
-        } else if (col.contains("itens vendidos") || col.contains("conversoes")) && idx_itens.is_none() {
+        } else if (col.contains("itens vendidos") || col.contains("conversoes"))
+            && idx_itens.is_none()
+        {
             idx_itens = Some(i);
         } else if (col.contains("carrinho") || col.contains("cart"))
             && !col.contains("taxa")
@@ -202,12 +215,18 @@ pub fn extrair_shopee_ads_csv(bytes: &[u8]) -> ShopeeAdsResultado {
         }
 
         let cols = split_csv_line(trimmed, delimiter);
-        let id = idx_id.and_then(|i| cols.get(i)).map(|s| s.trim()).unwrap_or("");
+        let id = idx_id
+            .and_then(|i| cols.get(i))
+            .map(|s| s.trim())
+            .unwrap_or("");
         if id.is_empty() {
             continue;
         }
 
-        let nome = idx_nome.and_then(|i| cols.get(i)).map(|s| s.trim()).unwrap_or("");
+        let nome = idx_nome
+            .and_then(|i| cols.get(i))
+            .map(|s| s.trim())
+            .unwrap_or("");
         if res.is_campaign && id == "-" {
             if !nome.is_empty() && res.campaign_name.is_none() {
                 res.campaign_name = Some(nome.to_string());
@@ -229,17 +248,38 @@ pub fn extrair_shopee_ads_csv(bytes: &[u8]) -> ShopeeAdsResultado {
             continue;
         }
 
-        let status = idx_status.and_then(|i| cols.get(i)).map(|s| s.trim()).unwrap_or("");
+        let status = idx_status
+            .and_then(|i| cols.get(i))
+            .map(|s| s.trim())
+            .unwrap_or("");
         if !res.is_campaign && !status.is_empty() && !status.eq_ignore_ascii_case("em andamento") {
             continue;
         }
 
-        let nome = idx_nome.and_then(|i| cols.get(i)).map(|s| s.trim()).unwrap_or("");
-        let despesas = idx_despesas.and_then(|i| cols.get(i)).map(|s| parse_brl_value(s)).unwrap_or(0.0);
-        let impressoes = idx_impressoes.and_then(|i| cols.get(i)).map(|s| parse_brl_value(s) as u64).unwrap_or(0);
-        let cliques = idx_cliques.and_then(|i| cols.get(i)).map(|s| parse_brl_value(s) as u64).unwrap_or(0);
-        let conversoes = idx_itens.and_then(|i| cols.get(i)).map(|s| parse_brl_value(s) as u64).unwrap_or(0);
-        let add_to_cart = idx_cart.and_then(|i| cols.get(i)).map(|s| parse_brl_value(s) as u64).unwrap_or(0);
+        let nome = idx_nome
+            .and_then(|i| cols.get(i))
+            .map(|s| s.trim())
+            .unwrap_or("");
+        let despesas = idx_despesas
+            .and_then(|i| cols.get(i))
+            .map(|s| parse_brl_value(s))
+            .unwrap_or(0.0);
+        let impressoes = idx_impressoes
+            .and_then(|i| cols.get(i))
+            .map(|s| parse_brl_value(s) as u64)
+            .unwrap_or(0);
+        let cliques = idx_cliques
+            .and_then(|i| cols.get(i))
+            .map(|s| parse_brl_value(s) as u64)
+            .unwrap_or(0);
+        let conversoes = idx_itens
+            .and_then(|i| cols.get(i))
+            .map(|s| parse_brl_value(s) as u64)
+            .unwrap_or(0);
+        let add_to_cart = idx_cart
+            .and_then(|i| cols.get(i))
+            .map(|s| parse_brl_value(s) as u64)
+            .unwrap_or(0);
 
         if despesas == 0.0 && impressoes == 0 && cliques == 0 && conversoes == 0 {
             continue;
@@ -309,7 +349,10 @@ ID do produto,Nome do Produto,Impressões,Cliques,Itens Vendidos Diretos,Despesa
         let res = extrair_shopee_ads_csv(csv_sample.as_bytes());
         assert!(res.sucesso);
         assert!(res.is_campaign);
-        assert_eq!(res.campaign_name.as_deref(), Some("Campanha Queima de Estoque 2026"));
+        assert_eq!(
+            res.campaign_name.as_deref(),
+            Some("Campanha Queima de Estoque 2026")
+        );
         assert_eq!(res.itens.len(), 3);
         assert_eq!(res.total_despesas, 120.0);
     }

@@ -1,0 +1,95 @@
+-- Fixture for the purchase-to-S&OP sync parity runner. Apply only to a
+-- disposable database after the Python SQLModel metadata has been created.
+CREATE TABLE IF NOT EXISTS teams (
+  id serial PRIMARY KEY, name text NOT NULL, description text, created_at timestamp DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS team_companies (
+  team_id integer NOT NULL, company_id integer NOT NULL, role text NOT NULL DEFAULT 'user'
+);
+CREATE TABLE IF NOT EXISTS team_members (
+  team_id integer NOT NULL, user_id varchar(64) NOT NULL
+);
+CREATE TABLE IF NOT EXISTS organization_team_memberships (
+  id serial PRIMARY KEY, company_id integer NOT NULL, team_id integer NOT NULL,
+  user_id varchar(64) NOT NULL, membership_role varchar(32) NOT NULL DEFAULT 'member',
+  authority_level varchar(24) NOT NULL DEFAULT 'execution', is_active boolean NOT NULL DEFAULT true,
+  starts_at timestamptz, ends_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS access_capabilities (
+  id serial PRIMARY KEY, key varchar(120) UNIQUE NOT NULL, resource varchar(80), action varchar(40),
+  description text, is_sensitive boolean NOT NULL DEFAULT false,
+  created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS access_roles (
+  id serial PRIMARY KEY, company_id integer NOT NULL, slug varchar(80) NOT NULL,
+  name varchar(120) NOT NULL, default_scope varchar(16) NOT NULL DEFAULT 'company',
+  description text, is_system boolean NOT NULL DEFAULT false, is_active boolean NOT NULL DEFAULT true,
+  created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS access_role_capabilities (
+  id serial PRIMARY KEY, role_id integer NOT NULL, capability_id integer NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_access_role_assignments (
+  id serial PRIMARY KEY, company_id integer NOT NULL, user_id varchar(64) NOT NULL,
+  role_id integer NOT NULL, is_active boolean NOT NULL DEFAULT true, starts_at timestamptz,
+  ends_at timestamptz, granted_by varchar(64), reason varchar(500),
+  created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS operational_responsibilities (
+  id serial PRIMARY KEY, company_id integer NOT NULL, function_id integer, team_id integer,
+  slug varchar(100) NOT NULL DEFAULT 'synthetic', name varchar(160), description text,
+  default_scope varchar(16) NOT NULL DEFAULT 'team', is_sensitive boolean NOT NULL DEFAULT false,
+  is_active boolean NOT NULL DEFAULT true, created_at timestamp NOT NULL DEFAULT now(),
+  updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS responsibility_capabilities (
+  id serial PRIMARY KEY, responsibility_id integer NOT NULL, capability_id integer NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_responsibility_assignments (
+  id serial PRIMARY KEY, company_id integer NOT NULL, user_id varchar(64) NOT NULL,
+  responsibility_id integer NOT NULL, assignment_kind varchar(16) NOT NULL DEFAULT 'permanent',
+  is_active boolean NOT NULL DEFAULT true, starts_at timestamptz, ends_at timestamptz,
+  granted_by varchar(64), reason varchar(500), created_at timestamp NOT NULL DEFAULT now(),
+  updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS coverage_plans (
+  id serial PRIMARY KEY, company_id integer NOT NULL, absent_user_id varchar(64) NOT NULL,
+  starts_at timestamptz NOT NULL, ends_at timestamptz NOT NULL, status varchar(16) NOT NULL DEFAULT 'draft',
+  reason varchar(500), created_by varchar(64) NOT NULL DEFAULT 'fixture',
+  created_at timestamp NOT NULL DEFAULT now(), updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS coverage_assignments (
+  id serial PRIMARY KEY, coverage_plan_id integer NOT NULL, responsibility_id integer NOT NULL,
+  source_user_id varchar(64) NOT NULL DEFAULT 'fixture', target_user_id varchar(64) NOT NULL,
+  mode varchar(16) NOT NULL DEFAULT 'share', created_at timestamp NOT NULL DEFAULT now()
+);
+
+INSERT INTO companies(id,slug,name,erp_server,erp_database,erp_user,erp_password,erp_driver,schema_name,is_active,created_at)
+VALUES (1,'sop-sync-parity','SOP sync parity','local','local','local','local','local','public',true,now()),
+       (2,'sop-sync-other','SOP sync other','local','local','local','local','local','public',true,now());
+INSERT INTO "user"(id,name,email,role,is_superuser)
+VALUES ('sync-manager','Sync Manager','manager@example.test','viewer',false),
+       ('sync-reader','Sync Reader','reader@example.test','viewer',false),
+       ('sync-other','Other Company','other@example.test','viewer',false);
+INSERT INTO account("accountId","providerId","userId")
+VALUES ('sync-manager-sub','clerk','sync-manager'),('sync-reader-sub','clerk','sync-reader'),
+       ('sync-other-sub','clerk','sync-other');
+INSERT INTO user_companies(user_id,company_id,role,is_default)
+VALUES ('sync-manager',1,'user',true),('sync-reader',1,'user',false),('sync-other',2,'user',true);
+INSERT INTO access_capabilities(key,resource,action,is_sensitive,created_at,updated_at)
+VALUES ('procurement.sync_sop','procurement','sync_sop',false,now(),now());
+INSERT INTO access_roles(id,company_id,slug,name,default_scope,is_system,is_active,created_at,updated_at)
+VALUES (1,1,'sync-manager','Sync manager','company',true,true,now(),now());
+INSERT INTO access_role_capabilities(role_id,capability_id,created_at)
+SELECT 1,id,now() FROM access_capabilities WHERE key='procurement.sync_sop';
+INSERT INTO user_access_role_assignments(company_id,user_id,role_id,is_active,created_at,updated_at)
+VALUES (1,'sync-manager',1,true,now(),now());
+
+INSERT INTO inventory(company_id,material_id,product_name,sku,barcode,quantity,reserved,cost_price,synced_at)
+VALUES (1,7001,'Sync Widget','SKU-SYNC',NULL,10,0,2,now()),
+       (1,7002,'Second Sync Widget','SKU-SECOND',NULL,10,0,3,now()),
+       (2,7001,'Other Sync Widget','SKU-SYNC',NULL,99,0,9,now());
+-- PurchaseOperation/PurchaseOrder/PurchaseItem records are seeded through
+-- SQLModel in the runner so Python-side defaults match the real schema.
+INSERT INTO sop_targets(company_id,material_id,year,month,target_qty,target_price,planned_purchase_qty,created_at,updated_at)
+VALUES (1,7001,2026,1,0,0,20,now(),now()),(2,7001,2026,1,0,0,700,now(),now());

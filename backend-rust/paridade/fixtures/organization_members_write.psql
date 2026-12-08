@@ -1,0 +1,26 @@
+-- Reuse only synthetic local PostgreSQL tables and actors.
+\ir organization_config_writes.psql
+
+ALTER TABLE "user" ADD COLUMN is_active boolean DEFAULT TRUE;
+ALTER TABLE "user" ADD COLUMN "emailVerified" boolean NOT NULL DEFAULT FALSE;
+ALTER TABLE "user" ADD COLUMN "createdAt" timestamp NOT NULL DEFAULT now();
+ALTER TABLE "user" ADD COLUMN "updatedAt" timestamp NOT NULL DEFAULT now();
+CREATE UNIQUE INDEX user_email_lower_unique ON "user" (lower(email));
+
+INSERT INTO "user" (id,email,name) VALUES
+ ('foreign-company-user','foreign@animoshop.com.br','Foreign Company Member'),
+ ('unlinked-user','unlinked@animoshop.com.br','Unlinked Collision'),
+ ('team-only-user','team-only@animoshop.com.br','Team Only Member');
+INSERT INTO user_companies(user_id,company_id,role) VALUES ('foreign-company-user',2,'user');
+INSERT INTO team_companies(team_id,company_id) VALUES (11,1);
+INSERT INTO team_members(team_id,user_id) VALUES (11,'team-only-user');
+
+CREATE OR REPLACE FUNCTION fail_selected_config_audit() RETURNS trigger AS $$
+BEGIN
+  IF NEW.request_id = 'force-audit-failure'
+     OR NEW.changes_json LIKE '%ROLLBACK_AUDIT_MARKER%' THEN
+    RAISE EXCEPTION 'fixture audit failure';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;

@@ -155,7 +155,10 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
     // Regex de Frete (USD)
     let re_frete = Regex::new(r"(?i)Frete\s+\$\s*([\d.,]+)").unwrap();
     let re_frete_gen = Regex::new(r"(?i)Frete\s+(?:Internacional)?\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_frete.captures(&melhor_texto).or_else(|| re_frete_gen.captures(&melhor_texto)) {
+    if let Some(cap) = re_frete
+        .captures(&melhor_texto)
+        .or_else(|| re_frete_gen.captures(&melhor_texto))
+    {
         if let Some(m) = cap.get(1) {
             resultado.freight_value = parse_brl_value(m.as_str());
         }
@@ -164,7 +167,10 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
     // Regex de Seguro
     let re_seguro_brl = Regex::new(r"(?i)Seguro\s+(?:\$\s*[\d.,]+\s+)?R\$\s*([\d.,]+)").unwrap();
     let re_seguro_gen = Regex::new(r"(?i)Seguro\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_seguro_brl.captures(&melhor_texto).or_else(|| re_seguro_gen.captures(&melhor_texto)) {
+    if let Some(cap) = re_seguro_brl
+        .captures(&melhor_texto)
+        .or_else(|| re_seguro_gen.captures(&melhor_texto))
+    {
         if let Some(m) = cap.get(1) {
             resultado.insurance_value = parse_brl_value(m.as_str());
         }
@@ -221,7 +227,8 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
     }
 
     // Tributos
-    let re_ii = Regex::new(r"(?i)(?:\bII|Imposto\s+de\s+Importa[çc][ãa]o)\s*[:$R\s]+([\d.,]+)").unwrap();
+    let re_ii =
+        Regex::new(r"(?i)(?:\bII|Imposto\s+de\s+Importa[çc][ãa]o)\s*[:$R\s]+([\d.,]+)").unwrap();
     if let Some(cap) = re_ii.captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.ii_value = parse_brl_value(m.as_str());
@@ -256,7 +263,9 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
     for (i, line) in lines_vec.iter().enumerate() {
         let upper = line.to_uppercase();
         let trimmed = upper.trim();
-        if (trimmed == "ICMS" || (trimmed.starts_with("ICMS") && !trimmed.contains("BC"))) && !trimmed.contains("BASE DE CALCULO") {
+        if (trimmed == "ICMS" || (trimmed.starts_with("ICMS") && !trimmed.contains("BC")))
+            && !trimmed.contains("BASE DE CALCULO")
+        {
             let mut val = 0.0;
             if let Some(cap) = re_icms_val.captures(line) {
                 if let Some(m) = cap.get(1) {
@@ -266,7 +275,11 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
             if val == 0.0 {
                 for next_line in lines_vec.iter().skip(i + 1).take(4) {
                     let next_trimmed = next_line.trim();
-                    if next_trimmed.is_empty() || next_trimmed == "R$" || next_trimmed == "$" || next_trimmed == ":" {
+                    if next_trimmed.is_empty()
+                        || next_trimmed == "R$"
+                        || next_trimmed == "$"
+                        || next_trimmed == ":"
+                    {
                         continue;
                     }
                     if let Some(cap) = re_val_only.captures(next_trimmed) {

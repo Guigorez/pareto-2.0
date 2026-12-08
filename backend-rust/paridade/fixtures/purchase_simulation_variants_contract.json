@@ -1,0 +1,70 @@
+{
+  "payload": {
+    "items": [
+      {
+        "id": 901,
+        "product_name": "Variant contract item",
+        "product_code": "V-1",
+        "product_sku": "V-1",
+        "ncm_code": "",
+        "quantity": 10,
+        "quantity_per_carton": 1,
+        "unit_fob": 2.0,
+        "carton_length": 0,
+        "carton_width": 0,
+        "carton_height": 0,
+        "carton_net_weight": 0,
+        "carton_gross_weight": 0,
+        "sale_price": 20.0,
+        "voltage_mode": "dual",
+        "voltage": null,
+        "variants": [
+          {"voltage": "127V", "quantity": 4, "fob_unit_price": 2.2, "selling_price": 20.0, "sku": "V-127"},
+          {"voltage": "220V", "quantity": 6, "fob_unit_price": 2.4, "selling_price": 22.0, "sku": "V-220"}
+        ]
+      }
+    ],
+    "operation_params": {
+      "name": "Variant response contract",
+      "incoterms": "FOB",
+      "exchange_rate": 5.0,
+      "freight_value": 0,
+      "insurance_value": 0,
+      "thc_value": 0,
+      "siscomex_value": 0,
+      "freight_agent_fee": 0,
+      "merchant_marine_tax": 0,
+      "storage_fee": 0,
+      "customs_broker_fee": 0,
+      "li_licensing_fee": 0,
+      "other_customs_expenses": 0,
+      "national_transport_cost": 0,
+      "extra_cost": 0,
+      "icms_fixed_cost": 0
+    }
+  },
+  "expected_variants": [
+    {
+      "voltage": "127V",
+      "quantity": 4,
+      "fob_unit_price": 2.2,
+      "selling_price": 20.0,
+      "unit_import_cost": 11.0,
+      "unit_final_cost": 34.4325,
+      "margin_contribution": -14.4325,
+      "margin_net": -14.052325,
+      "margin_no_difal": -11.252325
+    },
+    {
+      "voltage": "220V",
+      "quantity": 6,
+      "fob_unit_price": 2.4,
+      "selling_price": 22.0,
+      "unit_import_cost": 12.0,
+      "unit_final_cost": 36.34575,
+      "margin_contribution": -14.34575,
+      "margin_net": -13.9275575,
+      "margin_no_difal": -10.8475575
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+-- Seed contract-specific focus-plan cases after the shared task schema bootstrap.
+INSERT INTO tasks(id,company_id,title,description,status,priority,approval_state,visibility_scope,owner_id,subtasks,tags,assignees,requires_evidence,version,created_at,updated_at)
+VALUES
+ (8801,1,'Plano privado fixture','  resultado   inicial  ','todo','medium','not_required','personal','task-manager','[]','[]','[]',FALSE,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (8802,1,'Plano compartilhado fixture','Objetivo legado','todo','medium','not_required','general',NULL,'[]','[]','[]',FALSE,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (8803,2,'Plano da segunda empresa','Somente outra empresa','todo','medium','not_required','personal','other-manager','[]','[]','[]',FALSE,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+INSERT INTO task_focus_plans(company_id,task_id,objective,next_action,completion_criteria,evidence,source,version,created_by,updated_by,created_at,updated_at)
+VALUES (1,8802,'Objetivo legado',NULL,'[{"id":"legacy-1","title":"Legacy criterion","completed":false,"required":true}]','[]','manual',1,'task-manager','task-manager',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);

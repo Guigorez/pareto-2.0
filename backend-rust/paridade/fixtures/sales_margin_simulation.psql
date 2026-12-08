@@ -1,0 +1,40 @@
+-- Synthetic data for the bot-query margin simulation parity runner.
+-- Apply only after sales_dashboard.sql to a fresh disposable database.
+ALTER TABLE purchase_item
+    ADD COLUMN id serial PRIMARY KEY,
+    ADD COLUMN quantity_per_carton integer,
+    ADD COLUMN carton_gross_weight double precision,
+    ADD COLUMN unit_gross_weight double precision,
+    ADD COLUMN carton_length double precision,
+    ADD COLUMN carton_width double precision,
+    ADD COLUMN carton_height double precision;
+
+INSERT INTO app_config (company_id, key, value) VALUES
+    (1, 'tax_percent', '4.5'),
+    (1, 'marketplace_SHOPEE_difal', '1.75'),
+    (1, 'marketplace_SHOPEE_commission_rules', '[{"minPrice":0,"maxPrice":49.99,"percent":9.5,"fixedFee":1.25,"pixSubsidyPercent":0.5},{"minPrice":50,"maxPrice":null,"percent":6,"fixedFee":2,"pixSubsidyPercent":1}]'),
+    (1, 'marketplace_SHOPEE_freight_rules', '{"priceTiers":[{"minPrice":50},{"minPrice":100}],"weightRows":[{"minWeightKg":0,"values":[4.25,6.5]},{"minWeightKg":2,"values":[8.75,12.25]}]}'),
+    (1, 'logistics_fixed_per_order', '2.35'),
+    (1, 'logistics_fixed_per_item', '0.85'),
+    (1, 'marketplace_ML_commission', '11'),
+    (1, 'marketplace_ML_freight', '3.5'),
+    (2, 'tax_percent', '0'),
+    (2, 'marketplace_SHOPEE_commission', '0'),
+    (2, 'marketplace_SHOPEE_freight', '0')
+ON CONFLICT (company_id, key) DO UPDATE SET value=EXCLUDED.value;
+
+INSERT INTO inventory (company_id, material_id, product_name, sku, cost_price)
+VALUES
+    (1, 8101, 'Simulation Widget', 'SKU-MARGIN', 23.4567),
+    (1, 8102, 'Numeric SKU Widget', '8102', 14.25),
+    (2, 8101, 'Secondary Widget', 'SKU-MARGIN', 77.77);
+
+INSERT INTO product_profiles (company_id, product_sku, cost_price, tax_credit, weight_kg, length_cm, width_cm, height_cm)
+VALUES
+    (1, 'SKU-MARGIN', 21.3456, 1.125, 2.4, 20, 15, 10),
+    (1, '8102', NULL, 0.50, 0.25, NULL, NULL, NULL),
+    (2, 'SKU-MARGIN', 66.66, 0, NULL, NULL, NULL, NULL);
+
+INSERT INTO purchase_item
+    (company_id, product_sku, quantity_per_carton, carton_gross_weight, carton_length, carton_width, carton_height)
+VALUES (1, 'SKU-MARGIN', 4, 12, 28, 22, 20);

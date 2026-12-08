@@ -1,0 +1,46 @@
+INSERT INTO tasks(id,company_id,title,description,status,priority,approval_state,visibility_scope,owner_id,assignees,subtasks,tags,requires_evidence,evidence_text,version,created_at,updated_at)
+VALUES
+ (8901,1,'Execução com alerta','Revisar lançamentos vencidos','todo','high','not_required','general',NULL,'[]','[]','[]',false,NULL,3,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (8902,1,'Execução vazia','Confirmar período','todo','medium','not_required','general',NULL,'[]','[]','[]',false,NULL,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (8903,1,'Execução recurso externo','Validar referência','todo','medium','not_required','general',NULL,'[]','[]','[]',false,NULL,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (8904,1,'Execução pessoal invisível','Privada','todo','medium','not_required','personal','task-manager','[]','[]','[]',false,NULL,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (8905,2,'Execução outra empresa','Outro tenant','todo','medium','not_required','general',NULL,'[]','[]','[]',false,NULL,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (8906,1,'Execução com revisão desatualizada','Revalidar fatos','in_progress','medium','pending','general',NULL,'[]','[]','[]',false,NULL,2,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+
+UPDATE tasks SET approval_requested_by='task-manager',approval_requested_at=CURRENT_TIMESTAMP WHERE id=8906 AND company_id=1;
+INSERT INTO task_approval_requests(id,company_id,task_id,submitted_task_version,state,requested_by,requested_at,snapshot,superseded_at,closed_at,created_at,updated_at)
+VALUES(9901,1,8906,2,'pending','task-manager',CURRENT_TIMESTAMP,'{"operational_evaluation":{"operational_fingerprint":"prior-fingerprint"}}',NULL,NULL,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+
+INSERT INTO access_capabilities(key,resource,action,is_sensitive,created_at,updated_at)
+VALUES ('finance.view','finance','view',true,now(),now()),('finance.manage','finance','manage',true,now(),now()),
+ ('purchases.view','purchases','view',true,now(),now());
+INSERT INTO access_role_capabilities(role_id,capability_id,created_at)
+SELECT 1,id,now() FROM access_capabilities WHERE key IN ('finance.view','finance.manage','purchases.view');
+
+INSERT INTO financial_postings(id,company_id,type,title,category_id,competence_date,due_date,payment_date,amount,fines,interest,status,beneficiary,attachments,created_at,updated_at)
+VALUES
+ (9901,1,'payable','Fixture vencido sem categoria',NULL,'2020-01-01','2020-01-02',NULL,125.50,0,0,'pending','Fornecedor fixture','[]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (9902,2,'payable','Lançamento de outra empresa',NULL,'2020-01-01','2020-01-02',NULL,999.00,0,0,'pending','Outro fornecedor','[]',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+
+INSERT INTO purchase_import_operation(
+ id,company_id,name,incoterms,status,calculation_mode,extra_cost,created_at,updated_at,exchange_rate,
+ freight_value,insurance_value,thc_value,siscomex_value,freight_agent_fee,merchant_marine_tax,storage_fee,
+ li_licensing_fee,li_emission_fee,pro_employment_fund,customs_broker_fee,other_customs_expenses,
+ national_transport_cost,lisa_reception_fee,icms_fixed_cost,inspection_fee,advisory_fee,prejuizo_estimado,
+ cbm_base,financeiro_pct_primeiro,financeiro_pct_segundo,approval_status,submitted_by,submitted_at
+)
+VALUES(9903,1,'Fixture de aprovação','FOB','planning','premissas',0,'2026-01-01 12:00:00','2026-01-01 12:00:00',1,
+ 0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,100,0,'in_review','task-manager',CURRENT_TIMESTAMP);
+
+INSERT INTO task_resource_links(id,company_id,task_id,resource_type,resource_id,parameters,purpose,created_by,created_at,updated_at)
+VALUES
+ (9901,1,8901,'financial_period',NULL,'{"start_date":"2000-01-01","end_date":"2099-12-31","date_basis":"due_date"}','verification','task-manager',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (9902,1,8902,'financial_period',NULL,'{"start_date":"2099-01-01","end_date":"2099-12-31","date_basis":"due_date"}','verification','task-manager',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (9903,1,8903,'financial_posting','9902','{}','verification','task-manager',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ (9904,1,8901,'purchase_operation','9903','{}','verification','task-manager',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+
+SELECT setval(pg_get_serial_sequence('tasks','id'),GREATEST((SELECT max(id) FROM tasks),1));
+SELECT setval(pg_get_serial_sequence('financial_postings','id'),GREATEST((SELECT max(id) FROM financial_postings),1));
+SELECT setval(pg_get_serial_sequence('task_resource_links','id'),GREATEST((SELECT max(id) FROM task_resource_links),1));
+SELECT setval(pg_get_serial_sequence('purchase_import_operation','id'),GREATEST((SELECT max(id) FROM purchase_import_operation),1));
+SELECT setval(pg_get_serial_sequence('task_approval_requests','id'),GREATEST((SELECT max(id) FROM task_approval_requests),1));

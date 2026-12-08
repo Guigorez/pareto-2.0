@@ -1,0 +1,18 @@
+{
+  "auth_and_validation": [
+    {"label": "unauthenticated upload", "token_mode": "missing", "status_python": 401, "status_rust": 401},
+    {"label": "invalid bearer token", "token_mode": "invalid", "status_python": 401, "status_rust": 401},
+    {"label": "company membership authorization", "company": "other-company", "status_python": 403, "status_rust": 403},
+    {"label": "inactive company authorization", "company": "inactive-company", "status_python": 403, "status_rust": 403},
+    {"label": "missing file field", "field": "other", "status_python": 422, "status_rust": 400},
+    {"label": "extension allowlist", "filename": "photo.exe", "status_python": 400, "status_rust": 400},
+    {"label": "missing extension", "filename": "noext", "status_python": 400, "status_rust": 400}
+  ],
+  "images": [
+    {"label": "PNG uppercase extension", "filename": "catalog.PNG", "extension": "png", "content_type": "image/png", "bytes_base64": "iVBORw0KGgpmaXh0dXJlLWltYWdl"},
+    {"label": "JPG uppercase extension", "filename": "product.JPG", "extension": "jpg", "content_type": "image/jpeg", "bytes_base64": "/9j/4GZpeHR1cmUt anBlZw=="},
+    {"label": "WebP", "filename": "banner.webp", "extension": "webp", "content_type": "image/webp", "bytes_base64": "UklG RgAAAAA WEBQ=="},
+    {"label": "SVG", "filename": "active.svg", "extension": "svg", "content_type": "image/svg+xml", "bytes_base64": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxzY3JpcHQ+YWxlcnQoMSk8L3NjcmlwdD48L3N2Zz4="},
+    {"label": "path-like client filename is reduced to generated name", "filename": "../../nested/photo.jpg", "extension": "jpg", "content_type": "image/jpeg", "bytes_base64": "/9j/4HNhZmU="}
+  ]
+}

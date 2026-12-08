@@ -1,0 +1,38 @@
+INSERT INTO inventory(company_id,material_id,product_name,sku,quantity,reserved,cost_price,synced_at)
+VALUES (1,1001,'Ads Widget A','SKU-ADS-A',20,0,10,now()),
+       (1,1002,'Ads Widget B','SKU-ADS-B',10,0,20,now()),
+       (2,1001,'Private Widget','SKU-ADS-A',99,0,100,now());
+
+INSERT INTO app_config(company_id,key,value)
+VALUES (1,'marketplace_SHOPEE_commission','18'),
+       (1,'marketplace_SHOPEE_difal','1'),
+       (1,'tax_percent','8.5'),
+       (2,'marketplace_SHOPEE_commission','18'),
+       (2,'marketplace_SHOPEE_difal','1'),
+       (2,'tax_percent','8.5');
+
+INSERT INTO ads_product_groups(id,company_id,code,name,channel,marketplace,allocation_rule,status,created_at,updated_at)
+VALUES (1,1,'ADS-PARITY-GROUP','Ads parity group','SHOPEE','SHOPEE','equal_split','active',now(),now()),
+       (2,2,'ADS-PARITY-GROUP','Private group','SHOPEE','SHOPEE','equal_split','active',now(),now());
+INSERT INTO ads_product_group_items(id,company_id,group_id,product_sku,is_primary,created_at,updated_at)
+VALUES (1,1,1,'SKU-ADS-A',true,now(),now()),
+       (2,1,1,'SKU-ADS-B',false,now(),now()),
+       (3,2,2,'SKU-ADS-A',true,now(),now());
+
+INSERT INTO sales(id,company_id,erp_order_id,issue_date,total_value,total_cost,channel,status,items_count,items,freight_value,difal_amount)
+VALUES (1,1,9001,'2026-01-05',100,20,'SHOPEE','entregue',2,
+        '[{"code":"SKU-ADS-A","name":"Ads Widget A","quantity":2,"price":50,"cost":10}]',0,0),
+       (2,2,9001,'2026-01-05',1000,0,'SHOPEE','entregue',1,
+        '[{"code":"SKU-ADS-A","name":"Private Widget","quantity":1,"price":1000,"cost":100}]',0,0);
+INSERT INTO sale_items(id,sale_id,company_id,code,name,quantity,price,cost,real_commission)
+VALUES (1,1,1,'SKU-ADS-A','Ads Widget A',2,50,10,NULL),
+       (2,2,2,'SKU-ADS-A','Private Widget',1,1000,100,NULL);
+
+INSERT INTO ad_spend(id,company_id,ads_group_id,product_sku,channel,spend_date,marketplace,ads_category,import_managed,budget,spent,orders_with_ads,total_orders,impressions,clicks,revenue,items_sold,add_to_cart,created_at,updated_at)
+VALUES (1,1,1,'SKU-ADS-A','SHOPEE','2026-01-05','SHOPEE','DIARIO',false,50,20,1,1,1000,20,100,2,3,now(),now()),
+       (2,1,NULL,'SKU-ADS-B','SHOPEE','2026-01-05','SHOPEE','DIARIO',false,20,5,0,1,300,5,0,0,1,now(),now()),
+       (3,2,2,'SKU-ADS-A','SHOPEE','2026-01-05','SHOPEE','DIARIO',false,1000,999,1,1,9000,99,1000,1,9,now(),now());
+
+INSERT INTO ads_plans(id,company_id,product_sku,channel,period_type,period_start,period_end,budget_amount,status,created_at,updated_at)
+VALUES (1,1,'SKU-ADS-A','SHOPEE','weekly','2026-01-01','2026-01-07',80,'active',now(),now()),
+       (2,2,'SKU-ADS-A','SHOPEE','weekly','2026-01-01','2026-01-07',5000,'active',now(),now());

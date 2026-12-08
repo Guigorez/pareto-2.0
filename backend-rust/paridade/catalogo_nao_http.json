@@ -1,0 +1,86 @@
+{
+  "startup": [
+    {
+      "entry": "backend/app/main.py:lifespan",
+      "behavior": "Inicializa cliente HTTP, tenta init_db (falha é logada e startup prossegue), inicia lifespan do MCP se montado e fecha cliente no shutdown.",
+      "status": "inventariado; sem execução durante import do extrator"
+    },
+    {
+      "entry": "backend/app/core/database.py:init_db",
+      "behavior": "Inicialização de banco e capacidades essenciais chamada pelo lifespan.",
+      "status": "inventariado; comportamento não verificado nesta auditoria"
+    }
+  ],
+  "jobs_e_tarefas": [
+    {
+      "entry": "backend/app/core/scheduler.py",
+      "behavior": "Funções de sincronização por empresa para vendas e inventário e reprocessamento recente; chamadas também pelos endpoints /api/v1/cron e rotas de sync.",
+      "status": "inventariado; nenhum agendador periódico foi localizado na composição de app.main"
+    },
+    {
+      "entry": "backend/app/modules/cron/router.py",
+      "behavior": "9 operações HTTP de disparo/consulta, catalogadas no baseline de rotas; algumas enfileiram BackgroundTasks.",
+      "status": "montado; efeitos de jobs não executados"
+    },
+    {
+      "entry": "backend/app/modules/sales/router.py, sales/sync_router.py, inventory/sync_router.py",
+      "behavior": "Operações HTTP que iniciam sincronizações em BackgroundTasks.",
+      "status": "montado; execução não verificada"
+    }
+  ],
+  "websocket": [
+    {
+      "entry": "backend/app/modules/purchase/routers/notes.py:operation_notes_websocket",
+      "route": "WEBSOCKET /api/v1/purchase/operations/{operation_id}/notes/ws",
+      "status": "montado; autenticado após handshake; payload/conversa não comparados ao Rust"
+    }
+  ],
+  "mcp": [
+    {
+      "entry": "backend/app/modules/bot_query/mcp_server.py; bot_query/mcp_tools/{core,luneta,marketing,page}_tools.py",
+      "behavior": "Ferramentas MCP registradas em quatro famílias; transição Streamable HTTP opcional, condicionada a flags/configuração, regra de cliente e resource URL.",
+      "status": "ferramentas inventariadas estaticamente; MCP HTTP não montado neste ambiente (env false); protocolo não exercitado"
+    }
+  ],
+  "scripts": [
+    "backend/scripts/check_routes.py",
+    "backend/scripts/ensure_legacy_read_access.py",
+    "backend/scripts/generate_openapi.py",
+    "backend/scripts/migrate.py",
+    "backend/scripts/run_forecasting_pilot.py",
+    "scripts/check_repository_hygiene.py",
+    "scripts/jules_checkpoint.py",
+    "scripts/populate_sop_data.py",
+    "scripts/project.py",
+    "scripts/sre_observer.py",
+    "scripts/tests/test_jules_checkpoint.py",
+    "scripts/tests/test_sre_observer.py"
+  ],
+  "integracoes_nao_http": [
+    {
+      "entry": "backend/app/modules/finance/marketplace",
+      "systems": ["marketplaces e fontes financeiras"],
+      "status": "módulo e adaptadores inventariados; execução externa não realizada"
+    },
+    {
+      "entry": "backend/app/modules/integrations/microsoft",
+      "systems": ["Microsoft"],
+      "status": "router montado (5 operações); integração externa não realizada"
+    },
+    {
+      "entry": "backend/app/modules/mercado_livre",
+      "systems": ["Mercado Livre"],
+      "status": "router montado (2 operações); integração externa não realizada"
+    },
+    {
+      "entry": "backend/app/modules/shipping/correios_router.py",
+      "systems": ["Correios CWS"],
+      "status": "router montado (14 operações); integração externa não realizada"
+    },
+    {
+      "entry": "backend/app/core/http_client.py",
+      "systems": ["clientes HTTP reutilizados por adapters"],
+      "status": "inventariado; chamadas de rede proibidas e não realizadas durante esta tarefa"
+    }
+  ]
+}

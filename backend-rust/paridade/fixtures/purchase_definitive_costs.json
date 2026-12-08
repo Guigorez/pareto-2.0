@@ -1,0 +1,15 @@
+{
+  "operation_id": 91001,
+  "other_operation_id": 91002,
+  "company_id": 1,
+  "other_company_id": 2,
+  "initial_costs": {
+    "ii_value": 12.34,
+    "inmetro_name": "Inmetro",
+    "dynamic_costs": {"inspection": 5.5}
+  },
+  "partial_update": {
+    "ipi_value": 20.75,
+    "dynamic_costs": {"inspection": 7.25, "bank": 1.1}
+  }
+}

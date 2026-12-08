@@ -1,0 +1,15 @@
+-- Add only synthetic LisaLog identity and capability rows to the disposable
+-- schema from supply_api.psql. Never apply this fixture to a shared database.
+UPDATE companies SET schema_name = 'public' WHERE id IN (1, 2);
+INSERT INTO user_companies (user_id, company_id) VALUES ('active-user', 2);
+INSERT INTO access_capabilities (id, key, resource, action) VALUES
+  (2, 'finance.lisalog_manage', 'finance', 'lisalog_manage'),
+  (3, 'finance.lisalog_export', 'finance', 'lisalog_export');
+INSERT INTO access_roles (id, company_id, slug, name, default_scope)
+VALUES (2, 1, 'finance-lisalog', 'LisaLog fixture', 'company'),
+       (3, 2, 'finance-lisalog', 'LisaLog fixture', 'company');
+INSERT INTO access_role_capabilities (role_id, capability_id)
+VALUES (2, 2), (2, 3), (3, 2);
+INSERT INTO user_access_role_assignments (company_id, user_id, role_id)
+VALUES (1, 'active-user', 2), (2, 'active-user', 3);
+

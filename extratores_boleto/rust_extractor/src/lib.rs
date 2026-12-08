@@ -1,17 +1,17 @@
 //! Motor de Extração e Validação de Documentos em Rust de Alta Performance.
 //! Execução nativa em nível de CPU sem garbage collection, com throughput de sub-milissegundo.
 
-pub mod common;
+pub mod ads_csv;
 pub mod boleto;
+pub mod common;
 pub mod import_closing;
 pub mod lisalog;
-pub mod ads_csv;
 
-pub use common::*;
+pub use ads_csv::*;
 pub use boleto::*;
+pub use common::*;
 pub use import_closing::*;
 pub use lisalog::*;
-pub use ads_csv::*;
 
 use std::ffi::{CStr, CString};
 use std::os::raw::c_char;

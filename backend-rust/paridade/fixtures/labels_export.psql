@@ -1,0 +1,16 @@
+-- Apply after supply_api.psql in a disposable local PostgreSQL database.
+CREATE TABLE purchase_generated_labels (
+  id serial PRIMARY KEY,
+  company_id integer NOT NULL,
+  order_id varchar NOT NULL,
+  generated_date timestamp without time zone NOT NULL
+);
+
+INSERT INTO user_companies (user_id, company_id) VALUES ('active-user', 2);
+INSERT INTO access_capabilities (id, key, resource, action)
+VALUES (2, 'procurement.labels_export', 'procurement', 'labels_export');
+INSERT INTO access_roles (id, company_id, slug, name, default_scope)
+VALUES (2, 1, 'labels-export', 'Labels export', 'company');
+INSERT INTO access_role_capabilities (role_id, capability_id) VALUES (2, 2);
+INSERT INTO user_access_role_assignments (company_id, user_id, role_id)
+VALUES (1, 'active-user', 2);

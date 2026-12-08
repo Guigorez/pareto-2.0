@@ -1,10 +1,10 @@
 //! Motor de Extração e Validação FEBRABAN em Rust de Alta Performance.
 //! Execução em nível de CPU sem garbage collection, com throughput de sub-milissegundo por documento.
 
+use crate::common::remove_diacritics;
 use chrono::{Datelike, Duration, NaiveDate};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use crate::common::remove_diacritics;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoletoResultado {
@@ -80,12 +80,20 @@ pub fn modulo10(num: &str) -> u32 {
     for c in num.chars().rev() {
         if let Some(d) = c.to_digit(10) {
             let prod = d * mult;
-            soma += if prod > 9 { (prod / 10) + (prod % 10) } else { prod };
+            soma += if prod > 9 {
+                (prod / 10) + (prod % 10)
+            } else {
+                prod
+            };
             mult = if mult == 2 { 1 } else { 2 };
         }
     }
     let resto = soma % 10;
-    if resto == 0 { 0 } else { 10 - resto }
+    if resto == 0 {
+        0
+    } else {
+        10 - resto
+    }
 }
 
 /// Módulo 11 FEBRABAN para código de barras de título bancário (pesos 2 a 9)
@@ -157,7 +165,10 @@ pub fn linha_para_barcode(linha_limpa: &str) -> Option<String> {
         let c_livre2 = &linha_limpa[10..20];
         let c_livre3 = &linha_limpa[21..31];
 
-        let barcode = format!("{}{}{}{}{}{}", banco_moeda, dv_geral, fator_valor, c_livre1, c_livre2, c_livre3);
+        let barcode = format!(
+            "{}{}{}{}{}{}",
+            banco_moeda, dv_geral, fator_valor, c_livre1, c_livre2, c_livre3
+        );
         Some(barcode)
     } else if linha_limpa.len() == 48 {
         let b1 = &linha_limpa[0..11];
@@ -183,8 +194,22 @@ pub fn barcode_para_linha(barcode: &str) -> Option<String> {
         let b3 = &limpa[22..33];
         let b4 = &limpa[33..44];
         let tipo_valor = limpa.chars().nth(2)?;
-        let calc_dv = if tipo_valor == '6' || tipo_valor == '7' { modulo10 } else { modulo11_concessionaria };
-        Some(format!("{}{}{}{}{}{}{}{}", b1, calc_dv(b1), b2, calc_dv(b2), b3, calc_dv(b3), b4, calc_dv(b4)))
+        let calc_dv = if tipo_valor == '6' || tipo_valor == '7' {
+            modulo10
+        } else {
+            modulo11_concessionaria
+        };
+        Some(format!(
+            "{}{}{}{}{}{}{}{}",
+            b1,
+            calc_dv(b1),
+            b2,
+            calc_dv(b2),
+            b3,
+            calc_dv(b3),
+            b4,
+            calc_dv(b4)
+        ))
     } else {
         let banco = &limpa[0..3];
         let moeda = &limpa[3..4];
@@ -201,7 +226,10 @@ pub fn barcode_para_linha(barcode: &str) -> Option<String> {
         let campo3 = &c_livre[15..25];
         let dv3 = modulo10(campo3);
 
-        Some(format!("{}{}{}{}{}{}{}{}", campo1, dv1, campo2, dv2, campo3, dv3, dv_geral, fator_valor))
+        Some(format!(
+            "{}{}{}{}{}{}{}{}",
+            campo1, dv1, campo2, dv2, campo3, dv3, dv_geral, fator_valor
+        ))
     }
 }
 
@@ -221,10 +249,15 @@ pub fn is_address(s: &str) -> bool {
         return true;
     }
 
-    let re_street = Regex::new(r"\b(RUA|AVENIDA|AV|RODOVIA|ROD|TRAVESSA|ESTRADA|ALAMEDA|PRACA|LARGO)\b").unwrap();
+    let re_street =
+        Regex::new(r"\b(RUA|AVENIDA|AV|RODOVIA|ROD|TRAVESSA|ESTRADA|ALAMEDA|PRACA|LARGO)\b")
+            .unwrap();
     let re_uf = Regex::new(r"[-/,]\s*(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b").unwrap();
     let re_num = Regex::new(r",\s*\d+|\bN[ºO°]?\s*\d+").unwrap();
-    let re_words = Regex::new(r"\b(ANDAR|SALA|CJ|CONJUNTO|BLOCO|LOTE|QUADRA|BAIRRO|CENTRO|CEP|KM|DISTRITO|ZONA)\b").unwrap();
+    let re_words = Regex::new(
+        r"\b(ANDAR|SALA|CJ|CONJUNTO|BLOCO|LOTE|QUADRA|BAIRRO|CENTRO|CEP|KM|DISTRITO|ZONA)\b",
+    )
+    .unwrap();
 
     let has_street = re_street.is_match(&upper);
     let has_uf = re_uf.is_match(&upper);
@@ -252,20 +285,58 @@ pub fn is_label(s: &str) -> bool {
     }
     let norm_spaces = trimmed.replace(['-', '/'], " ");
     const LABELS: &[&str] = &[
-        "AGENCIA", "CODIGO DO BENEFICIARIO", "NOSSO NUMERO", "NUMERO DO DOCUMENTO",
-        "DATA DO DOCUMENTO", "ESPECIE DOC", "ACEITE", "DATA DO PROCESSAMENTO",
-        "DATA PROCESSAMENTO", "USO DO BANCO", "CARTEIRA", "ESPECIE", "QUANTIDADE",
-        "VALOR DO DOCUMENTO", "LOCAL DE PAGAMENTO", "VENCIMENTO", "VALOR COBRADO",
-        "DESCONTO", "MORA", "MULTA", "OUTROS ACRESCIMOS", "OUTRAS DEDUCOES",
-        "INSTRUCOES", "PAGADOR", "SACADO", "SACADOR", "AUTENTICACAO",
-        "FICHA DE COMPENSACAO", "RECIBO DO PAGADOR", "RECIDO DO PAGADOR",
-        "DEMONSTRATIVO DE FATURA", "FATURADOS NA REFERENCIA", "SUBTOTAL", "TOTAL",
-        "COBRANCA BANCARIA", "COMPROVANTE", "PAGAVEL", "ENDERECO", "TELEFONE",
-        "CNPJ/CPF", "CPF/CNPJ", "BENEFICIARIO FINAL", "NOME DO BENEFICIARIO",
-        "NOME DO CEDENTE", "NOME DO PAGADOR", "NOME DO SACADO"
+        "AGENCIA",
+        "CODIGO DO BENEFICIARIO",
+        "NOSSO NUMERO",
+        "NUMERO DO DOCUMENTO",
+        "DATA DO DOCUMENTO",
+        "ESPECIE DOC",
+        "ACEITE",
+        "DATA DO PROCESSAMENTO",
+        "DATA PROCESSAMENTO",
+        "USO DO BANCO",
+        "CARTEIRA",
+        "ESPECIE",
+        "QUANTIDADE",
+        "VALOR DO DOCUMENTO",
+        "LOCAL DE PAGAMENTO",
+        "VENCIMENTO",
+        "VALOR COBRADO",
+        "DESCONTO",
+        "MORA",
+        "MULTA",
+        "OUTROS ACRESCIMOS",
+        "OUTRAS DEDUCOES",
+        "INSTRUCOES",
+        "PAGADOR",
+        "SACADO",
+        "SACADOR",
+        "AUTENTICACAO",
+        "FICHA DE COMPENSACAO",
+        "RECIBO DO PAGADOR",
+        "RECIDO DO PAGADOR",
+        "DEMONSTRATIVO DE FATURA",
+        "FATURADOS NA REFERENCIA",
+        "SUBTOTAL",
+        "TOTAL",
+        "COBRANCA BANCARIA",
+        "COMPROVANTE",
+        "PAGAVEL",
+        "ENDERECO",
+        "TELEFONE",
+        "CNPJ/CPF",
+        "CPF/CNPJ",
+        "BENEFICIARIO FINAL",
+        "NOME DO BENEFICIARIO",
+        "NOME DO CEDENTE",
+        "NOME DO PAGADOR",
+        "NOME DO SACADO",
     ];
     LABELS.iter().any(|lbl| {
-        trimmed.starts_with(lbl) || trimmed == *lbl || norm_spaces.starts_with(lbl) || norm_spaces == *lbl
+        trimmed.starts_with(lbl)
+            || trimmed == *lbl
+            || norm_spaces.starts_with(lbl)
+            || norm_spaces == *lbl
     })
 }
 
@@ -297,7 +368,9 @@ pub fn clean_company_name(name: &str) -> Option<String> {
 
     let re_strip = Regex::new(r"(?i)\s*-\s*CNPJ.*|\s*-\s*CPF.*|\s*CNPJ/CPF:?.*|\s*CNPJ:?.*|\s*CPF:?.*|\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}.*|\b\d{3}\.\d{3}\.\d{3}-\d{2}.*").unwrap();
     let cleaned = re_strip.replace(trimmed, "").trim().to_string();
-    let trimmed_punct = cleaned.trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace()).to_string();
+    let trimmed_punct = cleaned
+        .trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace())
+        .to_string();
 
     if trimmed_punct.len() < 3 || is_address(&trimmed_punct) || is_label(&trimmed_punct) {
         return None;
@@ -307,19 +380,32 @@ pub fn clean_company_name(name: &str) -> Option<String> {
 
 /// Extrai entidades (Beneficiário, Pagador e CNPJs) a partir do texto do boleto
 pub fn extrair_entidades(text: &str) -> EntidadesBoleto {
-    let linhas: Vec<&str> = text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    let linhas: Vec<&str> = text
+        .lines()
+        .map(|l| l.trim())
+        .filter(|l| !l.is_empty())
+        .collect();
     let mut entidades = EntidadesBoleto::default();
 
     let re_beneficiario_kw = Regex::new(r"(?i)^(BENEFICI[AÁ]RIO(\s+FINAL)?|CEDENTE|RAZ[AÃ]O\s+SOCIAL|FAVORECIDO|NOME\s+DO\s+BENEFICI[AÁ]RIO|NOME\s+DO\s+CEDENTE)\b").unwrap();
-    let re_pagador_kw = Regex::new(r"(?i)^(PAGADOR|SACADO|NOME\s+DO\s+PAGADOR|NOME\s+DO\s+SACADO|CLIENTE)\b").unwrap();
+    let re_pagador_kw =
+        Regex::new(r"(?i)^(PAGADOR|SACADO|NOME\s+DO\s+PAGADOR|NOME\s+DO\s+SACADO|CLIENTE)\b")
+            .unwrap();
     let re_split_cols = Regex::new(r"\s{2,}").unwrap();
 
     // 1. Pagador
     for (i, line) in linhas.iter().enumerate() {
-        let cols: Vec<&str> = re_split_cols.split(line).map(|c| c.trim()).filter(|c| !c.is_empty()).collect();
+        let cols: Vec<&str> = re_split_cols
+            .split(line)
+            .map(|c| c.trim())
+            .filter(|c| !c.is_empty())
+            .collect();
         for (col_idx, col) in cols.iter().enumerate() {
             if let Some(m) = re_pagador_kw.find(col) {
-                let after_kw = col[m.end()..].trim().trim_matches(|c: char| c == ':' || c == '-' || c == '/').trim();
+                let after_kw = col[m.end()..]
+                    .trim()
+                    .trim_matches(|c: char| c == ':' || c == '-' || c == '/')
+                    .trim();
                 if !after_kw.is_empty() {
                     if let Some(name) = clean_company_name(after_kw) {
                         entidades.pagador = Some(name);
@@ -357,10 +443,17 @@ pub fn extrair_entidades(text: &str) -> EntidadesBoleto {
 
     // 2. Beneficiário
     for (i, line) in linhas.iter().enumerate() {
-        let cols: Vec<&str> = re_split_cols.split(line).map(|c| c.trim()).filter(|c| !c.is_empty()).collect();
+        let cols: Vec<&str> = re_split_cols
+            .split(line)
+            .map(|c| c.trim())
+            .filter(|c| !c.is_empty())
+            .collect();
         for (col_idx, col) in cols.iter().enumerate() {
             if let Some(m) = re_beneficiario_kw.find(col) {
-                let after_kw = col[m.end()..].trim().trim_matches(|c: char| c == ':' || c == '-' || c == '/').trim();
+                let after_kw = col[m.end()..]
+                    .trim()
+                    .trim_matches(|c: char| c == ':' || c == '-' || c == '/')
+                    .trim();
                 if !after_kw.is_empty() {
                     if let Some(name) = clean_company_name(after_kw) {
                         entidades.beneficiario = Some(name);
@@ -506,7 +599,11 @@ pub fn validar_linha(linha_str: &str) -> BoletoResultado {
         res.banco_nome = Some(seg_nome);
 
         let tipo_valor = limpa.chars().nth(2).unwrap_or('6');
-        let calc_dv = if tipo_valor == '6' || tipo_valor == '7' { modulo10 } else { modulo11_concessionaria };
+        let calc_dv = if tipo_valor == '6' || tipo_valor == '7' {
+            modulo10
+        } else {
+            modulo11_concessionaria
+        };
 
         let b1 = &limpa[0..11];
         let dv1: u32 = limpa[11..12].parse().unwrap_or(99);
@@ -547,13 +644,10 @@ pub fn extrair_de_pdf_bytes(bytes: &[u8]) -> BoletoResultado {
         r"(\d{5}[\.\s]?\d{5}\s*[\.\s]?\s*\d{5}[\.\s]?\d{6}\s*[\.\s]?\s*\d{5}[\.\s]?\d{6}\s*[\.\s]?\s*\d\s*[\.\s]?\s*\d{14})"
     ).unwrap();
 
-    let re_concess = Regex::new(
-        r"(8\d{10,11}[-\s\.]?\d{11,12}[-\s\.]?\d{11,12}[-\s\.]?\d{11,12})"
-    ).unwrap();
+    let re_concess =
+        Regex::new(r"(8\d{10,11}[-\s\.]?\d{11,12}[-\s\.]?\d{11,12}[-\s\.]?\d{11,12})").unwrap();
 
-    let re_continuo = Regex::new(
-        r"\b(\d{44}|\d{47}|8\d{47})\b"
-    ).unwrap();
+    let re_continuo = Regex::new(r"\b(\d{44}|\d{47}|8\d{47})\b").unwrap();
 
     if let Ok(texto_pdf) = pdf_extract::extract_text_from_mem(bytes) {
         let entidades = extrair_entidades(&texto_pdf);

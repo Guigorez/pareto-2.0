@@ -1,0 +1,44 @@
+INSERT INTO access_capabilities(key,resource,action,is_sensitive,created_at,updated_at)
+VALUES ('tasks.view','tasks','view',false,now(),now()),
+       ('tasks.create','tasks','create',false,now(),now()),
+       ('tasks.edit','tasks','edit',false,now(),now()),
+       ('tasks.assign','tasks','assign',false,now(),now())
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO access_roles(id,company_id,slug,name,default_scope,is_system,is_active,created_at,updated_at)
+VALUES (9921,1,'bot-task-company-view','Bot task company reader','company',true,true,now(),now()),
+       (9922,1,'bot-task-team-editor','Bot task team editor','team',true,true,now(),now()),
+       (9923,1,'bot-task-company-writer','Bot task company writer','company',true,true,now(),now())
+ON CONFLICT (company_id,slug) DO NOTHING;
+
+INSERT INTO access_role_capabilities(role_id,capability_id,created_at)
+SELECT r.id,c.id,now() FROM access_roles r CROSS JOIN access_capabilities c
+WHERE r.slug='bot-task-company-view' AND c.key='tasks.view'
+ON CONFLICT DO NOTHING;
+INSERT INTO access_role_capabilities(role_id,capability_id,created_at)
+SELECT r.id,c.id,now() FROM access_roles r CROSS JOIN access_capabilities c
+WHERE r.slug='bot-task-team-editor' AND c.key IN ('tasks.view','tasks.edit','tasks.assign')
+ON CONFLICT DO NOTHING;
+INSERT INTO access_role_capabilities(role_id,capability_id,created_at)
+SELECT r.id,c.id,now() FROM access_roles r CROSS JOIN access_capabilities c
+WHERE r.slug='bot-task-company-writer' AND c.key IN ('tasks.view','tasks.create','tasks.edit','tasks.assign')
+ON CONFLICT DO NOTHING;
+
+INSERT INTO user_access_role_assignments(company_id,user_id,role_id,is_active,created_at,updated_at)
+VALUES (1,'bot-task-user',9921,true,now(),now()),(1,'bot-task-user',9922,true,now(),now()),
+       (1,'bot-task-writer',9923,true,now(),now()),(1,'bot-task-reader',9921,true,now(),now())
+ON CONFLICT DO NOTHING;
+
+INSERT INTO organization_team_memberships(company_id,team_id,user_id,membership_role,authority_level,is_active,created_at,updated_at)
+VALUES (1,21,'bot-task-user','member','execution',true,now(),now())
+ON CONFLICT DO NOTHING;
+
+INSERT INTO tasks(id,company_id,title,status,priority,approval_state,visibility_scope,owner_id,team_id,
+                  tags,assignees,subtasks,requires_evidence,version,created_at,updated_at)
+VALUES (9921,1,'Bot personal own','todo','medium','not_required','personal','bot-task-user',NULL,'[]','[]','[]',false,1,now(),now()),
+       (9922,1,'Bot personal other','todo','medium','not_required','personal','bot-task-writer',NULL,'[]','[]','[]',false,1,now(),now()),
+       (9923,1,'Bot blue team','todo','medium','not_required','team',NULL,'21','[]','[]','[]',false,1,now(),now()),
+       (9924,1,'Bot green team','todo','medium','not_required','team',NULL,'22','[]','[]','[]',false,1,now(),now()),
+       (9925,1,'Bot company task','todo','medium','not_required','general',NULL,NULL,'[]','[]','[]',true,1,now(),now()),
+       (9926,2,'Bot other tenant','todo','medium','not_required','general',NULL,NULL,'[]','[]','[]',false,1,now(),now())
+ON CONFLICT (id) DO NOTHING;

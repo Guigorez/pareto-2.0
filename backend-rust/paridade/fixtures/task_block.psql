@@ -1,0 +1,38 @@
+-- Seed rows for block/unblock HTTP parity; schema comes from the Python models.
+INSERT INTO tasks(
+  id,company_id,title,status,priority,approval_state,visibility_scope,owner_id,
+  assignees,subtasks,tags,requires_evidence,version,created_at,updated_at
+) VALUES
+  (501,1,'Block control fixture','in_progress','medium','not_required','personal','task-manager','[]','[]','[]',false,7,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+  (502,1,'Permission control fixture','todo','medium','not_required','general',NULL,'[]','[]','[]',false,2,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+  (503,1,'Terminal control fixture','done','medium','not_required','personal','task-manager','[]','[]','[]',false,4,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+  (510,1,'Dependency fixture','todo','medium','not_required','general',NULL,'[]','[]','[]',false,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+  (511,1,'Legacy subtask fixture','todo','medium','not_required','personal','task-manager','[]','[{"id":"legacy-sub-1","title":"Legacy subtask criterion","completed":false}]','[]',false,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+  (512,1,'Legacy plan fixture','todo','medium','not_required','personal','task-manager','[]','[]','[]',false,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+  (520,2,'Other company control fixture','todo','medium','not_required','personal','other-manager','[]','[]','[]',false,3,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+
+INSERT INTO task_focus_plans(company_id,task_id,objective,next_action,completion_criteria,evidence,source,version,created_by,updated_by,created_at,updated_at)
+VALUES(1,501,'Block control objective','Call the supplier','[]','[]','manual',1,'task-manager','task-manager',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+INSERT INTO task_focus_plans(company_id,task_id,objective,next_action,completion_criteria,evidence,source,version,created_by,updated_by,created_at,updated_at)
+VALUES(1,512,'Legacy plan objective',NULL,'[{"id":"legacy-crit-1","title":"Legacy plan criterion","required":true,"completed":true}]','[]','manual',1,'task-manager','task-manager',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+
+INSERT INTO task_checklist_items(company_id,task_id,title,position,required,completed,created_at,updated_at)
+VALUES(1,501,'Confirm required fixture',0,true,false,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+
+INSERT INTO task_dependencies(company_id,task_id,depends_on_task_id,dependency_type,created_by,created_at)
+VALUES(1,501,510,'blocks','task-manager',CURRENT_TIMESTAMP);
+
+INSERT INTO daily_plans(company_id,user_id,local_date,timezone,created_at,updated_at)
+VALUES(1,'task-manager','2026-12-05','America/Sao_Paulo',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+
+INSERT INTO daily_plan_items(daily_plan_id,task_id,position,commitment_status,source,created_at,updated_at)
+SELECT id,501,0,'active','focus',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP
+FROM daily_plans WHERE company_id=1 AND user_id='task-manager' AND local_date='2026-12-05';
+
+INSERT INTO focus_sessions(company_id,user_id,task_id,started_at,source_client,created_at,updated_at)
+VALUES(1,'task-manager',501,CURRENT_TIMESTAMP - INTERVAL '15 minutes','web',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+
+SELECT setval(pg_get_serial_sequence('tasks','id'), GREATEST((SELECT max(id) FROM tasks),1));
+SELECT setval(pg_get_serial_sequence('daily_plans','id'), GREATEST((SELECT max(id) FROM daily_plans),1));
+SELECT setval(pg_get_serial_sequence('daily_plan_items','id'), GREATEST((SELECT max(id) FROM daily_plan_items),1));
+SELECT setval(pg_get_serial_sequence('focus_sessions','id'), GREATEST((SELECT max(id) FROM focus_sessions),1));

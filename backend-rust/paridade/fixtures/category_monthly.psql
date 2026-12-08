@@ -1,0 +1,29 @@
+INSERT INTO inventory(id,company_id,material_id,product_name,sku,quantity,reserved,cost_price,synced_at)
+VALUES (1,1,101,'Casa e Cozinha','SKU-CASA',10,0,12,now()),
+       (2,1,102,'Moda item','SKU-MODA',10,0,20,now()),
+       (3,1,103,'Pet item','SKU-PET',10,0,8,now()),
+       (4,2,201,'Other tenant','SKU-OTHER',10,0,99,now());
+
+INSERT INTO sales(id,company_id,erp_order_id,issue_date,total_value,total_cost,channel,status,items_count,items,freight_value)
+VALUES
+  (1,1,7001,'2025-12-30',999,0,'ML','entregue',1,
+   '[{"code":"SKU-MODA","name":"Camisa Azul","quantity":2,"price":30,"cost":5}]',0),
+  (2,1,7002,'2026-02-02',500,0,'ML','entregue',1,
+   '[{"code":"SKU-PET","name":"Racao para cao","quantity":3,"price":40,"cost":2}]',0),
+  (3,1,7003,'2026-03-01',250,0,'ML','entregue',2,
+   '[{"code":"SKU-MODA","name":"Tenis esportivo","quantity":2,"price":75,"cost":11},{"code":"","name":"Air Fryer compacta","quantity":1,"price":100,"cost":1}]',0),
+  (4,1,7004,'2026-03-02',500,0,'ML','entregue',1,
+   '[{"code":"SKU-MODA","name":"Camisa que não deve duplicar","quantity":9,"price":80,"cost":1}]',0),
+  (5,2,8001,'2026-03-01',999,0,'ML','entregue',1,
+   '[{"code":"SKU-OTHER","name":"Other tenant product","quantity":1,"price":999,"cost":1},{"code":"SKU-OTHER-AIR","name":"Air Fryer private","quantity":1,"price":50,"cost":1}]',0);
+INSERT INTO sales(id,company_id,erp_order_id,issue_date,total_value,total_cost,channel,status,items_count,items,freight_value)
+VALUES (6,1,7006,'2025-12-31',45,0,'ML','entregue',1,
+        '[{"code":"SKU-CASA","name":"Luminaria","quantity":1,"price":50,"total":45,"cost_price":3}]',0);
+
+INSERT INTO sale_items(id,sale_id,company_id,code,name,quantity,price,cost)
+VALUES (1,1,1,'SKU-MODA','Camisa Azul',2,30,5),
+       (2,2,1,'SKU-PET','Racao para cao',3,40,2),
+       (3,3,1,'SKU-MODA','Tenis esportivo',2,75,11),
+       (5,3,1,'','Air Fryer compacta',1,100,1),
+       (4,5,2,'SKU-OTHER','Other tenant product',1,999,1),
+       (6,5,2,'SKU-OTHER-AIR','Air Fryer private',1,50,1);

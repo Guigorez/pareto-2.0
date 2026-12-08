@@ -1,0 +1,55 @@
+# Ignore everything at repo root by default, then allow only what is needed
+# for backend-rust/Dockerfile and backend/ (Python rollback backup).
+*
+
+!backend-rust
+!backend-rust/**
+!extratores_boleto
+extratores_boleto/*
+!extratores_boleto/rust_extractor
+!extratores_boleto/rust_extractor/**
+!backend
+!backend/**
+
+# Heavy, generated, VCS, and local-only directories anywhere in allowed trees
+**/.git
+**/.github
+**/target
+**/node_modules
+**/.next*
+**/.venv
+**/__pycache__
+**/*.pyc
+**/*.pyo
+**/.pytest_cache
+**/.ruff_cache
+**/.mypy_cache
+**/.DS_Store
+**/*.log
+
+# Explicit root-level exclusions (defense in depth)
+frontend
+desktop-tauri
+pareto-rust
+docs
+preview
+postgres_data
+uploads
+planilhas
+scratch
+tmp
+.tmp-*
+.cargo-*
+.rustup-*
+.uv-cache-*
+evolution_instances
+forecast-lab
+scripts
+technical_monitor
+tools
+
+# Keep Python backup context minimal
+backend/.venv
+backend/uploads
+backend/__pycache__
+backend/tests

@@ -1,0 +1,26 @@
+-- Synthetic extension for the purchase notes HTTP fixture. Apply only after
+-- supply_api.psql to the runner's disposable PostgreSQL database.
+ALTER TABLE purchase_import_operation ADD COLUMN name text NOT NULL DEFAULT 'Synthetic operation';
+CREATE TABLE purchase_operation_notes (
+  id serial PRIMARY KEY,
+  operation_id integer NOT NULL REFERENCES purchase_import_operation(id),
+  author_id varchar(64) NOT NULL,
+  author_name varchar(200) NOT NULL,
+  content text NOT NULL,
+  category varchar(20) NOT NULL DEFAULT 'geral',
+  mentions text NOT NULL DEFAULT '[]',
+  created_at timestamp NOT NULL DEFAULT now(),
+  edited_at timestamp,
+  client_id varchar(100),
+  UNIQUE(operation_id, author_id, client_id)
+);
+CREATE TABLE notifications (
+  id bigserial PRIMARY KEY, company_id integer NOT NULL, user_id varchar(64) NOT NULL,
+  title text NOT NULL, message text NOT NULL, type text NOT NULL,
+  entity_type text, entity_id integer, url text, created_at timestamp NOT NULL DEFAULT now()
+);
+UPDATE purchase_import_operation SET name='Operation synthetic one' WHERE id=1 AND company_id=1;
+UPDATE purchase_import_operation SET name='Operation synthetic two' WHERE id=2 AND company_id=2;
+UPDATE "user" SET role='admin' WHERE id='active-user';
+INSERT INTO user_companies(user_id,company_id) VALUES ('fixture-mention-user',1);
+INSERT INTO "user"(id,email,name,nickname) VALUES ('fixture-mention-user','mention@example.invalid','Mention target','Target');

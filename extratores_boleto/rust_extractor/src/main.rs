@@ -1,7 +1,7 @@
+use boleto_extractor_rust::extrair_de_pdf_bytes;
 use std::env;
 use std::fs;
 use std::path::Path;
-use boleto_extractor_rust::extrair_de_pdf_bytes;
 
 fn main() {
     let args: Vec<String> = env::args().collect();
@@ -35,11 +35,26 @@ fn main() {
 
         println!("\nArquivo: {}", path.file_name().unwrap().to_string_lossy());
         println!("Tamanho: {:.2} KB", bytes.len() as f64 / 1024.0);
-        println!("Status:  {}", if resultado.sucesso { "✅ SUCESSO" } else { "❌ FALHA" });
-        println!("Tempo:   {} µs ({:.3} ms)", tempo_total_micros, tempo_total_micros as f64 / 1000.0);
+        println!(
+            "Status:  {}",
+            if resultado.sucesso {
+                "✅ SUCESSO"
+            } else {
+                "❌ FALHA"
+            }
+        );
+        println!(
+            "Tempo:   {} µs ({:.3} ms)",
+            tempo_total_micros,
+            tempo_total_micros as f64 / 1000.0
+        );
 
         if resultado.sucesso {
-            println!("Banco:   {} ({})", resultado.banco.unwrap_or_default(), resultado.banco_nome.unwrap_or_default());
+            println!(
+                "Banco:   {} ({})",
+                resultado.banco.unwrap_or_default(),
+                resultado.banco_nome.unwrap_or_default()
+            );
             println!("Linha:   {}", resultado.linha_digitavel.unwrap_or_default());
             println!("Código:  {}", resultado.codigo_barras.unwrap_or_default());
             if let Some(v) = resultado.valor {
@@ -49,17 +64,28 @@ fn main() {
                 println!("Vcto:    {}", vcto);
             }
             if let Some(b) = resultado.beneficiario {
-                println!("Benefic: {} (CNPJ: {})", b, resultado.beneficiario_cnpj.unwrap_or_else(|| "N/D".into()));
+                println!(
+                    "Benefic: {} (CNPJ: {})",
+                    b,
+                    resultado.beneficiario_cnpj.unwrap_or_else(|| "N/D".into())
+                );
             }
             if let Some(p) = resultado.pagador {
-                println!("Pagador: {} (CNPJ: {})", p, resultado.pagador_cnpj.unwrap_or_else(|| "N/D".into()));
+                println!(
+                    "Pagador: {} (CNPJ: {})",
+                    p,
+                    resultado.pagador_cnpj.unwrap_or_else(|| "N/D".into())
+                );
             }
         } else if let Some(e) = resultado.erro {
             println!("Motivo:  {}", e);
             if let Ok(doc) = lopdf::Document::load_mem(&bytes) {
                 let pages: Vec<u32> = doc.get_pages().keys().cloned().collect();
                 if let Ok(t) = doc.extract_text(&pages) {
-                    println!("Texto extraído (primeiros 300 chars): {:?}", &t.chars().take(300).collect::<String>());
+                    println!(
+                        "Texto extraído (primeiros 300 chars): {:?}",
+                        &t.chars().take(300).collect::<String>()
+                    );
                 } else {
                     println!("lopdf doc.extract_text falhou!");
                 }

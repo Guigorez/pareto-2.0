@@ -1,0 +1,28 @@
+-- Reuse the organization/JWT/audit fixture, then add the checklist schema.
+\ir organization_directory.psql
+
+CREATE TABLE task_checklist_templates (
+  id serial PRIMARY KEY,
+  company_id integer NOT NULL REFERENCES companies(id),
+  responsibility_id integer NOT NULL REFERENCES operational_responsibilities(id),
+  name varchar(160) NOT NULL,
+  description varchar(1000),
+  version integer NOT NULL DEFAULT 1,
+  is_active boolean NOT NULL DEFAULT true,
+  created_by varchar(64),
+  updated_by varchar(64),
+  created_at timestamp NOT NULL DEFAULT now(),
+  updated_at timestamp NOT NULL DEFAULT now(),
+  CONSTRAINT uq_task_checklist_template_company_responsibility UNIQUE(company_id,responsibility_id)
+);
+CREATE TABLE task_checklist_template_items (
+  id serial PRIMARY KEY,
+  template_id integer NOT NULL REFERENCES task_checklist_templates(id) ON DELETE CASCADE,
+  title varchar(255) NOT NULL,
+  position integer NOT NULL DEFAULT 0,
+  required boolean NOT NULL DEFAULT true,
+  created_at timestamp NOT NULL DEFAULT now(),
+  updated_at timestamp NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_task_checklist_template_items_template_id ON task_checklist_template_items(template_id);
+

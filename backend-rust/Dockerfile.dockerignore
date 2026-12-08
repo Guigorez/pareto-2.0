@@ -1,0 +1,11 @@
+**
+!backend-rust/
+!backend-rust/Cargo.toml
+!backend-rust/Cargo.lock
+!backend-rust/src/
+!backend-rust/src/**
+!extratores_boleto/
+!extratores_boleto/rust_extractor/
+!extratores_boleto/rust_extractor/Cargo.toml
+!extratores_boleto/rust_extractor/src/
+!extratores_boleto/rust_extractor/src/**

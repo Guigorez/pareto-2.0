@@ -1,0 +1,21 @@
+INSERT INTO access_capabilities(key,resource,action,is_sensitive,created_at,updated_at)
+VALUES ('marketing.ads_spend_manage','marketing','ads_spend_manage',false,now(),now())
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO access_roles(id,company_id,slug,name,default_scope,is_system,is_active,created_at,updated_at)
+VALUES (9901,1,'ads-spend-manager','Ads Spend Manager','company',true,true,now(),now()),
+       (9902,2,'ads-spend-other-manager','Other Ads Spend Manager','company',true,true,now(),now())
+ON CONFLICT (company_id,slug) DO NOTHING;
+
+INSERT INTO access_role_capabilities(role_id,capability_id,created_at)
+SELECT r.id,c.id,now() FROM access_roles r CROSS JOIN access_capabilities c
+WHERE r.slug IN ('ads-spend-manager','ads-spend-other-manager')
+  AND c.key='marketing.ads_spend_manage'
+ON CONFLICT DO NOTHING;
+
+INSERT INTO user_access_role_assignments(company_id,user_id,role_id,is_active,created_at,updated_at)
+SELECT 1,'board-manager',r.id,true,now(),now() FROM access_roles r WHERE r.slug='ads-spend-manager'
+ON CONFLICT DO NOTHING;
+INSERT INTO user_access_role_assignments(company_id,user_id,role_id,is_active,created_at,updated_at)
+SELECT 2,'other-manager',r.id,true,now(),now() FROM access_roles r WHERE r.slug='ads-spend-other-manager'
+ON CONFLICT DO NOTHING;

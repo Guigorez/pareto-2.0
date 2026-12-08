@@ -116,7 +116,10 @@ pub fn extrair_fatura_lisalog(bytes: &[u8]) -> LisaLogResultado {
     }
 
     // 3. Extração das Linhas de Serviço
-    let re_line = Regex::new(r"^(?P<service>.+?)\s+(?P<unit>-?[\d\.,]+)\s+(?P<qty>-?[\d\.,]+)\s+(?P<total>-?[\d\.,]+)$").unwrap();
+    let re_line = Regex::new(
+        r"^(?P<service>.+?)\s+(?P<unit>-?[\d\.,]+)\s+(?P<qty>-?[\d\.,]+)\s+(?P<total>-?[\d\.,]+)$",
+    )
+    .unwrap();
     let mut in_table = false;
     let mut linhas_parseadas = Vec::new();
 
@@ -161,7 +164,11 @@ pub fn extrair_fatura_lisalog(bytes: &[u8]) -> LisaLogResultado {
 
     // Fallback: parser por tokens sequenciais (comum quando stream de PDF perde o layout de colunas)
     if linhas_parseadas.is_empty() {
-        let tokens: Vec<&str> = texto_pdf.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+        let tokens: Vec<&str> = texto_pdf
+            .lines()
+            .map(|l| l.trim())
+            .filter(|l| !l.is_empty())
+            .collect();
         let norm_tokens: Vec<String> = tokens.iter().map(|t| remove_diacritics(t)).collect();
         let mut start = 0;
         for (i, t) in norm_tokens.iter().enumerate() {
@@ -172,7 +179,9 @@ pub fn extrair_fatura_lisalog(bytes: &[u8]) -> LisaLogResultado {
         }
         let is_num = |val: &str| -> bool {
             let t = val.trim();
-            !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',' || c == '-')
+            !t.is_empty()
+                && t.chars()
+                    .all(|c| c.is_ascii_digit() || c == '.' || c == ',' || c == '-')
         };
 
         let mut i = start;
