@@ -34,25 +34,43 @@ jobs:
           cat <<'EOF' > /tmp/cron-caller/trigger.sh
           #!/bin/sh
           set -eu
-          echo "Triggering $TARGET_URL ..."
-          exec curl -sS -i -X POST "$TARGET_URL" \
-            -H "X-Cron-Secret: $CRON_SECRET" \
-            --max-time 90 \
-            --retry 3 \
-            --retry-delay 5 \
-            --retry-all-errors \
-            --fail-with-body
+          started_at=$(date -u +%Y-%m-%dT%H:%M:%S)
+          runs_url="${TARGET_URL%/sync/*}/sync/runs?limit=20"
+          echo "Triggering ERP sales sync ($SYNC_KIND)"
+          curl -fsS --output /dev/null -X POST "$TARGET_URL" \
+            -H "X-Cron-Secret: $CRON_SECRET" --max-time 60
+
+          for _ in $(seq 1 48); do
+            if runs=$(curl -fsS "$runs_url" -H "X-Cron-Secret: $CRON_SECRET" --max-time 8); then
+              status=$(printf '%s' "$runs" | jq -r --arg since "$started_at" --arg kind "$SYNC_KIND" '
+                [.[] | select(.sync_type == $kind and (.started_at[0:19] >= $since))]
+                | sort_by(.started_at, .id) | last
+                | if .status == "success" then
+                    (.run_metadata | fromjson | .companies | to_entries) as $companies
+                    | if (($companies | length) > 0 and all($companies[]; .value.status == "success"))
+                      then "success" else "failed" end
+                  else .status // "pending" end
+              ')
+              case "$status" in
+                success) echo "ERP sales sync completed for all companies"; exit 0 ;;
+                failed|partial) echo "ERP sales sync ended with status $status" >&2; exit 1 ;;
+              esac
+            fi
+            sleep 5
+          done
+          echo "No completed ERP sales sync recorded for this trigger" >&2
+          exit 1
           EOF
           cat <<'EOF' > /tmp/cron-caller/Dockerfile
           FROM mcr.microsoft.com/azurelinux/base/core:3.0
-          RUN tdnf install -y curl && tdnf clean all
+          RUN tdnf install -y curl jq && tdnf clean all
           COPY trigger.sh /trigger.sh
           RUN chmod +x /trigger.sh
           ENTRYPOINT ["/bin/sh", "/trigger.sh"]
           EOF
           echo "$REG_PASS" | docker login crpareto.azurecr.io -u "$REG_USER" --password-stdin
-          docker build -t crpareto.azurecr.io/pareto-cron-caller:latest /tmp/cron-caller
-          docker push crpareto.azurecr.io/pareto-cron-caller:latest
+          docker build -t crpareto.azurecr.io/pareto-cron-caller:${{ github.sha }} /tmp/cron-caller
+          docker push crpareto.azurecr.io/pareto-cron-caller:${{ github.sha }}
 
       - name: Inspect Container App and Configure Azure Sync Jobs
         uses: azure/cli@v2
@@ -69,7 +87,7 @@ jobs:
 
             RG="rg-pareto"
             APP="pareto-backend"
-            IMAGE="crpareto.azurecr.io/pareto-cron-caller:latest"
+            IMAGE="crpareto.azurecr.io/pareto-cron-caller:${{ github.sha }}"
             BASE_URL="https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1/cron"
 
             echo "=== INSPECT CONTAINER APP ==="
@@ -89,6 +107,7 @@ jobs:
               local JOB_NAME="$1"
               local CRON_EXPR="$2"
               local TARGET_URL="$3"
+              local SYNC_KIND="$4"
 
               if az containerapp job show --name "$JOB_NAME" --resource-group "$RG" >/dev/null 2>&1; then
                 echo "Updating existing job: $JOB_NAME ($CRON_EXPR)"
@@ -103,9 +122,9 @@ jobs:
                   --image "$IMAGE" \
                   --cpu "0.25" \
                   --memory "0.5Gi" \
-                  --replica-timeout 180 \
+                  --replica-timeout 720 \
                   --replica-retry-limit 1 \
-                  --set-env-vars "CRON_SECRET=secretref:cron-secret" "TARGET_URL=$TARGET_URL" >/dev/null
+                  --set-env-vars "CRON_SECRET=secretref:cron-secret" "TARGET_URL=$TARGET_URL" "SYNC_KIND=$SYNC_KIND" >/dev/null
               else
                 echo "Creating scheduled job: $JOB_NAME ($CRON_EXPR)"
                 az containerapp job create \
@@ -114,7 +133,7 @@ jobs:
                   --environment "$ENV_ID" \
                   --trigger-type "Schedule" \
                   --cron-expression "$CRON_EXPR" \
-                  --replica-timeout 180 \
+                  --replica-timeout 720 \
                   --replica-retry-limit 1 \
                   --parallelism 1 \
                   --replica-completion-count 1 \
@@ -125,15 +144,15 @@ jobs:
                   --cpu "0.25" \
                   --memory "0.5Gi" \
                   --secrets "cron-secret=$THE_CRON_SECRET" \
-                  --env-vars "CRON_SECRET=secretref:cron-secret" "TARGET_URL=$TARGET_URL" >/dev/null
+                  --env-vars "CRON_SECRET=secretref:cron-secret" "TARGET_URL=$TARGET_URL" "SYNC_KIND=$SYNC_KIND" >/dev/null
               fi
             }
 
             # Every 2h from 08:00 to 00:00 BRT = 11,13,15,17,19,21,23,1,3 UTC
-            upsert_job "pareto-erp-sync-delta" "0 11,13,15,17,19,21,23,1,3 * * *" "$BASE_URL/sync/all?sync_type=delta"
+            upsert_job "pareto-erp-sync-delta" "0 11,13,15,17,19,21,23,1,3 * * *" "$BASE_URL/sync/all?sync_type=delta" delta
 
             # Daily 02:00 BRT ghost-sale reconciliation = 05:00 UTC
-            upsert_job "pareto-erp-sync-reconcile" "0 5 * * *" "$BASE_URL/sync/resync?months=2"
+            upsert_job "pareto-erp-sync-reconcile" "0 5 * * *" "$BASE_URL/sync/resync?months=2" reconcile
 
             echo "=== LIST CONFIGURED JOBS ==="
             az containerapp job list -g "$RG" --query "[].{name:name,trigger:properties.configuration.triggerType,cron:properties.configuration.scheduleTriggerConfig.cronExpression,state:properties.provisioningState}" -o table
@@ -142,7 +161,7 @@ jobs:
               echo "=== TRIGGERING TEST EXECUTION ==="
               EXEC_NAME=$(az containerapp job start --name "pareto-erp-sync-delta" --resource-group "$RG" --query "name" -o tsv)
               echo "Started execution: $EXEC_NAME"
-              for i in $(seq 1 24); do
+              for i in $(seq 1 144); do
                 STATUS=$(az containerapp job execution show --name "pareto-erp-sync-delta" --resource-group "$RG" --job-execution-name "$EXEC_NAME" --query "properties.status" -o tsv)
                 echo "Poll $i: status=$STATUS"
                 if [ "$STATUS" = "Succeeded" ]; then
