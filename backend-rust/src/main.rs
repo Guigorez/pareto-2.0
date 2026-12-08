@@ -2144,6 +2144,20 @@ async fn main() {
         .connect(&db_url)
         .await
         .expect("cannot connect to PostgreSQL");
+    let mut args = env::args().skip(1);
+    if args.next().as_deref() == Some("--check-erp-sales") {
+        let day = args
+            .next()
+            .and_then(|value| NaiveDate::parse_from_str(&value, "%Y-%m-%d").ok());
+        let Some(day) = day.filter(|_| args.next().is_none()) else {
+            eprintln!("Usage: pareto-sales-api --check-erp-sales YYYY-MM-DD");
+            std::process::exit(2);
+        };
+        if !domains::integrations::check_erp_sales(&db, day).await {
+            std::process::exit(1);
+        }
+        return;
+    }
     let issuer = resolve_issuer().expect("invalid CLERK_ISSUER configuration");
     let jwks_url = env::var("CLERK_JWKS_URL")
         .unwrap_or_else(|_| format!("{}/.well-known/jwks.json", issuer.trim_end_matches('/')));

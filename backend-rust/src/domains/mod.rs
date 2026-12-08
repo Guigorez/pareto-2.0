@@ -1,5 +1,6 @@
 //! Backend route integration points. Empty routers are intentionally not migrated modules.
 
+mod erp_tls;
 pub(crate) mod finance;
 mod home_preferences;
 pub(crate) mod integrations;

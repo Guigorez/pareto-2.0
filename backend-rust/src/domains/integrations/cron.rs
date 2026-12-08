@@ -106,13 +106,17 @@ async fn sync_all(
     authorize(&headers)?;
     validate_sync_type(&query.sync_type)?;
     let companies = active_companies(&state).await?;
-    let jobs = queue_sales(&state, &companies, &query.sync_type).await;
+    let sync_type = query.sync_type.clone();
     tokio::spawn(async move {
-        for job in jobs {
-            if let Err(error) = job.await {
-                tracing::warn!(%error, "scheduled sales sync task stopped");
-            }
-        }
+        let (start, end) = sales_range(&sync_type);
+        super::cron_extra::run_recorded_sales_sync(
+            &state.db,
+            &sync_type,
+            start,
+            end,
+            json!({"target_date":null}),
+        )
+        .await;
         run_inventory(state, companies).await;
     });
     Ok(Json(
@@ -144,16 +148,22 @@ async fn active_companies(state: &AppState) -> Result<Vec<i64>, Response> {
         })
 }
 
-async fn queue_sales(state: &AppState, companies: &[i64], sync_type: &str) -> Vec<JoinHandle<()>> {
+fn sales_range(sync_type: &str) -> (chrono::NaiveDate, chrono::NaiveDate) {
     let target = Utc::now().date_naive();
-    let (start, end) = if sync_type == "delta" {
+    if sync_type == "delta" {
         (target - Duration::days(7), target + Duration::days(1))
     } else {
         (target, target)
-    };
+    }
+}
+
+async fn queue_sales(state: &AppState, companies: &[i64], sync_type: &str) -> Vec<JoinHandle<()>> {
+    let (start, end) = sales_range(sync_type);
     let mut jobs = Vec::new();
     for &company_id in companies {
-        if let Some(job) = sales_sync::queue_cron_company(&state.db, company_id, start, end).await {
+        if let Ok(Some((_, job))) =
+            sales_sync::queue_cron_company(&state.db, company_id, start, end).await
+        {
             jobs.push(job);
         }
     }

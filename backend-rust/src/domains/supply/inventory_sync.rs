@@ -78,11 +78,7 @@ impl ErpCredentials {
         config.port(port);
         config.database(&self.database);
         config.authentication(AuthMethod::sql_server(&self.user, &self.password));
-        // Match the current Python ERP gateway (pymssql): encrypt the login,
-        // then let SQL Server's encryption policy negotiate packet TLS. When
-        // the server requires TLS, Tiberius still negotiates it; certificates
-        // remain validated against the system trust store.
-        config.encryption(tiberius::EncryptionLevel::Off);
+        crate::domains::erp_tls::configure(&mut config);
         let addr = config.get_addr();
         let connect_fut = async {
             let socket = TcpStream::connect(addr)

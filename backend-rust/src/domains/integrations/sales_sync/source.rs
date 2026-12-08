@@ -78,7 +78,7 @@ impl SqlServerSalesSource {
             &self.credentials.user,
             &self.credentials.password,
         ));
-        config.encryption(tiberius::EncryptionLevel::Off);
+        crate::domains::erp_tls::configure(&mut config);
         let socket = TcpStream::connect(config.get_addr())
             .await
             .map_err(|_| SalesSourceError("ERP connection failed"))?;
@@ -87,7 +87,7 @@ impl SqlServerSalesSource {
             .map_err(|_| SalesSourceError("ERP connection setup failed"))?;
         Client::connect(config, socket.compat_write())
             .await
-            .map_err(|_| SalesSourceError("ERP login failed"))
+            .map_err(|error| SalesSourceError(crate::domains::erp_tls::login_failure(&error)))
     }
 }
 

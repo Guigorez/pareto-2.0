@@ -351,29 +351,45 @@ async fn release_sync_lock(pool: &PgPool, lock_key: &str, owner: &str) {
 }
 
 async fn run_resync_all_companies(pool: &PgPool, months: i32) {
-    const LOCK_KEY: &str = "sync_reconcile_recent";
-    let owner = match acquire_sync_lock(pool, LOCK_KEY, 900).await {
+    let end = Utc::now().date_naive();
+    let start = compute_resync_start_date(end, months as u32);
+    run_recorded_sales_sync(pool, "reconcile", start, end, json!({"months":months})).await;
+}
+
+pub(super) async fn run_recorded_sales_sync(
+    pool: &PgPool,
+    sync_type: &str,
+    start: NaiveDate,
+    end: NaiveDate,
+    mut metadata: Value,
+) {
+    let lock_key = match sync_type {
+        "reconcile" => "sync_reconcile_recent",
+        "full" => "sync_sales_full",
+        _ => "sync_sales_delta",
+    };
+    let owner = match acquire_sync_lock(pool, lock_key, 900).await {
         Ok(Some(owner)) => owner,
         Ok(None) => {
-            tracing::warn!(lock_key = LOCK_KEY, "resync_recent skipped because lock is held");
+            tracing::warn!(lock_key, "sales sync skipped because lock is held");
             return;
         }
         Err(error) => {
-            tracing::error!(lock_key = LOCK_KEY, %error, "failed to acquire sync_lock");
+            tracing::error!(lock_key, %error, "failed to acquire sync_lock");
             return;
         }
     };
 
     let started_at = Utc::now().naive_utc();
-    let initial_metadata = json!({ "months": months }).to_string();
     let run_id: Option<i32> = match sqlx::query_scalar(
-        "INSERT INTO sync_runs \
-         (company_id, sync_type, status, started_at, records_synced, records_updated, records_failed, triggered_by, run_metadata) \
-         VALUES (NULL, 'reconcile', 'running', $1, 0, 0, 0, 'scheduler', $2) \
+        "INSERT INTO sync_runs
+         (company_id, sync_type, status, started_at, records_synced, records_updated, records_failed, triggered_by, run_metadata)
+         VALUES (NULL, $1, 'running', $2, 0, 0, 0, 'scheduler', $3)
          RETURNING id",
     )
+    .bind(sync_type)
     .bind(started_at)
-    .bind(&initial_metadata)
+    .bind(metadata.to_string())
     .fetch_one(pool)
     .await
     {
@@ -384,8 +400,6 @@ async fn run_resync_all_companies(pool: &PgPool, months: i32) {
         }
     };
 
-    let end_date = Utc::now().date_naive();
-    let start_date = compute_resync_start_date(end_date, months as u32);
     let mut total_records: i32 = 0;
     let mut company_details = serde_json::Map::new();
     let mut failed_errors = serde_json::Map::new();
@@ -395,111 +409,29 @@ async fn run_resync_all_companies(pool: &PgPool, months: i32) {
     match active_companies(pool).await {
         Ok(companies) => {
             for (company_id, slug) in companies {
-                if let Some(handle) =
-                    sales_sync::queue_cron_company(pool, company_id, start_date, end_date).await
-                {
-                    if let Err(error) = handle.await {
-                        has_failures = true;
-                        let err_msg = format!("resync task panicked or cancelled: {error}");
-                        company_details.insert(
-                            slug.clone(),
-                            json!({ "status": "failed", "error": err_msg }),
-                        );
-                        failed_errors.insert(slug, json!(err_msg));
-                        continue;
-                    }
-                    match sqlx::query(
-                        "SELECT status, result, error_message FROM system_jobs \
-                         WHERE company_id = $1 AND job_type = 'sales_sync' \
-                         ORDER BY created_at DESC LIMIT 1",
-                    )
-                    .bind(company_id)
-                    .fetch_optional(pool)
-                    .await
-                    {
-                        Ok(Some(row)) => {
-                            let status: String = row.try_get("status").unwrap_or_default();
-                            if status == "completed" {
-                                let upserted = row
-                                    .try_get::<Option<String>, _>("result")
-                                    .ok()
-                                    .flatten()
-                                    .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-                                    .and_then(|v| v.get("sales_upserted").and_then(|n| n.as_i64()))
-                                    .unwrap_or(0) as i32;
-                                total_records = total_records.saturating_add(upserted);
-                                company_details.insert(
-                                    slug,
-                                    json!({ "status": "success", "records": upserted }),
-                                );
-                                has_successes = true;
-                            } else {
-                                has_failures = true;
-                                let err_msg = row
-                                    .try_get::<Option<String>, _>("error_message")
-                                    .ok()
-                                    .flatten()
-                                    .unwrap_or_else(|| format!("sales_sync ended with status {status}"));
-                                company_details.insert(
-                                    slug.clone(),
-                                    json!({ "status": "failed", "error": err_msg }),
-                                );
-                                failed_errors.insert(slug, json!(err_msg));
-                            }
-                        }
-                        Ok(None) => {
-                            company_details.insert(
-                                slug,
-                                json!({ "status": "success", "records": 0 }),
-                            );
-                            has_successes = true;
-                        }
-                        Err(error) => {
-                            has_failures = true;
-                            let err_msg = error.to_string();
-                            company_details.insert(
-                                slug.clone(),
-                                json!({ "status": "failed", "error": err_msg }),
-                            );
-                            failed_errors.insert(slug, json!(err_msg));
-                        }
-                    }
-                } else {
-                    let has_creds: bool = sqlx::query_scalar(
-                        "SELECT EXISTS(SELECT 1 FROM companies WHERE id = $1 AND is_active = TRUE \
-                         AND NULLIF(BTRIM(COALESCE(erp_server, '')), '') IS NOT NULL \
-                         AND NULLIF(BTRIM(COALESCE(erp_database, '')), '') IS NOT NULL \
-                         AND COALESCE(erp_user, '') <> '')",
-                    )
-                    .bind(company_id)
-                    .fetch_one(pool)
-                    .await
-                    .unwrap_or(false);
-
-                    if !has_creds {
-                        company_details.insert(
-                            slug,
-                            json!({ "status": "success", "records": 0 }),
-                        );
+                match run_company_sales_sync(pool, company_id, start, end).await {
+                    Ok(upserted) => {
+                        total_records = total_records.saturating_add(upserted);
                         has_successes = true;
-                    } else {
-                        company_details.insert(
-                            slug,
-                            json!({ "status": "skipped", "reason": "sync_already_active" }),
-                        );
+                        company_details.insert(slug, json!({"status":"success","records":upserted}));
+                    }
+                    Err(message) => {
+                        has_failures = true;
+                        failed_errors.insert(slug.clone(), json!(message));
+                        company_details.insert(slug, json!({"status":"failed","error":message}));
                     }
                 }
             }
         }
         Err(error) => {
             has_failures = true;
-            tracing::error!(%error, "failed to load active companies for resync");
+            tracing::error!(%error, "failed to load active companies for scheduled sales sync");
         }
     }
 
     let run_status = if has_failures && has_successes {
         "partial"
-    } else if has_failures {
+    } else if has_failures || !has_successes {
         "failed"
     } else {
         "success"
@@ -514,11 +446,7 @@ async fn run_resync_all_companies(pool: &PgPool, months: i32) {
         } else {
             Some(Value::Object(failed_errors.clone()).to_string())
         };
-        let final_metadata = json!({
-            "months": months,
-            "companies": Value::Object(company_details),
-        })
-        .to_string();
+        metadata["companies"] = Value::Object(company_details);
 
         if let Err(error) = sqlx::query(
             "UPDATE sync_runs \
@@ -533,7 +461,7 @@ async fn run_resync_all_companies(pool: &PgPool, months: i32) {
         .bind(total_records)
         .bind(failed_errors.len() as i32)
         .bind(error_detail)
-        .bind(final_metadata)
+        .bind(metadata.to_string())
         .execute(pool)
         .await
         {
@@ -541,7 +469,45 @@ async fn run_resync_all_companies(pool: &PgPool, months: i32) {
         }
     }
 
-    release_sync_lock(pool, LOCK_KEY, &owner).await;
+    release_sync_lock(pool, lock_key, &owner).await;
+}
+
+async fn run_company_sales_sync(
+    pool: &PgPool,
+    company_id: i64,
+    start: NaiveDate,
+    end: NaiveDate,
+) -> Result<i32, String> {
+    let Some((job_id, handle)) = sales_sync::queue_cron_company(pool, company_id, start, end).await?
+    else {
+        return Ok(0);
+    };
+    handle.await.map_err(|_| "sales sync worker stopped")?;
+
+    let row = sqlx::query(
+        "SELECT status, result, error_message FROM system_jobs
+         WHERE id = $1 AND company_id = $2 AND job_type = 'sales_sync'",
+    )
+    .bind(job_id)
+    .bind(company_id)
+    .fetch_one(pool)
+    .await
+    .map_err(|_| "sales sync job result unavailable")?;
+    let status: String = row.try_get("status").map_err(|_| "sales sync job status unavailable")?;
+    if status != "completed" {
+        return Err(row
+            .try_get::<Option<String>, _>("error_message")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| format!("sales sync ended with status {status}")));
+    }
+    row.try_get::<Option<String>, _>("result")
+        .ok()
+        .flatten()
+        .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+        .and_then(|value| value.get("sales_upserted").and_then(Value::as_i64))
+        .and_then(|count| i32::try_from(count).ok())
+        .ok_or_else(|| "sales sync job result has no valid record count".to_owned())
 }
 
 async fn trigger_inventory_health_audit(
