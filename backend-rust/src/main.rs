@@ -2014,6 +2014,12 @@ fn cors_origin_allowed_with(
     if origin.is_empty() {
         return false;
     }
+    if matches!(
+        origin,
+        "http://tauri.localhost" | "https://tauri.localhost" | "tauri://localhost"
+    ) {
+        return true;
+    }
     let configured = configured_env.map(str::to_owned).unwrap_or_else(|| {
         if is_prod {
             "[\"https://pareto-2-0.vercel.app\",\"https://pareto-2-0-git-main-guigorezs-projects.vercel.app\",\"http://tauri.localhost\",\"tauri://localhost\"]".into()
