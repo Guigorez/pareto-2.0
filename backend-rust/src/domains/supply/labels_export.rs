@@ -40,10 +40,22 @@ fn bad(message: &str) -> Response {
     (StatusCode::BAD_REQUEST, Json(json!({"detail": message}))).into_response()
 }
 
-fn internal() -> Response {
+fn internal(context: &str, error: impl std::fmt::Display) -> Response {
+    tracing::error!(context, error = %error, "labels export failed");
     (
         StatusCode::INTERNAL_SERVER_ERROR,
         Json(json!({"detail": "internal server error"})),
+    )
+        .into_response()
+}
+
+fn erp_unavailable() -> Response {
+    (
+        StatusCode::SERVICE_UNAVAILABLE,
+        Json(json!({
+            "detail": "ERP não configurado para a empresa selecionada.",
+            "status": "unavailable"
+        })),
     )
         .into_response()
 }
@@ -117,7 +129,8 @@ async fn export_labels(
         .await;
     let company_name = match company_row {
         Ok(Some(row)) => row.try_get::<String, _>("name").unwrap_or_default(),
-        _ => return internal(),
+        Ok(None) => return internal("company_lookup", format!("active company {company_id} not found")),
+        Err(err) => return internal("company_lookup", err),
     };
 
     #[cfg(feature = "labels-export-http-fixture")]
@@ -127,11 +140,14 @@ async fn export_labels(
                 rows,
                 fail: std::env::var("PARETO_LABELS_FIXTURE_ERP_ERROR").is_ok(),
             }),
-            Err(_) => return internal(),
+            Err(err) => return internal("fixture_erp_json", err),
         },
         Err(_) => match super::inventory_sync::company_credentials(&state.db, company_id).await {
             Ok(Some(credentials)) => Box::new(SqlServerLabelOrderSource::new(credentials)),
-            Ok(None) => return internal(),
+            Ok(None) => {
+                tracing::warn!(company_id, "labels export requested without ERP credentials");
+                return erp_unavailable();
+            }
             Err(error) => return error,
         },
     };
@@ -139,13 +155,16 @@ async fn export_labels(
     let source: Box<dyn LabelOrderSource> =
         match super::inventory_sync::company_credentials(&state.db, company_id).await {
             Ok(Some(credentials)) => Box::new(SqlServerLabelOrderSource::new(credentials)),
-            Ok(None) => return internal(),
+            Ok(None) => {
+                tracing::warn!(company_id, "labels export requested without ERP credentials");
+                return erp_unavailable();
+            }
             Err(error) => return error,
         };
 
     let (records, missing_ids) = match enrich(&upload, source.as_ref(), &company_name).await {
         Ok(result) => result,
-        Err(_) => return internal(),
+        Err(err) => return internal("erp_enrich", err),
     };
     let mut history_labels = records
         .iter()
@@ -154,7 +173,7 @@ async fn export_labels(
     history_labels.extend(upload.order_ids.iter().cloned());
     let recycled_ids = match persist_history(&state.db, company_id, &history_labels).await {
         Ok(ids) => ids,
-        Err(_) => return internal(),
+        Err(err) => return internal("persist_history", err),
     };
     let total_uploaded = upload
         .rows
@@ -267,13 +286,13 @@ fn label_lookup_query(term_count: usize) -> String {
             COALESCE(NULLIF(LTRIM(RTRIM(CAST(p.SEUPEDIDO AS NVARCHAR(100)))), ''),
                      LTRIM(RTRIM(CAST(p.INTEGRACAO AS NVARCHAR(100))))) AS order_id,
             LTRIM(RTRIM(CAST(p.PEDIDO AS VARCHAR(100)))) AS number,
-            ISNULL(e.ORIGEM_NOME, CAST(p.ORIGEM AS VARCHAR(100))) AS origin,
+            ISNULL(CAST(e.ORIGEM_NOME AS NVARCHAR(100)), CAST(p.ORIGEM AS NVARCHAR(100))) AS origin,
             CONVERT(VARCHAR(10), p.DATA, 103) AS order_date,
-            c.NOME AS customer,
-            p.POSICAO_API AS marketplace_shipping,
-            CAST(ISNULL(p.POSICAO_ETQ, 0) AS INT) AS has_labels,
-            DATEPART(HOUR, nf.NF_DT_EMISSAO) AS invoice_issued_hour,
-            CAST(nf.LOGISTICA AS INT) AS logistics,
+            CAST(c.NOME AS NVARCHAR(255)) AS customer,
+            CAST(p.POSICAO_API AS NVARCHAR(100)) AS marketplace_shipping,
+            ISNULL(TRY_CAST(p.POSICAO_ETQ AS INT), 0) AS has_labels,
+            DATEPART(HOUR, TRY_CAST(nf.NF_DT_EMISSAO AS DATETIME)) AS invoice_issued_hour,
+            TRY_CAST(nf.LOGISTICA AS INT) AS logistics,
             LTRIM(RTRIM(CAST(p.COD_RASTREAMENTO AS NVARCHAR(100)))) AS tracking_id
         FROM PEDIDO_MATERIAIS_CLIENTE p WITH (NOLOCK)
         LEFT JOIN GESTOR_CLIENTE c WITH (NOLOCK) ON p.COD_CLIENTE = c.COD_CLIENTE
@@ -289,6 +308,10 @@ fn label_lookup_query(term_count: usize) -> String {
 #[async_trait]
 impl LabelOrderSource for SqlServerLabelOrderSource {
     async fn lookup(&self, search_terms: &[String]) -> Result<Vec<LabelErpRow>, String> {
+        if search_terms.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut client = self.credentials.client().await?;
         let mut rows = Vec::new();
         for batch in search_terms.chunks(ERP_QUERY_BATCH_SIZE) {
             if batch.is_empty() {
@@ -299,34 +322,37 @@ impl LabelOrderSource for SqlServerLabelOrderSource {
             for term in batch {
                 query.bind(term.as_str());
             }
-            let mut client = self.credentials.client().await?;
-            let result = query
-                .query(&mut client)
-                .await
-                .map_err(|_| "ERP label lookup failed".to_owned())?
-                .into_first_result()
-                .await
-                .map_err(|_| "ERP label result failed".to_owned())?;
+            let result = tokio::time::timeout(std::time::Duration::from_secs(60), async {
+                query
+                    .query(&mut client)
+                    .await
+                    .map_err(|err| format!("ERP label lookup failed: {err}"))?
+                    .into_first_result()
+                    .await
+                    .map_err(|err| format!("ERP label result failed: {err}"))
+            })
+            .await
+            .map_err(|_| "ERP label lookup timed out".to_owned())??;
             for row in result {
-                let text = |column| -> Result<String, String> {
+                let text = |column: &str| -> Result<String, String> {
                     let value: Option<&str> = row
                         .try_get(column)
-                        .map_err(|_| "ERP label row invalid".to_owned())?;
+                        .map_err(|err| format!("ERP label row invalid ({column}): {err}"))?;
                     Ok(value.unwrap_or_default().trim().to_owned())
                 };
-                let optional_text = |column| -> Result<Option<String>, String> {
+                let optional_text = |column: &str| -> Result<Option<String>, String> {
                     let value = text(column)?;
                     Ok((!value.is_empty()).then_some(value))
                 };
                 let issued_hour: Option<i32> = row
                     .try_get("invoice_issued_hour")
-                    .map_err(|_| "ERP label row invalid".to_owned())?;
+                    .map_err(|err| format!("ERP label row invalid (invoice_issued_hour): {err}"))?;
                 let logistics: Option<i32> = row
                     .try_get("logistics")
-                    .map_err(|_| "ERP label row invalid".to_owned())?;
+                    .map_err(|err| format!("ERP label row invalid (logistics): {err}"))?;
                 let has_labels: Option<i32> = row
                     .try_get("has_labels")
-                    .map_err(|_| "ERP label row invalid".to_owned())?;
+                    .map_err(|err| format!("ERP label row invalid (has_labels): {err}"))?;
                 rows.push(LabelErpRow {
                     order_id: text("order_id")?,
                     number: text("number")?,
@@ -771,12 +797,15 @@ pub(crate) async fn persist_history(
     labels.sort();
     labels.dedup();
 
-    let mut tx = pool.begin().await.map_err(|_| "local transaction failed")?;
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(|err| format!("local transaction failed: {err}"))?;
     sqlx::query("SELECT pg_advisory_xact_lock($1)")
         .bind(i64::from(company_id))
         .execute(&mut *tx)
         .await
-        .map_err(|_| "local transaction lock failed")?;
+        .map_err(|err| format!("local transaction lock failed: {err}"))?;
 
     let now: NaiveDateTime = Utc::now().naive_utc();
     sqlx::query("DELETE FROM purchase_generated_labels WHERE company_id=$1 AND generated_date < $2 - INTERVAL '20 days'")
@@ -784,28 +813,28 @@ pub(crate) async fn persist_history(
         .bind(now)
         .execute(&mut *tx)
         .await
-        .map_err(|_| "label history cleanup failed")?;
+        .map_err(|err| format!("label history cleanup failed: {err}"))?;
 
     let existing = if labels.is_empty() {
         Vec::new()
     } else {
-        sqlx::query("SELECT id,order_id,generated_date FROM purchase_generated_labels WHERE company_id=$1 AND order_id = ANY($2::text[]) ORDER BY generated_date DESC,id DESC FOR UPDATE")
+        sqlx::query("SELECT id::bigint AS id, order_id::text AS order_id, generated_date::timestamp AS generated_date FROM purchase_generated_labels WHERE company_id=$1 AND order_id = ANY($2::text[]) ORDER BY generated_date DESC, id DESC FOR UPDATE")
             .bind(company_id)
             .bind(&labels)
             .fetch_all(&mut *tx)
             .await
-            .map_err(|_| "label history read failed")?
+            .map_err(|err| format!("label history read failed: {err}"))?
     };
     let mut existing_by_order = std::collections::HashMap::new();
     for row in existing {
         let order_id: String = row
             .try_get("order_id")
-            .map_err(|_| "label history row invalid")?;
+            .map_err(|err| format!("label history row invalid (order_id): {err}"))?;
         existing_by_order.entry(order_id).or_insert((
-            row.try_get::<i32, _>("id")
-                .map_err(|_| "label history row invalid")?,
+            row.try_get::<i64, _>("id")
+                .map_err(|err| format!("label history row invalid (id): {err}"))?,
             row.try_get::<NaiveDateTime, _>("generated_date")
-                .map_err(|_| "label history row invalid")?,
+                .map_err(|err| format!("label history row invalid (generated_date): {err}"))?,
         ));
     }
 
@@ -815,12 +844,12 @@ pub(crate) async fn persist_history(
             if generated_date.date() < now.date() {
                 recycled.push(order_id);
                 sqlx::query("UPDATE purchase_generated_labels SET generated_date=$3 WHERE id=$1 AND company_id=$2")
-                    .bind(id)
+                    .bind(*id)
                     .bind(company_id)
                     .bind(now)
                     .execute(&mut *tx)
                     .await
-                    .map_err(|_| "label history update failed")?;
+                    .map_err(|err| format!("label history update failed: {err}"))?;
             }
         } else {
             sqlx::query("INSERT INTO purchase_generated_labels(company_id,order_id,generated_date) VALUES($1,$2,$3)")
@@ -829,12 +858,12 @@ pub(crate) async fn persist_history(
                 .bind(now)
                 .execute(&mut *tx)
                 .await
-                .map_err(|_| "label history insert failed")?;
+                .map_err(|err| format!("label history insert failed: {err}"))?;
         }
     }
     tx.commit()
         .await
-        .map_err(|_| "local transaction commit failed")?;
+        .map_err(|err| format!("local transaction commit failed: {err}"))?;
     Ok(recycled)
 }
 
@@ -990,8 +1019,19 @@ mod tests {
         assert!(query.contains("p.INTEGRACAO"));
         assert!(query.contains("p.COD_RASTREAMENTO"));
         assert!(query.contains("IN (@P1,@P2)"));
+        assert!(query.contains("TRY_CAST(nf.LOGISTICA AS INT)"));
+        assert!(query.contains("TRY_CAST(p.POSICAO_ETQ AS INT)"));
+        assert!(query.contains("TRY_CAST(nf.NF_DT_EMISSAO AS DATETIME)"));
+        assert!(query.contains("CAST(c.NOME AS NVARCHAR(255))"));
+        assert!(query.contains("CAST(p.POSICAO_API AS NVARCHAR(100))"));
         assert!(!query.contains("SELECT *"));
         assert_eq!(ERP_QUERY_BATCH_SIZE, 500);
+    }
+
+    #[test]
+    fn erp_unavailable_returns_503_with_detail_instead_of_500() {
+        let response = erp_unavailable();
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     }
 
     #[tokio::test]

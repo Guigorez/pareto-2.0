@@ -84,15 +84,20 @@ impl ErpCredentials {
         // remain validated against the system trust store.
         config.encryption(tiberius::EncryptionLevel::Off);
         let addr = config.get_addr();
-        let socket = TcpStream::connect(addr)
+        let connect_fut = async {
+            let socket = TcpStream::connect(addr)
+                .await
+                .map_err(|err| format!("ERP connection failed: {err}"))?;
+            socket
+                .set_nodelay(true)
+                .map_err(|err| format!("ERP connection setup failed: {err}"))?;
+            Client::connect(config, socket.compat_write())
+                .await
+                .map_err(|err| format!("ERP login failed: {err}"))
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(15), connect_fut)
             .await
-            .map_err(|_| "ERP connection failed".to_string())?;
-        socket
-            .set_nodelay(true)
-            .map_err(|_| "ERP connection setup failed".to_string())?;
-        Client::connect(config, socket.compat_write())
-            .await
-            .map_err(|_| "ERP login failed".to_string())
+            .map_err(|_| "ERP connection timed out".to_string())?
     }
 }
 
