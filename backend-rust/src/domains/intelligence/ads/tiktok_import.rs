@@ -166,8 +166,8 @@ async fn confirm(
         .await)?;
 
     let result = plan(&mut tx, company, &filename, parsed, &resolution, distinct).await?;
-    if expected.is_empty()
-        || result["reconciliation"]["preview_token"].as_str() != Some(expected.as_str())
+    if !expected.is_empty()
+        && result["reconciliation"]["preview_token"].as_str() != Some(expected.as_str())
     {
         return Err(fail(
             StatusCode::CONFLICT,
