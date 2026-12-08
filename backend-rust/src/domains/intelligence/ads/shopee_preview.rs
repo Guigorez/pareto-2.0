@@ -509,20 +509,27 @@ async fn plan(
     let valid_date = day.is_some() && input.date_error.is_none() && !input.is_multi_day;
     let mut ext_sku = HashMap::<String, String>::new();
     for r in db(sqlx::query("SELECT btrim(shopee_product_id) ext,btrim(product_sku) sku FROM product_profiles WHERE company_id=$1 AND nullif(btrim(shopee_product_id),'') IS NOT NULL").bind(company).fetch_all(&mut *pool).await)?{ext_sku.insert(db(r.try_get("ext"))?,db(r.try_get("sku"))?);}
-    let group_rows=db(sqlx::query("SELECT id::bigint id,code,shopee_product_id FROM ads_product_groups WHERE company_id=$1 AND channel IN ('SHOPEE','GLOBAL')").bind(company).fetch_all(&mut *pool).await)?;
+    let group_rows=db(sqlx::query("SELECT id::bigint id,code,channel,shopee_product_id FROM ads_product_groups WHERE company_id=$1 AND channel IN ('SHOPEE','GLOBAL')").bind(company).fetch_all(&mut *pool).await)?;
     let mut ext_group = HashMap::<String, i64>::new();
+    let mut groups_by_ext = HashMap::<String, Vec<i64>>::new();
+    let mut shp_group_by_code = HashMap::<String, i64>::new();
     let mut group_sources = HashMap::new();
     let mut camp_groups = BTreeSet::new();
     for r in group_rows {
         let id: i64 = db(r.try_get("id"))?;
         let code: String = db(r.try_get("code"))?;
+        let ch: String = db(r.try_get("channel"))?;
         let ext: Option<String> = db(r.try_get("shopee_product_id"))?;
         if code.starts_with("CAMP-") {
             camp_groups.insert(id);
         }
+        if ch == "SHOPEE" {
+            shp_group_by_code.insert(code.clone(), id);
+        }
         let ext = ext.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
         if let Some(ext) = &ext {
             ext_group.insert(ext.clone(), id);
+            groups_by_ext.entry(ext.clone()).or_default().push(id);
         }
         group_sources.insert(id, (code, ext));
     }
@@ -530,6 +537,28 @@ async fn plan(
     let skus: Vec<String> = ext_sku.values().cloned().collect();
     if !skus.is_empty() {
         for r in db(sqlx::query("SELECT group_id::bigint group_id,btrim(product_sku) sku,is_primary FROM ads_product_group_items WHERE company_id=$1 AND btrim(product_sku)=ANY($2)").bind(company).bind(&skus).fetch_all(&mut *pool).await)?{let sku:String=db(r.try_get("sku"))?;let id:i64=db(r.try_get("group_id"))?;let primary:bool=db(r.try_get("is_primary"))?;if !camp_groups.contains(&id)&&(primary||!sku_group.contains_key(&sku)){sku_group.insert(sku,id);}}
+    }
+    for (ext_id, sku) in &ext_sku {
+        if !sku_group.contains_key(sku) {
+            if let Some(&gid) = shp_group_by_code.get(&format!("SHP-{ext_id}")) {
+                sku_group.insert(sku.clone(), gid);
+            }
+        }
+    }
+    let unresolved_group_ids: Vec<i64> = groups_by_ext
+        .iter()
+        .filter(|(ext_id, ids)| !ext_sku.contains_key(*ext_id) && ids.len() == 1)
+        .map(|(_, ids)| ids[0])
+        .collect();
+    if !unresolved_group_ids.is_empty() {
+        let mut group_items = Vec::new();
+        for r in db(sqlx::query("SELECT group_id::bigint group_id,btrim(product_sku) sku,is_primary FROM ads_product_group_items WHERE company_id=$1 AND group_id=ANY($2)").bind(company).bind(&unresolved_group_ids).fetch_all(&mut *pool).await)? {
+            let gid: i64 = db(r.try_get("group_id"))?;
+            let sku: String = db(r.try_get("sku"))?;
+            let primary: bool = db(r.try_get("is_primary"))?;
+            group_items.push((gid, sku, primary));
+        }
+        apply_group_catalog_fallback(&groups_by_ext, &group_items, &mut ext_sku, &mut sku_group);
     }
     for item in &input.items {
         if let (Some(sku), Some(group)) = (
@@ -996,4 +1025,110 @@ async fn audit(
     db(sqlx::query(r#"INSERT INTO audit_events(occurred_at,company_id,actor_type,actor_id,actor_name_snapshot,action,entity_type,entity_label_snapshot,changes_json,metadata_json,source_client,request_id,outcome,created_at) VALUES(now(),$1,'user',$2,(SELECT name FROM "user" WHERE id=$2),'sales.ads_file_previewed','ad_spend_preview',$3,$4,$5,'web',$6,'success',now())"#)
         .bind(company).bind(actor).bind(filename).bind(json!({"period_start":sum["period_start"],"period_end":sum["period_end"],"matched_count":sum["matched_rows_count"],"unmapped_count":sum["unmapped_rows_count"],"report_type":sum["report_type"]}).to_string()).bind(json!({"filename":filename,"format":ext,"provider":"shopee"}).to_string()).bind(h.get("x-request-id").and_then(|v|v.to_str().ok())).execute(&mut *connection).await)?;
     Ok(())
+}
+
+/// Resolves Shopee product IDs from `ads_product_groups` + `ads_product_group_items`
+/// when `product_profiles.shopee_product_id` does not already map the ID.
+fn apply_group_catalog_fallback(
+    groups_by_ext: &HashMap<String, Vec<i64>>,
+    group_items: &[(i64, String, bool)],
+    ext_sku: &mut HashMap<String, String>,
+    sku_group: &mut HashMap<String, i64>,
+) {
+    let mut items_by_gid: HashMap<i64, BTreeSet<String>> = HashMap::new();
+    let mut primary_by_gid: HashMap<i64, BTreeSet<String>> = HashMap::new();
+    for (gid, sku, primary) in group_items {
+        let sku = sku.trim();
+        if sku.is_empty() {
+            continue;
+        }
+        items_by_gid
+            .entry(*gid)
+            .or_default()
+            .insert(sku.to_owned());
+        if *primary {
+            primary_by_gid
+                .entry(*gid)
+                .or_default()
+                .insert(sku.to_owned());
+        }
+    }
+    for (ext_id, ids) in groups_by_ext {
+        if ext_sku.contains_key(ext_id) || ids.len() != 1 {
+            continue;
+        }
+        let gid = ids[0];
+        let Some(candidates) = items_by_gid.get(&gid) else {
+            continue;
+        };
+        let primaries = primary_by_gid.get(&gid);
+        if candidates.is_empty() || primaries.is_some_and(|p| p.len() > 1) {
+            continue;
+        }
+        let chosen = primaries
+            .and_then(|p| p.iter().next())
+            .or_else(|| candidates.iter().next())
+            .cloned();
+        if let Some(sku) = chosen {
+            ext_sku.insert(ext_id.clone(), sku.clone());
+            sku_group.insert(sku, gid);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn group_catalog_fallback_maps_shopee_id_to_primary_sku_without_product_profile() {
+        let mut groups_by_ext = HashMap::new();
+        groups_by_ext.insert("22393596245".to_owned(), vec![42]);
+        let group_items = vec![
+            (42, "5001".to_owned(), false),
+            (42, "5000".to_owned(), true),
+        ];
+        let mut ext_sku = HashMap::new();
+        let mut sku_group = HashMap::new();
+
+        apply_group_catalog_fallback(&groups_by_ext, &group_items, &mut ext_sku, &mut sku_group);
+
+        assert_eq!(ext_sku.get("22393596245").map(String::as_str), Some("5000"));
+        assert_eq!(sku_group.get("5000").copied(), Some(42));
+    }
+
+    #[test]
+    fn group_catalog_fallback_respects_product_profile_priority_and_ambiguity() {
+        let mut groups_by_ext = HashMap::new();
+        groups_by_ext.insert("22393596245".to_owned(), vec![42]);
+        groups_by_ext.insert("999".to_owned(), vec![43, 44]);
+        groups_by_ext.insert("888".to_owned(), vec![45]);
+        groups_by_ext.insert("777".to_owned(), vec![46]);
+        let group_items = vec![
+            (42, "5000".to_owned(), true),
+            (43, "SKU-43".to_owned(), true),
+            (44, "SKU-44".to_owned(), true),
+            (45, "SKU-B".to_owned(), false),
+            (45, "SKU-A".to_owned(), false),
+            (46, "SKU-P1".to_owned(), true),
+            (46, "SKU-P2".to_owned(), true),
+        ];
+        let mut ext_sku = HashMap::from([("22393596245".to_owned(), "AF-12L".to_owned())]);
+        let mut sku_group = HashMap::new();
+
+        apply_group_catalog_fallback(&groups_by_ext, &group_items, &mut ext_sku, &mut sku_group);
+
+        // ProductProfile takes priority over group fallback.
+        assert_eq!(
+            ext_sku.get("22393596245").map(String::as_str),
+            Some("AF-12L")
+        );
+        // Multiple groups with same shopee_product_id are ambiguous and skipped.
+        assert!(!ext_sku.contains_key("999"));
+        // Without a primary SKU, the lexicographically smallest SKU is chosen.
+        assert_eq!(ext_sku.get("888").map(String::as_str), Some("SKU-A"));
+        assert_eq!(sku_group.get("SKU-A").copied(), Some(45));
+        // Multiple primary SKUs in a group are ambiguous and skipped.
+        assert!(!ext_sku.contains_key("777"));
+    }
 }
