@@ -98,11 +98,12 @@
 .productsTable thead { background: var(--sales-subtle); }
 .productsTable th { padding: 10px 6px; text-align: left; color: var(--sales-muted); font-size: 11px; font-weight: 500; border-bottom: 1px solid var(--sales-border); border-right: 1px solid var(--sales-border); }
 .productsTable th:first-child { text-align: left; width: auto; padding-left: 12px; }
-.productsTable th:nth-child(2) { width: 130px; }
-.productsTable th:nth-child(3) { width: 72px; }
-.productsTable th:nth-child(4) { width: 62px; }
-.productsTable th:nth-child(5) { width: 70px; }
-.productsTable th:nth-child(6) { width: 78px; }
+.productsTable th:nth-child(2) { width: 120px; }
+.productsTable th:nth-child(3) { width: 120px; }
+.productsTable th:nth-child(4) { width: 72px; }
+.productsTable th:nth-child(5) { width: 62px; }
+.productsTable th:nth-child(6) { width: 70px; }
+.productsTable th:nth-child(7) { width: 78px; }
 .productsTable th:last-child, .productsTable td:last-child { border-right: 0; }
 .productsTable th button { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
 .productsTable td { padding: 12px 6px; font-size: 12px; text-align: left; font-variant-numeric: tabular-nums; border-right: 1px solid color-mix(in srgb, var(--sales-border) 65%, transparent); }

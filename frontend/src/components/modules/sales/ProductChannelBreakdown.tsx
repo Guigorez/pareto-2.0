@@ -20,6 +20,7 @@ import { MarginBadge } from "@/components/ui/margin-badge"
 import { CollapsibleRow } from "@/components/ui/collapsible-row"
 import { Spinner } from "@/components/ui/spinner"
 import styles from "@/features/sales-dashboard/sales-dashboard.module.css"
+import { calculateAverageTicket } from "@/lib/sales-metrics"
 
 interface ProductChannelBreakdownProps {
     sku: string
@@ -165,6 +166,10 @@ function ChannelV1({
                         <span className="block text-[11px] text-muted-foreground">Itens</span>
                         <span className="font-semibold tabular-nums text-foreground">{channel.items_sold}</span>
                         <span className="ml-1 text-[11px] text-muted-foreground">({channel.orders_count} ped.)</span>
+                    </div>
+                    <div>
+                        <span className="block text-[11px] text-muted-foreground">Ticket médio</span>
+                        <span className="font-semibold tabular-nums text-foreground">R$ {formatCurrencyRaw(calculateAverageTicket(channel.total_revenue, channel.orders_count))}</span>
                     </div>
                     <div>
                         <span className="block text-[11px] text-muted-foreground">ACOS / TACOS</span>
@@ -328,6 +333,11 @@ function ChannelV1({
                     R$ {formatCurrencyRaw(channel.total_revenue)}
                 </TableCell>
 
+                {/* Ticket médio */}
+                <TableCell className="px-4 py-2.5 text-right text-xs font-mono text-foreground tabular-nums">
+                    R$ {formatCurrencyRaw(calculateAverageTicket(channel.total_revenue, channel.orders_count))}
+                </TableCell>
+
                 {/* Itens */}
                 <TableCell className="px-4 py-2.5 text-left">
                     <p className="text-xs font-mono font-medium text-foreground tabular-nums">{formatNumber(channel.items_sold)}</p>
@@ -353,7 +363,7 @@ function ChannelV1({
             {/* DRE Ledger - Expanded with smooth CollapsibleRow */}
             <CollapsibleRow
                 isExpanded={isExpanded}
-                colSpan={6}
+                colSpan={7}
                 className={cn(styles.breakdownRow, "border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]")}
             >
                 <div className="flex flex-col xl:flex-row gap-0 xl:gap-4 p-4 md:p-6 bg-zinc-50/30 dark:bg-zinc-900/10">
@@ -445,7 +455,7 @@ function ChannelV1({
                                     <div className="relative z-10">
                                         <p className="text-xs font-medium text-muted-foreground mb-1">Ticket Médio</p>
                                         <p className="font-mono tabular-nums text-xl font-semibold tracking-tight text-foreground">
-                                            R$ {formatCurrencyRaw(channel.total_revenue / (channel.orders_count || 1))}
+                                            R$ {formatCurrencyRaw(calculateAverageTicket(channel.total_revenue, channel.orders_count))}
                                         </p>
                                     </div>
 
@@ -523,7 +533,7 @@ export function ProductChannelBreakdown({
             </div>
         ) : (
             <TableRow className="border-b border-border bg-muted/10">
-                <TableCell colSpan={6} className={`py-6 text-center text-xs font-medium ${tone}`}>
+                <TableCell colSpan={7} className={`py-6 text-center text-xs font-medium ${tone}`}>
                     {message}
                 </TableCell>
             </TableRow>
@@ -539,7 +549,7 @@ export function ProductChannelBreakdown({
             </div>
         ) : (
             <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/40 dark:bg-zinc-900/20">
-                <TableCell colSpan={6} className="py-6">
+                <TableCell colSpan={7} className="py-6">
                     <div className="flex items-center justify-center gap-2">
                         <Spinner size="sm" variant="primary" />
                         <span className="text-xs text-muted-foreground">Carregando canais...</span>
@@ -608,7 +618,7 @@ export function ProductChannelBreakdown({
         <Fragment>
             {hasChannelFilter && (
                 <TableRow className="border-b border-border bg-muted/20">
-                    <TableCell colSpan={6} className="py-2 px-4 text-xs">
+                    <TableCell colSpan={7} className="py-2 px-4 text-xs">
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground">
                                 Canal filtrado: <strong className="text-foreground">{selectedChannels?.join(", ")}</strong>

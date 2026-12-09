@@ -20,8 +20,9 @@ import { DataTablePagination } from '@/components/ui/pagination'
 import { ProductChannelBreakdown } from '@/components/modules/sales/ProductChannelBreakdown'
 import { ProductThumbnail } from '@/components/ui/product-thumbnail'
 import styles from '@/features/sales-dashboard/sales-dashboard.module.css'
+import { calculateAverageTicket } from '@/lib/sales-metrics'
 
-type ProductSortKey = 'product_name' | 'total_revenue' | 'items' | 'acos' | 'tacos' | 'margin_percent'
+type ProductSortKey = 'product_name' | 'total_revenue' | 'average_ticket' | 'items' | 'acos' | 'tacos' | 'margin_percent'
 
 function getFirstImageUrl(imageUrl?: string | null) {
     const firstImageUrl = imageUrl?.split(',')[0]?.trim()
@@ -42,6 +43,7 @@ interface SalesProductsTableProps {
 
 function getProductSortValue(product: ProductPerformance, key: ProductSortKey): string | number {
     if (key === 'items') return product.items_sold ?? product.orders_count ?? 0
+    if (key === 'average_ticket') return calculateAverageTicket(product.total_revenue, product.orders_count)
     return product[key] ?? 0
 }
 
@@ -231,6 +233,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             {([
                                 ['product_name', 'Produto', 'px-6'],
                                 ['total_revenue', 'Faturamento', 'px-4'],
+                                ['average_ticket', 'Ticket médio', 'px-4'],
                                 ['items', 'Itens', 'px-4'],
                                 ['acos', 'Acos', 'px-4'],
                                 ['tacos', 'Tacos', 'px-4'],
@@ -256,7 +259,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                     <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
                         {filteredAndSortedProducts.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={6} className="p-6">
+                                <TableCell colSpan={7} className="p-6">
                                     <EmptyState size="sm" title="Nenhum produto encontrado" />
                                 </TableCell>
                             </TableRow>
@@ -314,6 +317,9 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                             </TableCell>
                                             <TableCell className="px-4 py-3.5 text-right font-normal text-xs text-foreground tabular-nums">
                                                 {formatCurrencyWithCents(product.total_revenue)}
+                                            </TableCell>
+                                            <TableCell className="px-4 py-3.5 text-right font-normal text-xs text-foreground tabular-nums">
+                                                {formatCurrencyWithCents(calculateAverageTicket(product.total_revenue, product.orders_count))}
                                             </TableCell>
                                             <TableCell className="px-4 py-3.5 text-left">
                                                 <p className="text-xs font-normal text-foreground tabular-nums">{formatNumber(product.items_sold ?? product.orders_count)}</p>
@@ -388,6 +394,10 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     <div>
                                         <span className="block text-[11px] text-muted-foreground">Faturamento</span>
                                         <span className="font-medium tabular-nums text-foreground">{formatCurrencyWithCents(product.total_revenue)}</span>
+                                    </div>
+                                    <div>
+                                        <span className="block text-[11px] text-muted-foreground">Ticket médio</span>
+                                        <span className="font-medium tabular-nums text-foreground">{formatCurrencyWithCents(calculateAverageTicket(product.total_revenue, product.orders_count))}</span>
                                     </div>
                                     <div>
                                         <span className="block text-[11px] text-muted-foreground">Itens</span>
