@@ -20,7 +20,7 @@ import { DataTablePagination } from '@/components/ui/pagination'
 import { ProductChannelBreakdown } from '@/components/modules/sales/ProductChannelBreakdown'
 import { ProductThumbnail } from '@/components/ui/product-thumbnail'
 import styles from '@/features/sales-dashboard/sales-dashboard.module.css'
-import { calculateAverageTicket } from '@/lib/sales-metrics'
+import { calculateAveragePricePerItem } from '@/lib/sales-metrics'
 
 type ProductSortKey = 'product_name' | 'total_revenue' | 'average_ticket' | 'items' | 'acos' | 'tacos' | 'margin_percent'
 
@@ -43,7 +43,7 @@ interface SalesProductsTableProps {
 
 function getProductSortValue(product: ProductPerformance, key: ProductSortKey): string | number {
     if (key === 'items') return product.items_sold ?? product.orders_count ?? 0
-    if (key === 'average_ticket') return calculateAverageTicket(product.total_revenue, product.orders_count)
+    if (key === 'average_ticket') return calculateAveragePricePerItem(product.total_revenue, product.items_sold ?? product.orders_count)
     return product[key] ?? 0
 }
 
@@ -233,7 +233,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                             {([
                                 ['product_name', 'Produto', 'px-6'],
                                 ['total_revenue', 'Faturamento', 'px-4'],
-                                ['average_ticket', 'Ticket médio', 'px-4'],
+                                ['average_ticket', 'Preço médio/item', 'px-4'],
                                 ['items', 'Itens', 'px-4'],
                                 ['acos', 'Acos', 'px-4'],
                                 ['tacos', 'Tacos', 'px-4'],
@@ -319,7 +319,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                 {formatCurrencyWithCents(product.total_revenue)}
                                             </TableCell>
                                             <TableCell className="px-4 py-3.5 text-right font-normal text-xs text-foreground tabular-nums">
-                                                {formatCurrencyWithCents(calculateAverageTicket(product.total_revenue, product.orders_count))}
+                                                {formatCurrencyWithCents(calculateAveragePricePerItem(product.total_revenue, product.items_sold ?? product.orders_count))}
                                             </TableCell>
                                             <TableCell className="px-4 py-3.5 text-left">
                                                 <p className="text-xs font-normal text-foreground tabular-nums">{formatNumber(product.items_sold ?? product.orders_count)}</p>
@@ -396,8 +396,8 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                         <span className="font-medium tabular-nums text-foreground">{formatCurrencyWithCents(product.total_revenue)}</span>
                                     </div>
                                     <div>
-                                        <span className="block text-[11px] text-muted-foreground">Ticket médio</span>
-                                        <span className="font-medium tabular-nums text-foreground">{formatCurrencyWithCents(calculateAverageTicket(product.total_revenue, product.orders_count))}</span>
+                                        <span className="block text-[11px] text-muted-foreground">Preço médio/item</span>
+                                        <span className="font-medium tabular-nums text-foreground">{formatCurrencyWithCents(calculateAveragePricePerItem(product.total_revenue, product.items_sold ?? product.orders_count))}</span>
                                     </div>
                                     <div>
                                         <span className="block text-[11px] text-muted-foreground">Itens</span>
