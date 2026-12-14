@@ -349,6 +349,28 @@ def main() -> int:
             f"runs={reconcile_rows} locks={lock_counts}",
         )
 
+        # A scheduled delta must produce the terminal entry polled by the Azure caller.
+        before_delta_id = parity.sql(urls[1], "SELECT max(id) FROM sync_runs")
+        status, response = call_cron(bases[1], "POST", "/api/v1/cron/sync/all?sync_type=delta", CRON_SECRET)
+        check(status == 200 and response.get("status") == "accepted", "scheduled delta accepted", str(response))
+        deadline = time.monotonic() + 20
+        recorded = ""
+        while time.monotonic() < deadline:
+            recorded = parity.sql(
+                urls[1],
+                "SELECT concat_ws('|', status, (run_metadata::json -> 'companies' -> "
+                "'cron-extra-a' ->> 'status'), (run_metadata::json -> 'companies' -> "
+                "'cron-extra-b' ->> 'status')) FROM sync_runs "
+                f"WHERE sync_type='delta' AND id>{int(before_delta_id)} ORDER BY id DESC LIMIT 1",
+            )
+            if (
+                recorded == "success|success|success"
+                and parity.sql(urls[1], "SELECT count(*) FROM sync_locks") == "0"
+            ):
+                break
+            time.sleep(0.2)
+        check(recorded == "success|success|success", "scheduled delta persisted both company results", recorded)
+
         # Distributed lock prevents duplicate concurrent reconcile run
         for u in urls:
             parity.sql(

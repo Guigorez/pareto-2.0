@@ -194,7 +194,7 @@ impl SqlServerMetaSource {
             &self.credentials.user,
             &self.credentials.password,
         ));
-        config.encryption(tiberius::EncryptionLevel::Off);
+        crate::domains::erp_tls::configure(&mut config);
 
         let addr = config.get_addr();
         let connect_fut = async {

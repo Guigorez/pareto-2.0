@@ -6,6 +6,8 @@ mod mercado_livre_auth;
 mod microsoft;
 mod sales_sync;
 
+pub(crate) use sales_sync::check_erp_sales;
+
 use axum::Router;
 use std::sync::Arc;
 

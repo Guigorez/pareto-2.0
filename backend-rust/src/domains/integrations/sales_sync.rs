@@ -20,22 +20,56 @@ use std::sync::Arc;
 use crate::{authenticate, authorized_company, AppState};
 use worker::CompanySyncClaim;
 
+pub(crate) async fn check_erp_sales(pool: &sqlx::PgPool, day: NaiveDate) -> bool {
+    let companies: Vec<(i64, String)> =
+        match sqlx::query_as("SELECT id::bigint, slug FROM companies WHERE is_active = TRUE ORDER BY id")
+            .fetch_all(pool)
+            .await
+        {
+            Ok(companies) if !companies.is_empty() => companies,
+            _ => {
+                eprintln!("Could not load active ERP companies");
+                return false;
+            }
+        };
+
+    let mut all_ok = true;
+    for (company_id, slug) in companies {
+        let Ok(Some(credentials)) = source::company_credentials(pool, company_id).await else {
+            eprintln!("{slug}: ERP connection settings unavailable");
+            all_ok = false;
+            continue;
+        };
+        match tokio::time::timeout(
+            std::time::Duration::from_secs(30),
+            source::source_for_company(credentials).sales(day, day, true),
+        )
+        .await
+        {
+            Ok(Ok(sales)) => println!("{slug}: {} ERP sales records ({day})", sales.len()),
+            Ok(Err(error)) => {
+                eprintln!("{slug}: {}", error.0);
+                all_ok = false;
+            }
+            Err(_) => {
+                eprintln!("{slug}: ERP sales query timed out");
+                all_ok = false;
+            }
+        }
+    }
+    all_ok
+}
+
 pub(super) async fn queue_cron_company(
     pool: &sqlx::PgPool,
     company_id: i64,
     start: NaiveDate,
     end: NaiveDate,
-) -> Option<tokio::task::JoinHandle<()>> {
-    let Some(claim) = CompanySyncClaim::acquire(company_id) else {
-        return None;
-    };
-    let credentials = match source::company_credentials(pool, company_id).await {
-        Ok(Some(credentials)) => Some(credentials),
-        Ok(None) | Err(_) => {
-            drop(claim);
-            return None;
-        }
-    };
+) -> Result<Option<(String, tokio::task::JoinHandle<()>)>, &'static str> {
+    let claim = CompanySyncClaim::acquire(company_id).ok_or("sales sync already active")?;
+    let credentials = source::company_credentials(pool, company_id)
+        .await
+        .map_err(|_| "ERP connection settings could not be loaded")?;
     #[cfg(feature = "sales-sync-fixture")]
     let source: Box<dyn source::SalesSource> =
         if std::env::var("PARETO_SALES_SYNC_FIXTURE").as_deref() == Ok("1") {
@@ -43,42 +77,37 @@ pub(super) async fn queue_cron_company(
         } else if let Some(credentials) = credentials {
             source::source_for_company(credentials)
         } else {
-            drop(claim);
-            return None;
+            return Ok(None);
         };
     #[cfg(not(feature = "sales-sync-fixture"))]
     let source: Box<dyn source::SalesSource> = match credentials {
         Some(credentials) => source::source_for_company(credentials),
         None => {
-            drop(claim);
-            return None;
+            return Ok(None);
         }
     };
-    let (job_id, created) = match worker::enqueue(pool, company_id, start, end, true).await {
-        Ok(result) => result,
-        Err(_) => {
-            drop(claim);
-            return None;
-        }
-    };
+    let (job_id, created) = worker::enqueue(pool, company_id, start, end, true)
+        .await
+        .map_err(|_| "sales sync could not be queued")?;
     if !created {
-        drop(claim);
-        return None;
+        return Err("sales sync already active");
     }
     let pool = pool.clone();
-    Some(tokio::spawn(async move {
+    let job_id_for_worker = job_id.clone();
+    let handle = tokio::spawn(async move {
         let _claim = claim;
         worker::run_worker(
             &pool,
             company_id,
-            &job_id,
+            &job_id_for_worker,
             start,
             end,
             true,
             source.as_ref(),
         )
         .await;
-    }))
+    });
+    Ok(Some((job_id, handle)))
 }
 
 pub(super) fn router() -> Router<Arc<AppState>> {
