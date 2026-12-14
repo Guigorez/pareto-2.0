@@ -4,6 +4,7 @@ try:
 except ImportError:
     sentry_sdk = None
 
+import re
 import time
 import structlog
 from fastapi import FastAPI, Request
@@ -95,10 +96,24 @@ async def health_check():
 app.add_middleware(CompanyMiddleware)
 
 # 2. CORS (Outer - Security Headers)
+CORS_ALLOW_ORIGINS = [str(origin) for origin in settings.BACKEND_CORS_ORIGINS]
+CORS_ALLOW_ORIGIN_REGEX = r"https://.*\.vercel\.app|https?://(localhost|127\.0\.0\.1)(:\d+)?"
+_CORS_ORIGIN_PATTERN = re.compile(CORS_ALLOW_ORIGIN_REGEX)
+
+
+def _allowed_cors_origin(request: Request) -> str | None:
+    origin = request.headers.get("origin")
+    if not origin:
+        return None
+    if origin in CORS_ALLOW_ORIGINS or _CORS_ORIGIN_PATTERN.fullmatch(origin):
+        return origin
+    return None
+
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[str(origin) for origin in settings.BACKEND_CORS_ORIGINS],
-    allow_origin_regex=r"https://.*\.vercel\.app|https?://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origins=CORS_ALLOW_ORIGINS,
+    allow_origin_regex=CORS_ALLOW_ORIGIN_REGEX,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -138,9 +153,18 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     logger.exception("api.unhandled_error", path=request.url.path)
+    headers = {}
+    origin = _allowed_cors_origin(request)
+    if origin:
+        headers = {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Vary": "Origin",
+        }
     return JSONResponse(
         status_code=500,
         content={"message": "Erro interno do servidor", "path": request.url.path},
+        headers=headers,
     )
 
 # 5. Custom timing header (Outermost - for observability, pure ASGI)

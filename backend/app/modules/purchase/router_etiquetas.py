@@ -16,6 +16,22 @@ def _safe_str(val) -> str:
         return ""
     return str(val).strip()
 
+def _safe_datetime(val):
+    if isinstance(val, datetime.datetime):
+        return val
+    if val is None:
+        return None
+    try:
+        if pd.isna(val):
+            return None
+    except (TypeError, ValueError):
+        pass
+    try:
+        parsed = pd.to_datetime(val, errors="coerce")
+    except (TypeError, ValueError):
+        return None
+    return None if pd.isna(parsed) else parsed
+
 @router.post("/etiquetas/exportar")
 async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db: AsyncSession = Depends(get_async_session)):
     """
@@ -151,7 +167,7 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     for row in rows:
         new_row = dict(row)
         
-        if str(new_row.get('Mktp Envio', '')).strip().upper() == 'CANCELADO':
+        if _safe_str(new_row.get('Mktp Envio')).upper() == 'CANCELADO':
             continue
             
         # Pular se logistica não estiver com checkmark positivo (201)
@@ -161,30 +177,36 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
             
         emissao = new_row.get('NF_DT_EMISSAO')
         bloco = "Sem NF"
-        if pd.notnull(emissao):
-            if emissao.hour < 13:
+        emissao_dt = _safe_datetime(emissao)
+        if emissao_dt is not None:
+            if emissao_dt.hour < 13:
                 bloco = "Manhã"
             else:
                 bloco = "Tarde"
         new_row.pop('NF_DT_EMISSAO', None)
         new_row['Bloco'] = bloco
 
-        origem_str = str(new_row.get('Origem', '')).upper()
+        origem_str = _safe_str(new_row.get('Origem')).upper()
         if 'TIKTOK' in origem_str or 'NOVOON' in origem_str:
             new_row['Empresa'] = 'Novoon'
         else:
             new_row['Empresa'] = company.get('name', '—')
             
-        sp = new_row.get('SEUPEDIDO', '').strip()
-        cr = new_row.pop('COD_RASTREAMENTO', '').strip()
+        sp = _safe_str(new_row.get('SEUPEDIDO'))
+        cr = _safe_str(new_row.pop('COD_RASTREAMENTO', None))
         if sp:
             found_ids.add(sp)
         if cr:
             found_ids.add(cr)
 
         # Mantendo SEUPEDIDO no json (ignorando-o no export do Excel no front)
-        if 'Data' in new_row and new_row['Data']:
-            new_row['Data'] = pd.to_datetime(new_row['Data']).strftime('%d/%m/%Y')
+        if 'Data' in new_row:
+            try:
+                parsed_data = pd.to_datetime(new_row['Data'], errors="coerce")
+            except (TypeError, ValueError):
+                parsed_data = pd.NaT
+            if pd.notnull(parsed_data):
+                new_row['Data'] = parsed_data.strftime('%d/%m/%Y')
         enriched_records.append(new_row)
         
     # Identifica pedidos ausentes (checa se order_id, versão científica ou tracking_id correspondente foi encontrado)
