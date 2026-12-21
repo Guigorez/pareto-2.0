@@ -1,5 +1,9 @@
 name: Trigger auto deployment for pareto-backend
 
+concurrency:
+  group: pareto-backend-deploy
+  cancel-in-progress: false
+
 # When this action will be executed
 on:
   # Automatically trigger it when detected changes in repo
@@ -88,6 +92,8 @@ jobs:
               sleep 5
             done
             az containerapp revision list --name pareto-backend --resource-group rg-pareto --all -o table || true
+            az containerapp logs show --name pareto-backend --resource-group rg-pareto --revision "$latest_rev" --type console --tail 50 || true
+            az containerapp logs show --name pareto-backend --resource-group rg-pareto --revision "$latest_rev" --type system --tail 30 || true
             exit 1
 
 

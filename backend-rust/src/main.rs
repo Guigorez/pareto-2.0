@@ -2227,15 +2227,35 @@ async fn shutdown_signal() {
     }
 }
 
+fn normalize_database_url(raw: &str) -> String {
+    let url = raw
+        .trim()
+        .replace("postgresql+asyncpg://", "postgres://");
+    let Some((base, query)) = url.split_once('?') else {
+        return url;
+    };
+    let has_sslmode = query
+        .split('&')
+        .any(|pair| pair.split_once('=').is_some_and(|(key, _)| key == "sslmode"));
+    let normalized_query = query
+        .split('&')
+        .filter_map(|pair| match pair.split_once('=') {
+            Some(("ssl", "require")) if has_sslmode => None,
+            Some(("ssl", "require")) => Some("sslmode=require"),
+            _ => Some(pair),
+        })
+        .collect::<Vec<_>>()
+        .join("&");
+    format!("{base}?{normalized_query}")
+}
+
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
     tracing_subscriber::fmt()
         .with_env_filter(env::var("RUST_LOG").unwrap_or_else(|_| "info".into()))
         .init();
-    let db_url = env::var("DATABASE_URL")
-        .expect("DATABASE_URL is required")
-        .replace("postgresql+asyncpg://", "postgres://");
+    let db_url = normalize_database_url(&env::var("DATABASE_URL").expect("DATABASE_URL is required"));
     let max_connections = resolve_db_pool_max_connections();
     let db = PgPoolOptions::new()
         .max_connections(max_connections)
@@ -2291,6 +2311,23 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn normalizes_asyncpg_and_ssl_database_url_parameters() {
+        assert_eq!(
+            normalize_database_url(
+                "postgresql+asyncpg://user:pass@host:5432/db?ssl=require&channel_binding=require"
+            ),
+            "postgres://user:pass@host:5432/db?sslmode=require&channel_binding=require"
+        );
+        assert_eq!(
+            normalize_database_url("postgres://user:pass@host:5432/db?sslmode=require&ssl=require"),
+            "postgres://user:pass@host:5432/db?sslmode=require"
+        );
+        assert_eq!(
+            normalize_database_url("postgres://user:pass@host:5432/db"),
+            "postgres://user:pass@host:5432/db"
+        );
+    }
     #[test]
     fn excludes_other_tenant_by_repository_query_contract_and_terminal_statuses() {
         assert!(TERMINAL.iter().any(|x| *x == "%CANCEL%"));
