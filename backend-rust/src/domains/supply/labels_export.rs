@@ -23,7 +23,8 @@ use rust_decimal::Decimal;
 use rust_xlsxwriter::Workbook;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Row};
-use tiberius::Query;
+use tiberius::{AuthMethod, Config, EncryptionLevel, Query};
+use tokio_util::compat::TokioAsyncWriteCompatExt;
 
 use crate::AppState;
 
@@ -148,7 +149,7 @@ async fn export_labels(
             }),
             Err(err) => return internal("fixture_erp_json", err),
         },
-        Err(_) => match super::inventory_sync::company_credentials(&state.db, company_id).await {
+        Err(_) => match label_erp_credentials(&state.db, company_id).await {
             Ok(Some(credentials)) => Box::new(SqlServerLabelOrderSource::new(credentials)),
             Ok(None) => {
                 tracing::warn!(
@@ -162,7 +163,7 @@ async fn export_labels(
     };
     #[cfg(not(feature = "labels-export-http-fixture"))]
     let source: Box<dyn LabelOrderSource> =
-        match super::inventory_sync::company_credentials(&state.db, company_id).await {
+        match label_erp_credentials(&state.db, company_id).await {
             Ok(Some(credentials)) => Box::new(SqlServerLabelOrderSource::new(credentials)),
             Ok(None) => {
                 tracing::warn!(
@@ -276,12 +277,127 @@ pub(crate) trait LabelOrderSource: Send + Sync {
 /// TikTok/Novoon lookups against Novoon when the active company's query is
 /// empty; this adapter deliberately has no cross-company fallback.
 pub(crate) struct SqlServerLabelOrderSource {
-    credentials: super::inventory_sync::ErpCredentials,
+    credentials: LabelErpCredentials,
 }
 
 impl SqlServerLabelOrderSource {
-    pub(crate) fn new(credentials: super::inventory_sync::ErpCredentials) -> Self {
+    pub(crate) fn new(credentials: LabelErpCredentials) -> Self {
         Self { credentials }
+    }
+}
+
+/// Company-scoped ERP credentials for the label export path.
+///
+/// Kept private to this module so the label export mirrors the Python
+/// `pymssql` connection behavior without widening the inventory-sync surface.
+#[derive(Clone)]
+pub(crate) struct LabelErpCredentials {
+    server: String,
+    database: String,
+    user: String,
+    password: String,
+}
+
+fn split_erp_server(server: &str) -> Result<(String, u16), String> {
+    let trimmed = server.trim();
+    if trimmed.is_empty() {
+        return Err("ERP server is not configured".into());
+    }
+    if let Some((host, port)) = trimmed
+        .rsplit_once(',')
+        .or_else(|| trimmed.rsplit_once(':'))
+    {
+        if let Ok(port) = port.trim().parse::<u16>() {
+            let host = host.trim().trim_matches(['[', ']']);
+            if !host.is_empty() {
+                return Ok((host.to_string(), port));
+            }
+        }
+    }
+    Ok((trimmed.to_string(), 1433))
+}
+
+fn label_erp_config(credentials: &LabelErpCredentials) -> Result<Config, String> {
+    let mut config = Config::new();
+    let (host, port) = split_erp_server(&credentials.server)?;
+    config.host(&host);
+    config.port(port);
+    config.database(&credentials.database);
+    config.authentication(AuthMethod::sql_server(
+        &credentials.user,
+        &credentials.password,
+    ));
+    // Match the Python ERP gateway (`pymssql`/FreeTDS): encrypt the login
+    // packet, then keep the connection unencrypted when the server does not
+    // require full-session TLS. The legacy ERP server presents a self-signed
+    // fallback certificate (`SSL_Self_Signed_Fallback`) without a trusted
+    // chain, so validating it against the system roots breaks every login.
+    config.encryption(EncryptionLevel::Off);
+    config.trust_cert();
+    Ok(config)
+}
+
+impl LabelErpCredentials {
+    async fn client(
+        &self,
+    ) -> Result<tiberius::Client<tokio_util::compat::Compat<tokio::net::TcpStream>>, String> {
+        let config = label_erp_config(self)?;
+        let addr = config.get_addr();
+        let connect_fut = async {
+            let socket = tokio::net::TcpStream::connect(addr)
+                .await
+                .map_err(|err| format!("ERP connection failed: {err}"))?;
+            socket
+                .set_nodelay(true)
+                .map_err(|err| format!("ERP connection setup failed: {err}"))?;
+            tiberius::Client::connect(config, socket.compat_write())
+                .await
+                .map_err(|err| format!("ERP login failed: {err}"))
+        };
+        tokio::time::timeout(std::time::Duration::from_secs(15), connect_fut)
+            .await
+            .map_err(|_| "ERP connection timed out".to_string())?
+    }
+}
+
+/// Load only the selected company's active ERP configuration. No context or
+/// default-company fallback is allowed on this API path.
+async fn label_erp_credentials(
+    pool: &PgPool,
+    company_id: i64,
+) -> Result<Option<LabelErpCredentials>, Response> {
+    let row = sqlx::query(
+        "SELECT erp_server, erp_database, erp_user, erp_password FROM companies WHERE id=$1 AND is_active=TRUE",
+    )
+    .bind(company_id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|err| internal("label_erp_credentials", err))?;
+    let Some(row) = row else { return Ok(None) };
+    let server: Option<String> = row
+        .try_get("erp_server")
+        .map_err(|err| internal("label_erp_credentials", err))?;
+    let database: Option<String> = row
+        .try_get("erp_database")
+        .map_err(|err| internal("label_erp_credentials", err))?;
+    let user: Option<String> = row
+        .try_get("erp_user")
+        .map_err(|err| internal("label_erp_credentials", err))?;
+    let password: Option<String> = row
+        .try_get("erp_password")
+        .map_err(|err| internal("label_erp_credentials", err))?;
+    match (server, database, user, password) {
+        (Some(server), Some(database), Some(user), Some(password))
+            if !server.trim().is_empty() && !database.trim().is_empty() && !user.is_empty() =>
+        {
+            Ok(Some(LabelErpCredentials {
+                server,
+                database,
+                user,
+                password,
+            }))
+        }
+        _ => Ok(None),
     }
 }
 
@@ -820,7 +936,11 @@ pub(crate) async fn enrich(
     Ok((records, missing))
 }
 
-const HISTORY_CLEANUP_SQL: &str = "DELETE FROM purchase_generated_labels WHERE company_id=$1 AND generated_date < ($2::timestamp - INTERVAL '20 days')";
+const HISTORY_CLEANUP_SQL: &str = "DELETE FROM purchase_generated_labels WHERE company_id=$1::integer AND generated_date < ($2::timestamp - INTERVAL '20 days')";
+const HISTORY_READ_SQL: &str = "SELECT id::bigint AS id, order_id::text AS order_id, generated_date::timestamp AS generated_date FROM purchase_generated_labels WHERE company_id=$1::integer AND order_id = ANY($2::text[]) ORDER BY generated_date DESC, id DESC FOR UPDATE";
+const HISTORY_UPDATE_SQL: &str =
+    "UPDATE purchase_generated_labels SET generated_date=$3::timestamp WHERE id=$1::bigint AND company_id=$2::integer";
+const HISTORY_INSERT_SQL: &str = "INSERT INTO purchase_generated_labels(company_id,order_id,generated_date) VALUES($1::integer,$2::text,$3::timestamp)";
 
 /// Persist label recycling history using the existing SQLModel table shape.
 /// The caller passes SEUPEDIDO values and upload order IDs, matching the
@@ -844,7 +964,7 @@ pub(crate) async fn persist_history(
         .begin()
         .await
         .map_err(|err| format!("local transaction failed: {err}"))?;
-    sqlx::query("SELECT pg_advisory_xact_lock($1)")
+    sqlx::query("SELECT pg_advisory_xact_lock($1::bigint)")
         .bind(i64::from(company_id))
         .execute(&mut *tx)
         .await
@@ -864,7 +984,7 @@ pub(crate) async fn persist_history(
     let existing = if labels.is_empty() {
         Vec::new()
     } else {
-        sqlx::query("SELECT id::bigint AS id, order_id::text AS order_id, generated_date::timestamp AS generated_date FROM purchase_generated_labels WHERE company_id=$1 AND order_id = ANY($2::text[]) ORDER BY generated_date DESC, id DESC FOR UPDATE")
+        sqlx::query(HISTORY_READ_SQL)
             .bind(company_id)
             .bind(&labels)
             .fetch_all(&mut *tx)
@@ -889,7 +1009,7 @@ pub(crate) async fn persist_history(
         if let Some((id, generated_date)) = existing_by_order.get(&order_id) {
             if generated_date.date() < now.date() {
                 recycled.push(order_id);
-                sqlx::query("UPDATE purchase_generated_labels SET generated_date=$3 WHERE id=$1 AND company_id=$2")
+                sqlx::query(HISTORY_UPDATE_SQL)
                     .bind(*id)
                     .bind(company_id)
                     .bind(now)
@@ -898,7 +1018,7 @@ pub(crate) async fn persist_history(
                     .map_err(|err| format!("label history update failed: {err}"))?;
             }
         } else {
-            sqlx::query("INSERT INTO purchase_generated_labels(company_id,order_id,generated_date) VALUES($1,$2,$3)")
+            sqlx::query(HISTORY_INSERT_SQL)
                 .bind(company_id)
                 .bind(order_id)
                 .bind(now)
@@ -1151,6 +1271,35 @@ mod tests {
     fn history_cleanup_query_casts_bound_timestamp_before_interval_subtraction() {
         assert!(HISTORY_CLEANUP_SQL.contains("$2::timestamp - INTERVAL '20 days'"));
         assert!(!HISTORY_CLEANUP_SQL.contains("generated_date < $2 -"));
+    }
+
+    #[test]
+    fn history_queries_cast_bound_parameter_types_explicitly() {
+        assert!(HISTORY_CLEANUP_SQL.contains("company_id=$1::integer"));
+        assert!(HISTORY_READ_SQL.contains("id::bigint AS id"));
+        assert!(HISTORY_READ_SQL.contains("generated_date::timestamp AS generated_date"));
+        assert!(HISTORY_READ_SQL.contains("order_id = ANY($2::text[])"));
+        assert!(HISTORY_UPDATE_SQL.contains("id=$1::bigint"));
+        assert!(HISTORY_UPDATE_SQL.contains("company_id=$2::integer"));
+        assert!(HISTORY_UPDATE_SQL.contains("generated_date=$3::timestamp"));
+        assert!(HISTORY_INSERT_SQL.contains("VALUES($1::integer,$2::text,$3::timestamp)"));
+    }
+
+    #[test]
+    fn label_erp_client_trusts_self_signed_login_certificate() {
+        let credentials = LabelErpCredentials {
+            server: "erp.example.com,1500".into(),
+            database: "ERP".into(),
+            user: "user".into(),
+            password: "secret".into(),
+        };
+        let config = label_erp_config(&credentials).unwrap();
+        assert_eq!(config.get_addr(), "erp.example.com:1500");
+        let debug = format!("{config:?}");
+        assert!(debug.contains("TrustAll"), "unexpected trust config: {debug}");
+        assert!(debug.contains("Off"), "unexpected encryption config: {debug}");
+        assert_eq!(split_erp_server(" erp.example.com ").unwrap(), ("erp.example.com".into(), 1433));
+        assert_eq!(split_erp_server("[::1]:1433").unwrap(), ("::1".into(), 1433));
     }
 
     #[test]
@@ -1415,6 +1564,24 @@ mod tests {
         assert_eq!(count_for(71002, "expired-other-company"), Some(1));
         assert_eq!(count_for(71002, "recycled"), Some(1));
 
+        // Re-validating the same batch must be a no-op: existing same-day
+        // labels stay untouched and no duplicates are inserted.
+        let repeated = persist_history(
+            &pool,
+            71001,
+            &["new".into(), "recycled".into(), "today".into()],
+        )
+        .await
+        .unwrap();
+        assert!(repeated.is_empty());
+        let repeated_count = sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM purchase_generated_labels WHERE company_id=71001 AND order_id='new'",
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(repeated_count, 1);
+
         let before_rollback = sqlx::query_scalar::<_, i64>(
             "SELECT COUNT(*) FROM purchase_generated_labels WHERE company_id=71001 AND order_id='new'",
         )
@@ -1484,4 +1651,5 @@ mod tests {
             assert!(shared.contains(cell), "XLSX missing cell text {cell}");
         }
     }
+
 }
