@@ -55,7 +55,7 @@ jobs:
           registryPassword: ${{ secrets.PARETOBACKEND_REGISTRY_PASSWORD }}
           containerAppName: pareto-backend
           resourceGroup: rg-pareto
-          imageToBuild: crpareto.azurecr.io/pareto-backend:${{ github.sha }}
+          imageToBuild: crpareto.azurecr.io/pareto-backend:${{ (github.event_name == 'workflow_dispatch' && inputs.backend_runtime == 'rust') && 'rust' || 'python' }}-${{ github.sha }}-${{ github.run_number }}
           _buildArgumentsKey_: |
             _buildArgumentsValues_
 
@@ -93,7 +93,7 @@ jobs:
             done
             az containerapp revision list --name pareto-backend --resource-group rg-pareto --all -o table || true
             az containerapp logs show --name pareto-backend --resource-group rg-pareto --revision "$latest_rev" --type console --tail 50 || true
-            az containerapp logs show --name pareto-backend --resource-group rg-pareto --revision "$latest_rev" --type system --tail 30 || true
+            az containerapp logs show --name pareto-backend --resource-group rg-pareto --type system --tail 30 || true
             exit 1
 
 
