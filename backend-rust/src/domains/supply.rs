@@ -717,6 +717,8 @@ fn round_to(value: f64, digits: i32) -> f64 {
     (value * factor).round_ties_even() / factor
 }
 
+const CATALOG_SQL: &str = r#"SELECT jsonb_build_object('product_sku',coalesce(p.product_sku,trim(i.sku)),'erp_name',coalesce(i.product_name,''),'display_name',p.display_name,'image_url',p.image_url,'weight_kg',p.weight_kg,'height_cm',p.height_cm,'width_cm',p.width_cm,'length_cm',p.length_cm,'storage_cost_m2',p.storage_cost_m2,'units_per_pallet',p.units_per_pallet,'supplier_name',p.supplier_name,'supplier_moq',p.supplier_moq,'supplier_lead_time',p.supplier_lead_time,'ncm',p.ncm,'ean',p.ean,'qc_score',p.qc_score,'qc_problems',p.qc_problems,'notes',p.notes,'is_hidden',coalesce(p.is_hidden,false),'is_virtual_kit',coalesce(p.is_virtual_kit,false),'quantity',coalesce(i.quantity,0),'reserved',coalesce(i.reserved,0),'cost_price',coalesce(p.cost_price,i.cost_price,0),'shopee_product_id',p.shopee_product_id,'tiktok_product_id',p.tiktok_product_id,'ml_product_id',p.ml_product_id,'tax_credit',coalesce(p.tax_credit,0),'product_group_id',g.id,'product_group_name',g.name,'product_group_code',g.code,'tags',coalesce(p.tags,'[]')) AS item FROM inventory i LEFT JOIN product_profiles p ON p.company_id=i.company_id AND trim(p.product_sku)=trim(i.sku) LEFT JOIN LATERAL (SELECT g.id,g.name,g.code FROM ads_product_group_items gi JOIN ads_product_groups g ON g.id=gi.group_id AND g.company_id=gi.company_id WHERE gi.company_id=coalesce(p.company_id,i.company_id) AND trim(gi.product_sku)=trim(coalesce(p.product_sku,i.sku)) ORDER BY gi.is_primary DESC,g.id LIMIT 1) g ON true WHERE coalesce(p.company_id,i.company_id)=$1 AND ($2 OR NOT coalesce(p.is_hidden,false)) AND ($3='' OR coalesce(p.product_sku,i.sku,'') ILIKE '%'||$3||'%' OR coalesce(p.display_name,i.product_name,'') ILIKE '%'||$3||'%') ORDER BY coalesce(p.display_name,i.product_name,coalesce(p.product_sku,i.sku)) LIMIT $4"#;
+
 async fn catalog(
     State(s): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -726,7 +728,7 @@ async fn catalog(
     let limit = validated_limit(q.limit.as_deref(), 300)?;
     let search = q.search.unwrap_or_default();
     let hidden = q.include_hidden.unwrap_or(false);
-    let rows=sqlx::query(r#"SELECT jsonb_build_object('product_sku',coalesce(p.product_sku,trim(i.sku)),'erp_name',coalesce(i.product_name,''),'display_name',p.display_name,'image_url',p.image_url,'weight_kg',p.weight_kg,'height_cm',p.height_cm,'width_cm',p.width_cm,'length_cm',p.length_cm,'storage_cost_m2',p.storage_cost_m2,'units_per_pallet',p.units_per_pallet,'supplier_name',p.supplier_name,'supplier_moq',p.supplier_moq,'supplier_lead_time',p.supplier_lead_time,'ncm',p.ncm,'ean',p.ean,'qc_score',p.qc_score,'qc_problems',p.qc_problems,'notes',p.notes,'is_hidden',coalesce(p.is_hidden,false),'is_virtual_kit',coalesce(p.is_virtual_kit,false),'quantity',coalesce(i.quantity,0),'reserved',coalesce(i.reserved,0),'cost_price',coalesce(p.cost_price,i.cost_price,0),'shopee_product_id',p.shopee_product_id,'tiktok_product_id',p.tiktok_product_id,'ml_product_id',p.ml_product_id,'tax_credit',coalesce(p.tax_credit,0),'product_group_id',g.id,'product_group_name',g.name,'product_group_code',g.code,'tags',coalesce(p.tags,'[]')) AS item FROM product_profiles p FULL JOIN inventory i ON i.company_id=p.company_id AND trim(i.sku)=trim(p.product_sku) LEFT JOIN LATERAL (SELECT g.id,g.name,g.code FROM ads_product_group_items gi JOIN ads_product_groups g ON g.id=gi.group_id AND g.company_id=gi.company_id WHERE gi.company_id=coalesce(p.company_id,i.company_id) AND trim(gi.product_sku)=trim(coalesce(p.product_sku,i.sku)) ORDER BY gi.is_primary DESC,g.id LIMIT 1) g ON true WHERE coalesce(p.company_id,i.company_id)=$1 AND ($2 OR NOT coalesce(p.is_hidden,false)) AND ($3='' OR coalesce(p.product_sku,i.sku,'') ILIKE '%'||$3||'%' OR coalesce(p.display_name,i.product_name,'') ILIKE '%'||$3||'%') ORDER BY coalesce(p.display_name,i.product_name,coalesce(p.product_sku,i.sku)) LIMIT $4"#).bind(company).bind(hidden).bind(search).bind(limit).fetch_all(&s.db).await.map_err(|_|internal())?;
+    let rows=sqlx::query(CATALOG_SQL).bind(company).bind(hidden).bind(search).bind(limit).fetch_all(&s.db).await.map_err(|_|internal())?;
     Ok(json_response(json!(rows
         .into_iter()
         .filter_map(|r| r.try_get::<Value, _>("item").ok())
@@ -1363,7 +1365,15 @@ async fn operation_delete(
 mod tests {
     use axum::http::StatusCode;
 
-    use super::validated_limit;
+    use super::{CATALOG_SQL, validated_limit};
+
+    #[test]
+    fn catalog_query_starts_from_inventory() {
+        assert!(CATALOG_SQL.contains(
+            "FROM inventory i LEFT JOIN product_profiles p ON p.company_id=i.company_id AND trim(p.product_sku)=trim(i.sku)"
+        ));
+        assert!(!CATALOG_SQL.contains("FULL JOIN"));
+    }
 
     #[test]
     fn inventory_limits_match_python_bounds() {
