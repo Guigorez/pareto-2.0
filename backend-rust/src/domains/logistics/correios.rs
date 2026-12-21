@@ -74,14 +74,25 @@ struct ErpCredentials {
     password: String,
 }
 impl ErpCredentials {
-    async fn client(&self) -> Result<Client<tokio_util::compat::Compat<TcpStream>>, String> {
+    fn config(&self) -> Result<Config, String> {
         let (host, port) = split_server(&self.server)?;
         let mut config = Config::new();
         config.host(&host);
         config.port(port);
         config.database(&self.database);
         config.authentication(AuthMethod::sql_server(&self.user, &self.password));
+        // Match the Python ERP gateway (`pymssql`/FreeTDS): encrypt the login
+        // packet, then keep the connection unencrypted when the server does not
+        // require full-session TLS. The legacy ERP server presents a self-signed
+        // fallback certificate (`SSL_Self_Signed_Fallback`) without a trusted
+        // chain, so validating it against the system roots breaks every login.
         config.encryption(tiberius::EncryptionLevel::Off);
+        config.trust_cert();
+        Ok(config)
+    }
+
+    async fn client(&self) -> Result<Client<tokio_util::compat::Compat<TcpStream>>, String> {
+        let config = self.config()?;
         let addr = config.get_addr();
         let connect_fut = async {
             let socket = TcpStream::connect(addr)
@@ -127,12 +138,27 @@ async fn company_credentials(
         .bind(company_id)
         .fetch_optional(pool)
         .await
-        .map_err(|_| internal())?;
+        .map_err(|err| {
+            tracing::error!(error = %err, company_id, "correios setup company credentials query failed");
+            internal()
+        })?;
     let Some(row) = row else { return Ok(None) };
-    let server: Option<String> = row.try_get("erp_server").map_err(|_| internal())?;
-    let database: Option<String> = row.try_get("erp_database").map_err(|_| internal())?;
-    let user: Option<String> = row.try_get("erp_user").map_err(|_| internal())?;
-    let password: Option<String> = row.try_get("erp_password").map_err(|_| internal())?;
+    let server: Option<String> = row.try_get("erp_server").map_err(|err| {
+        tracing::error!(error = %err, company_id, "correios setup erp_server decode failed");
+        internal()
+    })?;
+    let database: Option<String> = row.try_get("erp_database").map_err(|err| {
+        tracing::error!(error = %err, company_id, "correios setup erp_database decode failed");
+        internal()
+    })?;
+    let user: Option<String> = row.try_get("erp_user").map_err(|err| {
+        tracing::error!(error = %err, company_id, "correios setup erp_user decode failed");
+        internal()
+    })?;
+    let password: Option<String> = row.try_get("erp_password").map_err(|err| {
+        tracing::error!(error = %err, company_id, "correios setup erp_password decode failed");
+        internal()
+    })?;
     match (server, database, user, password) {
         (Some(server), Some(database), Some(user), Some(password))
             if !server.trim().is_empty()
@@ -277,7 +303,10 @@ async fn apply_credentials_override(
             .bind(CREDENTIALS_CONFIG_KEY)
             .fetch_optional(&s.db)
             .await
-            .map_err(|_| internal())?;
+            .map_err(|err| {
+                tracing::error!(error = %err, company, "correios setup credentials override query failed");
+                internal()
+            })?;
     let Some(raw) = raw else { return Ok(()) };
     let Ok(Value::Object(entries)) = serde_json::from_str::<Value>(&raw) else {
         return Ok(());
@@ -1284,6 +1313,29 @@ mod tests {
             extract_error_message(503, b"  "),
             "Erro HTTP 503 nos Correios."
         );
+    }
+
+    #[test]
+    fn erp_client_trusts_self_signed_login_certificate() {
+        let credentials = ErpCredentials {
+            server: "erp.example.com,1500".into(),
+            database: "ERP".into(),
+            user: "user".into(),
+            password: "secret".into(),
+        };
+        let config = credentials.config().unwrap();
+        assert_eq!(config.get_addr(), "erp.example.com:1500");
+        let debug = format!("{config:?}");
+        assert!(
+            debug.contains("TrustAll"),
+            "unexpected trust config: {debug}"
+        );
+        assert!(debug.contains("Off"), "unexpected encryption config: {debug}");
+        assert_eq!(
+            split_server(" erp.example.com ").unwrap(),
+            ("erp.example.com".into(), 1433)
+        );
+        assert_eq!(split_server("[::1]:1433").unwrap(), ("::1".into(), 1433));
     }
 
     #[test]

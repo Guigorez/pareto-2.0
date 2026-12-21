@@ -341,6 +341,73 @@ pub(crate) async fn require_explicit_capability(
     check_capability(pool, company_id, clerk_sub, key, false).await
 }
 
+/// Capability authorization against the current Better Auth schema: the
+/// `"user"` table has no `role` column, so authority comes from explicit
+/// superuser identity plus active grants (and legacy company admins when
+/// allowed). Team scoping stays resolved through `active_teams`.
+const CAPABILITY_QUERY: &str = r#"
+    WITH active_teams AS (
+      SELECT otm.team_id
+      FROM organization_team_memberships otm
+      WHERE otm.company_id=$2 AND otm.user_id=$1 AND otm.is_active
+        AND (otm.starts_at IS NULL OR otm.starts_at<=now())
+        AND (otm.ends_at IS NULL OR otm.ends_at>now())
+      UNION
+      SELECT tm.team_id FROM team_members tm
+      JOIN team_companies tc ON tc.team_id=tm.team_id
+      WHERE tc.company_id=$2 AND tm.user_id=$1
+    )
+    SELECT (
+      EXISTS (
+        SELECT 1 FROM user_access_role_assignments ura
+        JOIN access_roles ar ON ar.id=ura.role_id AND ar.company_id=ura.company_id AND ar.is_active
+        JOIN access_role_capabilities arc ON arc.role_id=ar.id
+        JOIN access_capabilities ac ON ac.id=arc.capability_id AND ac.key=$3
+        WHERE ura.company_id=$2 AND ura.user_id=$1 AND ura.is_active
+          AND (ura.starts_at IS NULL OR ura.starts_at<=now())
+          AND (ura.ends_at IS NULL OR ura.ends_at>now())
+          AND (ar.default_scope IN ('company','global')
+            OR (NOT $4 AND ar.default_scope='team' AND EXISTS (SELECT 1 FROM active_teams)))
+      )
+      OR EXISTS (
+        SELECT 1 FROM user_responsibility_assignments ura
+        JOIN operational_responsibilities r ON r.id=ura.responsibility_id
+          AND r.company_id=ura.company_id AND r.is_active
+        JOIN responsibility_capabilities rc ON rc.responsibility_id=r.id
+        JOIN access_capabilities ac ON ac.id=rc.capability_id AND ac.key=$3
+        WHERE ura.company_id=$2 AND ura.user_id=$1 AND ura.is_active
+          AND ((r.default_scope='team' AND r.team_id IN (SELECT team_id FROM active_teams))
+            OR (NOT $4 AND r.default_scope IN ('company','global')))
+          AND (ura.starts_at IS NULL OR ura.starts_at<=now())
+          AND (ura.ends_at IS NULL OR ura.ends_at>now())
+          AND NOT EXISTS (
+            SELECT 1 FROM coverage_plans cp JOIN coverage_assignments ca
+              ON ca.coverage_plan_id=cp.id
+            WHERE cp.company_id=$2 AND cp.absent_user_id=$1 AND cp.status='active'
+              AND ca.mode='replace' AND ca.responsibility_id=r.id
+              AND cp.starts_at<=now() AND cp.ends_at>now()
+          )
+      )
+      OR EXISTS (
+        SELECT 1 FROM coverage_plans cp
+        JOIN coverage_assignments ca ON ca.coverage_plan_id=cp.id
+        JOIN operational_responsibilities r ON r.id=ca.responsibility_id
+          AND r.company_id=cp.company_id AND r.is_active
+        JOIN responsibility_capabilities rc ON rc.responsibility_id=r.id
+        JOIN access_capabilities ac ON ac.id=rc.capability_id AND ac.key=$3
+        WHERE cp.company_id=$2 AND ca.target_user_id=$1 AND cp.status='active'
+          AND ca.mode<>'read_only'
+          AND ((r.default_scope='team' AND r.team_id IN (SELECT team_id FROM active_teams))
+            OR (NOT $4 AND r.default_scope IN ('company','global')))
+          AND cp.starts_at<=now() AND cp.ends_at>now()
+      )
+      OR ($4 AND EXISTS (
+        SELECT 1 FROM user_companies uc WHERE uc.company_id=$2 AND uc.user_id=$1
+          AND lower(coalesce(uc.role,'')) IN ('admin','administrator','administrador')
+      ))
+    ) AS allowed
+"#;
+
 async fn check_capability(
     pool: &PgPool,
     company_id: i64,
@@ -348,79 +415,33 @@ async fn check_capability(
     key: &str,
     allow_legacy_admin: bool,
 ) -> Result<(), Response> {
-    // The capability model is company-role based and supports legacy admins.
-    // Resolve Clerk's subject through account -> user, then check active grants.
-    let result = sqlx::query(r#"
-        WITH active_teams AS (
-          SELECT otm.team_id
-          FROM organization_team_memberships otm
-          WHERE otm.company_id=$2 AND otm.user_id=(
-            SELECT u.id FROM "account" a JOIN "user" u ON u.id=a."userId"
-            WHERE a."providerId"='clerk' AND a."accountId"=$1
-          ) AND otm.is_active AND (otm.starts_at IS NULL OR otm.starts_at<=now())
-            AND (otm.ends_at IS NULL OR otm.ends_at>now())
-          UNION
-          SELECT tm.team_id FROM team_members tm
-          JOIN team_companies tc ON tc.team_id=tm.team_id
-          WHERE tc.company_id=$2 AND tm.user_id=(
-            SELECT u.id FROM "account" a JOIN "user" u ON u.id=a."userId"
-            WHERE a."providerId"='clerk' AND a."accountId"=$1
-          )
-        )
-        SELECT EXISTS (
-          SELECT 1 FROM "account" a JOIN "user" u ON u.id=a."userId"
-          WHERE a."providerId"='clerk' AND a."accountId"=$1
-            AND (($4 AND lower(coalesce(u.role,'')) IN ('admin','administrator','administrador'))
-              OR EXISTS (
-                SELECT 1 FROM user_access_role_assignments ura
-                JOIN access_roles ar ON ar.id=ura.role_id AND ar.company_id=ura.company_id AND ar.is_active
-                JOIN access_role_capabilities arc ON arc.role_id=ar.id
-                JOIN access_capabilities ac ON ac.id=arc.capability_id AND ac.key=$3
-                WHERE ura.company_id=$2 AND ura.user_id=u.id AND ura.is_active
-                  AND (ura.starts_at IS NULL OR ura.starts_at<=now())
-                  AND (ura.ends_at IS NULL OR ura.ends_at>now())
-                  AND (ar.default_scope IN ('company','global')
-                    OR (NOT $4 AND ar.default_scope='team' AND EXISTS (SELECT 1 FROM active_teams)))
-              )
-              OR EXISTS (
-                SELECT 1 FROM user_responsibility_assignments ura
-                JOIN operational_responsibilities r ON r.id=ura.responsibility_id
-                  AND r.company_id=ura.company_id AND r.is_active
-                JOIN responsibility_capabilities rc ON rc.responsibility_id=r.id
-                JOIN access_capabilities ac ON ac.id=rc.capability_id AND ac.key=$3
-                WHERE ura.company_id=$2 AND ura.user_id=u.id AND ura.is_active
-                  AND ((r.default_scope='team' AND r.team_id IN (SELECT team_id FROM active_teams))
-                    OR (NOT $4 AND r.default_scope IN ('company','global')))
-                  AND (ura.starts_at IS NULL OR ura.starts_at<=now())
-                  AND (ura.ends_at IS NULL OR ura.ends_at>now())
-                  AND NOT EXISTS (
-                    SELECT 1 FROM coverage_plans cp JOIN coverage_assignments ca
-                      ON ca.coverage_plan_id=cp.id
-                    WHERE cp.company_id=$2 AND cp.absent_user_id=u.id AND cp.status='active'
-                      AND ca.mode='replace' AND ca.responsibility_id=r.id
-                      AND cp.starts_at<=now() AND cp.ends_at>now()
-                  )
-              )
-              OR EXISTS (
-                SELECT 1 FROM coverage_plans cp
-                JOIN coverage_assignments ca ON ca.coverage_plan_id=cp.id
-                JOIN operational_responsibilities r ON r.id=ca.responsibility_id
-                  AND r.company_id=cp.company_id AND r.is_active
-                JOIN responsibility_capabilities rc ON rc.responsibility_id=r.id
-                JOIN access_capabilities ac ON ac.id=rc.capability_id AND ac.key=$3
-                WHERE cp.company_id=$2 AND ca.target_user_id=u.id AND cp.status='active'
-                  AND ca.mode<>'read_only'
-                  AND ((r.default_scope='team' AND r.team_id IN (SELECT team_id FROM active_teams))
-                    OR (NOT $4 AND r.default_scope IN ('company','global')))
-                  AND cp.starts_at<=now() AND cp.ends_at>now()
-              )
-              OR ($4 AND EXISTS (
-                SELECT 1 FROM user_companies uc WHERE uc.company_id=$2 AND uc.user_id=u.id
-                  AND lower(coalesce(uc.role,'')) IN ('admin','administrator','administrador')
-              ))
-            )
-        ) AS allowed
-    "#).bind(clerk_sub).bind(company_id).bind(key).bind(allow_legacy_admin).fetch_one(pool).await.map_err(|_| internal())?;
+    // Resolve Clerk's subject through account -> user before evaluating grants.
+    let user = sqlx::query(
+        r#"SELECT u.id::text AS user_id, u.email AS email
+           FROM "account" a JOIN "user" u ON u.id=a."userId"
+           WHERE a."providerId"='clerk' AND a."accountId"=$1
+           LIMIT 1"#,
+    )
+    .bind(clerk_sub)
+    .fetch_optional(pool)
+    .await
+    .map_err(|_| internal())?;
+    let Some(user) = user else {
+        return Err(forbidden());
+    };
+    let email: Option<String> = user.try_get("email").map_err(|_| internal())?;
+    if crate::is_explicit_superuser_email(email.as_deref()) {
+        return Ok(());
+    }
+    let user_id: String = user.try_get("user_id").map_err(|_| internal())?;
+    let result = sqlx::query(CAPABILITY_QUERY)
+        .bind(&user_id)
+        .bind(company_id)
+        .bind(key)
+        .bind(allow_legacy_admin)
+        .fetch_one(pool)
+        .await
+        .map_err(|_| internal())?;
     if result.try_get::<bool, _>("allowed").unwrap_or(false) {
         Ok(())
     } else {
@@ -1365,7 +1386,21 @@ async fn operation_delete(
 mod tests {
     use axum::http::StatusCode;
 
-    use super::{CATALOG_SQL, validated_limit};
+    use super::{CAPABILITY_QUERY, CATALOG_SQL, validated_limit};
+
+    #[test]
+    fn capability_query_uses_existing_better_auth_schema() {
+        // Production `"user"` has no `role` column; referencing it made every
+        // capability-guarded supply request fail with 500.
+        assert!(!CAPABILITY_QUERY.contains("u.role"));
+        assert!(!CAPABILITY_QUERY.contains("\"user\".role"));
+        assert!(CAPABILITY_QUERY.contains("user_access_role_assignments"));
+        assert!(CAPABILITY_QUERY.contains("user_responsibility_assignments"));
+        assert!(CAPABILITY_QUERY.contains("coverage_assignments"));
+        assert!(CAPABILITY_QUERY.contains("access_capabilities"));
+        assert!(CAPABILITY_QUERY.contains("active_teams"));
+        assert!(CAPABILITY_QUERY.contains("ac.key=$3"));
+    }
 
     #[test]
     fn catalog_query_starts_from_inventory() {
