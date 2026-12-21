@@ -549,6 +549,8 @@ const TRACKING_ID_ALIASES: &[&str] = &[
     "Rastreio",
     "Código de rastreamento",
     "Codigo de rastreamento",
+    "Número de rastreamento",
+    "Numero de rastreamento",
     "Tracking number",
     "Package ID",
     "package_id",
@@ -818,6 +820,8 @@ pub(crate) async fn enrich(
     Ok((records, missing))
 }
 
+const HISTORY_CLEANUP_SQL: &str = "DELETE FROM purchase_generated_labels WHERE company_id=$1 AND generated_date < ($2::timestamp - INTERVAL '20 days')";
+
 /// Persist label recycling history using the existing SQLModel table shape.
 /// The caller passes SEUPEDIDO values and upload order IDs, matching the
 /// Python contract. A tenant advisory lock serializes check/insert without
@@ -847,7 +851,10 @@ pub(crate) async fn persist_history(
         .map_err(|err| format!("local transaction lock failed: {err}"))?;
 
     let now: NaiveDateTime = Utc::now().naive_utc();
-    sqlx::query("DELETE FROM purchase_generated_labels WHERE company_id=$1 AND generated_date < $2 - INTERVAL '20 days'")
+    // `$2` must be cast explicitly: without it PostgreSQL infers the bound
+    // parameter as `interval` for `$2 - INTERVAL '20 days'` and fails the
+    // whole statement with `timestamp without time zone < interval`.
+    sqlx::query(HISTORY_CLEANUP_SQL)
         .bind(company_id)
         .bind(now)
         .execute(&mut *tx)
@@ -982,6 +989,168 @@ mod tests {
                 .unwrap();
         }
         workbook.save_to_buffer().unwrap()
+    }
+
+    /// Builds an XLSX with the same structural traits as the real Shopee
+    /// `Order.toship.20261121_20261221.xlsx` export: only `xl/worksheets/sheet2.xml`
+    /// (absolute relationship target), inline strings with no sharedStrings table,
+    /// and the `orders` sheet with the `Número de rastreamento` column.
+    fn shopee_inline_xlsx(order_rows: &[(&str, &str)]) -> Vec<u8> {
+        let headers = [
+            "ID do pedido",
+            "Status do pedido",
+            "Hot Listing",
+            "Status da Devolução / Reembolso",
+            "Número de rastreamento",
+            "Opção de envio",
+            "Método de envio",
+            "Data prevista de envio",
+            "Data de criação do pedido",
+            "Nome do destinatário",
+        ];
+        let column_name = |index: usize| -> String {
+            let mut value = index;
+            let mut name = String::new();
+            loop {
+                name.insert(0, (b'A' + (value % 26) as u8) as char);
+                if value < 26 {
+                    break;
+                }
+                value = value / 26 - 1;
+            }
+            name
+        };
+        let cell = |row: usize, column: usize, value: &str| {
+            format!(
+                r#"<c r="{}{}" s="4" t="inlineStr"><is><t>{}</t></is></c>"#,
+                column_name(column),
+                row,
+                value
+                    .replace('&', "&amp;")
+                    .replace('<', "&lt;")
+                    .replace('>', "&gt;")
+            )
+        };
+        let mut sheet = String::from(
+            r#"<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>"#,
+        );
+        sheet.push_str(r#"<row r="1" spans="1:10">"#);
+        for (column, header) in headers.iter().enumerate() {
+            sheet.push_str(&cell(1, column, header));
+        }
+        sheet.push_str("</row>");
+        for (index, (order_id, tracking_id)) in order_rows.iter().enumerate() {
+            let row = index + 2;
+            sheet.push_str(&format!(r#"<row r="{row}" spans="1:10">"#));
+            for (column, value) in [
+                *order_id,
+                "A Enviar",
+                "N",
+                "",
+                *tracking_id,
+                "Shopee Express",
+                "Postagem",
+                "2026-12-21 23:59",
+                "2026-12-18 15:43",
+                "Cliente Exemplo",
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                sheet.push_str(&cell(row, column, value));
+            }
+            sheet.push_str("</row>");
+        }
+        sheet.push_str("</sheetData></worksheet>");
+
+        let workbook = r#"<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="orders" sheetId="2" r:id="rId4"></sheet></sheets></workbook>"#;
+        let relationships = r#"<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId4" Target="/xl/worksheets/sheet2.xml" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"></Relationship></Relationships>"#;
+
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let options = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Deflated);
+        for (name, body) in [
+            ("xl/workbook.xml", workbook),
+            ("xl/_rels/workbook.xml.rels", relationships),
+            ("xl/worksheets/sheet2.xml", sheet.as_str()),
+        ] {
+            writer.start_file(name, options).unwrap();
+            use std::io::Write;
+            writer.write_all(body.as_bytes()).unwrap();
+        }
+        writer.finish().unwrap().into_inner()
+    }
+
+    #[tokio::test]
+    async fn parses_order_toship_inline_shopee_xlsx_and_enriches_like_real_export() {
+        let order_rows: Vec<(String, String)> = (0..15)
+            .map(|index| {
+                (
+                    format!("261219{:02}PECERH", index),
+                    format!("BR26{:011}BR", index),
+                )
+            })
+            .collect();
+        let fixtures: Vec<(&str, &str)> = order_rows
+            .iter()
+            .map(|(order, tracking)| (order.as_str(), tracking.as_str()))
+            .collect();
+        let bytes = shopee_inline_xlsx(&fixtures);
+        let upload =
+            parse_upload("Order.toship.20261121_20261221.xlsx", &bytes).unwrap();
+        assert_eq!(upload.marketplace, "shopee");
+        assert_eq!(upload.order_ids.len(), 15);
+        assert!(upload.duplicate_ids.is_empty());
+        let first_tracking = format!("BR26{:011}BR", 0);
+        assert_eq!(
+            upload.rows[0].tracking_id.as_deref(),
+            Some(first_tracking.as_str())
+        );
+        assert!(upload
+            .rows
+            .iter()
+            .all(|row| row.order_id.is_some() && row.tracking_id.is_some()));
+        assert_eq!(upload.search_terms.len(), 30);
+        assert!(upload.search_terms.contains(&first_tracking));
+        assert!(upload
+            .search_terms
+            .contains(&"26121900PECERH".to_owned()));
+
+        let erp_rows: Vec<LabelErpRow> = order_rows
+            .iter()
+            .enumerate()
+            .map(|(index, (order_id, tracking_id))| LabelErpRow {
+                order_id: order_id.clone(),
+                number: (17362 + index as i32).to_string(),
+                origin: "SHOPEE".into(),
+                date: Some("18/12/2026".into()),
+                customer: "Cliente Exemplo".into(),
+                marketplace_shipping: "READY_TO_SHIP".into(),
+                has_labels: -1,
+                invoice_issued_hour: Some(if index == 0 { 15 } else { 11 }),
+                logistics: Some(201),
+                tracking_id: tracking_id.clone(),
+            })
+            .collect();
+        let source = LocalSource {
+            rows: erp_rows,
+            received_terms: Mutex::new(Vec::new()),
+        };
+        let (records, missing) = enrich(&upload, &source, "Novoon").await.unwrap();
+        assert_eq!(records.len(), 15);
+        assert!(missing.is_empty());
+        assert_eq!(records[0].block, "Tarde");
+        assert_eq!(records[1].block, "Manhã");
+        assert_eq!(records[0].has_labels, -1);
+        assert_eq!(records[0].origin, "SHOPEE");
+        assert_eq!(records[0].company, "Novoon");
+        assert_eq!(*source.received_terms.lock().unwrap(), upload.search_terms);
+    }
+
+    #[test]
+    fn history_cleanup_query_casts_bound_timestamp_before_interval_subtraction() {
+        assert!(HISTORY_CLEANUP_SQL.contains("$2::timestamp - INTERVAL '20 days'"));
+        assert!(!HISTORY_CLEANUP_SQL.contains("generated_date < $2 -"));
     }
 
     #[test]
