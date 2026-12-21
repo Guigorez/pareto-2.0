@@ -1,0 +1,209 @@
+.overlay {
+  --zenith: #110f25;
+  --nav-top: #110f25;
+  --nav-bottom: #110f25;
+  --sky-top: #292550;
+  --sky-mid: #644161;
+  --sky-horizon: #ef946f;
+  --sea1: #f39878;
+  --sea2: #a96589;
+  --sea3: #322e5d;
+  background: linear-gradient(180deg, #110f25 0%, #161224 42%, #292550 76%, #453159 100%);
+  color: #fff5e6;
+  outline: none;
+}
+
+.topbar {
+  background: linear-gradient(180deg, rgba(17, 15, 37, 0.92) 0%, rgba(17, 15, 37, 0.72) 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.sceneWrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+.backdropLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+.backdropLayer > * {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse 70% 58% at 50% 34%,
+    rgba(17, 15, 37, 0.36) 0%,
+    rgba(17, 15, 37, 0.14) 55%,
+    rgba(17, 15, 37, 0.42) 100%
+  );
+}
+
+.hero {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  height: 70%;
+  min-height: 360px;
+  padding: 24px 20px;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #d6c2ec;
+  font-size: 15px;
+  font-weight: 480;
+  letter-spacing: -0.01em;
+}
+
+.countdown {
+  font-size: clamp(4.5rem, 15.5cqh, 8.75rem);
+  font-weight: 300;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  font-variant-numeric: tabular-nums;
+  color: #fff5e6;
+  margin: clamp(8px, 1.6cqh, 18px) 0 clamp(14px, 2.6cqh, 28px);
+  text-shadow: 0 4px 24px rgba(17, 15, 37, 0.35);
+}
+
+.taskTitle {
+  font-family: Georgia, "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+  max-width: min(680px, 86vw);
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-shadow: 0 2px 16px rgba(17, 15, 37, 0.38);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  margin: clamp(24px, 4.5cqh, 44px) 0 clamp(14px, 2.2cqh, 24px);
+}
+
+.roundButton {
+  width: 45px;
+  height: 45px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(255, 255, 255, 0.05);
+  color: #fff5e6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+}
+
+.roundButton:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+
+.roundButton:active {
+  transform: scale(0.96);
+}
+
+.primaryPill {
+  height: 46px;
+  min-width: 142px;
+  padding: 0 22px;
+  border-radius: 9999px;
+  background: #fbe3b5;
+  color: #282338;
+  font-size: 15px;
+  font-weight: 560;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  box-shadow: 0 6px 24px rgba(17, 15, 37, 0.34);
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.primaryPill:hover {
+  background: #fff0d6;
+}
+
+.primaryPill:active {
+  transform: scale(0.98);
+}
+
+.endButton {
+  color: #e6d7ef;
+  font-size: 13px;
+  font-weight: 450;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 140ms ease, background-color 140ms ease;
+}
+
+.endButton:hover {
+  color: #ffffff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.floatingPill {
+  background: rgba(22, 18, 36, 0.94);
+  color: #fff5e6;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 36px rgba(12, 9, 26, 0.42), 0 2px 8px rgba(12, 9, 26, 0.25);
+  backdrop-filter: blur(12px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overlay {
+    animation: focusArrive 280ms cubic-bezier(0.2, 0.85, 0.22, 1);
+  }
+
+  .floatingPill {
+    animation: pillArrive 200ms cubic-bezier(0.2, 0.85, 0.22, 1);
+  }
+}
+
+@keyframes focusArrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pillArrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}

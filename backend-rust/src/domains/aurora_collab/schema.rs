@@ -10,7 +10,13 @@
 //! was never verified, or whose verification failed, answers 503 instead of
 //! pretending the workspace is empty.
 
-use std::sync::{OnceLock, RwLock};
+use std::{
+    collections::HashSet,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        OnceLock, RwLock,
+    },
+};
 
 use sqlx::PgPool;
 
@@ -200,6 +206,7 @@ impl SchemaStatus {
 }
 
 static SCHEMA_STATUS: OnceLock<RwLock<SchemaStatus>> = OnceLock::new();
+static SCHEMA_READY: AtomicBool = AtomicBool::new(false);
 
 fn status_cell() -> &'static RwLock<SchemaStatus> {
     SCHEMA_STATUS.get_or_init(|| RwLock::new(SchemaStatus::Unverified))
@@ -210,9 +217,11 @@ fn mark_ready() {
         .write()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
     *status = SchemaStatus::Ready;
+    SCHEMA_READY.store(true, Ordering::Release);
 }
 
 fn mark_failed(cause: impl Into<String>) {
+    SCHEMA_READY.store(false, Ordering::Release);
     let mut status = status_cell()
         .write()
         .unwrap_or_else(|poisoned| poisoned.into_inner());
@@ -221,6 +230,9 @@ fn mark_failed(cause: impl Into<String>) {
 
 /// `None` when every table and index this module needs is ready.
 pub(super) fn unavailable_reason(module: &str) -> Option<String> {
+    if SCHEMA_READY.load(Ordering::Acquire) {
+        return None;
+    }
     let status = status_cell()
         .read()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -242,25 +254,46 @@ pub(super) async fn ensure(pool: &PgPool) -> Result<(), sqlx::Error> {
     Ok(())
 }
 
-/// Seed the six default channels for one company. Idempotent per channel slug.
+static SEEDED_COMPANIES: OnceLock<RwLock<HashSet<i64>>> = OnceLock::new();
+
+fn seeded_companies() -> &'static RwLock<HashSet<i64>> {
+    SEEDED_COMPANIES.get_or_init(|| RwLock::new(HashSet::new()))
+}
+
+const SEED_DEFAULT_CHANNELS_SQL: &str = "INSERT INTO aurora_channels \
+    (company_id, slug, name, sector, description) VALUES \
+    ($1, $2, $3, $4, $5), \
+    ($1, $6, $7, $8, $9), \
+    ($1, $10, $11, $12, $13), \
+    ($1, $14, $15, $16, $17), \
+    ($1, $18, $19, $20, $21), \
+    ($1, $22, $23, $24, $25) \
+    ON CONFLICT (company_id, slug) DO NOTHING";
+
+/// Seed the six default channels for one company. The first successful seed is
+/// remembered per company so later reads skip the statement entirely.
 pub(super) async fn seed_default_channels(
     pool: &PgPool,
     company_id: i64,
 ) -> Result<(), sqlx::Error> {
-    for (slug, name, sector, description) in DEFAULT_CHANNELS {
-        sqlx::query(
-            "INSERT INTO aurora_channels (company_id, slug, name, sector, description)
-             VALUES ($1, $2, $3, $4, $5)
-             ON CONFLICT (company_id, slug) DO NOTHING",
-        )
-        .bind(company_id)
-        .bind(slug)
-        .bind(name)
-        .bind(sector)
-        .bind(description)
-        .execute(pool)
-        .await?;
+    if seeded_companies()
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .contains(&company_id)
+    {
+        return Ok(());
     }
+
+    let mut query = sqlx::query(SEED_DEFAULT_CHANNELS_SQL).bind(company_id);
+    for (slug, name, sector, description) in DEFAULT_CHANNELS {
+        query = query.bind(slug).bind(name).bind(sector).bind(description);
+    }
+    query.execute(pool).await?;
+
+    seeded_companies()
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .insert(company_id);
     Ok(())
 }
 

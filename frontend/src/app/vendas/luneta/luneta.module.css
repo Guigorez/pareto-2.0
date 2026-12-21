@@ -1,0 +1,879 @@
+.page {
+  --luneta-surface: var(--aurora-canvas, #ffffff);
+  --luneta-ink: var(--aurora-ink, #24212e);
+  --luneta-muted: var(--aurora-muted, #736f7e);
+  --luneta-line: var(--aurora-line, #eae8ee);
+  --luneta-hover: var(--aurora-hover, #f6f5fa);
+  --luneta-tint: var(--aurora-tint, #f0ebff);
+  --luneta-purple: var(--aurora-purple, #7753d9);
+  --luneta-deep: var(--aurora-deep, #6842c2);
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  container-type: inline-size;
+  color: var(--luneta-ink);
+  background: transparent;
+}
+
+:global(.dark) .page,
+:global([data-theme="dark"]) .page {
+  --luneta-surface: var(--aurora-canvas, #242132);
+  --luneta-ink: var(--aurora-ink, #f1edf9);
+  --luneta-muted: var(--aurora-muted, #b1abc0);
+  --luneta-line: var(--aurora-line, #3c384c);
+  --luneta-hover: var(--aurora-hover, #353146);
+  --luneta-tint: var(--aurora-tint, #40355a);
+  --luneta-purple: var(--aurora-purple, #b095ff);
+  --luneta-deep: var(--aurora-deep, #c3aafa);
+}
+
+/* ---------------------------------------------------------------------------
+   Banner .coast — paisagem do observatório à direita, névoa à esquerda.
+   --------------------------------------------------------------------------- */
+.coast {
+  --coast-shore: #f3eafd;
+  --coast-ink: #352637;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  height: clamp(126px, 11.4cqw, 157px);
+  padding: 0;
+  background: var(--coast-shore);
+  color: var(--coast-ink);
+  overflow: hidden;
+  border-radius: 0;
+}
+
+:global(.dark) .coast,
+:global([data-theme="dark"]) .coast {
+  --coast-shore: #302c49;
+  --coast-ink: #fff0db;
+}
+
+.coastVista {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: min(67%, 675px);
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.coastVista > * {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.coastVista > :last-child {
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+:global(.dark) .coastVista > :last-child,
+:global([data-theme="dark"]) .coastVista > :last-child {
+  opacity: 1;
+}
+
+.coastScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--coast-shore) 39%, transparent 68%);
+}
+
+.coastCopy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding-inline: var(--gap, 32px);
+}
+
+.coastTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.coastTitle h1 {
+  margin: 0;
+  color: var(--coast-ink);
+  font: normal clamp(37px, 3.8cqw, 48px)/1.1 var(--aurora-serif, Georgia, "Times New Roman", serif);
+  letter-spacing: -0.054em;
+}
+
+.coastDivider {
+  width: 1px;
+  height: 19px;
+  flex: none;
+  margin: 4px 4px 0 10px;
+  background: currentColor;
+  opacity: 0.2;
+}
+
+.teamButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.teamButton:hover {
+  background: #80599618;
+}
+
+:global(.dark) .teamButton:hover,
+:global([data-theme="dark"]) .teamButton:hover {
+  background: #ffffff14;
+}
+
+.coastTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.coastButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 33px;
+  min-height: 33px;
+  padding: 0 11px;
+  border: 1px solid rgba(88, 55, 80, 0.15);
+  border-radius: 8px;
+  background: color-mix(in srgb, #ffffff 55%, transparent);
+  backdrop-filter: blur(9px);
+  color: var(--coast-ink);
+  box-shadow: 0 1px 2px #5837500a;
+  font-size: 12.5px;
+  font-weight: 510;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+:global(.dark) .coastButton,
+:global([data-theme="dark"]) .coastButton {
+  border-color: rgba(255, 255, 255, 0.15);
+  background: rgb(51 48 71 / 0.7);
+}
+
+.coastButton:hover {
+  background: var(--luneta-surface);
+  color: var(--luneta-deep);
+}
+
+.coastButton:focus-visible {
+  outline: 2px solid var(--luneta-purple);
+  outline-offset: 2px;
+}
+
+.coastButton:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.coastButtonPrimary,
+:global(.dark) .coastButtonPrimary,
+:global([data-theme="dark"]) .coastButtonPrimary {
+  background: var(--luneta-purple);
+  border-color: transparent;
+  color: #ffffff;
+}
+
+.coastButtonPrimary:hover,
+:global(.dark) .coastButtonPrimary:hover,
+:global([data-theme="dark"]) .coastButtonPrimary:hover {
+  background: color-mix(in srgb, var(--luneta-purple) 86%, #000000);
+  color: #ffffff;
+}
+
+:global(.dark) .coastButtonPrimary,
+:global([data-theme="dark"]) .coastButtonPrimary {
+  color: #221a3a;
+}
+
+.coastSaved {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+  color: var(--coast-ink);
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   Corpo da página (Luneta)
+   --------------------------------------------------------------------------- */
+.goalsBody {
+  --body-pad: clamp(20px, 2.1cqw, 30px);
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding-inline: var(--gap, 32px);
+  padding-bottom: 32px;
+  min-width: 0;
+}
+
+.planTabs {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.7cqw, 40px);
+  border-bottom: 1px solid var(--luneta-line);
+}
+
+.planTab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 54px;
+  padding: 0 2px;
+  color: var(--luneta-muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.planTab:hover {
+  color: var(--luneta-deep);
+}
+
+.planTabActive,
+.planTabActive:hover {
+  color: var(--luneta-deep);
+  font-weight: 600;
+}
+
+.planTabActive::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 3px;
+  background: var(--luneta-purple);
+}
+
+.planTab:focus-visible {
+  outline: 2px solid var(--luneta-purple);
+  outline-offset: -4px;
+  border-radius: 4px;
+}
+
+.planLead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  margin: var(--body-pad) 0;
+}
+
+.planLead h2 {
+  margin: 0;
+  color: var(--luneta-ink);
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.35;
+}
+
+.planLead p {
+  margin: 3px 0 0;
+  color: var(--luneta-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.planLeadActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.planAction,
+.planDanger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--luneta-line);
+  border-radius: 9px;
+  background: var(--luneta-surface);
+  color: var(--luneta-ink);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.planAction:hover {
+  background: var(--luneta-hover);
+  color: var(--luneta-deep);
+}
+
+.planDanger {
+  color: #b43a55;
+}
+
+.planDanger:hover {
+  background: color-mix(in srgb, #b43a55 10%, transparent);
+  border-color: color-mix(in srgb, #b43a55 35%, var(--luneta-line));
+  color: #b43a55;
+}
+
+:global(.dark) .planDanger,
+:global([data-theme="dark"]) .planDanger {
+  color: #ff9da9;
+}
+
+.planAction:disabled,
+.planDanger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.planAction:focus-visible,
+.planDanger:focus-visible {
+  outline: 2px solid var(--luneta-purple);
+  outline-offset: 2px;
+}
+
+.planTotals {
+  display: grid;
+  grid-template-columns: 0.91fr 1.23fr 1fr 0.93fr;
+  border-block: 1px solid var(--luneta-line);
+  margin-bottom: var(--body-pad);
+  padding: calc(var(--body-pad) - 5px) 0;
+}
+
+.planMetric {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.planMetric + .planMetric {
+  padding-left: 3.1cqw;
+}
+
+.planMetricLabel {
+  color: var(--luneta-muted);
+  font-size: 13px;
+}
+
+.planMetricNumber {
+  color: var(--luneta-ink);
+  font-size: clamp(18px, 2.1cqw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.planMetricNote {
+  color: var(--luneta-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tableWrap {
+  width: 100%;
+  min-width: 0;
+  padding-top: calc(var(--body-pad) - 4px);
+  margin-bottom: 0;
+}
+
+.loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 200px;
+  color: var(--luneta-muted);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+/* ---------------------------------------------------------------------------
+   Estado vazio — superfície editorial Pareto Aurora
+   --------------------------------------------------------------------------- */
+.emptyStage {
+  display: grid;
+  place-items: center;
+  padding: clamp(36px, 6cqw, 76px) 0 clamp(44px, 7cqw, 88px);
+}
+
+.emptyCard {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  width: min(100%, 640px);
+  padding: clamp(32px, 4.4cqw, 52px) clamp(22px, 4cqw, 56px);
+  border: 1px solid var(--aurora-line, #eae8ee);
+  border-radius: 22px;
+  background:
+    radial-gradient(
+      120% 120% at 50% 0%,
+      color-mix(in srgb, var(--aurora-tint, #f0ebff) 78%, transparent) 0%,
+      transparent 62%
+    ),
+    var(--aurora-panel, #fcfbfd);
+  box-shadow:
+    0 1px 2px rgba(36, 33, 46, 0.04),
+    0 22px 44px -30px rgba(36, 33, 46, 0.32);
+  text-align: center;
+  overflow: hidden;
+}
+
+:global(.dark) .emptyCard,
+:global([data-theme="dark"]) .emptyCard {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.28),
+    0 22px 44px -28px rgba(0, 0, 0, 0.62);
+}
+
+.emptyEmblem {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 22px;
+  border: 1px solid color-mix(in srgb, var(--aurora-purple, #7753d9) 24%, transparent);
+  border-radius: 20px;
+  background: var(--aurora-tint, #f0ebff);
+  color: var(--aurora-purple, #7753d9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+}
+
+:global(.dark) .emptyEmblem,
+:global([data-theme="dark"]) .emptyEmblem {
+  border-color: color-mix(in srgb, var(--aurora-purple, #b095ff) 32%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.emptyKicker {
+  margin: 0 0 10px;
+  color: var(--aurora-purple, #7753d9);
+  font: italic 400 13px/1.2 var(--aurora-serif, Georgia, "Times New Roman", serif);
+  letter-spacing: 0.01em;
+}
+
+.emptyTitle {
+  margin: 0;
+  max-width: 18ch;
+  color: var(--aurora-ink, #24212e);
+  font: normal clamp(27px, 3.4cqw, 38px)/1.12 var(--aurora-serif, Georgia, "Times New Roman", serif);
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+.emptyDescription {
+  max-width: 48ch;
+  margin: 14px 0 0;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 28px;
+}
+
+.emptyPrimary,
+.emptySecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.emptyPrimary {
+  border: 1px solid transparent;
+  background: var(--aurora-purple, #7753d9);
+  color: #ffffff;
+  box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--aurora-purple, #7753d9) 75%, transparent);
+}
+
+.emptyPrimary:hover {
+  background: color-mix(in srgb, var(--aurora-purple, #7753d9) 86%, #000000);
+  color: #ffffff;
+}
+
+:global(.dark) .emptyPrimary,
+:global([data-theme="dark"]) .emptyPrimary {
+  color: #221a3a;
+}
+
+.emptySecondary {
+  border: 1px solid var(--aurora-line, #eae8ee);
+  background: var(--aurora-canvas, #ffffff);
+  color: var(--aurora-ink, #24212e);
+}
+
+.emptySecondary:hover {
+  background: var(--aurora-hover, #f6f5fa);
+  border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 32%, var(--aurora-line, #eae8ee));
+  color: var(--aurora-deep, #6842c2);
+}
+
+.emptyPrimary:disabled,
+.emptySecondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.emptyPrimary:focus-visible,
+.emptySecondary:focus-visible {
+  outline: 2px solid var(--aurora-purple, #7753d9);
+  outline-offset: 2px;
+}
+
+@container (max-width: 900px) {
+  .goalsBody {
+    --body-pad: 18px;
+  }
+
+  .planTabs {
+    gap: 16px;
+  }
+
+  .coastTools {
+    gap: 6px;
+  }
+
+  .coastButton {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+
+  .coastTitle h1 {
+    font-size: 34px;
+  }
+
+  .coastVista {
+    width: 73%;
+  }
+}
+
+@container (max-width: 700px) {
+  .planTotals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+
+  .planMetric + .planMetric {
+    padding-left: 0;
+  }
+
+  .planMetricNumber {
+    font-size: clamp(18px, 4.2cqw, 24px);
+  }
+
+  .emptyActions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .emptyPrimary,
+  .emptySecondary {
+    width: 100%;
+  }
+}
+
+@media (max-width: 767px) {
+  .page {
+    --gap: 18px;
+  }
+
+  .coast {
+    height: auto;
+    min-height: 118px;
+    padding: 18px 0 16px;
+    border-radius: 0;
+    align-items: flex-start;
+  }
+
+  .coastCopy {
+    padding-inline: 18px;
+    gap: 12px;
+  }
+
+  .coastTitle {
+    gap: 6px;
+  }
+
+  .coastDivider {
+    height: 16px;
+    margin: 3px 2px 0 6px;
+  }
+
+  .coastTitle h1 {
+    font-size: clamp(30px, 9.2cqw, 34px);
+    line-height: 1.06;
+    letter-spacing: -0.05em;
+  }
+
+  .teamButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    margin-top: 0;
+    padding: 0;
+  }
+
+  .teamButton > span:last-child {
+    display: none;
+  }
+
+  .coastVista {
+    width: max(100%, 445px);
+    height: 100%;
+    top: 0;
+  }
+
+  .coastScrim {
+    background: linear-gradient(90deg, var(--coast-shore) 46%, transparent 96%);
+  }
+
+  .coastTools {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    gap: 8px;
+  }
+
+  .coastTools > button {
+    flex: 1 1 calc(50% - 4px);
+    width: auto;
+    min-width: 0;
+    height: 40px;
+    min-height: 40px;
+    padding: 0 8px;
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  .coastTools > .coastMonthButton {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+  }
+
+  .coastTools > button > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .coastTools > .coastButtonPrimary {
+    flex: 1 1 100%;
+  }
+
+  .coastTools > .coastSaved {
+    flex: 1 1 100%;
+    justify-content: center;
+    min-height: 36px;
+    font-size: 12px;
+  }
+
+  .goalsBody {
+    padding-inline: 18px;
+    padding-bottom: 24px;
+  }
+
+  .planTabs {
+    position: sticky;
+    top: var(--mobile-header-height, calc(3.5rem + env(safe-area-inset-top, 0px)));
+    z-index: 6;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+    margin-inline: -18px;
+    padding-inline: 8px;
+    background: var(--luneta-surface);
+    overflow: visible;
+  }
+
+  .planTab {
+    justify-content: center;
+    height: 48px;
+    min-height: 48px;
+    padding: 0 6px;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .planTabActive::after {
+    inset: auto 8px -1px;
+  }
+
+  .planLead {
+    margin: 18px 0;
+    gap: 12px;
+  }
+
+  .planLead h2 {
+    font-size: 18px;
+  }
+
+  .planLead p {
+    font-size: 12.5px;
+  }
+
+  .planLeadActions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .planAction,
+  .planDanger {
+    flex: 1 1 auto;
+    height: 44px;
+    min-height: 44px;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+
+  .planTotals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 12px;
+    margin-bottom: 18px;
+    padding: 14px 0;
+  }
+
+  .planMetric {
+    gap: 4px;
+  }
+
+  .planMetric + .planMetric {
+    padding-left: 0;
+  }
+
+  .planMetricLabel {
+    font-size: 12px;
+  }
+
+  .planMetricNumber {
+    font-size: clamp(18px, 5.4cqw, 22px);
+    line-height: 1.2;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+  }
+
+  .planMetricNote {
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+
+  .tableWrap {
+    padding-top: 12px;
+  }
+
+  .loading {
+    min-height: 170px;
+  }
+
+  .emptyStage {
+    padding: 22px 0 32px;
+  }
+
+  .emptyCard {
+    padding: 26px 18px;
+    border-radius: 18px;
+  }
+
+  .emptyEmblem {
+    width: 56px;
+    height: 56px;
+    margin-bottom: 18px;
+    border-radius: 17px;
+  }
+
+  .emptyTitle {
+    font-size: clamp(25px, 7.2cqw, 30px);
+  }
+
+  .emptyDescription {
+    margin-top: 12px;
+    font-size: 13px;
+  }
+
+  .emptyActions {
+    flex-direction: column;
+    align-items: stretch;
+    margin-top: 22px;
+  }
+
+  .emptyPrimary,
+  .emptySecondary {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+  }
+}

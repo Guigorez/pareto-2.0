@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Pareto Aurora",
+  "short_name": "Pareto",
+  "lang": "pt-BR",
+  "start_url": "/home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#272336",
+  "theme_color": "#272336",
+  "icons": [
+    { "src": "/aurora/pareto-256.png", "sizes": "256x256", "type": "image/png" },
+    { "src": "/aurora/pareto-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/logos/aurora/aplicativo.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Meu dia", "url": "/tarefas/meu-dia" },
+    { "name": "Caixa de entrada", "url": "/tarefas?tab=entrada" },
+    { "name": "Vendas", "url": "/vendas" }
+  ]
+}

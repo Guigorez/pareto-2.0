@@ -1,0 +1,293 @@
+{
+  "generatedAt": "2026-12-14T15:12:29.360Z",
+  "method": "Harness local (Vite, entrada em tmp/aurora-capturas) montando o DesktopWorkspace e a Sidebar reais, servido por http.createServer com os assets de frontend/out e frontend/public; Playwright Chromium headless.",
+  "whyHarness": "O export estático frontend/out hidrata com @clerk/nextjs real (ClerkProvider + chave publicável) e depende do clerk-js externo e de sessão válida, então não renderiza o shell sem rede/sessão. O harness usa os mesmos componentes de produto (DesktopWorkspace, Sidebar, MainLayoutWrapper, AuroraBrand).",
+  "viewport": {
+    "width": 1366,
+    "height": 820
+  },
+  "deviceScaleFactor": 2,
+  "servedCount": 10,
+  "missing": [],
+  "blockedHosts": [],
+  "console": [],
+  "pageErrors": [],
+  "results": [
+    {
+      "name": "shell",
+      "theme": "light",
+      "windowShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\shell-aurora-claro.png",
+      "topbarShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\shell-aurora-topbar.png",
+      "sidebarShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\shell-aurora-sidebar.png",
+      "metrics": {
+        "htmlClass": "light",
+        "theme": "light",
+        "workspace": {
+          "selector": ".pareto-desktop-workspace",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "linear-gradient(rgb(39, 35, 54), rgb(33, 30, 48))",
+          "color": "rgb(9, 9, 11)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 1366,
+            "h": 820
+          }
+        },
+        "brand": {
+          "selector": ".pareto-aurora-brand",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "none",
+          "color": "rgb(217, 213, 228)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 216,
+            "h": 50
+          }
+        },
+        "titlebar": {
+          "selector": ".pareto-aurora-titlebar",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "none",
+          "color": "rgb(217, 213, 228)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 216,
+            "y": 0,
+            "w": 1150,
+            "h": 50
+          }
+        },
+        "sidebar": {
+          "selector": "aside",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "none",
+          "color": "rgb(217, 213, 228)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 0,
+            "y": 56,
+            "w": 216,
+            "h": 764
+          }
+        },
+        "rail": {
+          "selector": ".pareto-desktop-rail",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "none",
+          "color": "rgb(217, 213, 228)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 0,
+            "y": 50,
+            "w": 216,
+            "h": 770
+          }
+        },
+        "canvas": {
+          "selector": ".pareto-desktop-pages",
+          "background": "rgb(255, 255, 255)",
+          "backgroundImage": "none",
+          "color": "rgb(9, 9, 11)",
+          "borderRadius": "13px",
+          "box": {
+            "x": 216,
+            "y": 50,
+            "w": 1142,
+            "h": 762
+          }
+        },
+        "pane": {
+          "selector": ".pareto-desktop-pane:not([hidden])",
+          "background": "rgb(255, 255, 255)",
+          "backgroundImage": "none",
+          "color": "rgb(9, 9, 11)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 216,
+            "y": 50,
+            "w": 1142,
+            "h": 762
+          }
+        },
+        "banner": {
+          "selector": "[data-aurora-module-banner]",
+          "background": "rgb(255, 239, 225)",
+          "backgroundImage": "none",
+          "color": "rgb(9, 9, 11)",
+          "borderRadius": "16px",
+          "box": {
+            "x": 264,
+            "y": 94,
+            "w": 1046,
+            "h": 130
+          }
+        },
+        "tabCount": 3,
+        "tabTitles": [
+          "Início",
+          "Kanban",
+          "Calendário"
+        ],
+        "channels": [
+          "geral2",
+          "comercial2",
+          "operacoes2",
+          "importacoes"
+        ],
+        "directMessages": [
+          "LPLia Prado",
+          "RNRafa Nunes"
+        ],
+        "windowControlsText": [
+          "Minimizar",
+          "Maximizar",
+          "Fechar janela"
+        ],
+        "hasWindowControls": true,
+        "bodyBackground": "rgb(255, 255, 255)"
+      }
+    },
+    {
+      "name": "shell",
+      "theme": "dark",
+      "windowShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\shell-aurora-escuro.png",
+      "topbarShot": null,
+      "sidebarShot": null,
+      "metrics": {
+        "htmlClass": "dark",
+        "theme": "dark",
+        "workspace": {
+          "selector": ".pareto-desktop-workspace",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "linear-gradient(rgb(25, 23, 37), rgb(25, 22, 35))",
+          "color": "rgb(250, 250, 250)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 1366,
+            "h": 820
+          }
+        },
+        "brand": {
+          "selector": ".pareto-aurora-brand",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "none",
+          "color": "rgb(217, 213, 228)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 0,
+            "y": 0,
+            "w": 216,
+            "h": 50
+          }
+        },
+        "titlebar": {
+          "selector": ".pareto-aurora-titlebar",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "none",
+          "color": "rgb(217, 213, 228)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 216,
+            "y": 0,
+            "w": 1150,
+            "h": 50
+          }
+        },
+        "sidebar": {
+          "selector": "aside",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "none",
+          "color": "rgb(217, 213, 228)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 0,
+            "y": 56,
+            "w": 216,
+            "h": 764
+          }
+        },
+        "rail": {
+          "selector": ".pareto-desktop-rail",
+          "background": "rgba(0, 0, 0, 0)",
+          "backgroundImage": "none",
+          "color": "rgb(217, 213, 228)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 0,
+            "y": 50,
+            "w": 216,
+            "h": 770
+          }
+        },
+        "canvas": {
+          "selector": ".pareto-desktop-pages",
+          "background": "rgb(36, 33, 50)",
+          "backgroundImage": "none",
+          "color": "rgb(250, 250, 250)",
+          "borderRadius": "13px",
+          "box": {
+            "x": 216,
+            "y": 50,
+            "w": 1142,
+            "h": 762
+          }
+        },
+        "pane": {
+          "selector": ".pareto-desktop-pane:not([hidden])",
+          "background": "rgb(36, 33, 50)",
+          "backgroundImage": "none",
+          "color": "rgb(250, 250, 250)",
+          "borderRadius": "0px",
+          "box": {
+            "x": 216,
+            "y": 50,
+            "w": 1142,
+            "h": 762
+          }
+        },
+        "banner": {
+          "selector": "[data-aurora-module-banner]",
+          "background": "rgb(48, 44, 73)",
+          "backgroundImage": "none",
+          "color": "rgb(250, 250, 250)",
+          "borderRadius": "16px",
+          "box": {
+            "x": 264,
+            "y": 94,
+            "w": 1046,
+            "h": 130
+          }
+        },
+        "tabCount": 3,
+        "tabTitles": [
+          "Início",
+          "Kanban",
+          "Calendário"
+        ],
+        "channels": [
+          "geral2",
+          "comercial2",
+          "operacoes2",
+          "importacoes"
+        ],
+        "directMessages": [
+          "LPLia Prado",
+          "RNRafa Nunes"
+        ],
+        "windowControlsText": [
+          "Minimizar",
+          "Maximizar",
+          "Fechar janela"
+        ],
+        "hasWindowControls": true,
+        "bodyBackground": "rgb(9, 9, 11)"
+      }
+    }
+  ]
+}

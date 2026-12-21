@@ -1,5 +1,5 @@
-import CalendarWorkspace from "@/features/work-management/calendar-workspace"
+import { AuroraCalendar } from "@/features/aurora-work/AuroraCalendar"
 
 export default function CalendarPage() {
-  return <CalendarWorkspace />
+  return <AuroraCalendar />
 }

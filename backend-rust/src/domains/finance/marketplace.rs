@@ -286,7 +286,7 @@ pub(super) fn month_bounds(year: i32, month: u32) -> Option<(NaiveDate, NaiveDat
     Some((start, last_day_of_month(year, month)?))
 }
 
-fn parse_month(value: &str) -> Option<u32> {
+pub(super) fn parse_month(value: &str) -> Option<u32> {
     if let Ok(number) = value.trim().parse::<u32>() {
         return (1..=12).contains(&number).then_some(number);
     }
@@ -354,31 +354,35 @@ async fn coverage(
         .as_deref()
         .filter(|slug| *slug != "auto")
         .map(channels);
-    let rows=sqlx::query("SELECT total_value::numeric AS total_value,consolidated_at IS NOT NULL AS is_consolidated FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND ($4::text[] IS NULL OR btrim(channel)=ANY($4))")
-        .bind(company_id).bind(start_date).bind(end_date).bind(names).fetch_all(&state.db).await.map_err(|_|FinanceError::Internal)?;
-    let mut total = Decimal::ZERO;
-    let mut consolidated = Decimal::ZERO;
-    let mut consolidated_count = 0_i64;
-    for row in &rows {
-        let value: Decimal = row
-            .try_get("total_value")
-            .map_err(|_| FinanceError::Internal)?;
-        total += value;
-        if row
-            .try_get::<bool, _>("is_consolidated")
-            .map_err(|_| FinanceError::Internal)?
-        {
-            consolidated += value;
-            consolidated_count += 1;
-        }
-    }
+    let row = sqlx::query(
+        "SELECT COALESCE(SUM(total_value),0)::numeric AS total_value,COALESCE(SUM(total_value) FILTER (WHERE consolidated_at IS NOT NULL),0)::numeric AS consolidated_value,COUNT(*)::bigint AS total_sales,COUNT(*) FILTER (WHERE consolidated_at IS NOT NULL)::bigint AS consolidated_sales FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND ($4::text[] IS NULL OR btrim(channel)=ANY($4))",
+    )
+    .bind(company_id)
+    .bind(start_date)
+    .bind(end_date)
+    .bind(names)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|_| FinanceError::Internal)?;
+    let total: Decimal = row
+        .try_get("total_value")
+        .map_err(|_| FinanceError::Internal)?;
+    let consolidated: Decimal = row
+        .try_get("consolidated_value")
+        .map_err(|_| FinanceError::Internal)?;
+    let total_sales: i64 = row
+        .try_get("total_sales")
+        .map_err(|_| FinanceError::Internal)?;
+    let consolidated_count: i64 = row
+        .try_get("consolidated_sales")
+        .map_err(|_| FinanceError::Internal)?;
     let pct = if total > Decimal::ZERO {
         (consolidated / total * Decimal::from(100)).round_dp(1)
     } else {
         Decimal::ZERO
     };
     Ok(Json(
-        json!({"start_date":start_date.to_string(),"end_date":end_date.to_string(),"total_revenue":total.round_dp(2).to_string().parse::<f64>().unwrap_or(0.0),"consolidated_revenue":consolidated.round_dp(2).to_string().parse::<f64>().unwrap_or(0.0),"coverage_pct":pct.to_string().parse::<f64>().unwrap_or(0.0),"total_sales":rows.len(),"consolidated_sales":consolidated_count}),
+        json!({"start_date":start_date.to_string(),"end_date":end_date.to_string(),"total_revenue":total.round_dp(2).to_string().parse::<f64>().unwrap_or(0.0),"consolidated_revenue":consolidated.round_dp(2).to_string().parse::<f64>().unwrap_or(0.0),"coverage_pct":pct.to_string().parse::<f64>().unwrap_or(0.0),"total_sales":total_sales,"consolidated_sales":consolidated_count}),
     ))
 }
 
@@ -395,27 +399,40 @@ async fn gap_report(
     validate_marketplace(slug)?;
     let (start_date, end_date) = period_bounds(&q)?;
     let names = channels(slug);
-    let rows=sqlx::query("SELECT id,erp_order_id,marketplace_order_id,issue_date,total_value::numeric AS total_value,channel,status,consolidated_at IS NOT NULL AS is_consolidated FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND btrim(channel)=ANY($4) ORDER BY issue_date DESC")
-        .bind(company_id).bind(start_date).bind(end_date).bind(names).fetch_all(&state.db).await.map_err(|_|FinanceError::Internal)?;
-    let mut consolidated = 0_i64;
+    let rows = sqlx::query(
+        "WITH scoped AS (SELECT id,erp_order_id,marketplace_order_id,issue_date,total_value::numeric AS total_value,channel,status,consolidated_at FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND btrim(channel)=ANY($4)),counts AS (SELECT COUNT(*)::bigint AS total_erp_sales,COUNT(*) FILTER (WHERE consolidated_at IS NOT NULL)::bigint AS consolidated_sales FROM scoped) SELECT c.total_erp_sales,c.consolidated_sales,s.id,s.erp_order_id,s.marketplace_order_id,s.issue_date,s.total_value,s.channel,s.status FROM counts c LEFT JOIN scoped s ON s.consolidated_at IS NULL ORDER BY s.issue_date DESC",
+    )
+    .bind(company_id)
+    .bind(start_date)
+    .bind(end_date)
+    .bind(names)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|_| FinanceError::Internal)?;
+    let first = rows.first().ok_or(FinanceError::Internal)?;
+    let total_erp_sales: i64 = first
+        .try_get("total_erp_sales")
+        .map_err(|_| FinanceError::Internal)?;
+    let consolidated: i64 = first
+        .try_get("consolidated_sales")
+        .map_err(|_| FinanceError::Internal)?;
     let mut items = Vec::new();
     for row in &rows {
-        if row
-            .try_get::<bool, _>("is_consolidated")
+        let Some(sale_id) = row
+            .try_get::<Option<i32>, _>("id")
             .map_err(|_| FinanceError::Internal)?
-        {
-            consolidated += 1;
+        else {
             continue;
-        }
+        };
         let value: Decimal = row
             .try_get("total_value")
             .map_err(|_| FinanceError::Internal)?;
         items.push(json!({
-            "sale_id":i64::from(row.try_get::<i32,_>("id").map_err(|_|FinanceError::Internal)?),"erp_order_id":i64::from(row.try_get::<i32,_>("erp_order_id").map_err(|_|FinanceError::Internal)?),"marketplace_order_id":row.try_get::<Option<String>,_>("marketplace_order_id").map_err(|_|FinanceError::Internal)?,"issue_date":row.try_get::<NaiveDate,_>("issue_date").map_err(|_|FinanceError::Internal)?.to_string(),"total_value":value.to_string().parse::<f64>().unwrap_or(0.0),"channel":row.try_get::<String,_>("channel").map_err(|_|FinanceError::Internal)?,"status":row.try_get::<String,_>("status").map_err(|_|FinanceError::Internal)?,"posicao":Value::Null
+            "sale_id":i64::from(sale_id),"erp_order_id":i64::from(row.try_get::<i32,_>("erp_order_id").map_err(|_|FinanceError::Internal)?),"marketplace_order_id":row.try_get::<Option<String>,_>("marketplace_order_id").map_err(|_|FinanceError::Internal)?,"issue_date":row.try_get::<NaiveDate,_>("issue_date").map_err(|_|FinanceError::Internal)?.to_string(),"total_value":value.to_string().parse::<f64>().unwrap_or(0.0),"channel":row.try_get::<String,_>("channel").map_err(|_|FinanceError::Internal)?,"status":row.try_get::<String,_>("status").map_err(|_|FinanceError::Internal)?,"posicao":Value::Null
     }));
     }
     Ok(Json(
-        json!({"marketplace":slug,"start_date":start_date.to_string(),"end_date":end_date.to_string(),"total_erp_sales":rows.len(),"consolidated_sales":consolidated,"gap_sales":items.len(),"items":items}),
+        json!({"marketplace":slug,"start_date":start_date.to_string(),"end_date":end_date.to_string(),"total_erp_sales":total_erp_sales,"consolidated_sales":consolidated,"gap_sales":items.len(),"items":items}),
     ))
 }
 

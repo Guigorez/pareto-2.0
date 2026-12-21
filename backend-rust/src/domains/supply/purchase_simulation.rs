@@ -59,17 +59,59 @@ async fn simulate(
         .and_then(Value::as_array)
         .cloned()
         .unwrap_or_default();
+    let mut ncm_codes: Vec<String> = items
+        .iter()
+        .map(|item| s(item, "ncm_code"))
+        .filter(|code| !code.is_empty())
+        .collect();
+    ncm_codes.sort();
+    ncm_codes.dedup();
+    let mut ncm_by_code: HashMap<String, NcmRates> = HashMap::new();
+    if !ncm_codes.is_empty() {
+        if let Ok(rows) = sqlx::query("SELECT ncm_code,ii_rate,ipi_rate,pis_rate,cofins_rate,icms_rate FROM purchase_ncm_tax WHERE company_id=$1 AND ncm_code=ANY($2)")
+            .bind(company)
+            .bind(&ncm_codes)
+            .fetch_all(&state.db)
+            .await
+        {
+            for row in rows {
+                let Ok(ncm_code) = row.try_get::<String, _>("ncm_code") else {
+                    continue;
+                };
+                let read_rate = |column: &str| -> Option<f64> {
+                    row.try_get::<Option<f64>, _>(column).ok().flatten()
+                };
+                ncm_by_code.insert(
+                    ncm_code,
+                    NcmRates {
+                        ii: read_rate("ii_rate"),
+                        ipi: read_rate("ipi_rate"),
+                        pis: read_rate("pis_rate"),
+                        cofins: read_rate("cofins_rate"),
+                        icms: read_rate("icms_rate"),
+                    },
+                );
+            }
+        }
+    }
     for item in &mut items {
         let code = s(item, "ncm_code");
-        if !code.is_empty() {
-            if let Ok(Some(row)) = sqlx::query("SELECT ii_rate,ipi_rate,pis_rate,cofins_rate,icms_rate FROM purchase_ncm_tax WHERE company_id=$1 AND ncm_code=$2")
-                .bind(company).bind(&code).fetch_optional(&state.db).await {
-                for (field, col) in [("ii_tax_rate","ii_rate"),("ipi_tax_rate","ipi_rate"),("pis_tax_rate","pis_rate"),("cofins_tax_rate","cofins_rate"),("icms_rate","icms_rate")] {
-                    if n(item, field) == 0.0 {
-                        if let Ok(Some(v)) = row.try_get::<Option<f64>, _>(col) {
-                            put(item, field, json!(v));
-                        }
-                    }
+        if code.is_empty() {
+            continue;
+        }
+        let Some(rates) = ncm_by_code.get(&code) else {
+            continue;
+        };
+        for (field, value) in [
+            ("ii_tax_rate", rates.ii),
+            ("ipi_tax_rate", rates.ipi),
+            ("pis_tax_rate", rates.pis),
+            ("cofins_tax_rate", rates.cofins),
+            ("icms_rate", rates.icms),
+        ] {
+            if n(item, field) == 0.0 {
+                if let Some(value) = value {
+                    put(item, field, json!(value));
                 }
             }
         }
@@ -151,6 +193,42 @@ fn raw(c: &HashMap<String, String>, key: &str, default: f64) -> f64 {
 }
 
 #[derive(Clone)]
+struct NcmRates {
+    ii: Option<f64>,
+    ipi: Option<f64>,
+    pis: Option<f64>,
+    cofins: Option<f64>,
+    icms: Option<f64>,
+}
+
+#[derive(Clone)]
+struct CommissionBand {
+    min_price: Option<f64>,
+    max_price: Option<f64>,
+    percent: Option<f64>,
+    fixed_fee: Option<f64>,
+    pix_subsidy_percent: Option<f64>,
+}
+
+#[derive(Clone)]
+struct FreightTableRow {
+    min_weight_kg: f64,
+    values: Vec<Option<f64>>,
+}
+
+#[derive(Clone)]
+struct FreightTable {
+    tier_min_prices: Vec<f64>,
+    weight_rows: Vec<FreightTableRow>,
+}
+
+#[derive(Clone)]
+struct PreparedChannelRules {
+    commission_rules: Vec<CommissionBand>,
+    freight_rules: Option<FreightTable>,
+}
+
+#[derive(Clone)]
 struct Channel {
     key: &'static str,
     name: &'static str,
@@ -167,7 +245,7 @@ fn calculate(items: &mut [Value], op: &Value, cfg: &HashMap<String, String>) -> 
     } else {
         1.0
     };
-    let mut channels = vec![
+    let channels = vec![
         Channel {
             key: "shopee",
             name: "Shopee",
@@ -227,6 +305,10 @@ fn calculate(items: &mut [Value], op: &Value, cfg: &HashMap<String, String>) -> 
             share: rate(cfg, "marketplace_TIKTOK_share", 0.),
         },
     ];
+    let channel_rules: HashMap<&'static str, PreparedChannelRules> = channels
+        .iter()
+        .map(|channel| (channel.key, prepare_channel_rules(cfg, channel)))
+        .collect();
     let raw_share_sum = channels.iter().map(|x| x.share).sum::<f64>();
     let share_sum = if raw_share_sum == 0.0 { 1.0 } else { raw_share_sum };
     let difal = rate(cfg, "difal_rate", 0.14);
@@ -563,7 +645,10 @@ fn calculate(items: &mut [Value], op: &Value, cfg: &HashMap<String, String>) -> 
         } else {
             None
         };
-        let (ml_rule_freight, _) = channel_freight(cfg, "mercado_livre", sale, billed_weight);
+        let ml_rules = channel_rules
+            .get("mercado_livre")
+            .expect("mercado_livre channel rules prepared");
+        let (ml_rule_freight, _) = channel_freight(ml_rules, sale, billed_weight);
         let shipping = if let Some(rule_freight) = ml_rule_freight {
             rule_freight
         } else if sale > 79. {
@@ -597,10 +682,13 @@ fn calculate(items: &mut [Value], op: &Value, cfg: &HashMap<String, String>) -> 
         let mut sums = [0.; 4];
         let mut rate_sums = [0.; 3];
         for ch in &channels {
-            let (comm_rate, fixed, coupon_rate) = commission_rule(cfg, ch, sale);
+            let rules = channel_rules
+                .get(ch.key)
+                .expect("channel rules prepared for every channel");
+            let (comm_rate, fixed, coupon_rate) = commission_rule(rules, ch, sale);
             let comm = round_py(sale * comm_rate, 2);
             let coupon = round_py(sale * coupon_rate, 2);
-            let (freight_amount, freight_rate) = channel_freight(cfg, ch.key, sale, billed_weight);
+            let (freight_amount, freight_rate) = channel_freight(rules, sale, billed_weight);
             let c_freight = freight_amount.unwrap_or_else(|| round_py(sale * ch.freight, 2));
             let f_rate = freight_rate.unwrap_or(ch.freight);
             let fixed_rounded = round_py(fixed, 2);
@@ -923,10 +1011,13 @@ fn calculate(items: &mut [Value], op: &Value, cfg: &HashMap<String, String>) -> 
             };
             let mut vweighted = [0.0; 4];
             for channel in &channels {
-                let (commission, fixed, coupon) = commission_rule(cfg, channel, vprice);
+                let rules = channel_rules
+                    .get(channel.key)
+                    .expect("channel rules prepared for every channel");
+                let (commission, fixed, coupon) = commission_rule(rules, channel, vprice);
                 vweighted[0] += round_py(vprice * commission, 2) * channel.share / share_sum;
                 vweighted[1] += round_py(vprice * coupon, 2) * channel.share / share_sum;
-                let (amount, _) = channel_freight(cfg, channel.key, vprice, billed_weight);
+                let (amount, _) = channel_freight(rules, vprice, billed_weight);
                 vweighted[2] += amount.unwrap_or_else(|| round_py(vprice * channel.freight, 2))
                     * channel.share
                     / share_sum;
@@ -1052,8 +1143,6 @@ fn calculate(items: &mut [Value], op: &Value, cfg: &HashMap<String, String>) -> 
         total_tax_out += taxes;
         total_payment += payment;
     }
-    let _ = &mut channels;
-    let _ = (thc, sis);
     json!({"items":items,"total_fob":global_fob,"total_cbm":total_cbm,"total_import_cost":total_import,"final_total_cost":final_cost,"total_payment":total_payment,"total_freight":total_freight_out,"total_insurance":total_insurance_out,"total_taxes":total_tax_out})
 }
 
@@ -1093,32 +1182,94 @@ fn find_channel_config<'a>(
     best
 }
 
-fn commission_rule(cfg: &HashMap<String, String>, ch: &Channel, price: f64) -> (f64, f64, f64) {
+fn prepare_channel_rules(
+    cfg: &HashMap<String, String>,
+    channel: &Channel,
+) -> PreparedChannelRules {
+    let commission_rules =
+        parse_commission_bands(find_channel_config(cfg, channel.key, "_commission_rules"));
+    let channel_lower = channel.key.to_ascii_lowercase();
+    let canonical = canonical_channel_alias(&channel_lower);
+    let freight_rules =
+        parse_freight_table(find_channel_config(cfg, canonical, "_freight_rules"));
+    PreparedChannelRules {
+        commission_rules,
+        freight_rules,
+    }
+}
+
+fn parse_commission_bands(text: Option<&str>) -> Vec<CommissionBand> {
+    let Some(text) = text else {
+        return Vec::new();
+    };
+    let Ok(parsed) = serde_json::from_str::<Value>(text) else {
+        return Vec::new();
+    };
+    let Some(rules) = parsed.as_array() else {
+        return Vec::new();
+    };
+    rules
+        .iter()
+        .map(|rule| CommissionBand {
+            min_price: rule.get("minPrice").and_then(number),
+            max_price: rule.get("maxPrice").and_then(number),
+            percent: rule.get("percent").and_then(number).map(|x| x / 100.0),
+            fixed_fee: rule.get("fixedFee").and_then(number),
+            pix_subsidy_percent: rule
+                .get("pixSubsidyPercent")
+                .and_then(number)
+                .map(|x| x / 100.0),
+        })
+        .collect()
+}
+
+fn parse_freight_table(text: Option<&str>) -> Option<FreightTable> {
+    let text = text?;
+    let parsed = serde_json::from_str::<Value>(text).ok()?;
+    let price_tiers = parsed.get("priceTiers").and_then(Value::as_array)?;
+    let weight_rows = parsed.get("weightRows").and_then(Value::as_array)?;
+    if price_tiers.is_empty() || weight_rows.is_empty() {
+        return None;
+    }
+    let mut tier_min_prices: Vec<f64> =
+        price_tiers.iter().map(|tier| n(tier, "minPrice")).collect();
+    tier_min_prices.sort_by(|a, b| a.total_cmp(b));
+    let mut parsed_rows: Vec<FreightTableRow> = weight_rows
+        .iter()
+        .map(|row| FreightTableRow {
+            min_weight_kg: n(row, "minWeightKg"),
+            values: row
+                .get("values")
+                .and_then(Value::as_array)
+                .map(|values| values.iter().map(number).collect())
+                .unwrap_or_default(),
+        })
+        .collect();
+    parsed_rows.sort_by(|a, b| a.min_weight_kg.total_cmp(&b.min_weight_kg));
+    Some(FreightTable {
+        tier_min_prices,
+        weight_rows: parsed_rows,
+    })
+}
+
+fn commission_rule(rules: &PreparedChannelRules, ch: &Channel, price: f64) -> (f64, f64, f64) {
     if price <= 0.0 {
         return (ch.commission, ch.fixed, ch.coupon);
     }
-    let Some(text) = find_channel_config(cfg, ch.key, "_commission_rules") else {
-        return (ch.commission, ch.fixed, ch.coupon);
-    };
-    let Ok(rules) = serde_json::from_str::<Value>(text) else {
-        return (ch.commission, ch.fixed, ch.coupon);
-    };
-    for rule in rules.as_array().into_iter().flatten() {
-        let lo = rule.get("minPrice").and_then(number);
-        let hi = rule.get("maxPrice").and_then(number);
-        if lo.map(|x| price >= x - 1e-5).unwrap_or(true)
-            && hi.map(|x| price <= x + 1e-5).unwrap_or(true)
+    for band in &rules.commission_rules {
+        if band
+            .min_price
+            .map(|x| price >= x - 1e-5)
+            .unwrap_or(true)
+            && band
+                .max_price
+                .map(|x| price <= x + 1e-5)
+                .unwrap_or(true)
         {
             return (
-                rule.get("percent")
-                    .and_then(number)
-                    .map(|x| x / 100.)
-                    .unwrap_or(ch.commission),
-                rule.get("fixedFee").and_then(number).unwrap_or(ch.fixed),
-                rule.get("pixSubsidyPercent")
-                    .and_then(number)
-                    .map(|x| x / 100.)
-                    .unwrap_or(ch.coupon),
+                band.percent.unwrap_or(ch.commission),
+                band.fixed_fee.unwrap_or(ch.fixed),
+                band.pix_subsidy_percent.unwrap_or(ch.coupon),
             );
         }
     }
@@ -1126,60 +1277,42 @@ fn commission_rule(cfg: &HashMap<String, String>, ch: &Channel, price: f64) -> (
 }
 
 fn channel_freight(
-    cfg: &HashMap<String, String>,
-    channel_key: &str,
+    rules: &PreparedChannelRules,
     price: f64,
     weight: Option<f64>,
 ) -> (Option<f64>, Option<f64>) {
     if price <= 0. {
         return (None, None);
     }
-    let channel_lower = channel_key.to_ascii_lowercase();
-    let canonical = canonical_channel_alias(&channel_lower);
-    let Some(text) = find_channel_config(cfg, canonical, "_freight_rules") else {
-        return (None, None);
-    };
-    let parsed = serde_json::from_str::<Value>(text).ok();
-    let Some(rules) = parsed.filter(|v| {
-        v.get("priceTiers")
-            .and_then(Value::as_array)
-            .is_some_and(|a| !a.is_empty())
-            && v.get("weightRows")
-                .and_then(Value::as_array)
-                .is_some_and(|a| !a.is_empty())
-    }) else {
+    let Some(table) = &rules.freight_rules else {
         return (None, None);
     };
     let Some(weight) = weight.filter(|w| *w > 0.) else {
         return (None, None);
     };
-    let mut tiers = rules["priceTiers"].as_array().cloned().unwrap_or_default();
-    let mut rows = rules["weightRows"].as_array().cloned().unwrap_or_default();
-    tiers.sort_by(|a, b| n(a, "minPrice").total_cmp(&n(b, "minPrice")));
-    rows.sort_by(|a, b| n(a, "minWeightKg").total_cmp(&n(b, "minWeightKg")));
-    let first = n(&tiers[0], "minPrice");
+    let first = table.tier_min_prices[0];
     if price < first {
         return (Some(0.), Some(0.));
     }
-    let tier = tiers
-        .iter()
-        .take_while(|t| price >= n(t, "minPrice"))
-        .last()
-        .unwrap_or(&tiers[0]);
-    let row = rows
-        .iter()
-        .take_while(|r| weight >= n(r, "minWeightKg"))
-        .last()
-        .unwrap_or(&rows[0]);
-    let idx = tiers.iter().position(|v| std::ptr::eq(v, tier)).unwrap_or(0);
-    let Some(amount) = row
-        .get("values")
-        .and_then(Value::as_array)
-        .and_then(|values| values.get(idx))
-        .and_then(number)
-    else {
+    let mut tier_idx = 0usize;
+    for (idx, &min_price) in table.tier_min_prices.iter().enumerate() {
+        if price >= min_price {
+            tier_idx = idx;
+        } else {
+            break;
+        }
+    }
+    let mut matched_row = &table.weight_rows[0];
+    for row in &table.weight_rows {
+        if weight >= row.min_weight_kg {
+            matched_row = row;
+        } else {
+            break;
+        }
+    }
+    let Some(Some(amount)) = matched_row.values.get(tier_idx) else {
         return (None, None);
     };
-    let rounded = round_py(amount, 2);
+    let rounded = round_py(*amount, 2);
     (Some(rounded), Some(rounded / price))
 }

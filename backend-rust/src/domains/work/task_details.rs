@@ -15,10 +15,7 @@ use chrono::NaiveDateTime;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::{postgres::PgRow, Postgres, Row, Transaction};
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-};
+use std::sync::Arc;
 
 pub(super) fn router() -> Router<Arc<crate::AppState>> {
     Router::new()
@@ -526,36 +523,16 @@ async fn cycle_exists(
     task_id: i32,
     prerequisite_id: i32,
 ) -> Result<bool, crate::ApiError> {
-    let rows =
-        sqlx::query("SELECT task_id,depends_on_task_id FROM task_dependencies WHERE company_id=$1")
-            .bind(company_id)
-            .fetch_all(&mut **tx)
-            .await
-            .map_err(|_| crate::ApiError::Internal)?;
-    let mut graph: HashMap<i32, Vec<i32>> = HashMap::new();
-    for row in rows {
-        graph
-            .entry(
-                row.try_get("task_id")
-                    .map_err(|_| crate::ApiError::Internal)?,
-            )
-            .or_default()
-            .push(
-                row.try_get("depends_on_task_id")
-                    .map_err(|_| crate::ApiError::Internal)?,
-            );
-    }
-    let mut pending = vec![prerequisite_id];
-    let mut seen = HashSet::new();
-    while let Some(current) = pending.pop() {
-        if current == task_id {
-            return Ok(true);
-        }
-        if seen.insert(current) {
-            pending.extend(graph.get(&current).into_iter().flatten().copied());
-        }
-    }
-    Ok(false)
+    let cycle: bool = sqlx::query_scalar(
+        "WITH RECURSIVE reachable(task_id) AS (SELECT $3::int UNION SELECT d.depends_on_task_id FROM task_dependencies d JOIN reachable r ON d.task_id=r.task_id WHERE d.company_id=$1) SELECT EXISTS(SELECT 1 FROM reachable WHERE task_id=$2)",
+    )
+    .bind(company_id)
+    .bind(task_id)
+    .bind(prerequisite_id)
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(|_| crate::ApiError::Internal)?;
+    Ok(cycle)
 }
 
 async fn add_dependency(

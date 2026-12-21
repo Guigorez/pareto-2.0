@@ -9,6 +9,7 @@ from io import BytesIO
 from typing import Any, Dict, List, Optional, Tuple
 from collections import Counter
 
+from sqlalchemy import func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import desc, select
 
@@ -315,13 +316,15 @@ class LisaLogService:
         session: AsyncSession,
         company_id: int,
         upload_id: int,
+        for_update: bool = False,
     ) -> Tuple[LisaLogUpload, List[LisaLogUploadLine]]:
-        upload_res = await session.execute(
-            select(LisaLogUpload).where(
-                LisaLogUpload.id == upload_id,
-                LisaLogUpload.company_id == company_id,
-            )
+        upload_query = select(LisaLogUpload).where(
+            LisaLogUpload.id == upload_id,
+            LisaLogUpload.company_id == company_id,
         )
+        if for_update:
+            upload_query = upload_query.with_for_update()
+        upload_res = await session.execute(upload_query)
         upload = upload_res.scalars().first()
         if not upload:
             raise ValueError("Upload nao encontrado.")
@@ -420,15 +423,26 @@ class LisaLogService:
             .limit(limit)
         )
         uploads = list(result.scalars().all())
+        upload_ids = [up.id for up in uploads if up.id is not None]
+        line_counts: Dict[int, int] = {}
+        if upload_ids:
+            count_rows = (
+                await session.execute(
+                    select(
+                        LisaLogUploadLine.upload_id,
+                        func.count(LisaLogUploadLine.id),
+                    )
+                    .where(
+                        LisaLogUploadLine.upload_id.in_(upload_ids),
+                        LisaLogUploadLine.company_id == company_id,
+                    )
+                    .group_by(LisaLogUploadLine.upload_id)
+                )
+            ).all()
+            line_counts = {row[0]: int(row[1]) for row in count_rows}
         items: List[LisaLogUploadListItem] = []
         for up in uploads:
-            count_res = await session.execute(
-                select(LisaLogUploadLine.id).where(
-                    LisaLogUploadLine.upload_id == up.id,
-                    LisaLogUploadLine.company_id == company_id,
-                )
-            )
-            total_lines = len(count_res.scalars().all())
+            total_lines = line_counts.get(up.id, 0)
             items.append(
                 LisaLogUploadListItem(
                     upload_id=up.id or 0,
@@ -485,11 +499,39 @@ class LisaLogService:
         upload_id: int,
         payload: LisaLogApplyRequest,
     ) -> LisaLogApplyResponse:
-        upload, lines = await LisaLogService._get_upload_with_lines(session, company_id, upload_id)
-        if upload.applied_at is not None:
+        upload, lines = await LisaLogService._get_upload_with_lines(
+            session, company_id, upload_id, for_update=True
+        )
+        if upload.applied_at is not None or (upload.status or "").lower() == "applied":
             raise ValueError("Este upload ja foi aplicado em lancamentos.")
         if not lines:
             raise ValueError("Upload sem linhas para aplicar.")
+
+        force = bool(getattr(payload, "force", False))
+        if not force:
+            duplicate_query = select(LisaLogUpload.id).where(
+                LisaLogUpload.company_id == company_id,
+                LisaLogUpload.id != upload_id,
+                LisaLogUpload.original_filename == upload.original_filename,
+                LisaLogUpload.status == "applied",
+            )
+            if upload.reference_start is None:
+                duplicate_query = duplicate_query.where(LisaLogUpload.reference_start.is_(None))
+            else:
+                duplicate_query = duplicate_query.where(
+                    LisaLogUpload.reference_start == upload.reference_start
+                )
+            if upload.reference_end is None:
+                duplicate_query = duplicate_query.where(LisaLogUpload.reference_end.is_(None))
+            else:
+                duplicate_query = duplicate_query.where(
+                    LisaLogUpload.reference_end == upload.reference_end
+                )
+            duplicate_id = (await session.execute(duplicate_query)).scalars().first()
+            if duplicate_id is not None:
+                raise ValueError(
+                    "Ja existe um upload aplicado com o mesmo arquivo e periodo de referencia."
+                )
 
         override_map: Dict[int, str] = {
             item.line_id: item.final_class for item in payload.line_classifications

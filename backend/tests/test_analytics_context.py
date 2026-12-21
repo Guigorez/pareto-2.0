@@ -119,10 +119,15 @@ def test_analytics_context_load_populates_all_fields() -> None:
     session = _MockSession(
         [
             [SimpleNamespace(key="tax_percent", value="6.0")],
-            [SimpleNamespace(product_sku="SKU-1", tax_credit=2.5)],
-            [SimpleNamespace(product_sku="SKU-1", image_url="https://img.com/1.png")],
-            [],  # purchases
-            [],  # hidden
+            [
+                SimpleNamespace(
+                    product_sku="SKU-1",
+                    tax_credit=2.5,
+                    image_url="https://img.com/1.png",
+                )
+            ],  # consolidated product profile bundle
+            [],  # purchase images
+            [],  # ad spend
             [],  # group items
         ]
     )
@@ -148,10 +153,8 @@ def test_analytics_context_ignores_camp_and_inactive_ads_groups() -> None:
     session = _MockSession(
         [
             [SimpleNamespace(key="tax_percent", value="6.0")],
-            [],  # tax_credits
-            [],  # profile images
+            [],  # consolidated product profile bundle
             [],  # purchase images
-            [],  # hidden
             [],  # ad_spend
             [
                 SimpleNamespace(group_id=20, product_sku="5008", is_primary=True),

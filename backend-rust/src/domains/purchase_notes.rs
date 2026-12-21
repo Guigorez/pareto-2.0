@@ -28,6 +28,8 @@ const REALTIME_TTL_SECONDS: usize = 60;
 static HUB: OnceLock<Mutex<HashMap<String, broadcast::Sender<Value>>>> = OnceLock::new();
 
 const CATEGORIES: [&str; 5] = ["geral", "logistica", "financeiro", "documentos", "urgente"];
+const NOTE_SELECT: &str = "SELECT n.*,n.id::bigint AS note_id,n.operation_id::bigint AS note_operation_id,u.name,u.image FROM purchase_operation_notes n LEFT JOIN \"user\" u ON u.id=n.author_id";
+const AUDIT_INSERT: &str = "INSERT INTO audit_events(occurred_at,company_id,actor_type,actor_id,actor_name_snapshot,action,entity_type,entity_id,entity_label_snapshot,outcome,changes_json,source_client,created_at) VALUES(now(),$1,'user',$2,(SELECT name FROM \"user\" WHERE id=$2),$3,'operation_note',$4,$5,'success',$6,'web',now())";
 #[derive(Debug)]
 enum Err {
     Unauthorized,
@@ -126,13 +128,36 @@ fn realtime_secret() -> Result<String, Err> {
         .ok_or(Err::Internal)
 }
 
-fn hub_sender(key: &str) -> broadcast::Sender<Value> {
+fn prune_empty(channels: &mut HashMap<String, broadcast::Sender<Value>>) {
+    channels.retain(|_, sender| sender.receiver_count() > 0);
+}
+
+fn hub_subscribe(key: &str) -> (broadcast::Sender<Value>, broadcast::Receiver<Value>) {
     let hub = HUB.get_or_init(|| Mutex::new(HashMap::new()));
     let mut channels = hub.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    channels
+    prune_empty(&mut channels);
+    let sender = channels
         .entry(key.to_owned())
         .or_insert_with(|| broadcast::channel(128).0)
-        .clone()
+        .clone();
+    let receiver = sender.subscribe();
+    (sender, receiver)
+}
+
+#[cfg(test)]
+fn hub_sender(key: &str) -> broadcast::Sender<Value> {
+    hub_subscribe(key).0
+}
+
+fn prune_hub_key(key: &str) {
+    let hub = HUB.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut channels = hub.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let empty = channels
+        .get(key)
+        .is_some_and(|sender| sender.receiver_count() == 0);
+    if empty {
+        channels.remove(key);
+    }
 }
 
 fn chat_key(company: i64, operation: i64) -> String {
@@ -151,7 +176,13 @@ fn ticket_matches(claims: &RealtimeClaims, operation_id: i64) -> bool {
 }
 
 fn publish(company: i64, operation: i64, event: Value) {
-    let _ = hub_sender(&chat_key(company, operation)).send(event);
+    let key = chat_key(company, operation);
+    let hub = HUB.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut channels = hub.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    prune_empty(&mut channels);
+    if let Some(sender) = channels.get(&key) {
+        let _ = sender.send(event);
+    }
 }
 
 async fn create_realtime_session(
@@ -258,13 +289,15 @@ async fn run_notes_socket(mut socket: WebSocket, state: Arc<AppState>, operation
         return;
     }
     let key = chat_key(claims.company_id, operation_id);
-    let sender = hub_sender(&key);
-    let mut receiver = sender.subscribe();
+    let (sender, mut receiver) = hub_subscribe(&key);
     let online_count = sender.receiver_count();
     let _ = socket.send(Message::Text(json!({"type":"connection.ready","operation_id":operation_id,"online_count":online_count}).to_string().into())).await;
     let _ = sender.send(
         json!({"type":"presence.updated","operation_id":operation_id,"online_count":online_count}),
     );
+    let mut revalidate = tokio::time::interval(Duration::from_secs(30));
+    revalidate.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    revalidate.tick().await;
     loop {
         tokio::select! {
             incoming = socket.recv() => match incoming {
@@ -279,15 +312,19 @@ async fn run_notes_socket(mut socket: WebSocket, state: Arc<AppState>, operation
                 Err(broadcast::error::RecvError::Lagged(_)) => {},
                 Err(broadcast::error::RecvError::Closed) => break,
             },
-            _ = tokio::time::sleep(Duration::from_secs(30)) => {
+            _ = revalidate.tick() => {
                 if !socket_user_authorized(&state, &claims).await { close_socket(&mut socket, 4403, "Access revoked").await; break; }
             }
         }
     }
-    let online_count = sender.receiver_count().saturating_sub(1);
-    let _ = sender.send(
-        json!({"type":"presence.updated","operation_id":operation_id,"online_count":online_count}),
-    );
+    drop(receiver);
+    let online_count = sender.receiver_count();
+    if online_count > 0 {
+        let _ = sender.send(
+            json!({"type":"presence.updated","operation_id":operation_id,"online_count":online_count}),
+        );
+    }
+    prune_hub_key(&key);
 }
 
 async fn close_socket(socket: &mut WebSocket, code: u16, reason: &str) {
@@ -486,7 +523,10 @@ async fn list(
     operation(&s, c, id).await?;
     let limit = q.limit.unwrap_or(50).clamp(1, 500);
     let category = q.category.filter(|x| x != "all");
-    let rows=sqlx::query("SELECT n.*,n.id::bigint AS note_id,n.operation_id::bigint AS note_operation_id,u.name,u.image FROM purchase_operation_notes n JOIN purchase_import_operation o ON o.id=n.operation_id AND o.company_id=$1 LEFT JOIN \"user\" u ON u.id=n.author_id WHERE n.operation_id=$2 AND ($3::bigint IS NULL OR n.id<$3) AND ($4::bigint IS NULL OR n.id>=$4) AND ($5::text IS NULL OR CASE WHEN n.category<>'geral' THEN n.category WHEN n.content LIKE '[LOG\u{00CD}STICA]%' OR n.content LIKE '[LOGISTICA]%' THEN 'logistica' WHEN n.content LIKE '[FINANCEIRO]%' THEN 'financeiro' WHEN n.content LIKE '[DOCUMENTOS]%' THEN 'documentos' WHEN n.content LIKE '[URGENTE]%' THEN 'urgente' ELSE 'geral' END=$5) ORDER BY CASE WHEN $4::bigint IS NOT NULL THEN n.id END ASC,CASE WHEN $4::bigint IS NULL THEN n.id END DESC LIMIT $6").bind(c).bind(id).bind(q.before_id).bind(q.since_id).bind(category).bind(limit+1).fetch_all(&s.db).await.map_err(|_|Err::Internal)?;
+    let rows = sqlx::query(&format!(
+        "{NOTE_SELECT} JOIN purchase_import_operation o ON o.id=n.operation_id AND o.company_id=$1 WHERE n.operation_id=$2 AND ($3::bigint IS NULL OR n.id<$3) AND ($4::bigint IS NULL OR n.id>=$4) AND ($5::text IS NULL OR CASE WHEN n.category<>'geral' THEN n.category WHEN n.content LIKE '[LOG\u{00CD}STICA]%' OR n.content LIKE '[LOGISTICA]%' THEN 'logistica' WHEN n.content LIKE '[FINANCEIRO]%' THEN 'financeiro' WHEN n.content LIKE '[DOCUMENTOS]%' THEN 'documentos' WHEN n.content LIKE '[URGENTE]%' THEN 'urgente' ELSE 'geral' END=$5) ORDER BY CASE WHEN $4::bigint IS NOT NULL THEN n.id END ASC,CASE WHEN $4::bigint IS NULL THEN n.id END DESC LIMIT $6"
+    ))
+    .bind(c).bind(id).bind(q.before_id).bind(q.since_id).bind(category).bind(limit+1).fetch_all(&s.db).await.map_err(|_|Err::Internal)?;
     let more = rows.len() > limit as usize;
     let mut rows = rows.into_iter().take(limit as usize).collect::<Vec<_>>();
     if q.since_id.is_none() {
@@ -558,15 +598,29 @@ fn validate(input: &Input) -> R<(String, String, Vec<String>)> {
     ))
 }
 async fn valid_mentions(s: &AppState, c: i64, ids: Vec<String>, author: &str) -> R<Vec<String>> {
-    let mut out = BTreeSet::new();
-    for id in ids {
-        if id != author {
-            let yes:bool=sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM user_companies WHERE company_id=$1 AND user_id=$2 UNION SELECT 1 FROM team_members tm JOIN team_companies tc ON tc.team_id=tm.team_id WHERE tc.company_id=$1 AND tm.user_id=$2 UNION SELECT 1 FROM organization_team_memberships WHERE company_id=$1 AND user_id=$2 AND is_active)").bind(c).bind(&id).fetch_one(&s.db).await.map_err(|_|Err::Internal)?;
-            if yes {
-                out.insert(id);
-            }
-        }
+    let candidates: Vec<String> = ids.into_iter().filter(|id| id != author).collect();
+    if candidates.is_empty() {
+        return Ok(Vec::new());
     }
+    let rows: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT user_id FROM (
+            SELECT user_id FROM user_companies
+              WHERE company_id=$1 AND user_id = ANY($2)
+            UNION
+            SELECT tm.user_id FROM team_members tm
+              JOIN team_companies tc ON tc.team_id=tm.team_id
+              WHERE tc.company_id=$1 AND tm.user_id = ANY($2)
+            UNION
+            SELECT user_id FROM organization_team_memberships
+              WHERE company_id=$1 AND is_active=TRUE AND user_id = ANY($2)
+        ) valid_users",
+    )
+    .bind(c)
+    .bind(&candidates)
+    .fetch_all(&s.db)
+    .await
+    .map_err(|_| Err::Internal)?;
+    let out: BTreeSet<String> = rows.into_iter().collect();
     Ok(out.into_iter().take(20).collect())
 }
 async fn create(
@@ -583,7 +637,25 @@ async fn create(
         if cid.len() > 100 {
             return Err(Err::Bad("client_id is too long".into()));
         }
-        if let Some(r)=sqlx::query("SELECT n.*,n.id::bigint AS note_id,n.operation_id::bigint AS note_operation_id,u.name,u.image FROM purchase_operation_notes n LEFT JOIN \"user\" u ON u.id=n.author_id WHERE operation_id=$1 AND author_id=$2 AND client_id=$3").bind(id).bind(&author).bind(cid).fetch_optional(&s.db).await.map_err(|_|Err::Internal)?{if r.get::<String,_>("content")==content&&r.get::<String,_>("category")==category{return Ok(Json(note_json(&r)))}return Err(Err::Bad("idempotency key conflicts with existing message".into()))}
+        let existing = sqlx::query(&format!(
+            "{NOTE_SELECT} WHERE n.operation_id=$1 AND n.author_id=$2 AND n.client_id=$3"
+        ))
+        .bind(id)
+        .bind(&author)
+        .bind(cid)
+        .fetch_optional(&s.db)
+        .await
+        .map_err(|_| Err::Internal)?;
+        if let Some(r) = existing {
+            if r.get::<String, _>("content") == content
+                && r.get::<String, _>("category") == category
+            {
+                return Ok(Json(note_json(&r)));
+            }
+            return Err(Err::Bad(
+                "idempotency key conflicts with existing message".into(),
+            ));
+        }
     }
     let mut tx = s.db.begin().await.map_err(|_| Err::Internal)?;
     let row=sqlx::query("INSERT INTO purchase_operation_notes(operation_id,author_id,author_name,content,category,mentions,client_id,created_at) VALUES($1,$2,(SELECT name FROM \"user\" WHERE id=$2),$3,$4,$5,$6,now()) RETURNING id::bigint AS note_id,author_name").bind(id).bind(&author).bind(&content).bind(&category).bind(serde_json::to_string(&mentions).unwrap()).bind(input.client_id).fetch_one(&mut *tx).await.map_err(|_|Err::Internal)?;
@@ -592,10 +664,19 @@ async fn create(
     for target in &mentions {
         notify_mention(&mut tx, c, id, target, author_name, &name).await?;
     }
-    sqlx::query("INSERT INTO audit_events(occurred_at,company_id,actor_type,actor_id,actor_name_snapshot,action,entity_type,entity_id,entity_label_snapshot,outcome,changes_json,source_client,created_at) VALUES(now(),$1,'user',$2,(SELECT name FROM \"user\" WHERE id=$2),'purchase.operation_note_created','operation_note',$3,$4,'success',$5,'web',now())").bind(c).bind(&author).bind(note_id.to_string()).bind(&name).bind(json!({"operation_id":id,"content_length":content.len(),"mentions_length":mentions.len()}).to_string()).execute(&mut *tx).await.map_err(|_|Err::Internal)?;
+    let note_id_text = note_id.to_string();
+    insert_audit_event(
+        &mut tx,
+        c,
+        &author,
+        "purchase.operation_note_created",
+        &note_id_text,
+        &name,
+        json!({"operation_id":id,"content_length":content.len(),"mentions_length":mentions.len()}),
+    )
+    .await?;
     tx.commit().await.map_err(|_| Err::Internal)?;
-    let row=sqlx::query("SELECT n.*,n.id::bigint AS note_id,n.operation_id::bigint AS note_operation_id,u.name,u.image FROM purchase_operation_notes n LEFT JOIN \"user\" u ON u.id=n.author_id WHERE n.id=$1").bind(note_id).fetch_one(&s.db).await.map_err(|_|Err::Internal)?;
-    let note = note_json(&row);
+    let note = fetch_note(&s.db, note_id).await?;
     publish(
         c,
         id,
@@ -612,12 +693,24 @@ async fn remove(
     operation(&s, c, id).await?;
     let mut tx = s.db.begin().await.map_err(|_| Err::Internal)?;
     let r=sqlx::query("DELETE FROM purchase_operation_notes n USING purchase_import_operation o WHERE n.id=$1 AND n.operation_id=$2 AND o.id=n.operation_id AND o.company_id=$3 AND n.author_id=$4 RETURNING n.id::bigint AS note_id").bind(nid).bind(id).bind(c).bind(&author).fetch_optional(&mut *tx).await.map_err(|_|Err::Internal)?.ok_or(Err::NotFound)?;
-    sqlx::query("INSERT INTO audit_events(occurred_at,company_id,actor_type,actor_id,action,entity_type,entity_id,entity_label_snapshot,outcome,changes_json,source_client,created_at) VALUES(now(),$1,'user',$2,'purchase.operation_note_deleted','operation_note',$3,$4,'success',$5,'web',now())").bind(c).bind(&author).bind(r.get::<i64,_>("note_id").to_string()).bind(id.to_string()).bind(json!({"operation_id":id}).to_string()).execute(&mut *tx).await.map_err(|_|Err::Internal)?;
+    let note_id = r.get::<i64, _>("note_id");
+    let note_id_text = note_id.to_string();
+    let operation_label = id.to_string();
+    insert_audit_event(
+        &mut tx,
+        c,
+        &author,
+        "purchase.operation_note_deleted",
+        &note_id_text,
+        &operation_label,
+        json!({"operation_id": id}),
+    )
+    .await?;
     tx.commit().await.map_err(|_| Err::Internal)?;
     publish(
         c,
         id,
-        json!({"type":"message.deleted","operation_id":id,"message_id":r.get::<i64,_>("note_id")}),
+        json!({"type":"message.deleted","operation_id":id,"message_id":note_id}),
     );
     Ok(Json(json!({"ok":true})))
 }
@@ -644,16 +737,57 @@ async fn update(
         notify_mention(&mut tx, c, id, target, author_name, &name).await?;
     }
     let row=sqlx::query("UPDATE purchase_operation_notes n SET content=$5,category=$6,mentions=$7,edited_at=now() FROM purchase_import_operation o WHERE n.id=$1 AND n.operation_id=$2 AND o.id=n.operation_id AND o.company_id=$3 AND n.author_id=$4 AND n.created_at>=now()-interval '135 seconds' RETURNING n.id::bigint AS note_id").bind(nid).bind(id).bind(c).bind(&author).bind(&content).bind(&category).bind(serde_json::to_string(&mentions).unwrap()).fetch_optional(&mut *tx).await.map_err(|_|Err::Internal)?.ok_or(Err::NotFound)?;
-    sqlx::query("INSERT INTO audit_events(occurred_at,company_id,actor_type,actor_id,action,entity_type,entity_id,entity_label_snapshot,outcome,changes_json,source_client,created_at) VALUES(now(),$1,'user',$2,'purchase.operation_note_updated','operation_note',$3,$4,'success',$5,'web',now())").bind(c).bind(&author).bind(nid.to_string()).bind(name).bind(json!({"operation_id":id,"fields":["content","mentions"],"content_length":{"after":content.len()},"mentions_length":{"after":mentions.len()}}).to_string()).execute(&mut *tx).await.map_err(|_|Err::Internal)?;
+    let note_id = row.get::<i64, _>("note_id");
+    let note_id_text = note_id.to_string();
+    insert_audit_event(
+        &mut tx,
+        c,
+        &author,
+        "purchase.operation_note_updated",
+        &note_id_text,
+        &name,
+        json!({"operation_id":id,"fields":["content","mentions"],"content_length":{"after":content.len()},"mentions_length":{"after":mentions.len()}}),
+    )
+    .await?;
     tx.commit().await.map_err(|_| Err::Internal)?;
-    let row=sqlx::query("SELECT n.*,n.id::bigint AS note_id,n.operation_id::bigint AS note_operation_id,u.name,u.image FROM purchase_operation_notes n LEFT JOIN \"user\" u ON u.id=n.author_id WHERE n.id=$1").bind(row.get::<i64,_>("note_id")).fetch_one(&s.db).await.map_err(|_|Err::Internal)?;
-    let note = note_json(&row);
+    let note = fetch_note(&s.db, note_id).await?;
     publish(
         c,
         id,
         json!({"type":"message.updated","operation_id":id,"message":note}),
     );
     Ok(Json(note))
+}
+
+async fn fetch_note(pool: &sqlx::PgPool, note_id: i64) -> R<Value> {
+    let row = sqlx::query(&format!("{NOTE_SELECT} WHERE n.id=$1"))
+        .bind(note_id)
+        .fetch_one(pool)
+        .await
+        .map_err(|_| Err::Internal)?;
+    Ok(note_json(&row))
+}
+
+async fn insert_audit_event(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    company_id: i64,
+    actor_id: &str,
+    action: &str,
+    entity_id: &str,
+    entity_label: &str,
+    changes: Value,
+) -> R<()> {
+    sqlx::query(AUDIT_INSERT)
+        .bind(company_id)
+        .bind(actor_id)
+        .bind(action)
+        .bind(entity_id)
+        .bind(entity_label)
+        .bind(changes.to_string())
+        .execute(&mut **tx)
+        .await
+        .map_err(|_| Err::Internal)?;
+    Ok(())
 }
 
 async fn notify_mention(

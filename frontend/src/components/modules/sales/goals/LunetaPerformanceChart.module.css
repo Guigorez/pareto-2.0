@@ -1,0 +1,705 @@
+.chart {
+  container-type: inline-size;
+  margin-bottom: 0;
+  color: var(--aurora-ink);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tracking {
+  display: grid;
+  grid-template-columns: 1fr 1.36fr;
+  padding: clamp(20px, 2.2cqw, 32px) 0;
+  border-bottom: 1px solid var(--aurora-line);
+}
+
+.summary {
+  min-width: 0;
+  padding-right: 2.7cqw;
+}
+
+.rhythm {
+  min-width: 0;
+  padding-left: 2.7cqw;
+  border-left: 1px solid var(--aurora-line);
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 31px;
+  margin-bottom: 12px;
+}
+
+.heading h3 {
+  font-size: 17px;
+  font-weight: 620;
+  letter-spacing: -.025em;
+}
+
+.periodButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 31px;
+  padding: 0 11px;
+  border-radius: 8px;
+  border: 1px solid var(--aurora-line);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 535;
+  background: var(--aurora-canvas);
+  color: var(--aurora-ink);
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.periodButton:hover {
+  background: var(--aurora-hover);
+}
+
+.periodButton > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--aurora-muted);
+  pointer-events: none;
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.periodMenuHeader {
+  padding: 6px 10px 8px;
+  font-size: 11px;
+  font-weight: 560;
+  letter-spacing: 0.01em;
+  color: var(--aurora-muted);
+  white-space: nowrap;
+}
+
+.periodMenuList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 288px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.periodOption {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--aurora-ink);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.periodOption:hover {
+  background: var(--aurora-hover);
+}
+
+.periodOptionActive,
+.periodOptionActive:hover {
+  background: color-mix(in srgb, var(--aurora-tint) 65%, transparent);
+  color: var(--aurora-deep);
+  font-weight: 560;
+}
+
+.periodOption:focus-visible {
+  outline: 2px solid var(--aurora-purple);
+  outline-offset: -2px;
+}
+
+.periodOptionIcon {
+  flex: none;
+  color: var(--aurora-muted);
+}
+
+.periodOptionActive .periodOptionIcon {
+  color: var(--aurora-purple);
+}
+
+.periodOptionText {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.periodOptionText b {
+  font-weight: 590;
+  color: var(--aurora-ink);
+}
+
+.periodOptionActive .periodOptionText b {
+  color: var(--aurora-deep);
+}
+
+.periodCurrent {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--aurora-hover);
+  color: var(--aurora-muted);
+  font-size: 10.5px;
+  font-weight: 560;
+  letter-spacing: 0.01em;
+}
+
+.choice {
+  display: flex;
+  flex: none;
+  gap: 1px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--aurora-neutral);
+}
+
+.choiceButton {
+  border: 0;
+  background: transparent;
+  padding: 5px 10px;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 480;
+  line-height: 1.35;
+  color: var(--aurora-muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.choiceButton:hover {
+  color: var(--aurora-deep);
+}
+
+.chosen {
+  background: var(--aurora-canvas);
+  color: var(--aurora-ink);
+  font-weight: 555;
+  box-shadow: 0 1px 4px #21143519, 0 0 0 1px #2d224408;
+}
+
+.chosen:hover {
+  color: var(--aurora-deep);
+}
+
+.figures {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.72cqw, 26px);
+  padding-top: 8px;
+}
+
+.dial {
+  position: relative;
+  width: 47%;
+  flex: 0 0 auto;
+  max-width: 216px;
+}
+
+.dial > svg {
+  display: block;
+  width: 100%;
+}
+
+.dial > div {
+  position: absolute;
+  inset: 12% 0 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 3px;
+  color: var(--aurora-muted);
+  font-size: 12px;
+}
+
+.dial > div > svg {
+  color: var(--aurora-purple);
+  margin-bottom: 2px;
+}
+
+.dial small {
+  font-size: 12px;
+  font-weight: 495;
+  color: var(--aurora-muted);
+}
+
+.dial strong {
+  font-size: clamp(23px, 2.6cqw, 38px);
+  line-height: 1.16;
+  letter-spacing: -.053em;
+  font-weight: 625;
+  color: var(--aurora-ink);
+}
+
+.numbers {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  color: var(--aurora-muted);
+  overflow-wrap: anywhere;
+}
+
+.numbers small {
+  font-size: 13px;
+  font-weight: 475;
+}
+
+.numbers b {
+  font-size: clamp(22px, 2.07cqw, 31px);
+  font-weight: 625;
+  letter-spacing: -.044em;
+  line-height: 1.15;
+  color: var(--aurora-ink);
+  white-space: nowrap;
+}
+
+.numbers strong {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 540;
+  color: var(--aurora-deep);
+}
+
+.weekList {
+  display: grid;
+  gap: 2px;
+  margin-top: 13px;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.3cqw, 18px);
+  width: 100%;
+  height: clamp(33px, 3cqw, 44px);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--aurora-canvas);
+  color: var(--aurora-muted);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+
+.row:hover {
+  background: var(--aurora-hover);
+}
+
+.row[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--aurora-tint) 56%, var(--aurora-canvas));
+}
+
+.row > b {
+  flex: none;
+  font-size: 13px;
+  font-weight: 545;
+  color: var(--aurora-ink);
+}
+
+.row[aria-pressed="true"] > b,
+.row[aria-current="date"] > b {
+  color: var(--aurora-deep);
+  font-weight: 625;
+}
+
+.dates {
+  flex: none;
+  width: 86px;
+  text-align: left;
+}
+
+.track {
+  position: relative;
+  flex: 1;
+  min-width: 36px;
+  height: 12px;
+  margin: 0 6px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.track > span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+}
+
+.done {
+  background: var(--aurora-purple);
+}
+
+.plan {
+  background: repeating-linear-gradient(-52deg, rgba(167, 133, 236, 0.28) 0 3px, rgba(177, 152, 229, 0.15) 3px 6px);
+}
+
+.values {
+  flex: none;
+  min-width: 74px;
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.money .values {
+  width: 179px;
+  font-size: 12px;
+}
+
+.values b {
+  font-weight: 615;
+  color: var(--aurora-deep);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 12px;
+  font-size: 12px;
+  color: var(--aurora-muted);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend i {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+}
+
+.swatchDone {
+  background: var(--aurora-purple);
+}
+
+.swatchPlan {
+  background: repeating-linear-gradient(-52deg, rgba(167, 133, 236, 0.45) 0 2px, rgba(177, 152, 229, 0.29) 2px 4px);
+}
+
+.periodButton:focus-visible,
+.choiceButton:focus-visible,
+.row:focus-visible {
+  outline: 2px solid var(--aurora-purple);
+  outline-offset: -2px;
+}
+
+:global(.dark) .plan,
+:global([data-theme="dark"]) .plan,
+:global(.aurora-surface-dark) .plan {
+  background: repeating-linear-gradient(-52deg, rgba(176, 149, 255, 0.42) 0 3px, rgba(196, 175, 244, 0.22) 3px 6px);
+}
+
+:global(.dark) .swatchPlan,
+:global([data-theme="dark"]) .swatchPlan,
+:global(.aurora-surface-dark) .swatchPlan {
+  background: repeating-linear-gradient(-52deg, rgba(176, 149, 255, 0.55) 0 2px, rgba(196, 175, 244, 0.3) 2px 4px);
+}
+
+:global(.dark) .chosen,
+:global([data-theme="dark"]) .chosen,
+:global(.aurora-surface-dark) .chosen {
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+@container (max-width: 1020px) {
+  .row {
+    padding-inline: 6px;
+    gap: 7px;
+  }
+
+  .dates {
+    width: 77px;
+    font-size: 11.5px;
+  }
+}
+
+@container (max-width: 860px) {
+  .tracking {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .summary {
+    padding-right: 0;
+  }
+
+  .rhythm {
+    padding: 16px 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--aurora-line);
+  }
+
+  .figures {
+    justify-content: center;
+    gap: 7cqw;
+    padding-top: 0;
+  }
+
+  .dial {
+    width: 155px;
+    max-width: 155px;
+  }
+
+  .numbers b {
+    font-size: 23px;
+  }
+
+  .weekList {
+    margin-top: 9px;
+  }
+}
+
+@container (max-width: 560px) {
+  .figures {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .dial {
+    align-self: center;
+  }
+
+  .numbers {
+    justify-items: start;
+  }
+
+  .heading {
+    flex-wrap: wrap;
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    height: auto;
+    padding: 8px 6px;
+    gap: 2px 8px;
+  }
+
+  .row > b {
+    grid-column: 1;
+  }
+
+  .dates {
+    grid-column: 2;
+    justify-self: end;
+    width: auto;
+    font-size: 11.5px;
+  }
+
+  .track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    margin: 3px 0;
+  }
+
+  .values,
+  .money .values {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    width: auto;
+    min-width: 0;
+    text-align: right;
+  }
+
+  .dial strong {
+    font-size: clamp(17px, 6cqw, 24px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dial path {
+    transition: stroke 110ms ease;
+  }
+
+  .track > span {
+    transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .row,
+  .choiceButton,
+  .periodButton {
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+  }
+
+  .periodButton > svg {
+    transition: transform 180ms var(--aurora-ease);
+  }
+
+  .periodOption {
+    transition: background-color 130ms ease, color 130ms ease;
+  }
+}
+
+@media (max-width: 767px) {
+  .tracking {
+    gap: 16px;
+    padding: 18px 0;
+  }
+
+  .heading {
+    flex-wrap: wrap;
+    min-height: 0;
+    margin-bottom: 10px;
+    gap: 8px 10px;
+  }
+
+  .heading h3 {
+    font-size: 16px;
+  }
+
+  .periodButton {
+    height: 40px;
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  .choice {
+    padding: 2px;
+  }
+
+  .choiceButton {
+    min-height: 36px;
+    padding: 7px 12px;
+    font-size: 12.5px;
+  }
+
+  .rhythm {
+    padding-top: 16px;
+  }
+
+  .figures {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    padding-top: 0;
+  }
+
+  .dial {
+    align-self: center;
+    flex: 0 0 128px;
+    width: 128px;
+    max-width: 128px;
+  }
+
+  .dial > div {
+    gap: 2px;
+    font-size: 11px;
+  }
+
+  .dial > div > svg {
+    width: 17px;
+    height: 17px;
+    margin-bottom: 0;
+  }
+
+  .dial strong {
+    font-size: 22px;
+  }
+
+  .dial small {
+    font-size: 11px;
+  }
+
+  .numbers {
+    justify-items: start;
+    gap: 2px;
+    font-size: 12.5px;
+  }
+
+  .numbers small {
+    font-size: 12px;
+  }
+
+  .numbers b {
+    max-width: 100%;
+    font-size: clamp(20px, 6.4cqw, 24px);
+    line-height: 1.18;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .numbers strong {
+    margin-top: 6px;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
+  .weekList {
+    margin-top: 10px;
+  }
+
+  .row {
+    min-height: 50px;
+    padding: 9px 6px;
+    gap: 2px 8px;
+  }
+
+  .row > b {
+    font-size: 12.5px;
+  }
+
+  .dates {
+    font-size: 12px;
+  }
+
+  .track {
+    height: 10px;
+    margin: 3px 0;
+  }
+
+  .values,
+  .money .values {
+    width: auto;
+    min-width: 0;
+    font-size: 12.5px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .legend {
+    margin-top: 12px;
+  }
+
+  .periodMenuHeader {
+    padding: 8px 10px;
+  }
+
+  .periodOption {
+    min-height: 44px;
+    font-size: 13.5px;
+  }
+}

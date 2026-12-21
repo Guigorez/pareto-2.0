@@ -5,14 +5,16 @@ import { useState } from 'react'
 
 export default function QueryProvider({ children }: { children: React.ReactNode }) {
     const [queryClient] = useState(() => new QueryClient({
-         defaultOptions: {
-             queries: {
-                 staleTime: 2 * 60 * 1000,
-                 refetchOnWindowFocus: false,
-                 retry: 1,
-             },
-         },
-     }))
+        defaultOptions: {
+            queries: {
+                staleTime: 60_000,
+                gcTime: 5 * 60_000,
+                refetchOnWindowFocus: false,
+                refetchOnReconnect: true,
+                retry: 1,
+            },
+        },
+    }))
 
     return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 }

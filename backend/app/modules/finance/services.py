@@ -2,7 +2,9 @@ import json
 from datetime import date
 from typing import Dict, List, Optional
 
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import desc, select
 
 from app.core.time import utcnow
@@ -260,18 +262,32 @@ class FinanceService:
         result = await session.execute(query.offset(offset).limit(limit))
         postings = list(result.scalars().all())
 
-        # T2: Dynamic overdue check
+        # T2: Dynamic overdue check (single bulk update)
         today = date.today()
-        changed = False
-        for p in postings:
-            if p.status == PostingStatus.PENDING and p.due_date < today:
-                p.status = PostingStatus.OVERDUE
-                p.updated_at = utcnow()
-                session.add(p)
-                changed = True
-        
-        if changed:
-            await session.flush()
+        overdue_ids = [
+            p.id
+            for p in postings
+            if p.id is not None
+            and p.status == PostingStatus.PENDING
+            and p.due_date < today
+        ]
+        if overdue_ids:
+            now = utcnow()
+            overdue_id_set = set(overdue_ids)
+            await session.execute(
+                update(FinancialPosting)
+                .where(
+                    FinancialPosting.id.in_(overdue_ids),
+                    FinancialPosting.company_id == company_id,
+                    FinancialPosting.status == PostingStatus.PENDING.value,
+                )
+                .values(status=PostingStatus.OVERDUE.value, updated_at=now)
+                .execution_options(synchronize_session=False)
+            )
+            for p in postings:
+                if p.id in overdue_id_set:
+                    set_committed_value(p, "status", PostingStatus.OVERDUE.value)
+                    set_committed_value(p, "updated_at", now)
 
         return postings
 

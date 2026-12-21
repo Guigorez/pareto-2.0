@@ -117,13 +117,14 @@ export function useProductProfileCatalog(
     const { activeCompanySlug } = useUserContext()
     const slug = companySlug ?? activeCompanySlug
 
+    const normalizedSearch = search?.trim() || undefined
     const params = new URLSearchParams()
-    if (search?.trim()) params.append('search', search.trim())
+    if (normalizedSearch) params.append('search', normalizedSearch)
     params.append('limit', String(limit))
     if (includeHidden) params.append('include_hidden', 'true')
 
     return useQuery({
-        queryKey: ['product-profile-catalog', slug, search, includeHidden, limit],
+        queryKey: ['product-profile-catalog', slug, normalizedSearch, includeHidden, limit],
         staleTime: 10 * 60 * 1000,
         queryFn: async () => {
             const { data } = await api.get<ProductProfileCatalogItem[]>(`/inventory/product-profiles/catalog?${params.toString()}`)
@@ -313,23 +314,6 @@ export function useDeleteProductGroupItem() {
             queryClient.invalidateQueries({ queryKey: ['product-group-items', variables.groupId] })
             queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
             queryClient.invalidateQueries({ queryKey: ['ads-weekly-grid'] })
-        },
-    })
-}
-
-export function useToggleProductVisibility() {
-    const queryClient = useQueryClient()
-
-    return useMutation({
-        mutationFn: async (params: { productSku: string; isHidden: boolean }) => {
-            const { data } = await api.put(`/inventory/product-profiles/${encodeURIComponent(params.productSku)}`, {
-                is_hidden: params.isHidden,
-            })
-            return data
-        },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: ['product-profile-catalog'] })
-            queryClient.invalidateQueries({ queryKey: ['product-detail'] })
         },
     })
 }

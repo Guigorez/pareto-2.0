@@ -1,43 +1,567 @@
-.page { position: relative; box-sizing: border-box; width: 100%; min-width: 0; min-height: 100dvh; display: grid; overflow-x: clip; padding: 0; background: #fff; color: #18181b; }
-.shell { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.86fr); width: 100%; min-height: 100%; box-sizing: border-box; padding: 12px; background: #fff; }
-.authPanel { display: flex; flex-direction: column; min-width: 0; padding: 36px clamp(16px, 3.5vw, 44px) 28px; }
-.brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 650; letter-spacing: -0.03em; }
-.formArea { display: flex; flex: 1; align-items: center; justify-content: center; width: 100%; min-width: 0; padding: 64px 0; }
-.footer { color: #71717a; font-size: 12px; }
-.featurePanel { position: relative; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; padding: 56px; border-radius: 12px; background: linear-gradient(155deg, #141a53 5%, #27235f 48%, #59365f 100%); color: white; }
-.featureMark { display: flex; align-items: end; gap: 10px; height: 70px; opacity: .85; }
-.featureMark span { display: block; width: 10px; border-radius: 2px; background: #cbd3ff; transform: skewY(-25deg); }
-.featureMark span:nth-child(1) { height: 20px; }
-.featureMark span:nth-child(2) { height: 32px; }
-.featureMark span:nth-child(3) { height: 44px; }
-.featureMark span:nth-child(4) { height: 56px; background: #8dbbff; }
-.featureCopy { max-width: 480px; }
-.featureCopy p { margin: 0 0 28px; font-size: clamp(28px, 3vw, 42px); font-weight: 550; letter-spacing: -0.035em; line-height: 1.16; text-wrap: balance; }
-.featureCopy span { color: #e0dded; font-size: 13px; line-height: 1.5; }
-.clerkRoot, .clerkCardBox { display: block; width: min(100%, 400px) !important; min-width: 0 !important; max-width: 100% !important; }
-.clerkCardBox { box-shadow: none !important; }
-.clerkCard { width: 100% !important; min-width: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
-.clerkTitle { color: var(--foreground) !important; font-size: 32px !important; font-weight: 650 !important; letter-spacing: -0.035em !important; }
-.clerkSubtitle { color: var(--muted-foreground) !important; }
-.clerkSocialButton { min-height: 40px; border: 1px solid var(--input) !important; border-radius: var(--radius-lg) !important; background: var(--background) !important; color: var(--foreground) !important; box-shadow: none !important; font-family: inherit !important; font-size: 14px !important; }
-.clerkSocialButton:hover { background: var(--muted) !important; }
-.clerkLabel { color: var(--foreground) !important; font-size: 14px !important; font-weight: 500 !important; }
-.clerkInput { min-height: 40px; border: 1px solid var(--input) !important; border-radius: var(--radius-lg) !important; background: var(--background) !important; color: var(--foreground) !important; font-family: inherit !important; font-size: 14px !important; }
-.clerkInput:focus { border-color: var(--ring) !important; outline: none !important; box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 20%, transparent) !important; }
-.clerkPrimaryButton { min-height: 40px; border: 1px solid var(--primary) !important; border-radius: var(--radius-lg) !important; background: var(--primary) !important; color: var(--primary-foreground) !important; box-shadow: none !important; font-family: inherit !important; font-size: 14px !important; }
-.clerkPrimaryButton:hover { opacity: .9; }
-.clerkLink { color: var(--muted-foreground) !important; text-decoration: underline; text-underline-offset: 3px; }
-.clerkLink:hover { color: var(--foreground) !important; }
-.clerkFooter { background: transparent !important; }
-:global(.dark) .page { background: #17171b; color: #fafafa; }
-:global(.dark) .shell { background: #09090b; border-color: #27272a; }
-:global(.dark) .footer { color: #a1a1aa; }
-:global(.dark) .brand img { filter: brightness(0) invert(1); }
-:global(.dark) .clerkCard { color: #fafafa !important; }
-@media (max-width: 800px) {
-  .page { padding: 0; background: #fff; }
-  .shell { display: block; min-height: 100%; padding: 0; }
-  .authPanel { min-height: 100dvh; padding: 28px 24px max(24px, env(safe-area-inset-bottom)); }
-  .formArea { padding: 56px 0; }
-  .featurePanel { display: none; }
+.page {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: var(--aurora-panel, #fcfbfd);
+  color: var(--aurora-ink, #24212e);
+}
+
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+  gap: 14px;
+  width: 100%;
+  min-height: 100dvh;
+  box-sizing: border-box;
+  padding: 14px;
+  background: var(--aurora-panel, #fcfbfd);
+}
+
+/* Paisagem à esquerda */
+.scenePanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: calc(100dvh - 28px);
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--aurora-sea3, #7a6ab2);
+  isolation: isolate;
+}
+
+.scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+}
+
+.sceneBadge {
+  position: absolute;
+  z-index: 2;
+  top: clamp(20px, 2.4vw, 30px);
+  left: clamp(24px, 3.6vw, 52px);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 11px;
+  border: 1px solid rgba(255, 246, 236, 0.22);
+  border-radius: 999px;
+  background: rgba(24, 19, 36, 0.34);
+  color: rgba(255, 246, 236, 0.92);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+  user-select: none;
+  backdrop-filter: blur(8px);
+}
+
+.sceneBadgeDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffb874;
+  box-shadow: 0 0 8px rgba(255, 184, 116, 0.75);
+}
+
+.sceneContent {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: 100%;
+  padding: clamp(28px, 5vw, 64px);
+  background: linear-gradient(
+    0deg,
+    rgba(24, 19, 36, 0.9) 0%,
+    rgba(31, 24, 46, 0.62) 38%,
+    rgba(31, 24, 46, 0.16) 72%,
+    transparent 100%
+  );
+  /* Texto sempre claro sobre o scrim escuro, independente do tema. */
+  color: #fff6ec;
+}
+
+.sceneEyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 241, 225, 0.82);
+  text-shadow: 0 1px 12px rgba(24, 19, 36, 0.4);
+}
+
+.sceneTitle {
+  max-width: 20ch;
+  margin: 0;
+  font-family: var(--aurora-serif, Georgia, serif);
+  font-size: clamp(26px, 2.9vw, 42px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: #fff6ec;
+  text-shadow: 0 2px 28px rgba(24, 19, 36, 0.5);
+}
+
+.sceneTitle em {
+  font-style: italic;
+  color: #ffb874;
+}
+
+.sceneCopy {
+  max-width: 42ch;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: rgba(255, 241, 225, 0.82);
+  text-shadow: 0 1px 12px rgba(24, 19, 36, 0.36);
+}
+
+/* Card / autenticação à direita */
+.authPanel {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 2.4vh, 24px);
+  min-width: 0;
+  padding: clamp(26px, 3vw, 40px) clamp(24px, 3.4vw, 52px) 24px;
+  background: var(--aurora-panel, #fcfbfd);
+}
+
+.authHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 34px;
+  /* Reserva espaço para os controles da janela Tauri no canto superior direito. */
+  padding-right: 148px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 34px;
+}
+
+.themeToggle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--aurora-line, #eae8ee);
+  border-radius: 999px;
+  background: var(--aurora-canvas, #fff);
+}
+
+.themeOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--aurora-muted, #736f7e);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 160ms var(--aurora-ease, ease),
+    color 160ms var(--aurora-ease, ease),
+    box-shadow 160ms var(--aurora-ease, ease);
+}
+
+.themeOption svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.75;
+}
+
+.themeOption:hover {
+  color: var(--aurora-ink, #24212e);
+}
+
+.themeOption[aria-pressed="true"] {
+  background: var(--aurora-tint, #f0ebff);
+  color: var(--aurora-deep, #6842c2);
+  box-shadow: 0 1px 2px rgba(39, 35, 54, 0.08);
+}
+
+.themeOption:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aurora-purple, #7753d9) 60%, transparent);
+  outline-offset: 2px;
+}
+
+.formArea {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  padding: clamp(16px, 4vh, 48px) 0;
+}
+
+.authBlock {
+  width: 100%;
+  max-width: 400px;
+  min-width: 0;
+}
+
+.formEyebrow {
+  margin: 0 0 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--aurora-soft, #8a8696);
+}
+
+.cardWrap {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.footer {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--aurora-muted, #736f7e);
+}
+
+/* Clerk: sem chrome extra, tipografia e controles alinhados ao Aurora */
+.clerkRoot,
+.clerkCardBox,
+.clerkCard,
+.clerkMain,
+.clerkSocialButtons,
+.clerkSocialButton {
+  overflow: visible !important;
+}
+
+.clerkRoot,
+.clerkCardBox {
+  display: block;
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 400px !important;
+  margin: 0 !important;
+}
+
+.clerkCardBox {
+  box-shadow: none !important;
+}
+
+.clerkCard {
+  width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.clerkMain {
+  gap: 18px !important;
+  padding: 0 !important;
+}
+
+.clerkHeader {
+  align-items: flex-start !important;
+  gap: 6px !important;
+  text-align: left !important;
+}
+
+.clerkTitle {
+  font-family: var(--aurora-serif, Georgia, "Times New Roman", serif) !important;
+  font-size: 32px !important;
+  font-weight: 500 !important;
+  letter-spacing: -0.02em !important;
+  line-height: 1.15 !important;
+  color: var(--aurora-ink, #24212e) !important;
+  text-align: left !important;
+}
+
+.clerkSubtitle {
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  color: var(--aurora-muted, #736f7e) !important;
+  text-align: left !important;
+}
+
+.clerkSocialButtons {
+  gap: 9px !important;
+}
+
+.clerkSocialButton {
+  position: relative !important;
+  min-height: 44px !important;
+  border: 1px solid var(--aurora-line, #eae8ee) !important;
+  border-radius: 10px !important;
+  background: var(--aurora-canvas, #fff) !important;
+  color: var(--aurora-ink, #24212e) !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  transition:
+    background-color 160ms var(--aurora-ease, ease),
+    border-color 160ms var(--aurora-ease, ease) !important;
+}
+
+.clerkSocialButton:hover {
+  background: var(--aurora-hover, #f6f5fa) !important;
+  border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 32%, var(--aurora-line, #eae8ee)) !important;
+}
+
+.clerkSocialText {
+  color: var(--aurora-ink, #24212e) !important;
+  font-weight: 500 !important;
+}
+
+.clerkLastUsedBadge {
+  position: absolute !important;
+  right: 10px !important;
+  top: -10px !important;
+  z-index: 2 !important;
+  padding: 2px 8px !important;
+  border: 1px solid color-mix(in srgb, var(--aurora-purple, #7753d9) 26%, transparent) !important;
+  border-radius: 999px !important;
+  background: var(--aurora-tint, #f0ebff) !important;
+  color: var(--aurora-deep, #6842c2) !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  line-height: 1.4 !important;
+  white-space: nowrap !important;
+  box-shadow: 0 2px 6px rgba(39, 35, 54, 0.08) !important;
+}
+
+.clerkDividerRow {
+  margin: 2px 0 !important;
+}
+
+.clerkDividerLine {
+  background: var(--aurora-line, #eae8ee) !important;
+}
+
+.clerkDividerText {
+  color: var(--aurora-soft, #8a8696) !important;
+  font-size: 12px !important;
+  text-transform: lowercase !important;
+}
+
+.clerkLabel {
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+  color: var(--aurora-muted, #736f7e) !important;
+  font-family: inherit !important;
+}
+
+.clerkInput {
+  min-height: 44px !important;
+  border: 1px solid var(--aurora-line, #eae8ee) !important;
+  border-radius: 10px !important;
+  background: var(--aurora-canvas, #fff) !important;
+  color: var(--aurora-ink, #24212e) !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  box-shadow: none !important;
+  transition:
+    border-color 160ms var(--aurora-ease, ease),
+    box-shadow 160ms var(--aurora-ease, ease) !important;
+}
+
+.clerkInput::placeholder {
+  color: var(--aurora-soft, #8a8696) !important;
+}
+
+.clerkInput:focus,
+.clerkInput:focus-visible {
+  border-color: var(--aurora-purple, #7753d9) !important;
+  outline: none !important;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aurora-purple, #7753d9) 20%, transparent) !important;
+}
+
+.clerkPrimaryButton {
+  min-height: 44px !important;
+  border: 1px solid color-mix(in srgb, var(--aurora-deep, #6842c2) 80%, #000) !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, var(--aurora-purple, #7753d9) 0%, var(--aurora-deep, #6842c2) 100%) !important;
+  color: #fff !important;
+  font-family: inherit !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  box-shadow: 0 1px 2px rgba(39, 35, 54, 0.14) !important;
+  transition:
+    filter 160ms var(--aurora-ease, ease),
+    box-shadow 160ms var(--aurora-ease, ease) !important;
+}
+
+.clerkPrimaryButton:hover {
+  filter: brightness(0.97);
+  box-shadow: 0 2px 8px rgba(39, 35, 54, 0.18) !important;
+}
+
+.clerkPrimaryButton:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aurora-purple, #7753d9) 60%, transparent);
+  outline-offset: 2px;
+}
+
+/* No tema escuro os tokens de ação clareiam para texto; o botão mantém o
+   roxo de marca para preservar contraste com o texto branco. */
+:global(.dark) .clerkPrimaryButton {
+  border-color: color-mix(in srgb, #6842c2 80%, #000) !important;
+  background: linear-gradient(180deg, #7753d9 0%, #6842c2 100%) !important;
+  color: #fff !important;
+}
+
+.clerkLink {
+  color: var(--aurora-deep, #6842c2) !important;
+  font-weight: 500 !important;
+  text-decoration: none !important;
+}
+
+.clerkLink:hover {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+}
+
+.clerkFooter {
+  margin-top: 4px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.clerkFooterAction {
+  justify-content: flex-start !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.clerkFooterActionText {
+  color: var(--aurora-muted, #736f7e) !important;
+  font-size: 13px !important;
+}
+
+.clerkFooterPages {
+  display: none !important;
+}
+
+/* Mantém o cabeçalho afastado dos controles da janela em larguras médias. */
+@media (max-width: 1220px) {
+  .authHeader {
+    padding-right: 0;
+  }
+
+  .authPanel {
+    padding-top: 46px;
+  }
+}
+
+/* Mobile: a paisagem vira faixa superior e o card ocupa o restante. */
+@media (max-width: 900px) {
+  .shell {
+    display: block;
+    padding: 0;
+  }
+  .scenePanel {
+    min-height: 184px;
+    height: 184px;
+    border-radius: 0;
+  }
+  .sceneBadge {
+    display: none;
+  }
+  .sceneContent {
+    gap: 8px;
+    padding: 22px;
+  }
+  .sceneTitle {
+    max-width: 26ch;
+    font-size: 20px;
+    line-height: 1.2;
+  }
+  .sceneCopy {
+    display: none;
+  }
+  .authPanel {
+    min-height: calc(100dvh - 184px);
+    padding: 28px 24px max(24px, env(safe-area-inset-bottom));
+  }
+  .authHeader {
+    padding-right: 0;
+  }
+  .formArea {
+    justify-content: center;
+    padding: 40px 0;
+  }
+  .clerkTitle {
+    font-size: 28px !important;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page,
+  .shell {
+    transition: background-color 300ms var(--aurora-ease, ease);
+  }
+}
+
+@media (max-width: 767px) {
+  .shell { --coast-height: clamp(124px, 24svh, 215px); }
+  .scenePanel {
+    height: var(--coast-height);
+    min-height: 0;
+    background: #ffeeda url("/aurora/paisagens/inicio-claro.svg") 60% center / cover no-repeat;
+  }
+  :global(.dark) .scenePanel {
+    background-color: #272336;
+    background-image: url("/aurora/paisagens/inicio-escuro.svg");
+  }
+  .scene, .sceneContent { display: none; }
+  .authPanel {
+    position: relative;
+    margin-top: -16px;
+    border-radius: 18px 18px 0 0;
+    min-height: calc(100dvh - var(--coast-height) + 16px);
+    padding: 25px max(18px, 5vw) max(24px, env(safe-area-inset-bottom));
+    background: var(--aurora-panel, #fcfbfd);
+  }
+  .authHeader { gap: 10px; }
+  .brand { min-height: 30px; }
+  .themeOption { padding: 0 8px; }
+  .formArea { padding-block: 14px; }
+  .clerkTitle { font-size: 25px !important; }
+  .clerkInput { font-size: 16px !important; }
+  .clerkInput, .clerkPrimaryButton, .clerkSocialButton { min-height: 46px; }
+  .footer { text-align: center; }
 }

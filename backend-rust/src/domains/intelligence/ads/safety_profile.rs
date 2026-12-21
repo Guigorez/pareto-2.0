@@ -334,7 +334,7 @@ pub(crate) async fn calculate_in_transaction(
         }
     }
 
-    let mut output = Vec::with_capacity(stats.len());
+    let mut pending = Vec::with_capacity(stats.len());
     for (sku, values) in stats {
         let orders = if values.gross_orders.is_empty() {
             0.0
@@ -349,9 +349,39 @@ pub(crate) async fn calculate_in_transaction(
         let cancel_rate_orders = round(orders);
         let cancel_rate_revenue = round(revenue);
         let suggested = cancel_rate_orders.max(cancel_rate_revenue);
-        let row = db(sqlx::query(
-            "INSERT INTO ads_safety_profile(company_id,product_sku,channel,window_days,cancel_rate_orders,cancel_rate_revenue,suggested_buffer_percent,last_calculated_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,now(),now(),now()) ON CONFLICT(company_id,product_sku,channel,window_days) DO UPDATE SET cancel_rate_orders=EXCLUDED.cancel_rate_orders,cancel_rate_revenue=EXCLUDED.cancel_rate_revenue,suggested_buffer_percent=EXCLUDED.suggested_buffer_percent,last_calculated_at=now(),updated_at=now() RETURNING jsonb_build_object('id',id,'product_sku',product_sku,'channel',channel,'marketplace',marketplace,'window_days',window_days,'cancel_rate_orders',cancel_rate_orders,'cancel_rate_revenue',cancel_rate_revenue,'suggested_buffer_percent',suggested_buffer_percent,'last_calculated_at',last_calculated_at,'created_at',created_at,'updated_at',updated_at) AS item",
-        ).bind(company).bind(sku).bind(&channel).bind(window_days).bind(cancel_rate_orders).bind(cancel_rate_revenue).bind(suggested).fetch_one(&mut **tx).await)?;
+        pending.push((sku, cancel_rate_orders, cancel_rate_revenue, suggested));
+    }
+    if pending.is_empty() {
+        return Ok(Vec::new());
+    }
+    let skus: Vec<String> = pending.iter().map(|row| row.0.clone()).collect();
+    let cancel_orders: Vec<f64> = pending.iter().map(|row| row.1).collect();
+    let cancel_revenue: Vec<f64> = pending.iter().map(|row| row.2).collect();
+    let suggested_buffers: Vec<f64> = pending.iter().map(|row| row.3).collect();
+    let rows = db(sqlx::query(
+        r#"WITH input AS (
+            SELECT * FROM UNNEST($2::text[], $3::float8[], $4::float8[], $5::float8[])
+            AS t(product_sku, cancel_rate_orders, cancel_rate_revenue, suggested_buffer_percent)
+        ), upserted AS (
+            INSERT INTO ads_safety_profile(company_id,product_sku,channel,window_days,cancel_rate_orders,cancel_rate_revenue,suggested_buffer_percent,last_calculated_at,created_at,updated_at)
+            SELECT $1, input.product_sku, $6, $7, input.cancel_rate_orders, input.cancel_rate_revenue, input.suggested_buffer_percent, now(), now(), now()
+            FROM input WHERE true
+            ON CONFLICT(company_id,product_sku,channel,window_days) DO UPDATE SET cancel_rate_orders=EXCLUDED.cancel_rate_orders,cancel_rate_revenue=EXCLUDED.cancel_rate_revenue,suggested_buffer_percent=EXCLUDED.suggested_buffer_percent,last_calculated_at=now(),updated_at=now()
+            RETURNING jsonb_build_object('id',id,'product_sku',product_sku,'channel',channel,'marketplace',marketplace,'window_days',window_days,'cancel_rate_orders',cancel_rate_orders,'cancel_rate_revenue',cancel_rate_revenue,'suggested_buffer_percent',suggested_buffer_percent,'last_calculated_at',last_calculated_at,'created_at',created_at,'updated_at',updated_at) AS item
+        )
+        SELECT item FROM upserted"#,
+    )
+    .bind(company)
+    .bind(&skus)
+    .bind(&cancel_orders)
+    .bind(&cancel_revenue)
+    .bind(&suggested_buffers)
+    .bind(&channel)
+    .bind(window_days)
+    .fetch_all(&mut **tx)
+    .await)?;
+    let mut output = Vec::with_capacity(rows.len());
+    for row in rows {
         output.push(db(row.try_get("item"))?);
     }
     output.sort_by(|a: &Value, b: &Value| {

@@ -1,7 +1,14 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../components/aurora/aurora-tokens.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --mobile-header-height: calc(52px + env(safe-area-inset-top, 0px));
+  --mobile-nav-height: calc(64px + env(safe-area-inset-bottom, 0px));
+  --mobile-gutter: clamp(14px, 4.62vw, 22px);
+}
 
 @theme {
   --font-sans: var(--font-geist), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -107,10 +114,6 @@
       transform: translateY(0);
     }
   }
-}
-
-@utility page-enter {
-  animation: pageEnter 200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 @layer base {
@@ -360,34 +363,26 @@
     }
   }
 
-  /* Custom Scrollbar */
-  ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+  /* Scrollbars are hidden application-wide while scrolling stays functional. */
+  html,
+  body,
+  * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
   }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-    margin-block: 8px; /* Slightly less margin for generic containers */
-  }
-  ::-webkit-scrollbar-thumb {
-    background: rgba(113, 113, 122, 0.35);
-    border-radius: 9999px;
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: rgba(113, 113, 122, 0.5);
-  }
-  .dark ::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.15);
-  }
-  .dark ::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.25);
+
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    background: transparent !important;
   }
 }
 
 @layer utilities {
   /* Interface data uses the same Geist face as the rest of the product.
      The legacy font-mono utility is widespread on labels, dates and values;
-     reserve Geist Mono for actual code and the explicit type-mono role. */
+     reserve Geist Mono for actual code contexts. */
   .font-mono {
     font-family: var(--font-sans);
   }
@@ -415,97 +410,35 @@
     }
   }
 
-  .safe-area-top {
-    padding-top: env(safe-area-inset-top);
+  /* Full-bleed modules (today only the Vendas banner) opt out of the shared
+     gutters. The legacy negative-margin trick was clipped by the ancestors'
+     overflow-x-clip, leaving a white frame around the banner, so the gutter is
+     removed at the source instead. */
+  .app-main-content:has([data-aurora-full-bleed="true"]) {
+    padding: 0;
   }
 
-  .safe-area-bottom {
-    padding-bottom: env(safe-area-inset-bottom);
+  [data-slot="module-layout"]:has([data-aurora-full-bleed="true"]) {
+    padding: 0;
   }
 
   .mobile-scroll-x {
     max-width: 100%;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scrollbar-width: thin;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     -webkit-overflow-scrolling: touch;
   }
 
-  .mobile-content-visibility {
-    content-visibility: auto;
-    contain-intrinsic-size: 0 320px;
+  .custom-scrollbar {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
   }
-
   .custom-scrollbar::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: transparent;
-    margin-block: 16px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: hsl(0 0% 80%);
-    border-radius: 10px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: hsl(0 0% 70%);
-  }
-  .dark .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.15);
-  }
-  .dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.25);
-  }
-
-  .diagonal-stripe-light {
-    background-image: linear-gradient(135deg, #F3F4F6 25%, transparent 25%, transparent 50%, #F3F4F6 50%, #F3F4F6 75%, transparent 75%, transparent);
-    background-size: 10px 10px;
-  }
-
-  .diagonal-stripe-dark {
-    background-image: linear-gradient(135deg, #18181b 25%, transparent 25%, transparent 50%, #18181b 50%, #18181b 75%, transparent 75%, transparent);
-    background-size: 10px 10px;
-  }
-}
-
-@layer components {
-  /* The same product identity appears in ADS, sales and planning tables. */
-  .table-product-name {
-    font-family: var(--font-sans);
-    font-size: 0.875rem;
-    line-height: 1.25rem;
-    font-weight: 400;
-  }
-
-  /* MoleUI Type Scale Tokens (Geist · Geist Mono) */
-  .type-display {
-    @apply font-display text-6xl font-semibold tracking-tight;
-  }
-  .type-h1 {
-    @apply font-display text-5xl font-semibold tracking-tight;
-  }
-  .type-h2 {
-    @apply font-display text-4xl font-semibold tracking-tight;
-  }
-  .type-h3 {
-    @apply font-display text-2xl font-semibold tracking-tight;
-  }
-  .type-lead {
-    @apply text-xl font-normal;
-  }
-  .type-body {
-    @apply text-base font-normal;
-  }
-  .type-small {
-    @apply text-sm font-normal text-muted-foreground;
-  }
-  .type-caption {
-    @apply text-xs font-medium text-muted-foreground;
-  }
-  .type-mono {
-    @apply text-sm;
-    font-family: var(--font-mono);
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
   }
 }
 
@@ -639,4 +572,25 @@ input[type=number] {
 
 [data-slot="table"]:not(.border-separate) [data-slot="table-footer"] {
   border-top: 1px solid var(--surface-border);
+}
+
+@media (min-width: 601px) and (max-width: 767px) {
+  [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 767px) {
+  .pareto-focus-shell > [data-slot="application-panel"] {
+    background-color: var(--aurora-canvas);
+    color: var(--aurora-ink);
+  }
+
+  [data-slot="command-item"],
+  [data-slot="dropdown-menu-item"],
+  [data-slot="select-item"] {
+    min-height: 44px;
+  }
+
+  [data-slot="command-list"] { overscroll-behavior-y: contain; }
 }

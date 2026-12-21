@@ -1,625 +1,1050 @@
-'use client'
+"use client"
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { useState, useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
-import { 
-    AlertCircle, 
-    Eye, 
-    EyeOff, 
-    FolderTree, 
-    Columns3, 
-    MoreHorizontal, 
+import { useRouter } from "next/navigation"
+import { useQuery } from "@tanstack/react-query"
+import {
+    AlertCircle,
+    ChevronRight,
+    ClipboardList,
+    Eye,
+    EyeOff,
+    FolderTree,
+    Info,
+    MessageSquare,
+    PackageSearch,
+    RefreshCw,
+    X,
 } from "lucide-react"
-import { cn } from "@/lib/utils"
+import { toast } from "sonner"
 
+import { getOperations } from "@/api/purchase"
+import { cn } from "@/lib/utils"
+import { useUserContext } from "@/context/UserContext"
 import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
-import { ManageGroupsDrawer } from "@/components/modules/inventory/ManageGroupsDrawer"
-import { Button } from "@/components/ui/button"
-import { Spinner } from "@/components/ui/spinner"
-import { Badge } from "@/components/ui/badge"
-import { EmptyState } from "@/components/ui/empty-state"
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuCheckboxItem } from "@/components/ui/dropdown-menu"
-import { Switch } from "@/components/ui/switch"
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { ProductThumbnail } from "@/components/ui/product-thumbnail"
-import { PageShell, PageHeader, KpiGrid, KpiCard, DataTableShell } from "@/components/layout/page"
-import { DataTablePagination } from "@/components/ui/pagination"
-import { SortArrow } from "@/components/ui/sort-arrow"
+import { Spinner } from "@/components/ui/spinner"
+import { ManageGroupsDrawer } from "@/components/modules/inventory/ManageGroupsDrawer"
+import { useAuroraViewportScale } from "@/features/operacoes/aurora/use-aurora-viewport-scale"
+import styles from "@/features/operacoes/aurora/operacoes-aurora.module.css"
+import {
+    getInventoryFamilyColor,
+    InventoryWarehouseMap,
+    type InventoryFamilyMetric,
+} from "@/features/operacoes/inventario/InventoryWarehouseMap"
+import {
+    InventoryTabsSection,
+    type InventoryAuroraItem,
+    type InventoryAuroraTab,
+} from "@/features/operacoes/inventario/InventoryTabsSection"
 
-export default function InventoryPage() {
-    const { data: inventoryItems, isLoading: isInvLoading, error: invError } = useInventory(2000)
-    const { data: catalogItems, isLoading: isCatLoading, error: catError } = useProductProfileCatalog('', true)
+const INVENTORY_LIMIT = 2000
+const PRODUCT_HREF = "/operacoes/ficha-produto"
+const COUNTS_STORAGE_PREFIX = "pareto.operacoes.inventario.contagens.v1"
+const SHIPMENTS_HREF = "/compras/planejamento"
+const INACTIVE_OPERATION_STATUSES = new Set([
+    "entregue",
+    "delivered",
+    "completed",
+    "concluido",
+    "concluído",
+    "cancelado",
+    "cancelled",
+])
 
-    const isLoading = isInvLoading || isCatLoading
-    const error = invError || catError
+type SkuManifestEntry = {
+    operationId: number
+    cargoLabel: string
+    etaDate: string | null
+    etaLabel: string
+    statusLabel: string
+    isInTransit: boolean
+    quantity: number
+}
 
-    // Filters & UI State
-    const [searchTerm, setSearchTerm] = useState<string>("")
-    const [showHidden, setShowHidden] = useState(false)
-    const [isDrawerOpen, setIsDrawerOpen] = useState(false)
+type InventoryFamilyName = "Fritadeiras" | "Mixers" | "Panelas" | "Acessórios" | "Outros"
 
-    // Columns Selector State
-    const [isColumnsDropdownOpen, setIsColumnsDropdownOpen] = useState(false)
-    const [visibleColumns, setVisibleColumns] = useState<{ [key: string]: boolean }>({
-        product: true,
-        group: true,
-        category: true,
-        stock: true,
-        cost: true,
-        cmv: true,
-        status: true,
-    })
+const FAMILY_DEFINITIONS: Array<{
+    name: InventoryFamilyName
+    pattern: RegExp
+}> = [
+    { name: "Fritadeiras", pattern: /fritadeira|air\s*fryer|airfryer/ },
+    { name: "Mixers", pattern: /mixer/ },
+    { name: "Panelas", pattern: /panela|frigideira|cacarola|caçarola|wok|chapa/ },
+    {
+        name: "Acessórios",
+        pattern: /acessorio|acessório|tampa|cesto|copo|jarra|lamina|lâmina|batedor|grade|suporte|protetor|filtro|peca|peça/,
+    },
+    { name: "Outros", pattern: /$^/ },
+]
 
-    const toggleColumn = (key: string) => {
-        setVisibleColumns(prev => ({
-            ...prev,
-            [key]: !prev[key]
-        }))
+interface InventoryProduct {
+    sku: string
+    name: string
+    group: string
+    family: InventoryFamilyName
+    imageUrl?: string | null
+    quantity: number
+    reserved: number
+    available: number
+    incoming: number
+    nextArrivalLabel?: string
+    nextCargoLabel?: string
+    costPrice: number
+    isHidden: boolean
+    isVirtualKit: boolean
+    searchText: string
+}
+
+interface LocalCountEntry {
+    counted: number
+    systemQuantity: number
+    savedAt: string
+}
+
+type LocalCounts = Record<string, LocalCountEntry>
+
+const numberFormatter = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 2 })
+const moneyFormatter = new Intl.NumberFormat("pt-BR", {
+    style: "currency",
+    currency: "BRL",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+})
+
+function formatNumber(value: number): string {
+    return numberFormatter.format(Number.isFinite(value) ? value : 0)
+}
+
+function formatMoney(value: number): string {
+    return moneyFormatter.format(Number.isFinite(value) ? value : 0)
+}
+
+function foldText(value: string): string {
+    return value
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+}
+
+function resolveInventoryFamily(name: string, group?: string | null): InventoryFamilyName {
+    const haystack = foldText(`${name} ${group ?? ""}`)
+    const match = FAMILY_DEFINITIONS.find((definition) => definition.name !== "Outros" && definition.pattern.test(haystack))
+    return match?.name ?? "Outros"
+}
+
+const etaFormatter = new Intl.DateTimeFormat("pt-BR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+})
+
+function parseEtaDate(value: string | null | undefined): Date | null {
+    if (!value) return null
+    const raw = value.trim()
+    if (!raw) return null
+
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})/.exec(raw)
+    if (dateOnly) {
+        const parsed = new Date(
+            Date.UTC(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3])),
+        )
+        return Number.isNaN(parsed.getTime()) ? null : parsed
     }
 
-    // Pagination, Selection & Sorting State
-    const [currentPage, setCurrentPage] = useState(1)
-    const [pageSize, setPageSize] = useState(10)
-    type SortField = 'name' | 'group' | 'stock' | 'cost' | 'cmv' | 'status'
-    const [sortField, setSortField] = useState<SortField>('name')
-    const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc')
+    const parsed = new Date(raw)
+    return Number.isNaN(parsed.getTime()) ? null : parsed
+}
 
-    // Transformation & Logic
-    const PRODUCTS_SORTED = useMemo(() => {
+function formatEtaLabel(value: string | null): string {
+    if (!value) return "—"
+    const parsed = parseEtaDate(value)
+    if (!parsed) return "—"
+
+    const parts = etaFormatter.formatToParts(parsed)
+    const day = parts.find((part) => part.type === "day")?.value
+    const month = parts.find((part) => part.type === "month")?.value.replace(/\./g, "")
+    const year = parts.find((part) => part.type === "year")?.value
+    if (!day || !month || !year) return "—"
+    return `${day} ${month} ${year}`
+}
+
+function describeOperationStatus(status: string): { statusLabel: string; isInTransit: boolean } {
+    const normalized = foldText(status.trim())
+
+    switch (normalized) {
+        case "negociacao":
+        case "planning":
+        case "planejamento":
+        case "draft":
+        case "pendente":
+        case "pending":
+            return { statusLabel: "Planejado", isInTransit: false }
+        case "fabricacao":
+        case "manufacturing":
+        case "producao":
+            return { statusLabel: "Fabricação", isInTransit: false }
+        case "estufagem":
+        case "stuffing":
+            return { statusLabel: "Estufagem", isInTransit: false }
+        case "embarcado":
+        case "shipped":
+        case "embarque":
+            return { statusLabel: "Embarcado", isInTransit: true }
+        case "transporte":
+        case "transito":
+        case "em_transito":
+        case "em transito":
+        case "in_transit":
+            return { statusLabel: "Em trânsito", isInTransit: true }
+        case "aduana":
+        case "customs":
+        case "desembaraco":
+            return { statusLabel: "Aduana", isInTransit: true }
+        default: {
+            if (!normalized) return { statusLabel: "Planejado", isInTransit: false }
+            const readable = status.trim().replace(/[_-]+/g, " ")
+            return {
+                statusLabel: readable.charAt(0).toUpperCase() + readable.slice(1),
+                isInTransit: false,
+            }
+        }
+    }
+}
+
+function parseCountInput(raw: string): number | null {
+    const normalized = raw.trim().replace(",", ".")
+    if (!normalized) return null
+    const parsed = Number(normalized)
+    if (!Number.isFinite(parsed) || parsed < 0) return null
+    return parsed
+}
+
+function parseStoredCounts(raw: string | null): LocalCounts {
+    if (!raw) return {}
+    try {
+        const parsed: unknown = JSON.parse(raw)
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {}
+        const counts: LocalCounts = {}
+        for (const [sku, value] of Object.entries(parsed as Record<string, unknown>)) {
+            if (!value || typeof value !== "object" || Array.isArray(value)) continue
+            const entry = value as Record<string, unknown>
+            const counted = Number(entry.counted)
+            const systemQuantity = Number(entry.systemQuantity)
+            if (!Number.isFinite(counted) || !Number.isFinite(systemQuantity)) continue
+            counts[sku] = {
+                counted,
+                systemQuantity,
+                savedAt: typeof entry.savedAt === "string" ? entry.savedAt : new Date().toISOString(),
+            }
+        }
+        return counts
+    } catch {
+        return {}
+    }
+}
+
+function productDetailHref(sku: string): string {
+    return `${PRODUCT_HREF}?sku=${encodeURIComponent(sku)}`
+}
+
+export default function InventoryPage() {
+    const router = useRouter()
+    const auroraScale = useAuroraViewportScale()
+    const { activeCompanySlug } = useUserContext()
+
+    const {
+        data: inventoryItems,
+        isLoading: isInvLoading,
+        error: invError,
+        refetch: refetchInventory,
+        isFetching: isInvFetching,
+    } = useInventory(INVENTORY_LIMIT)
+    const {
+        data: catalogItems,
+        isLoading: isCatLoading,
+        error: catError,
+        refetch: refetchCatalog,
+        isFetching: isCatFetching,
+    } = useProductProfileCatalog("", true, INVENTORY_LIMIT)
+
+    const isLoading = isInvLoading || isCatLoading
+    const isRefreshing = isInvFetching || isCatFetching
+    const error = invError || catError
+    const isCapped =
+        (catalogItems?.length ?? 0) >= INVENTORY_LIMIT ||
+        (inventoryItems?.length ?? 0) >= INVENTORY_LIMIT
+
+    const { data: importOperations } = useQuery({
+        queryKey: ["inventory-import-operations", activeCompanySlug],
+        queryFn: () => getOperations(),
+        staleTime: 5 * 60 * 1000,
+        retry: false,
+    })
+
+    const [searchTerm, setSearchTerm] = useState("")
+    const [showHidden, setShowHidden] = useState(false)
+    const [isDrawerOpen, setIsDrawerOpen] = useState(false)
+    const [activeTab, setActiveTab] = useState<InventoryAuroraTab>("count")
+    const [selectedFamily, setSelectedFamily] = useState<string | null>(null)
+
+    const [localCounts, setLocalCounts] = useState<LocalCounts>({})
+    const [countItem, setCountItem] = useState<InventoryAuroraItem | null>(null)
+    const [manifestItem, setManifestItem] = useState<InventoryAuroraItem | null>(null)
+    const [countInput, setCountInput] = useState("")
+
+    const storageKey = `${COUNTS_STORAGE_PREFIX}:${activeCompanySlug || "empresa"}`
+
+    useEffect(() => {
+        let stored: LocalCounts = {}
+        try {
+            // Contagens locais da empresa ativa; o saldo do servidor não é alterado.
+            stored = parseStoredCounts(window.localStorage.getItem(storageKey))
+        } catch {
+            stored = {}
+        }
+        // Sincronização única com o armazenamento local ao trocar de empresa.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setLocalCounts(stored)
+    }, [storageKey])
+
+    const manifestsBySku = useMemo<Map<string, SkuManifestEntry[]>>(() => {
+        const map = new Map<string, SkuManifestEntry[]>()
+        if (!Array.isArray(importOperations)) return map
+
+        for (const op of importOperations) {
+            const statusKey = foldText(String(op.status ?? "").trim())
+            if (INACTIVE_OPERATION_STATUSES.has(statusKey)) continue
+
+            const { statusLabel, isInTransit } = describeOperationStatus(String(op.status ?? ""))
+            const etaDate =
+                op.date_entregue ||
+                op.date_aduana ||
+                op.date_transporte ||
+                op.date_embarcado ||
+                null
+            const etaLabel = formatEtaLabel(etaDate)
+            const cargoLabel = op.name?.trim() || `Operação #${op.id}`
+
+            const seenItemIds = new Set<number>()
+            const operationItems = []
+            for (const item of op.items ?? []) {
+                if (seenItemIds.has(item.id)) continue
+                seenItemIds.add(item.id)
+                operationItems.push(item)
+            }
+            for (const container of op.containers ?? []) {
+                for (const item of container.items ?? []) {
+                    if (seenItemIds.has(item.id)) continue
+                    seenItemIds.add(item.id)
+                    operationItems.push(item)
+                }
+            }
+
+            const pushEntry = (rawSku: string | undefined | null, rawQuantity: number | undefined) => {
+                const skuKey = (rawSku ?? "").trim().toUpperCase()
+                if (!skuKey) return
+                const entry: SkuManifestEntry = {
+                    operationId: op.id,
+                    cargoLabel,
+                    etaDate,
+                    etaLabel,
+                    statusLabel,
+                    isInTransit,
+                    quantity: Number(rawQuantity ?? 0) || 0,
+                }
+                const list = map.get(skuKey)
+                if (list) {
+                    list.push(entry)
+                } else {
+                    map.set(skuKey, [entry])
+                }
+            }
+
+            for (const item of operationItems) {
+                const variants = item.variants ?? []
+                if (variants.length > 0) {
+                    for (const variant of variants) {
+                        pushEntry(variant.sku, variant.quantity)
+                    }
+                } else {
+                    pushEntry(item.product_sku || item.product_code, item.quantity)
+                }
+            }
+        }
+
+        for (const entries of map.values()) {
+            entries.sort((a, b) => {
+                const aDate = parseEtaDate(a.etaDate)
+                const bDate = parseEtaDate(b.etaDate)
+                if (!aDate && !bDate) return a.cargoLabel.localeCompare(b.cargoLabel, "pt-BR")
+                if (!aDate) return 1
+                if (!bDate) return -1
+                const diff = aDate.getTime() - bDate.getTime()
+                return diff !== 0 ? diff : a.cargoLabel.localeCompare(b.cargoLabel, "pt-BR")
+            })
+        }
+
+        return map
+    }, [importOperations])
+
+    const products = useMemo<InventoryProduct[]>(() => {
         if (!catalogItems) return []
 
         const inventoryBySku = new Map(
-            (inventoryItems ?? []).map((item) => [item.sku?.trim(), item]),
+            (inventoryItems ?? []).map((item) => [item.sku?.trim() ?? "", item]),
         )
-        
-        return catalogItems.map((catItem) => {
-            const invItem = inventoryBySku.get(catItem.product_sku.trim())
-            
-            const salesPeriod30d = invItem?.sales_period || 0
-            const stock = catItem.quantity || 0
-            const dailySales = salesPeriod30d / 30
-            const leadTime = catItem.supplier_lead_time || 45
-            const coverage = dailySales > 0 ? stock / dailySales : (stock === 0 ? 0 : 999)
-            const isOutOfStock = stock === 0
-            const isRisk = stock > 0 && (coverage < leadTime || stock < (dailySales * 15))
-            const isOverstock = coverage > 180
 
-            let healthStatus: 'Ruptura' | 'Alto Risco' | 'Excesso' | 'Equilibrado' = 'Equilibrado'
-            if (isOutOfStock) {
-                healthStatus = 'Ruptura'
-            } else if (isRisk) {
-                healthStatus = 'Alto Risco'
-            } else if (isOverstock) {
-                healthStatus = 'Excesso'
-            } else {
-                healthStatus = 'Equilibrado'
-            }
+        return catalogItems.map((catItem) => {
+            const sku = catItem.product_sku.trim()
+            const invItem = inventoryBySku.get(sku)
+
+            const quantity = Number(catItem.quantity ?? invItem?.quantity ?? 0) || 0
+            const reserved = Math.max(0, Number(catItem.reserved ?? invItem?.reserved ?? 0) || 0)
+            const incoming = Math.max(0, Number(invItem?.transit_qty ?? 0) || 0)
+            const costPrice = Number(catItem.cost_price ?? invItem?.cost_price ?? 0) || 0
+            const name = catItem.display_name || catItem.erp_name || "Produto sem nome"
+            const group = catItem.product_group_name || "Individual"
+
+            const skuManifests = manifestsBySku.get(sku.toUpperCase()) ?? []
+            const manifestsQty = skuManifests.reduce((acc, manifest) => acc + manifest.quantity, 0)
+            const effectiveIncoming = manifestsQty > 0 ? manifestsQty : incoming
+            const firstManifest = skuManifests[0]
+            const nextCargoLabel = firstManifest
+                ? firstManifest.cargoLabel
+                : effectiveIncoming > 0
+                  ? "Em trânsito"
+                  : undefined
+            const nextArrivalLabel = firstManifest
+                ? firstManifest.etaLabel
+                : effectiveIncoming > 0
+                  ? "—"
+                  : undefined
+            const family = resolveInventoryFamily(name, catItem.product_group_name)
 
             return {
-                id: invItem?.material_id || 0,
-                sku: catItem.product_sku,
-                name: catItem.display_name || catItem.erp_name || "Produto sem nome",
-                stock: stock,
-                sales30d: salesPeriod30d,
-                dailySales: dailySales,
-                leadTime: leadTime,
-                status: healthStatus,
-                abc: invItem?.abc || 'C',
-                cost: catItem.cost_price || 0,
-                cmv: (catItem.cost_price || 0) * stock,
-                group: catItem.product_group_name || 'Individual',
-                isHidden: catItem.is_hidden,
-                isVirtualKit: Boolean(catItem.is_virtual_kit),
+                sku,
+                name,
+                group,
+                family,
                 imageUrl: catItem.image_url,
+                quantity,
+                reserved,
+                available: Math.max(0, quantity - reserved),
+                incoming: effectiveIncoming,
+                nextArrivalLabel,
+                nextCargoLabel,
+                costPrice,
+                isHidden: Boolean(catItem.is_hidden),
+                isVirtualKit: Boolean(catItem.is_virtual_kit),
+                searchText: foldText(`${name} ${sku} ${family}`),
             }
         })
-    }, [inventoryItems, catalogItems])
+    }, [catalogItems, inventoryItems, manifestsBySku])
 
-    const filteredProducts = useMemo(() => {
-        return PRODUCTS_SORTED.filter(p => {
-            if (!showHidden && p.isHidden) return false
-            
-            if (searchTerm) {
-                const term = searchTerm.toLowerCase()
-                if (!p.name.toLowerCase().includes(term) && !p.sku.toLowerCase().includes(term)) {
-                    return false
-                }
-            }
-            return true
-        })
-    }, [PRODUCTS_SORTED, showHidden, searchTerm])
+    const physicalProducts = useMemo(
+        () => products.filter((product) => !product.isHidden && !product.isVirtualKit),
+        [products],
+    )
 
-    // Sorted & Paginated products
-    const sortedProducts = useMemo(() => {
-        return [...filteredProducts].sort((a, b) => {
-            const valA = a[sortField]
-            const valB = b[sortField]
-            if (typeof valA === 'string') {
-                return sortDirection === 'asc' 
-                    ? (valA as string).localeCompare(valB as string) 
-                    : (valB as string).localeCompare(valA as string)
-            }
-            return sortDirection === 'asc' ? Number(valA || 0) - Number(valB || 0) : Number(valB || 0) - Number(valA || 0)
-        })
-    }, [filteredProducts, sortField, sortDirection])
+    const visibleProducts = useMemo(
+        () => products.filter((product) => showHidden || !product.isHidden),
+        [products, showHidden],
+    )
 
-    const totalPages = Math.ceil(sortedProducts.length / pageSize) || 1
-    const pageForDisplay = Math.min(currentPage, totalPages)
-    const startIndex = (pageForDisplay - 1) * pageSize
-    const paginatedProducts = sortedProducts.slice(startIndex, startIndex + pageSize)
+    const physicalStats = useMemo(() => {
+        let totalSkus = 0
+        let totalStockUnits = 0
+        let totalReserved = 0
+        let totalAvailable = 0
+        let totalStockValue = 0
+        let totalTransit = 0
+        let incomingSkus = 0
+        let countedPhysicalSkus = 0
 
-    const handleSort = (field: SortField) => {
-        if (sortField === field) {
-            setSortDirection(prev => prev === 'asc' ? 'desc' : 'asc')
-        } else {
-            setSortField(field)
-            setSortDirection('asc')
+        for (const product of physicalProducts) {
+            totalSkus += 1
+            totalStockUnits += product.quantity
+            totalReserved += product.reserved
+            totalAvailable += product.available
+            totalStockValue += product.costPrice * product.quantity
+            totalTransit += product.incoming
+            if (product.incoming > 0) incomingSkus += 1
+            if (localCounts[product.sku]) countedPhysicalSkus += 1
         }
+
+        return {
+            totalSkus,
+            totalStockUnits,
+            totalReserved,
+            totalAvailable,
+            totalStockValue,
+            totalTransit,
+            incomingSkus,
+            countedPhysicalSkus,
+            hasTransit: totalTransit > 0,
+        }
+    }, [physicalProducts, localCounts])
+    const {
+        totalSkus,
+        totalStockUnits,
+        totalReserved,
+        totalAvailable,
+        totalStockValue,
+        totalTransit,
+        incomingSkus,
+        countedPhysicalSkus,
+        hasTransit,
+    } = physicalStats
+
+    const familyMetrics = useMemo<InventoryFamilyMetric[]>(() => {
+        const unitsByFamily = new Map<string, number>()
+        for (const product of physicalProducts) {
+            unitsByFamily.set(product.family, (unitsByFamily.get(product.family) ?? 0) + product.quantity)
+        }
+        return FAMILY_DEFINITIONS
+            .filter((definition) => unitsByFamily.has(definition.name))
+            .map((definition, index) => ({
+                name: definition.name,
+                units: unitsByFamily.get(definition.name) ?? 0,
+                color: getInventoryFamilyColor(index),
+            }))
+    }, [physicalProducts])
+
+    const effectiveSelectedFamily =
+        selectedFamily && familyMetrics.some((family) => family.name === selectedFamily)
+            ? selectedFamily
+            : null
+
+    const auroraItems = useMemo<InventoryAuroraItem[]>(() => {
+        const source = effectiveSelectedFamily
+            ? visibleProducts.filter((product) => product.family === effectiveSelectedFamily)
+            : visibleProducts
+
+        return source
+            .slice()
+            .sort((a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name, "pt-BR"))
+            .map((product) => ({
+                sku: product.sku,
+                name: product.name,
+                family: product.family,
+                imageUrl: product.imageUrl,
+                quantity: product.quantity,
+                reserved: product.reserved,
+                available: product.available,
+                incoming: product.incoming,
+                nextArrivalLabel: product.nextArrivalLabel,
+                nextCargoLabel: product.nextCargoLabel,
+                costPrice: product.costPrice,
+                countedQuantity: localCounts[product.sku]?.counted ?? null,
+            }))
+    }, [effectiveSelectedFamily, visibleProducts, localCounts])
+
+    const parsedCountInput = parseCountInput(countInput)
+    const isCountInputValid = parsedCountInput !== null
+
+    const openCountDialog = (item: InventoryAuroraItem) => {
+        const existing = localCounts[item.sku]
+        setCountItem(item)
+        setCountInput(existing ? String(existing.counted) : "")
     }
 
-    const physicalProducts = PRODUCTS_SORTED.filter(p => !p.isHidden && !p.isVirtualKit)
-    const totalSkus = physicalProducts.length
-    const totalStockUnits = physicalProducts.reduce((acc, p) => acc + p.stock, 0)
-    const totalStockValue = physicalProducts.reduce((acc, p) => acc + (p.cost * p.stock), 0)
-    const fmt = (n: number) => new Intl.NumberFormat('pt-BR').format(n)
-    const fmtMoney = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)
+    const handleSaveCount = () => {
+        if (!countItem || parsedCountInput === null) {
+            toast.error("Informe uma quantidade válida para a contagem.")
+            return
+        }
 
-    if (isLoading) {
-        return (
-            <div className="flex flex-col items-center justify-center h-64 gap-4">
-                <Spinner size="lg" variant="primary" />
-                <p className="text-muted-foreground font-mono text-sm">Sincronizando inventário...</p>
-            </div>
-        )
+        const entry: LocalCountEntry = {
+            counted: parsedCountInput,
+            systemQuantity: countItem.quantity,
+            savedAt: new Date().toISOString(),
+        }
+        const nextCounts: LocalCounts = { ...localCounts, [countItem.sku]: entry }
+        setLocalCounts(nextCounts)
+
+        try {
+            window.localStorage.setItem(storageKey, JSON.stringify(nextCounts))
+        } catch {
+            // Armazenamento local indisponível: a contagem segue válida na sessão.
+        }
+
+        toast.success("Contagem física registrada", {
+            description: `${countItem.name} · ${formatNumber(entry.counted)} un. (registro local)`,
+        })
+        setCountItem(null)
     }
 
-    if (error) {
-        return (
-            <div className="flex flex-col items-center justify-center h-64 gap-4 text-destructive">
-                <AlertCircle className="w-8 h-8" />
-                <p className="font-mono text-sm">Erro ao carregar inventário.</p>
-            </div>
-        )
+    const handleRefresh = () => {
+        void refetchInventory()
+        void refetchCatalog()
     }
+
+    const openProduct = (sku: string) => {
+        router.push(productDetailHref(sku))
+    }
+
+    const activeManifests = useMemo<SkuManifestEntry[]>(() => {
+        if (!manifestItem) return []
+        return manifestsBySku.get(manifestItem.sku.trim().toUpperCase()) ?? []
+    }, [manifestItem, manifestsBySku])
 
     return (
-        <PageShell className="animate-page-enter">
-            {/* Header */}
-            <PageHeader title="Inventário & Estratégia" />
+        <div
+            className={styles.page}
+            data-aurora-full-bleed="true"
+            data-size={auroraScale.size}
+            style={auroraScale.zoom !== 1 ? { zoom: auroraScale.zoom } : undefined}
+        >
+            <header className={cn(styles.coast, styles.opsCoast)}>
+                <div className={styles.coastVista} aria-hidden="true">
+                    <div style={{ backgroundImage: "url(/aurora/paisagens/operacoes-claro.svg)" }} />
+                    <div style={{ backgroundImage: "url(/aurora/paisagens/operacoes-escuro.svg)" }} />
+                </div>
+                <div className={styles.coastScrim} aria-hidden="true" />
 
-            {/* 3 Standardized KPI Cards */}
-            <KpiGrid cols={3}>
-                <KpiCard
-                    density="compact"
-                    title="Catálogo Ativo"
-                    value={fmt(totalSkus)}
-                    numericValue={totalSkus}
-                    subtitle="SKUs cadastrados"
-                />
-                <KpiCard
-                    density="compact"
-                    title="Volume Físico"
-                    value={fmt(totalStockUnits)}
-                    numericValue={totalStockUnits}
-                    subtitle="Unidades em estoque"
-                />
-                <KpiCard
-                    density="compact"
-                    title="CMV"
-                    value={fmtMoney(totalStockValue)}
-                    numericValue={totalStockValue}
-                    prefix="R$ "
-                    decimals={2}
-                    subtitle="Custo total em estoque"
-                />
-            </KpiGrid>
-
-            {/* Table Container */}
-            <DataTableShell
-                title="Catálogo de Produtos"
-                count={`${filteredProducts.length} ${filteredProducts.length === 1 ? 'produto encontrado' : 'produtos encontrados'}`}
-                isLoading={isLoading}
-                loadingCols={8}
-                loadingRows={8}
-                footer={
-                    <DataTablePagination
-                        currentPage={pageForDisplay}
-                        totalPages={totalPages}
-                        onPageChange={setCurrentPage}
-                        totalItems={sortedProducts.length}
-                        pageSize={pageSize}
-                        pageSizeOptions={[10, 25, 50]}
-                        onPageSizeChange={(size) => {
-                            setPageSize(size)
-                            setCurrentPage(1)
-                        }}
-                        itemLabel="produtos"
-                    />
-                }
-                toolbar={
-                    <>
-                        <div className="w-full sm:w-80">
-                            <Input
-                                placeholder="Filtrar produtos..."
-                                value={searchTerm}
-                                onChange={(e) => {
-                                    setSearchTerm(e.target.value)
-                                    setCurrentPage(1)
-                                }}
-                                className="h-8 text-xs"
-                                aria-label="Filtrar produtos"
-                            />
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 w-full sm:w-auto">
-                            {/* PRODUTOS OCULTOS - TOGGLE */}
-                            <label className="flex h-8 items-center gap-2 cursor-pointer group">
-                                <Switch checked={showHidden} onCheckedChange={(checked) => {
-                                    setShowHidden(checked)
-                                    setCurrentPage(1)
-                                }} aria-label="Mostrar produtos ocultos" />
-                                <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors flex items-center gap-1">
-                                    {showHidden ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                                    Ocultos
-                                </span>
-                            </label>
-
-                            <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => setIsDrawerOpen(true)}
-                                className="cursor-pointer"
-                            >
-                                <FolderTree className="w-3.5 h-3.5 text-muted-foreground" />
-                                Gerenciar Grupos
-                            </Button>
-
-                            <DropdownMenu open={isColumnsDropdownOpen} onOpenChange={setIsColumnsDropdownOpen}>
-                                <DropdownMenuTrigger asChild>
-                                    <Button size="sm" variant="outline" className="hidden md:inline-flex cursor-pointer">
-                                        <Columns3 className="size-3.5" /> Colunas
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end" className="w-48">
-                                    {[
-                                        { key: 'product', label: 'Produto / SKU' },
-                                        { key: 'group', label: 'Grupo' },
-                                        { key: 'category', label: 'Categoria' },
-                                        { key: 'stock', label: 'Estoque' },
-                                        { key: 'cost', label: 'Custo' },
-                                        { key: 'cmv', label: 'CMV' },
-                                        { key: 'status', label: 'Saúde' },
-                                    ].map(col => (
-                                        <DropdownMenuCheckboxItem key={col.key} checked={visibleColumns[col.key]}
-                                            onCheckedChange={() => toggleColumn(col.key)} onSelect={event => event.preventDefault()}
-                                            className="text-xs">
-                                            {col.label}
-                                        </DropdownMenuCheckboxItem>
-                                    ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </div>
-                    </>
-                }
-            >
-                    <div className="hidden md:block w-full overflow-x-auto">
-                    <Table className="w-full min-w-[1044px] table-fixed border-collapse text-left font-sans text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
-                        <TableHeader>
-                            <TableRow className="border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground">
-                                {visibleColumns.product && (
-                                    <TableHead className="min-w-[260px] cursor-pointer select-none px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('name')}>
-                                        <div className="flex items-center gap-1">
-                                            <span>Produto / SKU</span>
-                                            <SortArrow active={sortField === 'name'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
-                                {visibleColumns.group && (
-                                    <TableHead className="w-[230px] min-w-[220px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('group')}>
-                                        <div className="flex items-center gap-1">
-                                            <span>Grupo</span>
-                                            <SortArrow active={sortField === 'group'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
-                                {visibleColumns.category && (
-                                    <TableHead className="w-[120px] min-w-[100px] whitespace-nowrap px-2 py-3 text-left">
-                                        Categoria
-                                    </TableHead>
-                                )}
-                                {visibleColumns.stock && (
-                                    <TableHead className="w-[90px] min-w-[90px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('stock')}>
-                                        <div className="flex items-center justify-start gap-1">
-                                            <span>Estoque</span>
-                                            <SortArrow active={sortField === 'stock'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
-                                {visibleColumns.cost && (
-                                    <TableHead className="w-[96px] min-w-[96px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('cost')}>
-                                        <div className="flex items-center justify-start gap-1">
-                                            <span>Custo</span>
-                                            <SortArrow active={sortField === 'cost'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
-                                {visibleColumns.cmv && (
-                                    <TableHead className="w-[120px] min-w-[100px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('cmv')}>
-                                        <div className="flex items-center justify-start gap-1">
-                                            <span>CMV</span>
-                                            <SortArrow active={sortField === 'cmv'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
-                                {visibleColumns.status && (
-                                    <TableHead className="w-[88px] min-w-[88px] cursor-pointer select-none whitespace-nowrap px-2 py-3 text-left transition-colors hover:text-foreground" onClick={() => handleSort('status')}>
-                                        <div className="flex items-center justify-start gap-1">
-                                            <span>Saúde</span>
-                                            <SortArrow active={sortField === 'status'} direction={sortDirection} />
-                                        </div>
-                                    </TableHead>
-                                )}
-                                <TableHead className="w-10 px-1.5 py-3 text-left"></TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody className="divide-y divide-border/70">
-                            {paginatedProducts.map((p) => {
-                                return (
-                                    <TableRow key={p.sku}
-                                            className={cn(
-                                                "group transition-colors hover:bg-muted/40",
-                                                p.isHidden && "opacity-50"
-                                            )}
-                                        >
-                                            {/* Product Column (Thumbnail + Name + SKU) */}
-                                            {visibleColumns.product && (
-                                                <TableCell className="px-2 py-2.5">
-                                                    <div className="flex items-center gap-3">
-                                                        {/* Square Product Thumbnail */}
-                                                        <Link 
-                                                            href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
-                                                            className="shrink-0 group"
-                                                        >
-                                                            <ProductThumbnail
-                                                                src={p.imageUrl}
-                                                                alt={p.name}
-                                                                size="md"
-                                                                className="group-hover:scale-105 transition-transform duration-200"
-                                                            />
-                                                        </Link>
-
-                                                        {/* Name and SKU */}
-                                                        <div className="min-w-0 flex-1">
-                                                            <Link 
-                                                                href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
-                                                                className="block truncate text-xs font-medium text-foreground hover:underline"
-                                                            >
-                                                                {p.name}
-                                                            </Link>
-                                                            <div className="flex items-center gap-1.5 mt-0.5">
-                                                                <span className="text-[11px] text-muted-foreground">
-                                                                    {p.sku}
-                                                                </span>
-                                                                {p.isVirtualKit && (
-                                                                    <Badge
-                                                                        variant="secondary"
-                                                                        size="xs"
-                                                                        title="Kit virtual: não soma nos totais físicos de estoque/CMV"
-                                                                    >
-                                                                        Kit virtual
-                                                                    </Badge>
-                                                                )}
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                </TableCell>
-                                            )}
-
-                                            {/* Category / Group */}
-                                            {visibleColumns.group && (
-                                                <TableCell className="px-2 py-2.5 text-muted-foreground text-xs font-normal whitespace-nowrap">
-                                                    {p.group}
-                                                </TableCell>
-                                            )}
-
-                                            {visibleColumns.category && (
-                                                <TableCell className="whitespace-nowrap px-2 py-2.5 text-muted-foreground text-xs">
-                                                    —
-                                                </TableCell>
-                                            )}
-
-                                            {/* Estoque */}
-                                            {visibleColumns.stock && (
-                                                <TableCell className={cn("px-2 py-2.5 text-left font-medium text-xs tabular-nums", p.isVirtualKit ? "text-muted-foreground" : "text-foreground")} title={p.isVirtualKit ? "Disponibilidade derivada dos componentes (não soma no Volume Físico)" : undefined}>
-                                                    {fmt(p.stock)}
-                                                    <span className="text-muted-foreground text-[11px] font-normal ml-0.5">un</span>
-                                                </TableCell>
-                                            )}
-
-                                            {/* Custo Unitário do Produto */}
-                                            {visibleColumns.cost && (
-                                                <TableCell className="px-2 py-2.5 text-left font-medium text-foreground text-xs tabular-nums">
-                                                    <span className="text-muted-foreground font-normal mr-1">R$</span>
-                                                    {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(p.cost)}
-                                                </TableCell>
-                                            )}
-
-                                            {/* CMV (Total) */}
-                                            {visibleColumns.cmv && (
-                                                <TableCell className={cn("px-2 py-2.5 text-left font-medium text-xs tabular-nums", p.isVirtualKit ? "text-muted-foreground" : "text-foreground")} title={p.isVirtualKit ? "Kit virtual: não soma no CMV total em estoque" : undefined}>
-                                                    <span className="text-muted-foreground font-normal mr-1">R$</span>
-                                                    {new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(p.cost * p.stock)}
-                                                </TableCell>
-                                            )}
-
-                                            {/* Saúde Badges */}
-                                            {visibleColumns.status && (
-                                                <TableCell className="whitespace-nowrap px-2 py-2.5 text-left">
-                                                    {p.status === 'Ruptura' ? (
-                                                        <Badge variant="danger" size="sm">
-                                                            Ruptura
-                                                        </Badge>
-                                                    ) : p.status === 'Alto Risco' ? (
-                                                        <Badge variant="warning" size="sm">
-                                                            Alto Risco
-                                                        </Badge>
-                                                    ) : p.status === 'Excesso' ? (
-                                                        <Badge variant="info" size="sm">
-                                                            Excesso
-                                                        </Badge>
-                                                    ) : (
-                                                        <Badge variant="success" size="sm">
-                                                            Equilibrado
-                                                        </Badge>
-                                                    )}
-                                                </TableCell>
-                                            )}
-
-                                            {/* Action Menu ··· */}
-                                            <TableCell className="px-1.5 py-2.5 text-left">
-                                                <div className="flex items-center justify-start gap-1">
-                                                    <Link
-                                                        href={`/operacoes/inventario/${encodeURIComponent(p.sku)}`}
-                                                        className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted/60 rounded-lg transition-colors"
-                                                        title="Ver Detalhes"
-                                                    >
-                                                        <MoreHorizontal className="w-4 h-4" />
-                                                    </Link>
-                                                </div>
-                                            </TableCell>
-                                    </TableRow>
-                                )
-                            })}
-
-                            {filteredProducts.length === 0 && (
-                                <TableRow>
-                                    <TableCell colSpan={1 + Object.values(visibleColumns).filter(Boolean).length} className="p-6">
-                                        <EmptyState
-                                            size="sm"
-                                            title="Nenhum produto encontrado"
-                                            description="Tente ajustar os filtros por grupo, status de estoque ou termo de pesquisa."
-                                        />
-                                    </TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
+                <div className={styles.coastCopy}>
+                    <div className={styles.coastTitle}>
+                        <h1>Inventário</h1>
+                        <span className={styles.coastDivider} aria-hidden="true" />
+                        <Link
+                            href="/tarefas?tab=colaboracao&canal=operacoes"
+                            className={styles.teamButton}
+                            title="Conversar em #operacoes"
+                        >
+                            <MessageSquare className="size-3.5" aria-hidden="true" />
+                            <span>operacoes</span>
+                        </Link>
                     </div>
 
-                    {/* Mobile Inventory Cards */}
-                    <div className="md:hidden divide-y divide-border">
-                        {filteredProducts.length === 0 ? (
-                            <div className="p-6">
-                                <EmptyState
-                                    size="sm"
-                                    title="Nenhum produto encontrado"
-                                    description="Tente ajustar os filtros por grupo, status de estoque ou termo de pesquisa."
-                                />
+                    <div className={styles.coastTools}>
+                        <Link href={PRODUCT_HREF} className={styles.coastButton}>
+                            <PackageSearch className="size-[15px]" aria-hidden="true" />
+                            <span>Ficha do produto</span>
+                        </Link>
+                        <button
+                            type="button"
+                            className={styles.coastButton}
+                            onClick={() => setActiveTab("count")}
+                            aria-pressed={activeTab === "count"}
+                        >
+                            <ClipboardList className="size-[15px]" aria-hidden="true" />
+                            <span>Contagem física</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.coastButton}
+                            onClick={() => setShowHidden((current) => !current)}
+                            aria-pressed={showHidden}
+                            title={showHidden ? "Ocultar produtos ocultos" : "Mostrar produtos ocultos"}
+                        >
+                            {showHidden ? (
+                                <Eye className="size-[15px]" aria-hidden="true" />
+                            ) : (
+                                <EyeOff className="size-[15px]" aria-hidden="true" />
+                            )}
+                            <span className="hidden sm:inline">Ocultos</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.coastButton}
+                            onClick={() => setIsDrawerOpen(true)}
+                            title="Gerenciar grupos comerciais"
+                        >
+                            <FolderTree className="size-[15px]" aria-hidden="true" />
+                            <span className="hidden sm:inline">Grupos</span>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <div className={styles.opsBody}>
+                {isLoading ? (
+                    <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 py-16">
+                        <Spinner size="lg" variant="primary" />
+                        <p className="text-sm text-muted-foreground">Sincronizando inventário…</p>
+                    </div>
+                ) : error ? (
+                    <div className="flex min-h-[280px] flex-col items-center justify-center gap-4 py-16 text-center text-destructive">
+                        <AlertCircle className="size-8" aria-hidden="true" />
+                        <div className="space-y-1">
+                            <p className="text-sm font-medium">Erro ao carregar inventário.</p>
+                            <p className="text-xs text-muted-foreground">
+                                Não foi possível consultar o estoque e o catálogo agora.
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            className={styles.plainButton}
+                            onClick={handleRefresh}
+                            disabled={isRefreshing}
+                        >
+                            <RefreshCw
+                                className={cn("size-3.5", isRefreshing && "animate-spin")}
+                                aria-hidden="true"
+                            />
+                            Tentar novamente
+                        </button>
+                    </div>
+                ) : (
+                    <>
+                        <div className={styles.kpiStrip}>
+                            <div className={styles.kpiItem}>
+                                <span>Estoque físico</span>
+                                <strong>{formatNumber(totalStockUnits)} un.</strong>
+                                <small>{formatNumber(totalSkus)} SKUs físicos</small>
                             </div>
-                        ) : (
-                            paginatedProducts.map((p) => {
-                                const skuHref = `/operacoes/inventario/${encodeURIComponent(p.sku)}`
-                                return (
-                                    <div
-                                        key={`mob-inv-${p.sku}`}
-                                        className={cn(
-                                            "p-3.5 space-y-3",
-                                            p.isHidden && "opacity-60"
-                                        )}
-                                    >
-                                        <div className="flex items-start justify-between gap-2.5">
-                                            <div className="flex items-start gap-3 min-w-0 flex-1">
-                                                <Link href={skuHref} className="shrink-0">
-                                                    <ProductThumbnail
-                                                        src={p.imageUrl}
-                                                        alt={p.name}
-                                                        size="md"
-                                                    />
-                                                </Link>
-                                                <div className="min-w-0 flex-1">
-                                                    <Link
-                                                        href={skuHref}
-                                                        className="block text-xs font-semibold leading-snug text-foreground line-clamp-2 hover:underline"
-                                                    >
-                                                        {p.name}
-                                                    </Link>
-                                                    <div className="mt-0.5 flex items-center gap-1.5">
-                                                        <span className="font-mono text-[11px] text-muted-foreground truncate">
-                                                            {p.sku}
-                                                        </span>
-                                                        {p.isVirtualKit && (
-                                                            <Badge variant="secondary" size="xs">
-                                                                Kit virtual
-                                                            </Badge>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            </div>
+                            <div className={styles.kpiItem}>
+                                <span>Disponível</span>
+                                <strong>{formatNumber(totalAvailable)} un.</strong>
+                                <small>+ {formatNumber(totalReserved)} reservados</small>
+                            </div>
+                            <div className={styles.kpiItem}>
+                                {hasTransit ? (
+                                    <>
+                                        <span>A receber / Em trânsito</span>
+                                        <strong>{formatNumber(totalTransit)} un.</strong>
+                                        <small>{formatNumber(incomingSkus)} SKUs com carga prevista</small>
+                                    </>
+                                ) : (
+                                    <>
+                                        <span>Valor em estoque</span>
+                                        <strong>{formatMoney(totalStockValue)}</strong>
+                                        <small>Custo total em estoque</small>
+                                    </>
+                                )}
+                            </div>
+                            <button
+                                type="button"
+                                className={styles.kpiItem}
+                                onClick={() => setActiveTab("count")}
+                                title="Abrir contagem física"
+                            >
+                                <span>Contagem física</span>
+                                <strong>
+                                    {formatNumber(countedPhysicalSkus)} de {formatNumber(totalSkus)}
+                                </strong>
+                                <small>SKUs conferidos</small>
+                            </button>
+                        </div>
 
-                                            {p.status === 'Ruptura' ? (
-                                                <Badge variant="danger" size="sm" className="shrink-0">
-                                                    Ruptura
-                                                </Badge>
-                                            ) : p.status === 'Alto Risco' ? (
-                                                <Badge variant="warning" size="sm" className="shrink-0">
-                                                    Alto Risco
-                                                </Badge>
-                                            ) : p.status === 'Excesso' ? (
-                                                <Badge variant="info" size="sm" className="shrink-0">
-                                                    Excesso
-                                                </Badge>
-                                            ) : (
-                                                <Badge variant="success" size="sm" className="shrink-0">
-                                                    Equilibrado
-                                                </Badge>
-                                            )}
-                                        </div>
+                        {isCapped && (
+                            <div
+                                role="status"
+                                className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-foreground"
+                            >
+                                <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                                <p>
+                                    <span className="font-semibold">Mostrando os primeiros 2.000 itens</span>
+                                    <span className="text-muted-foreground">
+                                        {" "}— refine a busca para ver mais
+                                    </span>
+                                </p>
+                            </div>
+                        )}
 
-                                        <div className="grid grid-cols-3 gap-2 rounded-lg border border-border/60 bg-zinc-50/60 dark:bg-zinc-900/40 p-2.5 text-xs">
-                                            <div>
-                                                <span className="block text-[11px] text-muted-foreground">Estoque</span>
-                                                <span className="font-medium tabular-nums text-foreground">
-                                                    {fmt(p.stock)} un
-                                                </span>
-                                            </div>
-                                            <div>
-                                                <span className="block text-[11px] text-muted-foreground">Custo</span>
-                                                <span className="font-medium tabular-nums text-foreground">
-                                                    {fmtMoney(p.cost)}
-                                                </span>
-                                            </div>
-                                            <div>
-                                                <span className="block text-[11px] text-muted-foreground">CMV</span>
-                                                <span className="font-medium tabular-nums text-foreground">
-                                                    {fmtMoney(p.cost * p.stock)}
-                                                </span>
-                                            </div>
-                                        </div>
+                        <InventoryWarehouseMap
+                            families={familyMetrics}
+                            selectedFamily={effectiveSelectedFamily}
+                            onSelectFamily={setSelectedFamily}
+                            panelTitle="Estoque por família"
+                        />
 
-                                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                                            <span className="text-muted-foreground truncate">
-                                                Grupo: <strong className="font-medium text-foreground">{p.group}</strong>
-                                            </span>
-                                            <Link
-                                                href={skuHref}
-                                                className="font-medium text-indigo-600 dark:text-indigo-400 hover:underline shrink-0"
-                                            >
-                                                Abrir ficha do SKU →
-                                            </Link>
+                        <InventoryTabsSection
+                            items={auroraItems}
+                            activeTab={activeTab}
+                            onTabChange={setActiveTab}
+                            search={searchTerm}
+                            onSearchChange={setSearchTerm}
+                            onOpenProduct={openProduct}
+                            onOpenProductSheet={() => router.push(PRODUCT_HREF)}
+                            onOpenShipments={() => router.push(SHIPMENTS_HREF)}
+                            onQuickAdjustStock={openCountDialog}
+                            isLoading={isLoading}
+                        />
+                    </>
+                )}
+            </div>
+
+            <Dialog
+                open={countItem !== null}
+                onOpenChange={(open) => {
+                    if (!open) setCountItem(null)
+                }}
+            >
+                <DialogContent
+                    showCloseButton={false}
+                    className="max-w-[480px] overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-xl"
+                    overlayClassName="bg-[#1b1627]/45 backdrop-blur-[2px]"
+                    style={auroraScale.zoom !== 1 ? { zoom: auroraScale.zoom } : undefined}
+                >
+                    <div className={styles.auroraModalInner}>
+                        <div className={styles.auroraModalHeader}>
+                            <DialogTitle className={styles.auroraModalTitle}>Contagem física</DialogTitle>
+                            <button
+                                type="button"
+                                className={styles.auroraModalClose}
+                                onClick={() => setCountItem(null)}
+                                aria-label="Fechar"
+                            >
+                                <X className="size-4" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        {countItem ? (
+                            <>
+                                <div className={styles.itemSummary}>
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <ProductThumbnail src={countItem.imageUrl} alt={countItem.name} size="sm" />
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-semibold text-foreground">
+                                                {countItem.name}
+                                            </p>
+                                            <p className="truncate text-xs text-muted-foreground">{countItem.sku}</p>
                                         </div>
                                     </div>
-                                )
-                            })
-                        )}
-                    </div>
-            </DataTableShell>
+                                    <span className={cn(styles.hubTag, styles.hubTagPlum)}>{countItem.family}</span>
+                                </div>
 
-            {/* DRAWER / SLIDE-OUT PANEL PARA GRUPOS COMERCIAIS */}
+                                <div className={styles.countEntry}>
+                                    <Label htmlFor="inventory-count-input" className="font-normal">
+                                        Unidades no depósito
+                                    </Label>
+                                    <Input
+                                        id="inventory-count-input"
+                                        type="text"
+                                        inputMode="decimal"
+                                        autoComplete="off"
+                                        autoFocus
+                                        placeholder="—"
+                                        className="w-32 text-right tabular-nums"
+                                        value={countInput}
+                                        onChange={(event) => setCountInput(event.target.value)}
+                                        aria-invalid={countInput.trim() !== "" && !isCountInputValid}
+                                        onKeyDown={(event) => {
+                                            if (event.key === "Enter" && isCountInputValid) {
+                                                event.preventDefault()
+                                                handleSaveCount()
+                                            }
+                                        }}
+                                    />
+                                </div>
+
+                                <p className={styles.hubNote}>
+                                    <Info className="size-3.5" aria-hidden="true" />
+                                    <span>
+                                        Saldo no sistema: {formatNumber(countItem.quantity)} un.
+                                        {countItem.incoming > 0
+                                            ? ` · ${formatNumber(countItem.incoming)} un. previstas em trânsito.`
+                                            : ""}{" "}
+                                        A contagem fica salva localmente neste navegador e não altera o saldo do servidor.
+                                    </span>
+                                </p>
+                            </>
+                        ) : null}
+
+                        <div className={styles.auroraModalActions}>
+                            {countItem ? (
+                                <button
+                                    type="button"
+                                    className={styles.plainButton}
+                                    onClick={() => {
+                                        setManifestItem(countItem)
+                                        setCountItem(null)
+                                    }}
+                                >
+                                    Ver manifestos
+                                </button>
+                            ) : null}
+                            {countItem ? (
+                                <button
+                                    type="button"
+                                    className={styles.plainButton}
+                                    onClick={() => {
+                                        const sku = countItem.sku
+                                        setCountItem(null)
+                                        openProduct(sku)
+                                    }}
+                                >
+                                    Ver ficha
+                                </button>
+                            ) : null}
+                            <span className={styles.push} aria-hidden="true" />
+                            <button
+                                type="button"
+                                className={styles.primaryButton}
+                                onClick={handleSaveCount}
+                                disabled={!isCountInputValid}
+                            >
+                                Guardar contagem
+                            </button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={manifestItem !== null}
+                onOpenChange={(open) => {
+                    if (!open) setManifestItem(null)
+                }}
+            >
+                <DialogContent
+                    showCloseButton={false}
+                    className="max-w-[520px] overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-xl"
+                    overlayClassName="bg-[#1b1627]/45 backdrop-blur-[2px]"
+                    style={auroraScale.zoom !== 1 ? { zoom: auroraScale.zoom } : undefined}
+                >
+                    <div className={styles.auroraModalInner}>
+                        <div className={styles.auroraModalHeader}>
+                            <DialogTitle className={styles.auroraModalTitle}>Ficha do produto</DialogTitle>
+                            <button
+                                type="button"
+                                className={styles.auroraModalClose}
+                                onClick={() => setManifestItem(null)}
+                                aria-label="Fechar"
+                            >
+                                <X className="size-4" aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        {manifestItem ? (
+                            <>
+                                <div className={styles.itemSummary}>
+                                    <div className="flex min-w-0 items-center gap-3">
+                                        <ProductThumbnail
+                                            src={manifestItem.imageUrl}
+                                            alt={manifestItem.name}
+                                            size="sm"
+                                        />
+                                        <div className="min-w-0">
+                                            <p className="truncate text-sm font-semibold text-foreground">
+                                                {manifestItem.name}
+                                            </p>
+                                            <p className="truncate text-xs text-muted-foreground">
+                                                {manifestItem.sku}
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <span className={cn(styles.hubTag, styles.hubTagPlum)}>
+                                        {manifestItem.family}
+                                    </span>
+                                </div>
+
+                                <div className={styles.manifestStats}>
+                                    <div className={styles.manifestStat}>
+                                        <span>Manifestos</span>
+                                        <strong>{formatNumber(activeManifests.length)}</strong>
+                                    </div>
+                                    <div className={styles.manifestStat}>
+                                        <span>Unidades</span>
+                                        <strong>{formatNumber(manifestItem.quantity)}</strong>
+                                    </div>
+                                    <div className={styles.manifestStat}>
+                                        <span>A receber</span>
+                                        <strong>{formatNumber(manifestItem.incoming)}</strong>
+                                    </div>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    className={styles.manifestLinkRow}
+                                    onClick={() => {
+                                        const sku = manifestItem.sku
+                                        setManifestItem(null)
+                                        openProduct(sku)
+                                    }}
+                                >
+                                    <PackageSearch className="size-4 text-muted-foreground" aria-hidden="true" />
+                                    <span>Ficha completa no inventário</span>
+                                    <span className={styles.push} aria-hidden="true" />
+                                    <ChevronRight className={cn("size-4", styles.hubChevron)} aria-hidden="true" />
+                                </button>
+
+                                {activeManifests.length === 0 ? (
+                                    <p className={styles.hubNote}>
+                                        <Info className="size-3.5" aria-hidden="true" />
+                                        <span>Nenhum manifesto de importação previsto para este SKU.</span>
+                                    </p>
+                                ) : (
+                                    <div className={styles.manifestList}>
+                                        {activeManifests.map((manifest, index) => (
+                                            <button
+                                                key={`${manifest.operationId}-${manifest.cargoLabel}-${index}`}
+                                                type="button"
+                                                className={styles.manifestRow}
+                                                onClick={() => {
+                                                    setManifestItem(null)
+                                                    router.push(SHIPMENTS_HREF)
+                                                }}
+                                            >
+                                                <span className={styles.manifestRowMeta}>
+                                                    <b>{manifest.cargoLabel}</b>
+                                                    <small>ETA · {manifest.etaLabel}</small>
+                                                </span>
+                                                <span className={styles.manifestRowRight}>
+                                                    <span>{formatNumber(manifest.quantity)} un.</span>
+                                                    <span
+                                                        className={cn(
+                                                            styles.hubTag,
+                                                            manifest.isInTransit
+                                                                ? styles.hubTagSea
+                                                                : styles.hubTagPlum,
+                                                        )}
+                                                    >
+                                                        {manifest.statusLabel}
+                                                    </span>
+                                                    <ChevronRight
+                                                        className={cn("size-4", styles.hubChevron)}
+                                                        aria-hidden="true"
+                                                    />
+                                                </span>
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </>
+                        ) : null}
+
+                        <div className={cn(styles.auroraModalActions, styles.manifestModalActions)}>
+                            <button
+                                type="button"
+                                className={styles.plainButton}
+                                onClick={() => {
+                                    setManifestItem(null)
+                                    router.push("/compras/impostos")
+                                }}
+                            >
+                                Tributos e NCMs
+                            </button>
+                            <span className={styles.push} aria-hidden="true" />
+                            <button
+                                type="button"
+                                className={styles.primaryButton}
+                                onClick={() => {
+                                    if (!manifestItem) return
+                                    const item = manifestItem
+                                    setManifestItem(null)
+                                    openCountDialog(item)
+                                }}
+                            >
+                                <ClipboardList className="size-3.5" aria-hidden="true" />
+                                Contagem física
+                            </button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
             {isDrawerOpen && (
-                <ManageGroupsDrawer open={true} onOpenChange={setIsDrawerOpen} />
+                <ManageGroupsDrawer open={true} onOpenChange={setIsDrawerOpen} auroraZoom={auroraScale.zoom} />
             )}
-        </PageShell>
+        </div>
     )
 }

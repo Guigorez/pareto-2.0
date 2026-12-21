@@ -50,6 +50,15 @@ pub(super) struct MaterialDimensions {
 pub(super) trait InventorySource: Send + Sync {
     async fn inventory(&self) -> Result<Vec<InventoryRow>, String>;
     async fn dimensions(&self) -> Result<Vec<MaterialDimensions>, String>;
+
+    async fn fetch(&self) -> Result<(Vec<InventoryRow>, Vec<MaterialDimensions>), String> {
+        let inventory = self.inventory().await?;
+        if inventory.is_empty() {
+            return Ok((inventory, Vec::new()));
+        }
+        let dimensions = self.dimensions().await?;
+        Ok((inventory, dimensions))
+    }
 }
 
 pub(super) struct SqlServerInventorySource {
@@ -120,9 +129,10 @@ fn split_server(server: &str) -> Result<(String, u16), String> {
     Ok((trimmed.to_string(), 1433))
 }
 
-#[async_trait]
-impl InventorySource for SqlServerInventorySource {
-    async fn inventory(&self) -> Result<Vec<InventoryRow>, String> {
+impl SqlServerInventorySource {
+    async fn read_inventory(
+        client: &mut Client<tokio_util::compat::Compat<TcpStream>>,
+    ) -> Result<Vec<InventoryRow>, String> {
         let query = r#"
             SELECT e.MATERIAL_ID AS material_id,
                    MAX(m.DESCRICAO) AS product_name,
@@ -136,7 +146,6 @@ impl InventorySource for SqlServerInventorySource {
             WHERE e.ESTOQUE > 0
             GROUP BY e.MATERIAL_ID
         "#;
-        let mut client = self.client().await?;
         let rows = client
             .simple_query(query)
             .await
@@ -172,7 +181,9 @@ impl InventorySource for SqlServerInventorySource {
             .collect()
     }
 
-    async fn dimensions(&self) -> Result<Vec<MaterialDimensions>, String> {
+    async fn read_dimensions(
+        client: &mut Client<tokio_util::compat::Compat<TcpStream>>,
+    ) -> Result<Vec<MaterialDimensions>, String> {
         let query = r#"
             SELECT LTRIM(RTRIM(COD_INTERNO)) AS sku,
                    CAST(PESO AS FLOAT) AS weight_kg,
@@ -185,7 +196,6 @@ impl InventorySource for SqlServerInventorySource {
                    OR COALESCE(ALTURA, 0) > 0 OR COALESCE(LARGURA, 0) > 0)
             ORDER BY CODID
         "#;
-        let mut client = self.client().await?;
         let rows = client
             .simple_query(query)
             .await
@@ -213,6 +223,29 @@ impl InventorySource for SqlServerInventorySource {
                 })
             })
             .collect()
+    }
+}
+
+#[async_trait]
+impl InventorySource for SqlServerInventorySource {
+    async fn inventory(&self) -> Result<Vec<InventoryRow>, String> {
+        let mut client = self.client().await?;
+        Self::read_inventory(&mut client).await
+    }
+
+    async fn dimensions(&self) -> Result<Vec<MaterialDimensions>, String> {
+        let mut client = self.client().await?;
+        Self::read_dimensions(&mut client).await
+    }
+
+    async fn fetch(&self) -> Result<(Vec<InventoryRow>, Vec<MaterialDimensions>), String> {
+        let mut client = self.client().await?;
+        let inventory = Self::read_inventory(&mut client).await?;
+        if inventory.is_empty() {
+            return Ok((inventory, Vec::new()));
+        }
+        let dimensions = Self::read_dimensions(&mut client).await?;
+        Ok((inventory, dimensions))
     }
 }
 
@@ -249,13 +282,12 @@ pub(super) async fn run_worker(
     company_id: i64,
     source: &dyn InventorySource,
 ) -> Result<(), String> {
-    let inventory = source.inventory().await?;
+    let (inventory, dimensions) = source.fetch().await?;
     // Match the Python worker: an empty ERP result is not proof that all local
     // stock should be zeroed, so it does not alter local data or snapshots.
     if inventory.is_empty() {
         return Ok(());
     }
-    let dimensions = source.dimensions().await?;
     apply_inventory_snapshot(pool, company_id, inventory, dimensions).await
 }
 
@@ -297,6 +329,13 @@ async fn apply_inventory_snapshot(
     let mut total_quantity = 0.0_f64;
     let mut total_value = 0.0_f64;
     let mut total_items = 0_i64;
+    let mut material_ids = Vec::with_capacity(rows.len());
+    let mut product_names = Vec::with_capacity(rows.len());
+    let mut skus = Vec::with_capacity(rows.len());
+    let mut barcodes = Vec::with_capacity(rows.len());
+    let mut quantities = Vec::with_capacity(rows.len());
+    let mut reserveds = Vec::with_capacity(rows.len());
+    let mut cost_prices = Vec::with_capacity(rows.len());
     for item in &rows {
         if !item.quantity.is_finite() || !item.reserved.is_finite() || !item.cost_price.is_finite()
         {
@@ -305,15 +344,34 @@ async fn apply_inventory_snapshot(
         active_ids.insert(item.material_id);
         let sku = item.sku.as_deref().unwrap_or("").trim();
         let cost = costs.get(sku).copied().unwrap_or(item.cost_price);
-        sqlx::query("INSERT INTO inventory(company_id,material_id,product_name,sku,barcode,quantity,reserved,cost_price,synced_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(company_id,material_id) DO UPDATE SET product_name=EXCLUDED.product_name,sku=EXCLUDED.sku,barcode=EXCLUDED.barcode,quantity=EXCLUDED.quantity,reserved=EXCLUDED.reserved,cost_price=EXCLUDED.cost_price,synced_at=EXCLUDED.synced_at")
-            .bind(company_id).bind(item.material_id).bind(item.product_name.as_deref().unwrap_or("Sem Descrição")).bind(&item.sku).bind(&item.barcode).bind(item.quantity).bind(item.reserved).bind(cost).bind(now)
-            .execute(&mut *tx).await.map_err(|_| "inventory upsert failed")?;
+        material_ids.push(item.material_id);
+        product_names.push(item.product_name.as_deref().unwrap_or("Sem Descrição"));
+        skus.push(item.sku.as_deref());
+        barcodes.push(item.barcode.as_deref());
+        quantities.push(item.quantity);
+        reserveds.push(item.reserved);
+        cost_prices.push(cost);
         if !sku.is_empty() && excluded.contains(sku) {
             continue;
         }
         total_quantity += item.quantity;
         total_value += item.quantity * cost;
         total_items += 1;
+    }
+    if !material_ids.is_empty() {
+        sqlx::query("INSERT INTO inventory(company_id,material_id,product_name,sku,barcode,quantity,reserved,cost_price,synced_at) SELECT $1,t.material_id,t.product_name,t.sku,t.barcode,t.quantity,t.reserved,t.cost_price,$9 FROM unnest($2::bigint[],$3::text[],$4::text[],$5::text[],$6::float8[],$7::float8[],$8::float8[]) AS t(material_id,product_name,sku,barcode,quantity,reserved,cost_price) ON CONFLICT(company_id,material_id) DO UPDATE SET product_name=EXCLUDED.product_name,sku=EXCLUDED.sku,barcode=EXCLUDED.barcode,quantity=EXCLUDED.quantity,reserved=EXCLUDED.reserved,cost_price=EXCLUDED.cost_price,synced_at=EXCLUDED.synced_at WHERE inventory.product_name IS DISTINCT FROM EXCLUDED.product_name OR inventory.sku IS DISTINCT FROM EXCLUDED.sku OR inventory.barcode IS DISTINCT FROM EXCLUDED.barcode OR inventory.quantity IS DISTINCT FROM EXCLUDED.quantity OR inventory.reserved IS DISTINCT FROM EXCLUDED.reserved OR inventory.cost_price IS DISTINCT FROM EXCLUDED.cost_price")
+            .bind(company_id)
+            .bind(&material_ids)
+            .bind(&product_names)
+            .bind(&skus)
+            .bind(&barcodes)
+            .bind(&quantities)
+            .bind(&reserveds)
+            .bind(&cost_prices)
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| "inventory upsert failed")?;
     }
     let existing = sqlx::query("SELECT material_id::bigint AS material_id,cost_price::float8 AS cost_price FROM inventory WHERE company_id=$1 AND (quantity>0 OR reserved>0) FOR UPDATE")
         .bind(company_id).fetch_all(&mut *tx).await.map_err(|_| "inventory read failed")?;
@@ -334,16 +392,16 @@ async fn apply_inventory_snapshot(
         }
     }
     let today: NaiveDate = Utc::now().date_naive();
-    sqlx::query("INSERT INTO inventory_history(company_id,snapshot_date,total_quantity,total_value_cost,total_items_count,synced_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(company_id,snapshot_date) DO UPDATE SET total_quantity=EXCLUDED.total_quantity,total_value_cost=EXCLUDED.total_value_cost,total_items_count=EXCLUDED.total_items_count,synced_at=EXCLUDED.synced_at")
+    sqlx::query("INSERT INTO inventory_history(company_id,snapshot_date,total_quantity,total_value_cost,total_items_count,synced_at) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(company_id,snapshot_date) DO UPDATE SET total_quantity=EXCLUDED.total_quantity,total_value_cost=EXCLUDED.total_value_cost,total_items_count=EXCLUDED.total_items_count,synced_at=EXCLUDED.synced_at WHERE inventory_history.total_quantity IS DISTINCT FROM EXCLUDED.total_quantity OR inventory_history.total_value_cost IS DISTINCT FROM EXCLUDED.total_value_cost OR inventory_history.total_items_count IS DISTINCT FROM EXCLUDED.total_items_count")
         .bind(company_id).bind(today).bind(total_quantity).bind(total_value).bind(total_items).bind(now).execute(&mut *tx).await.map_err(|_| "inventory snapshot failed")?;
     for item in &rows {
         let sku = item.sku.as_deref().unwrap_or("").trim();
         let cost = costs.get(sku).copied().unwrap_or(item.cost_price);
-        sqlx::query("INSERT INTO inventory_item_history(company_id,material_id,snapshot_date,quantity,reserved,cost_price,synced_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(company_id,material_id,snapshot_date) DO UPDATE SET quantity=EXCLUDED.quantity,reserved=EXCLUDED.reserved,cost_price=EXCLUDED.cost_price,synced_at=EXCLUDED.synced_at")
+        sqlx::query("INSERT INTO inventory_item_history(company_id,material_id,snapshot_date,quantity,reserved,cost_price,synced_at) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(company_id,material_id,snapshot_date) DO UPDATE SET quantity=EXCLUDED.quantity,reserved=EXCLUDED.reserved,cost_price=EXCLUDED.cost_price,synced_at=EXCLUDED.synced_at WHERE inventory_item_history.quantity IS DISTINCT FROM EXCLUDED.quantity OR inventory_item_history.reserved IS DISTINCT FROM EXCLUDED.reserved OR inventory_item_history.cost_price IS DISTINCT FROM EXCLUDED.cost_price")
             .bind(company_id).bind(item.material_id).bind(today).bind(item.quantity).bind(item.reserved).bind(cost).bind(now).execute(&mut *tx).await.map_err(|_| "item snapshot failed")?;
     }
     for (id, cost) in zeroed {
-        sqlx::query("INSERT INTO inventory_item_history(company_id,material_id,snapshot_date,quantity,reserved,cost_price,synced_at) VALUES($1,$2,$3,0,0,$4,$5) ON CONFLICT(company_id,material_id,snapshot_date) DO UPDATE SET quantity=0,reserved=0,cost_price=EXCLUDED.cost_price,synced_at=EXCLUDED.synced_at")
+        sqlx::query("INSERT INTO inventory_item_history(company_id,material_id,snapshot_date,quantity,reserved,cost_price,synced_at) VALUES($1,$2,$3,0,0,$4,$5) ON CONFLICT(company_id,material_id,snapshot_date) DO UPDATE SET quantity=0,reserved=0,cost_price=EXCLUDED.cost_price,synced_at=EXCLUDED.synced_at WHERE inventory_item_history.quantity IS DISTINCT FROM 0 OR inventory_item_history.reserved IS DISTINCT FROM 0 OR inventory_item_history.cost_price IS DISTINCT FROM EXCLUDED.cost_price")
             .bind(company_id).bind(id).bind(today).bind(cost).bind(now).execute(&mut *tx).await.map_err(|_| "zeroed item snapshot failed")?;
     }
     // Backfill dimensions without overwriting manually populated values.

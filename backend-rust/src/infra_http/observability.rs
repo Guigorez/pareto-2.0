@@ -76,6 +76,18 @@ pub(crate) struct RequestMeta {
     company_slug: Option<String>,
 }
 
+impl RequestMeta {
+    pub(crate) fn requires_background_resolution(&self, status_code: u16) -> bool {
+        let has_bearer = self
+            .auth_header
+            .as_deref()
+            .is_some_and(|value| value.starts_with("Bearer "));
+        status_code != StatusCode::UNAUTHORIZED.as_u16()
+            && has_bearer
+            && !is_public_api_path(&self.path)
+    }
+}
+
 struct PendingSample {
     meta: RequestMeta,
     status_code: u16,
@@ -360,7 +372,8 @@ fn timestamp_from_secs(secs: f64) -> DateTime<Utc> {
     DateTime::<Utc>::from_timestamp(whole, nanos).unwrap_or_else(Utc::now)
 }
 
-static SHARED_APP_STATE: OnceLock<Arc<AppState>> = OnceLock::new();
+static SHARED_APP_STATE: std::sync::RwLock<Option<Arc<AppState>>> =
+    std::sync::RwLock::new(None);
 static FALLBACK_APP_STATE: OnceCell<Option<Arc<AppState>>> = OnceCell::const_new();
 static PENDING_SAMPLES: OnceLock<Mutex<VecDeque<PendingSample>>> = OnceLock::new();
 
@@ -368,13 +381,19 @@ fn pending_queue() -> &'static Mutex<VecDeque<PendingSample>> {
     PENDING_SAMPLES.get_or_init(|| Mutex::new(VecDeque::new()))
 }
 
-fn register_app_state(state: &Arc<AppState>) {
-    let _ = SHARED_APP_STATE.set(Arc::clone(state));
+pub(crate) fn register_app_state(state: &Arc<AppState>) {
+    *SHARED_APP_STATE
+        .write()
+        .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(Arc::clone(state));
 }
 
 async fn resolve_app_state() -> Option<Arc<AppState>> {
-    if let Some(state) = SHARED_APP_STATE.get() {
-        return Some(Arc::clone(state));
+    if let Some(state) = SHARED_APP_STATE
+        .read()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .clone()
+    {
+        return Some(state);
     }
     FALLBACK_APP_STATE
         .get_or_init(|| async {
@@ -459,9 +478,7 @@ async fn resolve_request_company_id(state: &AppState, meta: &RequestMeta) -> Opt
         }
         return None;
     }
-    let user_id = crate::resolve_user_id(state, &claims.sub).await.ok()?;
-    let email = crate::user_email(state, &user_id).await.ok()?;
-    let is_superuser = crate::is_explicit_superuser_email(email.as_deref());
+    let (user_id, _email, is_superuser) = crate::cached_principal(state, &claims.sub).await.ok()?;
     crate::resolve_company_id(&headers, state, &user_id, is_superuser)
         .await
         .ok()

@@ -21,7 +21,7 @@ const mocks = {
     window.startupRequests=[]; window.pendingStartup=new Map();
     const response = path => path==='/auth/me/companies' ? [{slug:'novoon',name:'Test Company'}] : path==='/members/me' ? {id:'member',is_superuser:false} : path==='/home/preferences' ? {widgets:[{id:'sales_mtd',visible:true,order:0,size:'half'}],preset:'remote',version:1} : {value:42};
     const held = path => scenario==='bootstrap' ? ['/auth/me/companies','/members/me','/access'].includes(path) : ['/home/preferences','/widget','/late-widget','/extra-widget'].includes(path);
-    const api = {get(path){window.startupRequests.push(path); return held(path) ? new Promise((resolve,reject)=>window.pendingStartup.set(path,{resolve:()=>resolve({data:response(path)}),reject:()=>reject(new Error('Fixture failure'))})) : Promise.resolve({data:response(path)});},put:async()=>({data:{}})};
+    const api = {get(path){window.startupRequests.push(path); return held(path) ? new Promise((resolve,reject)=>window.pendingStartup.set(path,{resolve:()=>resolve({data:response(path)}),reject:()=>reject(new Error('Fixture failure'))})) : Promise.resolve({data:response(path)});},put:async()=>({data:{}})}; 
     window.releaseStartup = path => { window.pendingStartup.get(path)?.resolve(); window.pendingStartup.delete(path); };
     window.rejectStartup = path => { window.pendingStartup.get(path)?.reject(); window.pendingStartup.delete(path); };
     export default api; export const setApiAuthProviders=()=>{};
@@ -101,9 +101,13 @@ try {
   await test('waits for company, profile and permissions before revealing the shell', async t => {
     const page = await openPage(t, 'bootstrap');
     await pending(page, '/auth/me/companies');
-    await page.waitForTimeout(1_250); // Longer than the animation and its safety timer.
+    await page.waitForTimeout(1_250); // Longer than the animation.
     await assertWaiting(page);
     assert.equal(await page.locator('aside').count(), 0);
+
+    // An animation end event cannot reveal the shell while initialization is pending.
+    await page.locator('[data-ready]').dispatchEvent('animationend');
+    await assertWaiting(page);
 
     await release(page, '/auth/me/companies');
     await pending(page, '/members/me');
@@ -117,39 +121,34 @@ try {
     assert.equal(await page.locator('[data-page-pending]').getAttribute('data-page-pending'), 'false');
   });
 
-  await test('waits for page data and widgets mounted after remote preferences arrive', async t => {
+  await test('reveals the shell once bootstrap is ready even while page data is pending', async t => {
     const page = await openPage(t, 'data');
     await pending(page, '/widget');
     await pending(page, '/home/preferences');
-    await page.waitForTimeout(1_250);
-    await assertWaiting(page);
+    await assertComplete(page);
+    assert.equal(await page.locator('[data-page-pending]').getAttribute('data-page-pending'), 'true');
 
-    // An end event queued by an interrupted animation cannot reveal pending data.
-    await page.locator('[data-ready]').dispatchEvent('animationend');
-    await assertWaiting(page);
-
+    // Releasing pending page data mounts another dependent query; the shell stays visible.
     await release(page, '/widget');
-    await assertWaiting(page); // Preferences are a separate initial request.
     await release(page, '/home/preferences');
     await pending(page, '/late-widget');
-    await assertWaiting(page); // The remote layout mounts another dependent query.
-    await release(page, '/late-widget');
-    await page.locator('[data-entrance="opening"]').waitFor();
-
-    // A newly mounted initial query must cancel both the animation and its timer.
-    await page.evaluate(() => window.startupExtra());
-    await pending(page, '/extra-widget');
-    await page.waitForTimeout(1_250);
-    await assertWaiting(page);
-    await release(page, '/extra-widget');
     await assertComplete(page);
     assert.equal(await page.locator('[data-page-pending]').getAttribute('data-page-pending'), 'false');
-    assert.equal(await page.locator('[data-late-pending="true"]').count(), 0);
+    await release(page, '/late-widget');
+    await page.waitForFunction(() => !document.querySelector('[data-late-pending="true"]'));
+
+    // A query mounted after completion neither reopens nor blocks the shell.
+    await page.evaluate(() => window.startupExtra());
+    await pending(page, '/extra-widget');
+    await assertComplete(page);
+    await release(page, '/extra-widget');
+    await page.waitForFunction(() => !document.querySelector('[data-late-pending="true"]'));
 
     // Cached data remains usable while a later background refresh is pending.
     await page.evaluate(() => { void window.startupClient.invalidateQueries({ queryKey: ['test-widget'] }); });
     await pending(page, '/widget');
     await assertComplete(page);
+    await release(page, '/widget');
     assert.equal(await page.locator('[data-page-pending]').getAttribute('data-page-pending'), 'false');
   });
 
@@ -172,15 +171,15 @@ try {
     await assertComplete(page);
   });
 
-  await test('reduced motion still waits for data before revealing the application', async t => {
-    const page = await openPage(t, 'data', { reducedMotion: 'reduce' });
-    await pending(page, '/widget');
-    await pending(page, '/home/preferences');
+  await test('reduced motion still waits for bootstrap before revealing the application', async t => {
+    const page = await openPage(t, 'bootstrap', { reducedMotion: 'reduce' });
+    await pending(page, '/auth/me/companies');
     await assertWaiting(page);
-    await page.evaluate(() => {
-      window.rejectStartup('/widget');
-      window.rejectStartup('/home/preferences');
-    });
+    await release(page, '/auth/me/companies');
+    await pending(page, '/access');
+    await pending(page, '/members/me');
+    await release(page, '/access');
+    await release(page, '/members/me');
     await assertComplete(page);
   });
 } finally {

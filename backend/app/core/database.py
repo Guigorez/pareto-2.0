@@ -99,7 +99,15 @@ else:
         "max_overflow": 10,
         "pool_recycle": 300,
     }
-    _connect_args: dict = {"statement_cache_size": 0}
+    _connect_args: dict = {
+        "statement_cache_size": 0,
+        "server_settings": {
+            "application_name": "pareto-python",
+            "statement_timeout": "30000",
+            "lock_timeout": "5000",
+            "idle_in_transaction_session_timeout": "60000",
+        },
+    }
     if _needs_ssl():
         import ssl
         ssl_ctx = ssl.create_default_context()
@@ -129,6 +137,16 @@ async_session_factory = async_sessionmaker(
 )
 
 
+async def _finish_session(session: AsyncSession) -> None:
+    """Commit only when the session actually has pending work or an open transaction."""
+    if session.info.get("read_only"):
+        if session.in_transaction():
+            await session.rollback()
+        return
+    if session.new or session.dirty or session.deleted or session.in_transaction():
+        await session.commit()
+
+
 async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
     """
     Dependency: Yields an async session for CRUD operations.
@@ -137,10 +155,25 @@ async def get_async_session() -> AsyncGenerator[AsyncSession, None]:
     async with async_session_factory() as session:
         try:
             yield session
-            await session.commit()
+            await _finish_session(session)
         except Exception:
             await session.rollback()
             raise
+
+
+async def get_readonly_session() -> AsyncGenerator[AsyncSession, None]:
+    """Yield a read-only session that never commits; releases its transaction on exit."""
+    async with async_session_factory() as session:
+        session.info["read_only"] = True
+        try:
+            yield session
+        except Exception:
+            if session.in_transaction():
+                await session.rollback()
+            raise
+        else:
+            if session.in_transaction():
+                await session.rollback()
 
 
 # Alias for FastAPI dependency injection
@@ -164,16 +197,10 @@ async def get_tenant_session(schema_name: str) -> AsyncGenerator[AsyncSession, N
             if safe_schema:
                 await session.execute(text(f"SET LOCAL search_path TO {safe_schema}, public"))
             yield session
-            await session.commit()
+            await _finish_session(session)
         except Exception:
             await session.rollback()
             raise
-        finally:
-            if safe_schema and session.in_transaction():
-                try:
-                    await session.execute(text("SET search_path TO public"))
-                except Exception:
-                    pass
 
 
 async def create_company_schema(schema_name: str):
@@ -191,11 +218,8 @@ async def create_company_schema(schema_name: str):
     register_sqlmodel_metadata()
     async with async_engine.begin() as conn:
         await conn.execute(text(f"CREATE SCHEMA IF NOT EXISTS {safe_schema}"))
-        await conn.execute(text(f"SET search_path TO {safe_schema}"))
-        try:
-            await conn.run_sync(SQLModel.metadata.create_all)
-        finally:
-            await conn.execute(text("SET search_path TO public"))
+        await conn.execute(text(f"SET LOCAL search_path TO {safe_schema}"))
+        await conn.run_sync(SQLModel.metadata.create_all)
 
 
 def register_sqlmodel_metadata() -> None:
@@ -204,6 +228,7 @@ def register_sqlmodel_metadata() -> None:
     Keeping this registration in one place prevents ``create_all`` and the
     migration bootstrap command from seeing different dependency graphs.
     """
+    import app.modules.romaneio.models  # noqa: F401
     import app.modules.auth.models  # noqa: F401
     import app.modules.bot_query.models  # noqa: F401
     import app.modules.config.models  # noqa: F401
@@ -262,20 +287,6 @@ async def init_db():
 # =============================================================================
 # 2. ERP DATABASE - POLARS ENGINE (Analytics Reads)
 # =============================================================================
-
-def _get_erp_credentials() -> dict:
-    """Get ERP credentials from the current company context."""
-    from app.core.context import company_context
-    company = company_context.get()
-    if not company:
-        raise ValueError("Contexto de empresa não encontrado. Não é possível conectar ao ERP.")
-    return {
-        "server": company.get("erp_server"),
-        "database": company.get("erp_database"),
-        "user": company.get("erp_user"),
-        "password": company.get("erp_password"),
-    }
-
 
 def read_erp_polars(
     query: str,

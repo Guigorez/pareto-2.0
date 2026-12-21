@@ -6,8 +6,11 @@
 ╚══════════════════════════════════════════════════════╝
 
 Premium CLI launcher for the Pareto 2.0 development environment.
-Manages backend (FastAPI), frontend (Next.js), and database (Docker/SQLite)
-services with graceful lifecycle management.
+Manages backend (Rust/Axum by default), frontend (Next.js), and database
+(Docker/SQLite) services with graceful lifecycle management.
+
+The Python/FastAPI backend in backend/ is a frozen rollback backup. To run it
+instead of Rust, set PARETO_BACKEND=python before launching.
 
 Usage:
     python dev.py              # Interactive menu
@@ -66,6 +69,15 @@ ROOT_DIR = Path(__file__).parent.resolve()
 BACKEND_DIR = ROOT_DIR / "backend"
 FRONTEND_DIR = ROOT_DIR / "frontend"
 VENV_DIR = BACKEND_DIR / ".venv"
+RUST_DIR = ROOT_DIR / "backend-rust"
+RUST_BIN = RUST_DIR / "target" / "release" / (
+    "pareto-sales-api.exe" if platform.system() == "Windows" else "pareto-sales-api"
+)
+
+# "rust" (default) or "python" (frozen FastAPI backup).
+BACKEND_RUNTIME = os.environ.get("PARETO_BACKEND", "rust").strip().lower()
+BACKEND_LABEL = "🐍 Backend (FastAPI)" if BACKEND_RUNTIME == "python" else "🦀 Backend (Rust)"
+RUST_STARTUP_TIMEOUT_SECONDS = 30
 
 BACKEND_PORT = 8000
 FRONTEND_PORT = 3000
@@ -266,25 +278,93 @@ def start_docker_db():
 # ═══════════════════════════════════════════════════════════════════════════════
 
 
+def _free_backend_port() -> bool:
+    """Ask to free the backend port when busy. Returns False to skip launch."""
+    if not is_port_in_use(BACKEND_PORT):
+        return True
+    console.print(f"  [yellow]⚠ Port {BACKEND_PORT} is already in use.[/yellow]")
+    choice = Prompt.ask(
+        "    Kill existing process?",
+        choices=["y", "n"], default="y"
+    )
+    if choice == "y":
+        kill_process_on_port(BACKEND_PORT)
+        time.sleep(1)
+        return True
+    console.print("  [dim]Skipping backend launch.[/dim]")
+    return False
+
+
 def launch_backend() -> Optional[subprocess.Popen]:
-    """Launch the FastAPI backend with Uvicorn."""
+    """Launch the configured backend runtime (Rust by default)."""
+    if BACKEND_RUNTIME == "python":
+        return launch_python_backend()
+    return launch_rust_backend()
+
+
+def launch_rust_backend() -> Optional[subprocess.Popen]:
+    """Build and launch the Rust/Axum backend on BACKEND_PORT.
+
+    Runs from backend/ so the API reads the same backend/.env (via dotenvy)
+    and the same uploads/ directory as the Python backup.
+    """
+    console.print("  [cyan]🦀 Building Rust backend (cargo build --release)...[/cyan]")
+    try:
+        build = subprocess.run(
+            ["cargo", "build", "--release", "--locked", "--bin", "pareto-sales-api",
+             "--target-dir", str(RUST_DIR / "target")],
+            cwd=str(RUST_DIR),
+        )
+    except FileNotFoundError:
+        console.print("  [red]✗ cargo not found. Install Rust (rustup) and retry.[/red]")
+        return None
+    if build.returncode != 0 or not RUST_BIN.exists():
+        console.print("  [red]✗ Rust build failed! Check logs above.[/red]")
+        return None
+
+    if not _free_backend_port():
+        return None
+
+    env = os.environ.copy()
+    env["BIND_ADDR"] = f"127.0.0.1:{BACKEND_PORT}"
+
+    console.print("  [cyan]🦀 Starting Rust backend...[/cyan]")
+    proc = subprocess.Popen(
+        [str(RUST_BIN)],
+        cwd=str(BACKEND_DIR),
+        env=env,
+        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if platform.system() == "Windows" else 0,
+    )
+    _active_processes.append(proc)
+
+    # The API connects to PostgreSQL before binding; wait for the port.
+    deadline = time.monotonic() + RUST_STARTUP_TIMEOUT_SECONDS
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            console.print("  [red]✗ Backend failed to start! Check logs above.[/red]")
+            return None
+        if is_port_in_use(BACKEND_PORT):
+            console.print(f"  [green]✓ Backend running → http://localhost:{BACKEND_PORT}[/green]")
+            return proc
+        time.sleep(0.5)
+
+    console.print(
+        f"  [yellow]⚠ Backend still not listening after {RUST_STARTUP_TIMEOUT_SECONDS}s. "
+        "Check logs above.[/yellow]"
+    )
+    proc.terminate()
+    proc.wait()
+    return None
+
+
+def launch_python_backend() -> Optional[subprocess.Popen]:
+    """Launch the frozen FastAPI backup backend with Uvicorn."""
     python_exe = get_python_executable()
 
-    console.print("  [cyan]🐍 Starting FastAPI backend...[/cyan]")
+    console.print("  [cyan]🐍 Starting FastAPI backend (backup)...[/cyan]")
 
-    # Check port
-    if is_port_in_use(BACKEND_PORT):
-        console.print(f"  [yellow]⚠ Port {BACKEND_PORT} is already in use.[/yellow]")
-        choice = Prompt.ask(
-            "    Kill existing process?",
-            choices=["y", "n"], default="y"
-        )
-        if choice == "y":
-            kill_process_on_port(BACKEND_PORT)
-            time.sleep(1)
-        else:
-            console.print("  [dim]Skipping backend launch.[/dim]")
-            return None
+    if not _free_backend_port():
+        return None
 
     env = os.environ.copy()
     # Ensure the venv's Scripts dir is at the front of PATH
@@ -380,7 +460,7 @@ def mode_full_stack():
                 console.print("  [yellow]⚠ Docker not running. Skipping PostgreSQL.[/yellow]")
                 console.print("  [dim]  (Backend will use DATABASE_URL from .env)[/dim]")
     else:
-        console.print("  [dim]📦 Using SQLite — Docker not required[/dim]")
+        console.print("  [dim]📦 Using configured database — Docker not required[/dim]")
 
     # Step 2: Backend
     backend_proc = launch_backend()
@@ -396,9 +476,9 @@ def mode_full_stack():
 
 
 def mode_backend_only():
-    """🐍 Backend Only: Just FastAPI."""
+    """Backend Only: just the API (Rust by default)."""
     console.print()
-    console.print(Rule("[bold cyan]🐍 Backend Only Mode[/bold cyan]"))
+    console.print(Rule(f"[bold cyan]{BACKEND_LABEL} Only Mode[/bold cyan]"))
     console.print()
 
     # Docker (if PostgreSQL)
@@ -409,10 +489,12 @@ def mode_backend_only():
         elif check_docker_running():
             start_docker_db()
     else:
-        console.print("  [dim]📦 Using SQLite — Docker not required[/dim]")
+        console.print("  [dim]📦 Using configured database — Docker not required[/dim]")
 
     backend_proc = launch_backend()
     _show_status_dashboard(backend_proc, None)
+    if backend_proc is None:
+        raise SystemExit(1)
     _wait_for_exit(backend_proc, None)
 
 
@@ -526,7 +608,7 @@ def _show_menu() -> str:
     table.add_column("Description", style="dim")
 
     table.add_row("1", "🚀 Full Stack", "Backend + Frontend + Docker")
-    table.add_row("2", "🐍 Backend Only", "FastAPI only (saves ~2GB RAM)")
+    table.add_row("2", BACKEND_LABEL.replace("Backend", "Backend Only"), "API only (saves ~2GB RAM)")
     table.add_row("3", "⚛️  Frontend Only", "Next.js only (needs API running)")
     table.add_row("4", "🧹 Clean & Kill", "Kill all processes on ports 3000/8000")
     table.add_row("5", "🔄 Restart All", "Clean + Full Stack")
@@ -565,14 +647,14 @@ def _show_status_dashboard(
     if backend is not None:
         is_alive = backend.poll() is None
         table.add_row(
-            "🐍 Backend (FastAPI)",
+            BACKEND_LABEL,
             "[green]● Running[/green]" if is_alive else "[red]● Stopped[/red]",
             f"http://localhost:{BACKEND_PORT}",
             str(backend.pid) if is_alive else "—",
         )
     else:
         table.add_row(
-            "🐍 Backend (FastAPI)",
+            BACKEND_LABEL,
             "[dim]○ Not started[/dim]",
             "—",
             "—",

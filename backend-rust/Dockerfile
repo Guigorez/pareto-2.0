@@ -2,9 +2,13 @@ FROM rust:1-bookworm AS build
 
 WORKDIR /src
 COPY backend-rust/Cargo.toml backend-rust/Cargo.lock ./backend-rust/
-COPY backend-rust/src ./backend-rust/src
 COPY extratores_boleto/rust_extractor/Cargo.toml ./extratores_boleto/rust_extractor/
 COPY extratores_boleto/rust_extractor/src ./extratores_boleto/rust_extractor/src
+# Compile third-party dependencies with a stub entrypoint so source edits do not invalidate them.
+RUN mkdir -p backend-rust/src \
+    && printf 'fn main() {}\n' > backend-rust/src/main.rs \
+    && cargo build --release --locked --bin pareto-sales-api --manifest-path backend-rust/Cargo.toml
+COPY backend-rust/src ./backend-rust/src
 RUN cargo build --release --locked --bin pareto-sales-api --manifest-path backend-rust/Cargo.toml
 
 FROM debian:bookworm-slim

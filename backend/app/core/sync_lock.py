@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager
 from datetime import timedelta, timezone
 from typing import Any, AsyncIterator, Optional
 
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select, text
 
 from app.core.database import async_session_factory
 from app.core.time import utcnow
@@ -28,6 +28,17 @@ logger = logging.getLogger(__name__)
 class SyncLockAcquisitionError(RuntimeError):
     """Raised when a distributed sync lock cannot be acquired because another job holds it."""
     pass
+
+
+def _is_postgres_session(session) -> bool:
+    try:
+        bind = session.get_bind()
+        dialect = getattr(getattr(bind, "dialect", None), "name", None)
+        if dialect:
+            return dialect == "postgresql"
+        return "postgresql" in str(getattr(bind, "url", ""))
+    except Exception:
+        return False
 
 
 @asynccontextmanager
@@ -47,41 +58,95 @@ async def acquire_sync_lock(
     resolved_owner = owner or f"pid_{os.getpid()}_{uuid.uuid4().hex[:8]}"
 
     async with async_session_factory() as session:
-        # Check current lock state
-        stmt = select(SyncLock).where(SyncLock.lock_key == lock_key)
-        result = await session.execute(stmt)
-        current_lock = result.scalar_one_or_none()
-
-        if current_lock is not None:
-            # Check if still active
-            # Handle timezone awareness comparison safely
-            lock_exp = current_lock.expires_at
-            if lock_exp.tzinfo is None:
-                lock_exp = lock_exp.replace(tzinfo=timezone.utc)
-            cmp_now = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
-
-            if lock_exp > cmp_now and current_lock.owner != resolved_owner:
-                raise SyncLockAcquisitionError(
-                    f"Sync lock '{lock_key}' is held by owner '{current_lock.owner}' "
-                    f"until {lock_exp.isoformat()}."
-                )
-
-            # Reclaim expired or re-entrant lock
-            current_lock.owner = resolved_owner
-            current_lock.acquired_at = now
-            current_lock.expires_at = expires_at
-            await session.commit()
-            logger.info("sync_lock_reclaimed", extra={"lock_key": lock_key, "owner": resolved_owner})
-        else:
-            new_lock = SyncLock(
-                lock_key=lock_key,
-                owner=resolved_owner,
-                acquired_at=now,
-                expires_at=expires_at,
+        if _is_postgres_session(session):
+            # Single atomic upsert: inserts a new lease or reclaims an expired /
+            # same-owner lease. A concurrent active owner yields no row.
+            acquire_stmt = text(
+                """
+                INSERT INTO sync_locks (lock_key, owner, acquired_at, expires_at)
+                VALUES (:lock_key, :owner, :acquired_at, :expires_at)
+                ON CONFLICT (lock_key) DO UPDATE SET
+                    owner = EXCLUDED.owner,
+                    acquired_at = EXCLUDED.acquired_at,
+                    expires_at = EXCLUDED.expires_at
+                WHERE sync_locks.expires_at <= :now
+                   OR sync_locks.owner = :owner
+                RETURNING owner
+                """
             )
-            session.add(new_lock)
-            await session.commit()
-            logger.info("sync_lock_acquired", extra={"lock_key": lock_key, "owner": resolved_owner})
+            result = await session.execute(
+                acquire_stmt,
+                {
+                    "lock_key": lock_key,
+                    "owner": resolved_owner,
+                    "acquired_at": now,
+                    "expires_at": expires_at,
+                    "now": now,
+                },
+            )
+            acquired_owner = result.scalar_one_or_none()
+            if acquired_owner == resolved_owner:
+                await session.commit()
+                logger.info(
+                    "sync_lock_acquired",
+                    extra={"lock_key": lock_key, "owner": resolved_owner},
+                )
+            else:
+                await session.rollback()
+                current_result = await session.execute(
+                    select(SyncLock).where(SyncLock.lock_key == lock_key)
+                )
+                current_lock = current_result.scalar_one_or_none()
+                if current_lock is not None:
+                    lock_exp = current_lock.expires_at
+                    if lock_exp.tzinfo is None:
+                        lock_exp = lock_exp.replace(tzinfo=timezone.utc)
+                    raise SyncLockAcquisitionError(
+                        f"Sync lock '{lock_key}' is held by owner '{current_lock.owner}' "
+                        f"until {lock_exp.isoformat()}."
+                    )
+                raise SyncLockAcquisitionError(
+                    f"Sync lock '{lock_key}' could not be acquired."
+                )
+        else:
+            # SQLite (tests/dev) fallback preserving the original ORM flow.
+            stmt = select(SyncLock).where(SyncLock.lock_key == lock_key)
+            result = await session.execute(stmt)
+            current_lock = result.scalar_one_or_none()
+
+            if current_lock is not None:
+                lock_exp = current_lock.expires_at
+                if lock_exp.tzinfo is None:
+                    lock_exp = lock_exp.replace(tzinfo=timezone.utc)
+                cmp_now = now if now.tzinfo is not None else now.replace(tzinfo=timezone.utc)
+
+                if lock_exp > cmp_now and current_lock.owner != resolved_owner:
+                    raise SyncLockAcquisitionError(
+                        f"Sync lock '{lock_key}' is held by owner '{current_lock.owner}' "
+                        f"until {lock_exp.isoformat()}."
+                    )
+
+                current_lock.owner = resolved_owner
+                current_lock.acquired_at = now
+                current_lock.expires_at = expires_at
+                await session.commit()
+                logger.info(
+                    "sync_lock_reclaimed",
+                    extra={"lock_key": lock_key, "owner": resolved_owner},
+                )
+            else:
+                new_lock = SyncLock(
+                    lock_key=lock_key,
+                    owner=resolved_owner,
+                    acquired_at=now,
+                    expires_at=expires_at,
+                )
+                session.add(new_lock)
+                await session.commit()
+                logger.info(
+                    "sync_lock_acquired",
+                    extra={"lock_key": lock_key, "owner": resolved_owner},
+                )
 
     try:
         yield resolved_owner

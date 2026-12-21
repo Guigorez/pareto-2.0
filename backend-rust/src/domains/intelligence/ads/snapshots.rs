@@ -213,6 +213,30 @@ struct Safety {
     cancelled_revenue: f64,
 }
 
+struct SnapshotUpsert {
+    day: NaiveDate,
+    sku: String,
+    marketplace: Option<String>,
+    budget: f64,
+    spent: f64,
+    gross_orders: i64,
+    orders_ads: i64,
+    gross_revenue: f64,
+    valid_orders: i64,
+    valid_orders_ads: i64,
+    valid_revenue: f64,
+    cancelled_orders: i64,
+    cancelled_revenue: f64,
+    acos_gross: Option<f64>,
+    acos_valid: Option<f64>,
+    tacos_gross: Option<f64>,
+    tacos_valid: Option<f64>,
+    safety_buffer: f64,
+    acos_adjusted: Option<f64>,
+    tacos_adjusted: Option<f64>,
+    status: String,
+}
+
 pub(crate) async fn rebuild(
     tx: &mut Transaction<'_, Postgres>,
     company: i64,
@@ -225,6 +249,9 @@ pub(crate) async fn rebuild(
     let channel_filter = channel
         .map(str::to_uppercase)
         .unwrap_or_else(|| CHANNEL.to_owned());
+    if channel_filter != CHANNEL {
+        return Ok(Vec::new());
+    }
     let mut spends: BTreeMap<(NaiveDate, String), Spend> = BTreeMap::new();
     let spend_rows = db(sqlx::query("SELECT spend_date::date AS day, COALESCE(i.sku, NULLIF(btrim(a.product_sku),'')) AS sku, a.budget::float8 AS budget, a.spent::float8 AS spent, a.orders_with_ads::bigint AS orders_with_ads, a.marketplace FROM ad_spend a LEFT JOIN LATERAL (SELECT sku FROM inventory WHERE company_id=a.company_id AND btrim(sku)=btrim(a.product_sku) LIMIT 1) i ON true WHERE a.company_id=$1 AND a.spend_date::date BETWEEN $2 AND $3 ORDER BY a.spend_date,a.product_sku")
         .bind(company).bind(start).bind(end).fetch_all(&mut **tx).await)?;
@@ -291,15 +318,36 @@ pub(crate) async fn rebuild(
     let mut keys = BTreeSet::new();
     keys.extend(spends.keys().cloned());
     keys.extend(daily.keys().cloned());
-    let mut output = Vec::new();
     let now = Utc::now();
     let today = now
         .with_timezone(&FixedOffset::west_opt(3 * 3600).expect("valid offset"))
         .date_naive();
-    for (day, sku) in keys {
-        if channel_filter != CHANNEL {
-            continue;
+    if keys.is_empty() {
+        return Ok(Vec::new());
+    }
+    let safety_skus: Vec<String> = keys
+        .iter()
+        .map(|(_, sku)| sku.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let mut safety_profiles: HashMap<String, Option<f64>> = HashMap::new();
+    if !safety_skus.is_empty() {
+        let rows = db(sqlx::query(
+            "SELECT DISTINCT ON (product_sku) product_sku, suggested_buffer_percent::float8 AS buffer FROM ads_safety_profile WHERE company_id=$1 AND product_sku=ANY($2) AND window_days=90 ORDER BY product_sku",
+        )
+        .bind(company)
+        .bind(&safety_skus)
+        .fetch_all(&mut **tx)
+        .await)?;
+        for row in rows {
+            let sku: String = db(row.try_get("product_sku"))?;
+            let buffer: Option<f64> = db(row.try_get("buffer"))?;
+            safety_profiles.insert(sku, buffer);
         }
+    }
+    let mut pending: Vec<SnapshotUpsert> = Vec::with_capacity(keys.len());
+    for (day, sku) in keys {
         let spend = spends.get(&(day, sku.clone()));
         let sales = daily.get(&(day, sku.clone()));
         let gross_orders = sales.map_or(0, |v| v.gross.len() as i64);
@@ -313,7 +361,11 @@ pub(crate) async fn rebuild(
         let spent = spend.map_or(0.0, |v| v.spent);
         let gross_ads_revenue = estimate_ads_revenue(gross_revenue, gross_orders, orders_ads);
         let valid_ads_revenue = estimate_ads_revenue(valid_revenue, valid_orders, valid_orders_ads);
-        let safety_buffer = db(sqlx::query_scalar::<_, Option<f64>>("SELECT suggested_buffer_percent::float8 FROM ads_safety_profile WHERE company_id=$1 AND product_sku=$2 AND window_days=90 LIMIT 1").bind(company).bind(&sku).fetch_optional(&mut **tx).await)? .flatten().unwrap_or_else(|| safety.get(&sku).map(safety_percent).unwrap_or(0.0));
+        let safety_buffer = safety_profiles
+            .get(&sku)
+            .copied()
+            .flatten()
+            .unwrap_or_else(|| safety.get(&sku).map(safety_percent).unwrap_or(0.0));
         let acos_gross = safe_percent(spent, gross_ads_revenue);
         let acos_valid = safe_percent(spent, valid_ads_revenue);
         let tacos_gross = safe_percent(spent, gross_revenue);
@@ -327,9 +379,107 @@ pub(crate) async fn rebuild(
         } else {
             "reprocessed"
         };
-        let result = db(sqlx::query("INSERT INTO ads_daily_snapshots(company_id,snapshot_date,product_sku,channel,marketplace,budget_amount,spent_amount,gross_orders,gross_orders_with_ads,gross_revenue,valid_orders,valid_orders_with_ads,valid_revenue,cancelled_orders,cancelled_revenue,acos_gross,acos_valid,tacos_gross,tacos_valid,safety_buffer_percent,acos_adjusted,tacos_adjusted,status,calc_version,last_reprocessed_at,created_at,updated_at) VALUES($1,$2,$3,'GLOBAL',$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,1,$23,$23,$23) ON CONFLICT(company_id,snapshot_date,product_sku,channel) DO UPDATE SET marketplace=EXCLUDED.marketplace,budget_amount=EXCLUDED.budget_amount,spent_amount=EXCLUDED.spent_amount,gross_orders=EXCLUDED.gross_orders,gross_orders_with_ads=EXCLUDED.gross_orders_with_ads,gross_revenue=EXCLUDED.gross_revenue,valid_orders=EXCLUDED.valid_orders,valid_orders_with_ads=EXCLUDED.valid_orders_with_ads,valid_revenue=EXCLUDED.valid_revenue,cancelled_orders=EXCLUDED.cancelled_orders,cancelled_revenue=EXCLUDED.cancelled_revenue,acos_gross=EXCLUDED.acos_gross,acos_valid=EXCLUDED.acos_valid,tacos_gross=EXCLUDED.tacos_gross,tacos_valid=EXCLUDED.tacos_valid,safety_buffer_percent=EXCLUDED.safety_buffer_percent,acos_adjusted=EXCLUDED.acos_adjusted,tacos_adjusted=EXCLUDED.tacos_adjusted,status=EXCLUDED.status,calc_version=1,last_reprocessed_at=EXCLUDED.last_reprocessed_at,updated_at=EXCLUDED.updated_at RETURNING jsonb_build_object('id',id,'snapshot_date',snapshot_date,'ads_group_id',ads_group_id,'product_sku',product_sku,'channel',channel,'marketplace',marketplace,'budget_amount',budget_amount,'spent_amount',spent_amount,'gross_orders',gross_orders,'gross_orders_with_ads',gross_orders_with_ads,'gross_revenue',gross_revenue,'valid_orders',valid_orders,'valid_orders_with_ads',valid_orders_with_ads,'valid_revenue',valid_revenue,'cancelled_orders',cancelled_orders,'cancelled_revenue',cancelled_revenue,'acos_gross',acos_gross,'acos_valid',acos_valid,'tacos_gross',tacos_gross,'tacos_valid',tacos_valid,'safety_buffer_percent',safety_buffer_percent,'acos_adjusted',acos_adjusted,'tacos_adjusted',tacos_adjusted,'status',status,'calc_version',calc_version,'created_at',created_at,'updated_at',updated_at,'last_reprocessed_at',last_reprocessed_at) AS item")
-            .bind(company).bind(day).bind(&sku).bind(spend.and_then(|v| v.marketplace.as_deref())).bind(round(spend.map_or(0.0,|v|v.budget),2)).bind(round(spent,2)).bind(gross_orders).bind(orders_ads).bind(gross_revenue).bind(valid_orders).bind(valid_orders_ads).bind(valid_revenue).bind(cancelled_orders).bind(cancelled_revenue).bind(acos_gross).bind(acos_valid).bind(tacos_gross).bind(tacos_valid).bind(round(safety_buffer,2)).bind(acos_adjusted).bind(tacos_adjusted).bind(status).bind(now.naive_utc()).fetch_one(&mut **tx).await)?;
-        output.push(db(result.try_get("item"))?);
+        pending.push(SnapshotUpsert {
+            day,
+            sku,
+            marketplace: spend.and_then(|v| v.marketplace.clone()),
+            budget: round(spend.map_or(0.0, |v| v.budget), 2),
+            spent: round(spent, 2),
+            gross_orders,
+            orders_ads,
+            gross_revenue,
+            valid_orders,
+            valid_orders_ads,
+            valid_revenue,
+            cancelled_orders,
+            cancelled_revenue,
+            acos_gross,
+            acos_valid,
+            tacos_gross,
+            tacos_valid,
+            safety_buffer: round(safety_buffer, 2),
+            acos_adjusted,
+            tacos_adjusted,
+            status: status.to_owned(),
+        });
+    }
+    if pending.is_empty() {
+        return Ok(Vec::new());
+    }
+    let dates: Vec<NaiveDate> = pending.iter().map(|item| item.day).collect();
+    let skus: Vec<String> = pending.iter().map(|item| item.sku.clone()).collect();
+    let marketplaces: Vec<Option<String>> =
+        pending.iter().map(|item| item.marketplace.clone()).collect();
+    let budgets: Vec<f64> = pending.iter().map(|item| item.budget).collect();
+    let spents: Vec<f64> = pending.iter().map(|item| item.spent).collect();
+    let gross_orders: Vec<i64> = pending.iter().map(|item| item.gross_orders).collect();
+    let orders_ads: Vec<i64> = pending.iter().map(|item| item.orders_ads).collect();
+    let gross_revenues: Vec<f64> = pending.iter().map(|item| item.gross_revenue).collect();
+    let valid_orders: Vec<i64> = pending.iter().map(|item| item.valid_orders).collect();
+    let valid_orders_ads: Vec<i64> = pending.iter().map(|item| item.valid_orders_ads).collect();
+    let valid_revenues: Vec<f64> = pending.iter().map(|item| item.valid_revenue).collect();
+    let cancelled_orders: Vec<i64> = pending.iter().map(|item| item.cancelled_orders).collect();
+    let cancelled_revenues: Vec<f64> = pending.iter().map(|item| item.cancelled_revenue).collect();
+    let acos_gross: Vec<Option<f64>> = pending.iter().map(|item| item.acos_gross).collect();
+    let acos_valid: Vec<Option<f64>> = pending.iter().map(|item| item.acos_valid).collect();
+    let tacos_gross: Vec<Option<f64>> = pending.iter().map(|item| item.tacos_gross).collect();
+    let tacos_valid: Vec<Option<f64>> = pending.iter().map(|item| item.tacos_valid).collect();
+    let safety_buffers: Vec<f64> = pending.iter().map(|item| item.safety_buffer).collect();
+    let acos_adjusted: Vec<Option<f64>> = pending.iter().map(|item| item.acos_adjusted).collect();
+    let tacos_adjusted: Vec<Option<f64>> = pending.iter().map(|item| item.tacos_adjusted).collect();
+    let statuses: Vec<String> = pending.iter().map(|item| item.status.clone()).collect();
+    let rows = db(sqlx::query(
+        r#"WITH input AS (
+            SELECT * FROM UNNEST(
+                $2::date[], $3::text[], $4::text[], $5::float8[], $6::float8[],
+                $7::bigint[], $8::bigint[], $9::float8[], $10::bigint[], $11::bigint[],
+                $12::float8[], $13::bigint[], $14::float8[], $15::float8[], $16::float8[],
+                $17::float8[], $18::float8[], $19::float8[], $20::float8[], $21::float8[],
+                $22::text[]
+            ) AS t(
+                snapshot_date, product_sku, marketplace, budget_amount, spent_amount,
+                gross_orders, gross_orders_with_ads, gross_revenue, valid_orders,
+                valid_orders_with_ads, valid_revenue, cancelled_orders, cancelled_revenue,
+                acos_gross, acos_valid, tacos_gross, tacos_valid, safety_buffer_percent,
+                acos_adjusted, tacos_adjusted, status
+            )
+        ), upserted AS (
+            INSERT INTO ads_daily_snapshots(company_id,snapshot_date,product_sku,channel,marketplace,budget_amount,spent_amount,gross_orders,gross_orders_with_ads,gross_revenue,valid_orders,valid_orders_with_ads,valid_revenue,cancelled_orders,cancelled_revenue,acos_gross,acos_valid,tacos_gross,tacos_valid,safety_buffer_percent,acos_adjusted,tacos_adjusted,status,calc_version,last_reprocessed_at,created_at,updated_at)
+            SELECT $1, input.snapshot_date, input.product_sku, 'GLOBAL', input.marketplace, input.budget_amount, input.spent_amount, input.gross_orders, input.gross_orders_with_ads, input.gross_revenue, input.valid_orders, input.valid_orders_with_ads, input.valid_revenue, input.cancelled_orders, input.cancelled_revenue, input.acos_gross, input.acos_valid, input.tacos_gross, input.tacos_valid, input.safety_buffer_percent, input.acos_adjusted, input.tacos_adjusted, input.status, 1, $23, $23, $23
+            FROM input WHERE true
+            ON CONFLICT(company_id,snapshot_date,product_sku,channel) DO UPDATE SET marketplace=EXCLUDED.marketplace,budget_amount=EXCLUDED.budget_amount,spent_amount=EXCLUDED.spent_amount,gross_orders=EXCLUDED.gross_orders,gross_orders_with_ads=EXCLUDED.gross_orders_with_ads,gross_revenue=EXCLUDED.gross_revenue,valid_orders=EXCLUDED.valid_orders,valid_orders_with_ads=EXCLUDED.valid_orders_with_ads,valid_revenue=EXCLUDED.valid_revenue,cancelled_orders=EXCLUDED.cancelled_orders,cancelled_revenue=EXCLUDED.cancelled_revenue,acos_gross=EXCLUDED.acos_gross,acos_valid=EXCLUDED.acos_valid,tacos_gross=EXCLUDED.tacos_gross,tacos_valid=EXCLUDED.tacos_valid,safety_buffer_percent=EXCLUDED.safety_buffer_percent,acos_adjusted=EXCLUDED.acos_adjusted,tacos_adjusted=EXCLUDED.tacos_adjusted,status=EXCLUDED.status,calc_version=1,last_reprocessed_at=EXCLUDED.last_reprocessed_at,updated_at=EXCLUDED.updated_at
+            RETURNING snapshot_date, product_sku, jsonb_build_object('id',id,'snapshot_date',snapshot_date,'ads_group_id',ads_group_id,'product_sku',product_sku,'channel',channel,'marketplace',marketplace,'budget_amount',budget_amount,'spent_amount',spent_amount,'gross_orders',gross_orders,'gross_orders_with_ads',gross_orders_with_ads,'gross_revenue',gross_revenue,'valid_orders',valid_orders,'valid_orders_with_ads',valid_orders_with_ads,'valid_revenue',valid_revenue,'cancelled_orders',cancelled_orders,'cancelled_revenue',cancelled_revenue,'acos_gross',acos_gross,'acos_valid',acos_valid,'tacos_gross',tacos_gross,'tacos_valid',tacos_valid,'safety_buffer_percent',safety_buffer_percent,'acos_adjusted',acos_adjusted,'tacos_adjusted',tacos_adjusted,'status',status,'calc_version',calc_version,'created_at',created_at,'updated_at',updated_at,'last_reprocessed_at',last_reprocessed_at) AS item
+        )
+        SELECT item FROM upserted ORDER BY snapshot_date, product_sku"#,
+    )
+    .bind(company)
+    .bind(&dates)
+    .bind(&skus)
+    .bind(&marketplaces)
+    .bind(&budgets)
+    .bind(&spents)
+    .bind(&gross_orders)
+    .bind(&orders_ads)
+    .bind(&gross_revenues)
+    .bind(&valid_orders)
+    .bind(&valid_orders_ads)
+    .bind(&valid_revenues)
+    .bind(&cancelled_orders)
+    .bind(&cancelled_revenues)
+    .bind(&acos_gross)
+    .bind(&acos_valid)
+    .bind(&tacos_gross)
+    .bind(&tacos_valid)
+    .bind(&safety_buffers)
+    .bind(&acos_adjusted)
+    .bind(&tacos_adjusted)
+    .bind(&statuses)
+    .bind(now.naive_utc())
+    .fetch_all(&mut **tx)
+    .await)?;
+    let mut output = Vec::with_capacity(rows.len());
+    for row in rows {
+        output.push(db(row.try_get("item"))?);
     }
     Ok(output)
 }

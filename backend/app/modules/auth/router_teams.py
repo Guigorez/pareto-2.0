@@ -73,8 +73,18 @@ async def list_my_teams(
     ]
 
 @router.get("/", response_model=List[TeamResponse])
-async def list_teams(db: AsyncSession = Depends(get_db), _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view"))):
-    stmt = select(Team)
+async def list_teams(
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    _: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_view")),
+):
+    company_id = _active_company_id(request)
+    stmt = (
+        select(Team)
+        .join(TeamCompany, TeamCompany.team_id == Team.id)
+        .where(TeamCompany.company_id == company_id)
+        .order_by(Team.name)
+    )
     result = await db.execute(stmt)
     teams = result.scalars().all()
 
@@ -108,40 +118,29 @@ async def create_team(
 ):
     company_id = _active_company_id(request)
 
-    existing = await db.execute(select(Team).where(Team.name == payload.name))
+    existing = await db.execute(
+        select(Team)
+        .join(TeamCompany, TeamCompany.team_id == Team.id)
+        .where(
+            Team.name == payload.name,
+            TeamCompany.company_id == int(company_id),
+        )
+    )
     team = existing.scalars().first()
     if team is not None:
-        # Idempotent repair for teams created by the legacy endpoint, which
-        # previously omitted their company projection.
-        mapping = await db.execute(
-            select(TeamCompany).where(
-                TeamCompany.team_id == team.id,
-                TeamCompany.company_id == int(company_id),
-            )
-        )
-        if mapping.scalar_one_or_none() is None:
-            db.add(TeamCompany(team_id=team.id, company_id=int(company_id)))
-            record_audit_event(
-                db,
-                company_id=company_id,
-                actor_type="user",
-                actor_id=actor.get("id"),
-                actor_name_snapshot=actor.get("name"),
-                action="team.company_mapping_repaired",
-                entity_type="team_company",
-                entity_id=f"{team.id}:{company_id}",
-                entity_label_snapshot=team.name,
-                changes={"team_id": team.id, "company_id": company_id},
-                metadata={"route": "legacy_teams"},
-            )
-            await db.commit()
         return {
             "id": team.id,
             "name": team.name,
             "description": team.description,
             "member_count": 0,
         }
-        
+
+    # Never attach another company's team to the active company just because
+    # the global team name matches.
+    other_company_team = await db.execute(select(Team).where(Team.name == payload.name))
+    if other_company_team.scalars().first() is not None:
+        raise HTTPException(status_code=409, detail="Já existe uma equipe com este nome em outra empresa.")
+
     team = Team(name=payload.name, description=payload.description)
     db.add(team)
     await db.flush()
@@ -176,13 +175,23 @@ async def delete_team(
     db: AsyncSession = Depends(get_db),
     actor: dict = Depends(RequirePermission(PermissionsRegistry.PAGE_SYSTEM_SETTINGS, "can_delete")),
 ):
+    company_id = _active_company_id(request)
     team = await db.get(Team, team_id)
     if not team:
         raise HTTPException(404, "Team not found")
 
-    company_id = _active_company_id(request)
+    mapping = await db.execute(
+        select(TeamCompany).where(
+            TeamCompany.team_id == team_id,
+            TeamCompany.company_id == company_id,
+        )
+    )
+    if mapping.scalar_one_or_none() is None:
+        raise HTTPException(404, "Team not found")
+
     team_snapshot = {"name": team.name, "description": team.description}
     await db.execute(text("DELETE FROM team_members WHERE team_id = :tid"), {"tid": team_id})
+    await db.execute(text("DELETE FROM team_companies WHERE team_id = :tid"), {"tid": team_id})
     await db.delete(team)
     record_audit_event(
         db,

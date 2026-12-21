@@ -777,10 +777,10 @@ class MonthlyRetrospectiveService:
         end_date: date,
     ) -> AdsMetrics:
         try:
-            spend_stmt = select(func.sum(AdSpend.spend)).where(
+            spend_stmt = select(func.sum(AdSpend.spent)).where(
                 AdSpend.company_id == company_id,
-                AdSpend.date >= start_date,
-                AdSpend.date <= end_date,
+                AdSpend.spend_date >= start_date,
+                AdSpend.spend_date <= end_date,
             )
             total_spend = session.exec(spend_stmt).one_or_none() or 0.0
 

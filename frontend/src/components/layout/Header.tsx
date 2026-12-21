@@ -1,14 +1,14 @@
 "use client";
 
 import { BareButton } from "@/components/ui/button"
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import {
   ChevronRight,
+  Inbox,
   Moon,
-  PanelLeft,
   PanelLeftOpen,
   Search,
   Sun,
@@ -27,15 +27,36 @@ import { NotificationMenu } from "./NotificationMenu";
 import { MarketSourcingHeaderTicker } from "./MarketSourcingHeaderTicker";
 import { OnlineUsersPresence } from "./OnlineUsersPresence";
 import { UserAccountMenu } from "./UserAccountMenu";
+import { AuroraBrand } from "@/components/aurora/AuroraBrand";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useRBAC } from "@/hooks/useRBAC";
+import { PERMISSIONS } from "@/config/permissions";
+import { buildTarefasHref } from "@/app/tarefas/tarefas-url";
+import { useAuroraWorkspace } from "@/features/aurora-work/use-aurora-work";
+import styles from "./mobile-shell.module.css";
 
 const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
 
-export function Header() {
+function MobileInbox() {
+  const { channels } = useAuroraWorkspace();
+  const unread = channels.reduce((total, channel) => total + channel.unreadCount, 0);
+  return (
+    <Link href={buildTarefasHref({ tab: "entrada" })} className={styles.inbox}
+      aria-label={unread ? `Caixa de entrada, ${unread} nos canais sem ler` : "Caixa de entrada"}>
+      <Inbox aria-hidden="true" />
+      {unread > 0 && <span className={styles.count}>{unread > 99 ? "99+" : unread}</span>}
+    </Link>
+  );
+}
+
+export function Header({ desktopTabs, windowControls }: { desktopTabs?: ReactNode; windowControls?: ReactNode }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { isCollapsed, toggleSidebar, setMobileOpen } = useSidebar();
+  const { isCollapsed, toggleSidebar } = useSidebar();
   const { open: openCommandPalette } = useCommandPalette();
-  const { activeCompany } = useUserContext();
+  const { activeCompany, activeCompanySlug } = useUserContext();
+  const mobile = useMediaQuery("(max-width: 767px)");
+  const { hasPermission } = useRBAC();
   const { resolvedTheme, setTheme } = useTheme();
   const [isScrolled, setIsScrolled] = useState(false);
 
@@ -60,15 +81,19 @@ export function Header() {
 
   return (
     <header
+      data-tauri-drag-region={desktopTabs ? "" : undefined}
       className={cn(
-        "sticky top-0 z-30 h-14 min-h-14 w-full shrink-0 rounded-t-[inherit] px-3 sm:px-5 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] transition-[background-color,box-shadow] duration-200 pt-[env(safe-area-inset-top)]",
+        styles.topBar,
+        "sticky top-0 z-30 min-h-[calc(3.5rem+env(safe-area-inset-top))] md:h-14 md:min-h-14 w-full shrink-0 rounded-t-[inherit] px-3 sm:px-5 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] transition-[background-color,box-shadow] duration-200 pt-[env(safe-area-inset-top)]",
         isScrolled
           ? "bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md"
           : "bg-white dark:bg-[#09090b]",
       )}
     >
-      {/* Left side: Expand Trigger (when collapsed/mobile) + MoleUI Breadcrumb */}
-      <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+      <Link href="/home" className={styles.brand} aria-label="Pareto · Início">
+        <AuroraBrand product="aurora" surface="dark" height={21} decorative />
+      </Link>
+      <div className="hidden md:flex flex-1 items-center gap-1.5 sm:gap-2 min-w-0 pr-2">
         {/* Desktop Expand Button (shown when sidebar is collapsed) */}
         {showDesktopExpand && (
           <BareButton
@@ -82,18 +107,8 @@ export function Header() {
           </BareButton>
         )}
 
-        {/* Mobile Drawer Toggle */}
-        <BareButton
-          type="button"
-          onClick={() => setMobileOpen(true)}
-          className="flex md:hidden h-9 w-9 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
-          aria-label="Abrir menu"
-        >
-          <PanelLeft className="size-4 stroke-[1.6]" />
-        </BareButton>
-
-        {/* Contextual MoleUI Breadcrumb */}
-        <nav aria-label="Navegação estrutural" className="flex items-center gap-1.5 min-w-0">
+        {desktopTabs && <div data-pareto-pane-tabs className="min-w-0 flex-1">{desktopTabs}</div>}
+        <nav data-pareto-breadcrumb hidden={Boolean(desktopTabs)} aria-label="Navegação estrutural" className="flex items-center gap-1.5 min-w-0">
           <Link
             href="/vendas"
             className="hidden sm:inline text-[13px] font-normal text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors truncate max-w-[150px]"
@@ -136,7 +151,7 @@ export function Header() {
                   />
                 </>
               )}
-              <span className="text-[13px] font-medium text-zinc-950 dark:text-zinc-50 truncate max-w-[160px] sm:max-w-[280px]">
+              <span aria-current="page" className="text-[13px] font-medium text-zinc-950 dark:text-zinc-50 truncate min-w-0 sm:max-w-[280px]">
                 {breadcrumb.label}
               </span>
             </>
@@ -149,15 +164,15 @@ export function Header() {
       </div>
 
       {/* Right side: Compact Indicators + Presence + Theme Toggle + Notifications */}
-      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-        <div className="hidden md:block">
+      <div className={cn(styles.topActions, "flex items-center gap-1 sm:gap-1.5 shrink-0")}>
+        <div className="hidden md:block pareto-header-ticker">
           <MarketSourcingHeaderTicker />
         </div>
 
-        <OnlineUsersPresence />
+        <div className="hidden md:block"><OnlineUsersPresence /></div>
 
         <div
-          className="h-3.5 w-px bg-black/[0.08] dark:bg-white/[0.08] mx-0.5"
+          className="hidden md:block h-3.5 w-px bg-black/[0.08] dark:bg-white/[0.08] mx-0.5"
           aria-hidden="true"
         />
 
@@ -174,7 +189,7 @@ export function Header() {
         <BareButton
           type="button"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+          className="hidden md:flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
           title="Alternar entre tema claro e escuro"
           aria-label="Alternar entre tema claro e escuro"
         >
@@ -182,6 +197,7 @@ export function Header() {
           <Moon className="block size-4 stroke-[1.6] dark:hidden" />
         </BareButton>
 
+        {mobile && activeCompanySlug && hasPermission(PERMISSIONS.PAGE_TASKS) && <MobileInbox />}
         <NotificationMenu />
 
         {/* User Profile Menu fallback for Mobile */}
@@ -189,6 +205,7 @@ export function Header() {
           <UserAccountMenu variant="header" />
         </div>
       </div>
+      {windowControls}
     </header>
   );
 }

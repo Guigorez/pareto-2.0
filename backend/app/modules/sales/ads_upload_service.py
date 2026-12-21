@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import csv
 import datetime
+import hashlib
 import io
+import json
 import re
 import unicodedata
 import xml.etree.ElementTree as ET
@@ -11,6 +13,7 @@ from datetime import date
 from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
 from fastapi import HTTPException, UploadFile
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.modules.sales.ads_service import AdsService
@@ -1908,10 +1911,7 @@ class AdsUploadService:
                     session.flush()
 
             ad_spends_by_sku: Dict[str, AdSpendCreate] = {}
-            inserted_count = 0
-            updated_count = 0
-            skipped_count = inspection["summary"]["ignored_rows_count"]
-            seen_sku_actions: Set[str] = set()
+            action_by_sku: Dict[str, str] = {}
 
             for match in applicable_matches:
                 p_sku = match["product_sku"]
@@ -1919,14 +1919,7 @@ class AdsUploadService:
                 match["group_id"] = g_id
                 row_category = "CAMPANHA" if is_campaign else "DIARIO"
                 action = match.get("action", "insert")
-
-                if p_sku not in seen_sku_actions:
-                    seen_sku_actions.add(p_sku)
-                    if action == "update":
-                        updated_count += 1
-                    elif action == "identical":
-                        skipped_count += 1
-                    inserted_count += 1
+                action_by_sku.setdefault(p_sku, action)
 
                 existing_entry = ad_spends_by_sku.get(p_sku)
                 if existing_entry is None:
@@ -1955,6 +1948,15 @@ class AdsUploadService:
                     existing_entry.impressions = (existing_entry.impressions or 0) + int(match["impressions"] or 0)
                     existing_entry.clicks = (existing_entry.clicks or 0) + int(match["clicks"] or 0)
                     existing_entry.add_to_cart = (existing_entry.add_to_cart or 0) + int(match["add_to_cart"] or 0)
+
+            # Contagens por SKU: uma linha idêntica não é "gravada" nem "atualizada",
+            # e anúncios pausados sem atividade continuam contando como pulados.
+            inserted_count = sum(1 for action in action_by_sku.values() if action not in {"update", "identical"})
+            updated_count = sum(1 for action in action_by_sku.values() if action == "update")
+            skipped_count = (
+                inspection["summary"]["ignored_rows_count"]
+                + sum(1 for action in action_by_sku.values() if action == "identical")
+            )
 
             ad_spends = list(ad_spends_by_sku.values())
 
@@ -2166,6 +2168,71 @@ class AdsUploadService:
             replace_policy=replace_policy,
         )
 
+    TOKEN_SUMMARY_FIELDS = (
+        "report_type", "period_start", "period_end", "is_multi_day", "date_valid",
+        "can_import", "total_file_rows", "valid_data_rows", "matched_rows_count",
+        "ignored_rows_count", "importable_rows_count", "no_changes", "unmapped_rows_count",
+        "aggregate_rows_count", "total_spent", "total_gmv", "total_orders", "has_updates",
+        "updated_rows_count", "identical_rows_count", "has_manual_collision",
+        "has_divergent_collision",
+    )
+
+    @staticmethod
+    def _import_preview_token(
+        inspection: Dict[str, Any], company_id: int, channel: str
+    ) -> str:
+        """Token determinístico da prévia.
+
+        Muda quando o arquivo, a data escolhida ou o estado já gravado para os SKUs
+        mudam, permitindo recusar uma confirmação feita sobre uma prévia obsoleta.
+        """
+        summary = inspection.get("summary") or {}
+        payload = {
+            "company_id": company_id,
+            "channel": channel,
+            "day": str(inspection.get("target_date") or ""),
+            "summary": {
+                field: summary.get(field) for field in AdsUploadService.TOKEN_SUMMARY_FIELDS
+            },
+            "matches": sorted(
+                inspection.get("matches") or [],
+                key=lambda item: json.dumps(item, sort_keys=True, default=str),
+            ),
+            "unmapped": sorted(
+                inspection.get("unmapped_products") or [],
+                key=lambda item: json.dumps(item, sort_keys=True, default=str),
+            ),
+        }
+        canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+        return hashlib.sha256(canonical.encode()).hexdigest()
+
+    @staticmethod
+    def _lock_company_imports(session: Session, company_id: int) -> None:
+        """Serializa confirmações da empresa, como no fluxo Shopee (ads_import_service)."""
+        conn = session.connection()
+        if conn.dialect.name == "postgresql":
+            key = int.from_bytes(
+                hashlib.sha256(f"ads-import:{company_id}".encode()).digest()[:8],
+                "big",
+                signed=True,
+            )
+            conn.execute(text("SELECT pg_advisory_xact_lock(:key)"), {"key": key})
+        elif conn.dialect.name == "sqlite" and not conn.connection.driver_connection.in_transaction:
+            conn.exec_driver_sql("BEGIN IMMEDIATE")
+
+    @staticmethod
+    def _verify_import_token(
+        inspection: Dict[str, Any], company_id: int, channel: str, expected_token: str
+    ) -> None:
+        """Recusa (409) a confirmação quando a prévia não corresponde mais ao estado atual."""
+        if not expected_token:
+            return
+        current = AdsUploadService._import_preview_token(inspection, company_id, channel)
+        if current != expected_token:
+            raise HTTPException(
+                409, "Os dados ou a escolha mudaram. Gere uma nova prévia antes de confirmar."
+            )
+
     @staticmethod
     def preview_tiktok_file(
         session: Session,
@@ -2191,6 +2258,9 @@ class AdsUploadService:
             "aggregate_rows": inspection["aggregate_rows"],
             "updated_skus": sorted(set(inspection.get("updated_skus", []))),
             "replace_policy_options": ["upsert"],
+            "preview_token": AdsUploadService._import_preview_token(
+                inspection, company_id, "TIKTOK"
+            ),
         }
 
     @staticmethod
@@ -2202,8 +2272,11 @@ class AdsUploadService:
         spend_date: Optional[date] = None,
         replace_policy: str = "upsert",
         commit: bool = True,
+        expected_token: str = "",
     ) -> Dict[str, Any]:
         """Executa a ingestão segura e atômica dos registros TikTok Ads no banco via upsert."""
+        AdsUploadService._lock_company_imports(session, company_id)
+        session.expire_all()
         inspection = AdsUploadService._inspect_and_classify_tiktok_file(
             session=session,
             company_id=company_id,
@@ -2211,6 +2284,7 @@ class AdsUploadService:
             filename=filename,
             spend_date=spend_date,
         )
+        AdsUploadService._verify_import_token(inspection, company_id, "TIKTOK", expected_token)
         return AdsUploadService._confirm_inspection_upload(
             session=session,
             company_id=company_id,
@@ -2487,6 +2561,7 @@ class AdsUploadService:
             "aggregate_rows": inspection["aggregate_rows"],
             "updated_skus": sorted(set(inspection.get("updated_skus", []))),
             "replace_policy_options": ["upsert"],
+            "preview_token": AdsUploadService._import_preview_token(inspection, company_id, "ML"),
         }
 
     @staticmethod
@@ -2498,8 +2573,11 @@ class AdsUploadService:
         spend_date: Optional[date] = None,
         replace_policy: str = "upsert",
         commit: bool = True,
+        expected_token: str = "",
     ) -> Dict[str, Any]:
         """Executa a ingestão segura e atômica dos registros Mercado Livre Ads no banco via upsert."""
+        AdsUploadService._lock_company_imports(session, company_id)
+        session.expire_all()
         inspection = AdsUploadService._inspect_and_classify_ml_file(
             session=session,
             company_id=company_id,
@@ -2507,6 +2585,7 @@ class AdsUploadService:
             filename=filename,
             spend_date=spend_date,
         )
+        AdsUploadService._verify_import_token(inspection, company_id, "ML", expected_token)
         return AdsUploadService._confirm_inspection_upload(
             session=session,
             company_id=company_id,

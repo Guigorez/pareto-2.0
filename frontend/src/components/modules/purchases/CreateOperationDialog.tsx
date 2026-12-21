@@ -117,7 +117,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
             <DialogContent className="sm:max-w-xl p-0 rounded-xl border-border bg-card shadow-2xl overflow-hidden text-foreground">
                 
                 {/* ── Dialog Header (Pareto 2.0 Standard: bg-muted/20 border-b border-border) ── */}
-                <div className="px-6 py-4 bg-muted/20 border-b border-border">
+                <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-muted/20 border-b border-border">
                     <DialogHeader>
                         <div className="flex items-center gap-2.5">
                             <div className="w-8 h-8 rounded-lg bg-card border border-border flex items-center justify-center text-foreground">
@@ -136,7 +136,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                 </div>
 
                 {/* ── Form Body ── */}
-                <form onSubmit={handleCreate} className="px-6 py-5 space-y-4">
+                <form onSubmit={handleCreate} className="px-4 py-4 sm:px-6 sm:py-5 space-y-4">
                     
                     {/* Row 1: Operation Name & Custom Tag */}
                     <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
@@ -293,7 +293,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                             size="sm"
                             onClick={() => onOpenChange(false)}
                             disabled={loading}
-                            className="h-8 px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer"
+                            className="h-8 max-sm:h-10 max-sm:flex-1 px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer"
                         >
                             Cancelar
                         </Button>
@@ -301,7 +301,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                             type="submit"
                             size="sm"
                             disabled={loading}
-                            className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors"
+                            className="h-8 max-sm:h-10 max-sm:flex-1 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
                             {loading ? (
                                 <>

@@ -102,14 +102,11 @@ async def _ensure_supervisor_for_company(
             """
             SELECT u.id
             FROM "user" AS u
-            LEFT JOIN roles AS r ON r.id = u.role_id
             LEFT JOIN user_companies AS uc
               ON uc.user_id = u.id AND uc.company_id = :company_id
             WHERE u.id = :user_id
               AND (
-                lower(COALESCE(r.name, '')) LIKE '%supervisor%'
-                OR lower(COALESCE(r.name, '')) LIKE '%gerente%'
-                OR lower(COALESCE(uc.role, '')) LIKE '%supervisor%'
+                lower(COALESCE(uc.role, '')) LIKE '%supervisor%'
                 OR lower(COALESCE(uc.role, '')) LIKE '%gerente%'
                 OR EXISTS (
                   SELECT 1

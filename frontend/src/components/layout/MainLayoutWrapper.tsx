@@ -2,13 +2,14 @@
 
 import { BareButton } from "@/components/ui/button"
 import { useState, useEffect } from "react";
-import { usePathname } from "next/navigation";
+import dynamic from "next/dynamic";
+import { usePathname, useRouter } from "next/navigation";
 import { useUserContext } from "@/context/UserContext";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Header } from "@/components/layout/Header";
 import { MobileSidebar } from "@/components/layout/MobileSidebar";
 import { MobileBottomNav } from "@/components/layout/MobileBottomNav";
-import { CommandPalette } from "@/components/CommandPalette";
+import { useCommandPalette } from "@/providers/CommandPaletteProvider";
 import { useSidebar } from "@/providers/SidebarProvider";
 import { useSandbox } from "@/providers/SandboxProvider";
 import { cn } from "@/lib/utils";
@@ -21,30 +22,59 @@ import { useRBAC } from "@/hooks/useRBAC";
 import { Spinner } from "@/components/ui/spinner";
 import { StartupCurtain } from "@/components/layout/StartupCurtain";
 
+// The command palette is heavy and only needed after the user asks for it.
+const CommandPalette = dynamic(
+  () => import("@/components/CommandPalette").then((mod) => mod.CommandPalette),
+  { ssr: false, loading: () => null },
+);
+
 export default function MainLayoutWrapper({
   children,
+  desktopTabs,
+  windowControls,
+  commandPalette = true,
+  showSidebar = true,
+  desktopShell = false,
 }: {
   children: React.ReactNode;
+  desktopTabs?: React.ReactNode;
+  windowControls?: React.ReactNode;
+  commandPalette?: boolean;
+  /** The desktop workspace renders one shared rail outside the panes. */
+  showSidebar?: boolean;
+  /**
+   * The native shell already paints the dark frame, the shared rail and the
+   * tab strip. Inside a pane only the page is rendered: no second header, no
+   * frame padding and no mobile chrome.
+   */
+  desktopShell?: boolean;
 }) {
   const { isLoading, currentUser, activeCompanySlug } = useUserContext();
   const pathname = usePathname();
+  const router = useRouter();
   const { isCollapsed } = useSidebar();
   const { isSandbox, setScenario, currentScenarioMeta } = useSandbox();
   const { hasPermission, isLoading: isRbacLoading } = useRBAC();
+  const { isOpen: isCommandPaletteOpen } = useCommandPalette();
   const [mounted, setMounted] = useState(false);
+  const [commandPaletteLoaded, setCommandPaletteLoaded] = useState(false);
+  const [isDocumentVisible, setIsDocumentVisible] = useState(true);
   const focusDate = localDateKey();
 
   // The focus query lives in the application frame so an active session remains
   // visible while the user navigates between modules. React Query shares this
   // exact cache entry with Meu Dia and the task widget.
   const isAuthRoute = pathname.startsWith("/login");
+  const isUnauthenticated = mounted && !isLoading && !currentUser && !isAuthRoute;
   const canUseFocus = Boolean(
     currentUser && (currentUser.is_superuser || hasPermission(PERMISSIONS.PAGE_TASKS)),
   );
+  const isFocusRoute = pathname === "/home" || pathname.startsWith("/tarefas");
+  const shouldPollFocus = isFocusRoute && isDocumentVisible;
   const focusQuery = useMyDay(focusDate, {
     enabled: mounted && !isLoading && Boolean(activeCompanySlug) && canUseFocus && !isAuthRoute,
-    refetchInterval: 30_000,
-    refetchOnWindowFocus: true,
+    refetchInterval: shouldPollFocus ? 30_000 : false,
+    refetchOnWindowFocus: shouldPollFocus,
   });
   const focusActive = Boolean(focusQuery.data?.active_session);
 
@@ -52,17 +82,43 @@ export default function MainLayoutWrapper({
     setMounted(true);
   }, []);
 
+  if (isCommandPaletteOpen && !commandPaletteLoaded) {
+    setCommandPaletteLoaded(true);
+  }
+
+  useEffect(() => {
+    const updateVisibility = () => setIsDocumentVisible(!document.hidden);
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, []);
+
+  useEffect(() => {
+    if (isAuthRoute) {
+      window.dispatchEvent(new Event("pareto-content-ready"));
+    }
+  }, [isAuthRoute]);
+
+  useEffect(() => {
+    if (isUnauthenticated && !desktopTabs && !desktopShell) {
+      router.replace("/login");
+    }
+  }, [desktopShell, desktopTabs, isUnauthenticated, router]);
+
   if (isAuthRoute) {
     return <>{children}</>;
   }
 
-  const isInitializing = !mounted || isLoading || Boolean(
-    currentUser && !currentUser.is_superuser && isRbacLoading,
-  );
+  const isInitializing =
+    !desktopShell &&
+    (!mounted ||
+      isLoading ||
+      isUnauthenticated ||
+      Boolean(currentUser && !currentUser.is_superuser && isRbacLoading));
   const sidebarSpacerWidth = isCollapsed ? "w-[60px]" : "w-64";
 
-  return (
-    <StartupCurtain ready={!isInitializing} collapsed={isCollapsed}>
+  const frame = (
+    <>
       {isInitializing ? (
         <div className="min-h-dvh flex items-center justify-center bg-background">
           <Spinner size="lg" label="Inicializando Pareto…" />
@@ -70,24 +126,36 @@ export default function MainLayoutWrapper({
       ) : (
         <div
           data-focus-active={focusActive ? "true" : "false"}
-          className="pareto-focus-shell flex min-h-dvh w-full max-w-[100vw] bg-sidebar p-0 md:py-2 md:pr-2 md:pl-0 md:gap-2 transition-[background-color] duration-300"
+          className={cn(
+            "pareto-focus-shell flex w-full max-w-[100vw] transition-[background-color] duration-300",
+            desktopShell
+              ? "h-full min-h-0 flex-col gap-0 bg-transparent p-0"
+              : "min-h-dvh bg-[#272336] dark:bg-[#191725] p-0 md:py-2 md:pr-2 md:pl-0 md:gap-2",
+          )}
         >
-          <Sidebar />
-          <div
-            className={cn(
-              "hidden md:block shrink-0 transition-all duration-300 pointer-events-none",
-              sidebarSpacerWidth
-            )}
-          />
-          <MobileSidebar />
-          <MobileBottomNav />
+          {!desktopShell && showSidebar && <Sidebar />}
+          {!desktopShell && showSidebar && (
+            <div
+              className={cn(
+                "hidden md:block shrink-0 transition-all duration-300 pointer-events-none",
+                sidebarSpacerWidth
+              )}
+            />
+          )}
+          {!desktopShell && <MobileSidebar />}
+          {!desktopShell && <MobileBottomNav />}
 
           <div
             data-slot="application-panel"
-            className="flex-1 flex flex-col transition-[background-color,width] duration-200 min-w-0 relative min-h-dvh md:min-h-[calc(100dvh-1rem)] bg-white dark:bg-[#09090b] rounded-none md:rounded-xl border-0 md:border md:border-sidebar-border pb-[calc(3.75rem+env(safe-area-inset-bottom))] md:pb-0"
+            className={cn(
+              "flex-1 flex flex-col transition-[background-color,width] duration-200 min-w-0 relative",
+              desktopShell
+                ? "h-full min-h-0 overflow-hidden border-0 rounded-none bg-transparent"
+                : "min-h-dvh md:min-h-[calc(100dvh-1rem)] bg-white dark:bg-[#09090b] rounded-none md:rounded-xl border-0 md:border md:border-sidebar-border pb-[var(--mobile-nav-height)] md:pb-0",
+            )}
           >
-            <Header />
-            <CommandPalette />
+            {!desktopShell && <Header desktopTabs={desktopTabs} windowControls={windowControls} />}
+            {commandPalette && commandPaletteLoaded && <CommandPalette />}
 
             <GlobalFocusBar
               date={focusDate}
@@ -129,6 +197,11 @@ export default function MainLayoutWrapper({
           </div>
         </div>
       )}
+    </>
+  );
+  return desktopTabs || desktopShell ? frame : (
+    <StartupCurtain ready={!isInitializing} collapsed={isCollapsed}>
+      {frame}
     </StartupCurtain>
   );
 }

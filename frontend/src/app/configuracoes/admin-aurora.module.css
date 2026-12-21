@@ -1,0 +1,522 @@
+/* Administração · shell editorial Pareto Aurora (banner + abas + conteúdo). */
+
+.page {
+  --gap: clamp(18px, 2.5cqw, 32px);
+  position: relative;
+  min-width: 0;
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  container-type: inline-size;
+  background: var(--aurora-canvas, #ffffff);
+  color: var(--aurora-ink, #24212e);
+  font: 14px/1.45 var(--font-geist, "Geist", "Segoe UI", sans-serif);
+  letter-spacing: -0.012em;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+:global(.dark) .page,
+:global([data-theme="dark"]) .page {
+  background: var(--aurora-canvas, #242132);
+  color: var(--aurora-ink, #f1edf9);
+}
+
+.fallback {
+  display: grid;
+  min-height: 50vh;
+  place-items: center;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 12px;
+}
+
+/* ---------------------------------------------------------------------------
+   Banner .coast — paisagem editorial (casa no lago) à direita, névoa à esquerda.
+   --------------------------------------------------------------------------- */
+.coast {
+  --coast-shore: #e8f1fa;
+  --coast-ink: #352637;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  height: clamp(126px, 11.4cqw, 157px);
+  padding: 0;
+  background: var(--coast-shore);
+  color: var(--coast-ink);
+  overflow: hidden;
+  border-radius: 0;
+}
+
+:global(.dark) .coast,
+:global([data-theme="dark"]) .coast {
+  --coast-shore: #302c49;
+  --coast-ink: #fff0db;
+}
+
+.coastVista {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: min(67%, 675px);
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.coastVista > * {
+  position: absolute;
+  inset: 0;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+
+.coastVista > :last-child {
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+
+:global(.dark) .coastVista > :last-child,
+:global([data-theme="dark"]) .coastVista > :last-child {
+  opacity: 1;
+}
+
+.coastScrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--coast-shore) 39%, transparent 68%);
+}
+
+.coastCopy {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 13px;
+  min-width: 0;
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding-inline: var(--gap);
+}
+
+.coastTitle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.coastTitle h1 {
+  margin: 0;
+  color: var(--coast-ink);
+  font: normal clamp(37px, 3.8cqw, 48px) / 1.1
+    var(--aurora-serif, Georgia, "Times New Roman", serif);
+  letter-spacing: -0.054em;
+}
+
+.coastDivider {
+  width: 1px;
+  height: 19px;
+  flex: none;
+  margin: 4px 4px 0 10px;
+  background: currentColor;
+  opacity: 0.2;
+}
+
+.teamButton,
+.teamLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 4px 8px 4px 6px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+.teamButton {
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.teamButton span,
+.teamLabel span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.teamButton:hover {
+  background: #80599618;
+}
+
+:global(.dark) .teamButton:hover,
+:global([data-theme="dark"]) .teamButton:hover {
+  background: #ffffff14;
+}
+
+.teamButton:focus-visible {
+  outline: 2px solid var(--aurora-purple, #7753d9);
+  outline-offset: 2px;
+}
+
+.coastTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.coastButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 33px;
+  min-height: 33px;
+  padding: 0 11px;
+  border: 1px solid rgba(88, 55, 80, 0.15);
+  border-radius: 8px;
+  background: color-mix(in srgb, #ffffff 55%, transparent);
+  backdrop-filter: blur(9px);
+  color: var(--coast-ink);
+  box-shadow: 0 1px 2px #5837500a;
+  font-size: 12.5px;
+  font-weight: 510;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+:global(.dark) .coastButton,
+:global([data-theme="dark"]) .coastButton {
+  border-color: rgba(255, 255, 255, 0.15);
+  background: rgb(51 48 71 / 0.7);
+}
+
+.coastButton:hover {
+  background: var(--aurora-canvas, #ffffff);
+  color: var(--aurora-deep, #6842c2);
+}
+
+.coastButton:focus-visible {
+  outline: 2px solid var(--aurora-purple, #7753d9);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------------
+   Corpo · abas editoriais e painel de conteúdo
+   --------------------------------------------------------------------------- */
+.body {
+  width: 100%;
+  max-width: 1480px;
+  margin-inline: auto;
+  padding-inline: var(--gap);
+  padding-bottom: 36px;
+  min-width: 0;
+}
+
+.planTabs {
+  display: flex;
+  align-items: center;
+  gap: clamp(18px, 2.7cqw, 40px);
+  border-bottom: 1px solid var(--aurora-line, #eae8ee);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.planTabs::-webkit-scrollbar {
+  display: none;
+}
+
+.planTab {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  height: 54px;
+  padding: 0 2px;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 140ms ease;
+}
+
+.planTab svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.planTab:hover {
+  color: var(--aurora-deep, #6842c2);
+}
+
+.planTabActive,
+.planTabActive:hover {
+  color: var(--aurora-deep, #6842c2);
+  font-weight: 600;
+}
+
+.planTabActive::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 3px;
+  background: var(--aurora-purple, #7753d9);
+}
+
+.planTab:focus-visible {
+  outline: 2px solid var(--aurora-purple, #7753d9);
+  outline-offset: -4px;
+  border-radius: 4px;
+}
+
+.content {
+  min-width: 0;
+  padding-top: clamp(20px, 2.2cqw, 28px);
+}
+
+.scopeLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.scopeLine svg {
+  flex: none;
+  width: 13px;
+  height: 13px;
+}
+
+/* ---------------------------------------------------------------------------
+   Ajustes responsivos (container = largura da página)
+   --------------------------------------------------------------------------- */
+@container (max-width: 760px) {
+  .coast {
+    height: 122px;
+  }
+
+  .coastCopy {
+    gap: 10px;
+  }
+
+  .coastTitle h1 {
+    font-size: clamp(30px, 8.4cqw, 40px);
+  }
+
+  .coastVista {
+    width: min(73%, 470px);
+  }
+
+  .coastScrim {
+    background: linear-gradient(90deg, var(--coast-shore) 44%, transparent 86%);
+  }
+
+  .planTabs {
+    gap: 22px;
+  }
+
+  .planTab {
+    height: 48px;
+    gap: 6px;
+    font-size: 12.5px;
+  }
+
+  .planTab svg {
+    width: 15px;
+    height: 15px;
+  }
+}
+
+@container (max-width: 520px) {
+  .coast {
+    height: 116px;
+  }
+
+  .coastDivider {
+    display: none;
+  }
+
+  .teamButton,
+  .teamLabel {
+    margin-top: 0;
+    padding-left: 0;
+  }
+
+  .coastButton {
+    height: 31px;
+    min-height: 31px;
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Mobile (≤767px): margens de 18px, banner compacto, abas em cartões 2×2 e
+   áreas de toque confortáveis. O desktop acima permanece inalterado.
+   --------------------------------------------------------------------------- */
+@media (max-width: 767px) {
+  .page {
+    --gap: 18px;
+  }
+
+  .coast {
+    height: auto;
+    min-height: 124px;
+    padding: 14px 0;
+  }
+
+  .coastCopy {
+    gap: 10px;
+    padding-inline: 18px;
+  }
+
+  .coastTitle {
+    gap: 4px 8px;
+  }
+
+  .coastTitle h1 {
+    font-size: 31px;
+    letter-spacing: -0.045em;
+  }
+
+  .coastDivider {
+    display: none;
+  }
+
+  .teamButton,
+  .teamLabel {
+    min-height: 36px;
+    max-width: 100%;
+    margin-top: 0;
+    padding: 4px 8px 4px 0;
+    font-size: 11.5px;
+  }
+
+  .teamButton span,
+  .teamLabel span {
+    max-width: min(58vw, 220px);
+  }
+
+  .coastTools {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .coastButton {
+    height: 38px;
+    min-height: 38px;
+    padding-inline: 11px;
+    font-size: 12px;
+  }
+
+  .coastVista {
+    width: 82%;
+  }
+
+  .coastScrim {
+    background: linear-gradient(90deg, var(--coast-shore) 48%, transparent 96%);
+  }
+
+  .body {
+    padding-inline: var(--gap);
+    padding-bottom: 28px;
+  }
+
+  .planTabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 16px;
+    overflow: visible;
+    border-bottom: 0;
+  }
+
+  .planTab {
+    height: auto;
+    min-height: 48px;
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 8px 11px;
+    border: 1px solid var(--aurora-line);
+    border-radius: 12px;
+    background: var(--aurora-panel);
+    font-size: 12.5px;
+    line-height: 1.2;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .planTab svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .planTabActive,
+  .planTabActive:hover {
+    border-color: color-mix(in srgb, var(--aurora-purple) 45%, var(--aurora-line));
+    background: var(--aurora-tint);
+  }
+
+  .planTabActive::after {
+    display: none;
+  }
+
+  .planTab:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .content {
+    padding-top: 18px;
+  }
+
+  .scopeLine {
+    align-items: flex-start;
+    margin-bottom: 12px;
+    line-height: 1.4;
+  }
+
+  .scopeLine svg {
+    margin-top: 2px;
+  }
+
+  .gateAction {
+    height: 44px;
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .coastVista > :last-child,
+  .coastButton,
+  .teamButton,
+  .planTab {
+    transition: none;
+  }
+}

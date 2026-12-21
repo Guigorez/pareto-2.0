@@ -1,0 +1,376 @@
+{
+  "generatedAt": "2026-12-14T10:52:08.769Z",
+  "method": "Vite build (write:false, entrada na pasta tmp) + Playwright com Microsoft Edge headless; sem servidor e sem rede externa. HTML/JS/CSS/fontes públicos entregues por route interception em http://pareto.local.",
+  "viewport": {
+    "width": 1366,
+    "height": 820
+  },
+  "deviceScaleFactor": 2,
+  "network": {
+    "allowed": "http://pareto.local apenas",
+    "blockedHosts": [
+      "https://api.invalid",
+      "https://economia.awesomeapi.com.br"
+    ]
+  },
+  "served": [
+    "index.html",
+    "app.css",
+    "app.js",
+    "font:geist.woff2",
+    "/aurora/paisagens/metas-claro.svg",
+    "/logos/aurora/assinatura-claro.svg",
+    "/aurora/paisagens/metas-escuro.svg",
+    "/logos/aurora/assinatura-escuro.svg",
+    "/novooon-logo.png",
+    "font:geist-mono.woff2",
+    "/aurora/paisagens/porto-escuro.svg",
+    "/aurora/paisagens/porto-claro.svg"
+  ],
+  "missing": [],
+  "console": [
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "warning",
+      "text": "[Presence] Heartbeat failed: AxiosError: Network Error\n    at XMLHttpRequest.handleError (http://pareto.local/app.js:37528:17)"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "Falha ao carregar notificações AxiosError: Network Error\n    at XMLHttpRequest.handleError (http://pareto.local/app.js:37528:17)"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "warning",
+      "text": "[Presence] Heartbeat failed: AxiosError: Network Error\n    at XMLHttpRequest.handleError (http://pareto.local/app.js:37528:17)"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "Falha ao carregar notificações AxiosError: Network Error\n    at XMLHttpRequest.handleError (http://pareto.local/app.js:37528:17)"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "warning",
+      "text": "[Presence] Heartbeat failed: AxiosError: Network Error\n    at XMLHttpRequest.handleError (http://pareto.local/app.js:37528:17)"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "Falha ao carregar notificações AxiosError: Network Error\n    at XMLHttpRequest.handleError (http://pareto.local/app.js:37528:17)"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "[API Error] Network Error Network Error"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "type": "error",
+      "text": "Failed to load resource: net::ERR_FAILED"
+    }
+  ],
+  "pageErrors": [],
+  "results": [
+    {
+      "name": "metas",
+      "theme": "light",
+      "windowShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\metas-claro.png",
+      "detailShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\metas-mostrador-claro.png",
+      "metrics": {
+        "title": "Pareto Aurora · harness local",
+        "htmlClass": "light",
+        "mainScroll": {
+          "scrollHeight": 1037,
+          "clientHeight": 1037
+        },
+        "banner": {
+          "x": 273,
+          "y": 54,
+          "width": 1077,
+          "height": 130,
+          "top": 54,
+          "right": 1350,
+          "bottom": 184,
+          "left": 273
+        },
+        "fontFamily": "Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
+      }
+    },
+    {
+      "name": "metas",
+      "theme": "dark",
+      "windowShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\metas-escuro.png",
+      "detailShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\metas-mostrador-escuro.png",
+      "metrics": {
+        "title": "Pareto Aurora · harness local",
+        "htmlClass": "dark",
+        "mainScroll": {
+          "scrollHeight": 1037,
+          "clientHeight": 1037
+        },
+        "banner": {
+          "x": 273,
+          "y": 54,
+          "width": 1077,
+          "height": 130,
+          "top": 54,
+          "right": 1350,
+          "bottom": 184,
+          "left": 273
+        },
+        "fontFamily": "Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
+      }
+    },
+    {
+      "name": "inteligencia",
+      "theme": "light",
+      "windowShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\inteligencia-claro.png",
+      "detailShot": null,
+      "metrics": {
+        "title": "Pareto Aurora · harness local",
+        "htmlClass": "light",
+        "mainScroll": {
+          "scrollHeight": 1278,
+          "clientHeight": 1278
+        },
+        "banner": {
+          "x": 273,
+          "y": 54,
+          "width": 1077,
+          "height": 130,
+          "top": 54,
+          "right": 1350,
+          "bottom": 184,
+          "left": 273
+        },
+        "fontFamily": "Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
+      }
+    },
+    {
+      "name": "inteligencia",
+      "theme": "dark",
+      "windowShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\inteligencia-escuro.png",
+      "detailShot": null,
+      "metrics": {
+        "title": "Pareto Aurora · harness local",
+        "htmlClass": "dark",
+        "mainScroll": {
+          "scrollHeight": 1278,
+          "clientHeight": 1278
+        },
+        "banner": {
+          "x": 273,
+          "y": 54,
+          "width": 1077,
+          "height": 130,
+          "top": 54,
+          "right": 1350,
+          "bottom": 184,
+          "left": 273
+        },
+        "fontFamily": "Geist, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", Roboto, sans-serif"
+      }
+    }
+  ]
+}

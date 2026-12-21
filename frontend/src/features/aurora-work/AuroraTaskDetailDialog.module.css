@@ -1,0 +1,912 @@
+/* Pareto Aurora — modal `Tarefa` fiel ao protótipo (`taskDialog`, `addStep`). */
+
+.panel {
+  padding: 22px;
+  color: var(--aurora-ink, #24212e);
+  font-size: 13px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.title {
+  color: var(--aurora-ink, #24212e);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.028em;
+  line-height: 1.3;
+}
+
+.close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 29px;
+  height: 29px;
+  flex: none;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--aurora-muted, #736f7e);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.close:hover {
+  background: var(--aurora-neutral, #f3f2f6);
+  color: var(--aurora-ink, #24212e);
+}
+
+.close:active {
+  opacity: 0.83;
+}
+
+.push {
+  flex: 1;
+}
+
+/* Linha de meta: área + etapa (.job-meta). */
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  margin-bottom: 10px;
+}
+
+.areaLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 12px;
+  font-weight: 465;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.areaLabel svg {
+  flex: none;
+}
+
+.areaLabelText {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statusWrap {
+  position: relative;
+  flex: none;
+}
+
+.statusTrigger {
+  flex: none;
+}
+
+.statusMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: grid;
+  gap: 2px;
+  min-width: 176px;
+  padding: 5px;
+  border: 1px solid var(--aurora-line, #eae8ee);
+  border-radius: 10px;
+  background: var(--aurora-canvas, #fff);
+  box-shadow:
+    0 12px 32px #1d103526,
+    0 2px 6px #1d103512;
+  animation: statusMenuIn 120ms ease-out;
+}
+
+@keyframes statusMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusMenu {
+    animation: none;
+  }
+}
+
+.statusOption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 9px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--aurora-ink, #24212e);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 470;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.statusOption:hover {
+  background: var(--aurora-hover, #f6f5fa);
+  color: var(--aurora-deep, #6842c2);
+}
+
+.statusOption:active {
+  opacity: 0.83;
+}
+
+.statusOption[aria-checked="true"] {
+  background: var(--aurora-tint, #f0ebff);
+  color: var(--aurora-deep, #6842c2);
+  font-weight: 530;
+}
+
+.statusOption svg {
+  flex: none;
+}
+
+.statusOptionIcon {
+  color: var(--aurora-muted, #736f7e);
+}
+
+.statusOption[aria-checked="true"] .statusOptionIcon {
+  color: var(--aurora-deep, #6842c2);
+}
+
+.statusOptionCheck {
+  margin-left: auto;
+}
+
+/* Título grande da tarefa (.modal h3). */
+.taskTitle {
+  margin: 0;
+  color: var(--aurora-ink, #24212e);
+  font-size: 23px;
+  font-weight: 580;
+  letter-spacing: -0.03em;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+/* Responsável + data/horário (.detail-job-info). */
+.infoRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 10px 0 16px;
+  padding: 4px 0 15px;
+  border-bottom: 1px solid var(--aurora-line, #eae8ee);
+  color: var(--aurora-muted, #736f7e);
+  font-size: 13px;
+}
+
+.assignee {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 620;
+  letter-spacing: 0.01em;
+  line-height: 1;
+  user-select: none;
+  box-shadow: 0 0 0 1px #0000000d;
+}
+
+.avatarEmpty {
+  background: var(--aurora-neutral, #f3f2f6);
+  color: var(--aurora-muted, #736f7e);
+  font-size: 11px;
+  box-shadow: none;
+}
+
+.assigneeName {
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.editJob {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: none;
+  margin-left: auto;
+  padding: 5px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--aurora-muted, #736f7e);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 465;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    background-color 140ms ease,
+    opacity 140ms ease;
+}
+
+.editJob:hover {
+  color: var(--aurora-deep, #6842c2);
+}
+
+.editJob:active {
+  opacity: 0.83;
+}
+
+.editJob svg {
+  flex: none;
+}
+
+/* Nota/descrição (.job-note). */
+.note {
+  margin: 14px 0;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Cabeçalho das etapas (.job-meta). */
+.jobMeta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 10px;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 13px;
+}
+
+.jobMeta b {
+  color: var(--aurora-ink, #24212e);
+  font-weight: 545;
+}
+
+/* Barra de progresso (.hub-bar). */
+.progressBar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 12px;
+  background: var(--aurora-neutral, #f3f2f6);
+  overflow: hidden;
+}
+
+.progressFill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--aurora-purple, #7753d9);
+  transition: width 180ms ease;
+}
+
+/* Lista de etapas (.steps + .task-title). */
+.steps {
+  margin: 8px 0 4px;
+  padding: 10px 0;
+  border-block: 1px solid var(--aurora-line, #eae8ee);
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--aurora-ink, #24212e);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 465;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.step:hover {
+  color: var(--aurora-deep, #6842c2);
+}
+
+.step:active {
+  opacity: 0.83;
+}
+
+.stepText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stepDone {
+  color: var(--aurora-muted, #736f7e);
+}
+
+.stepDone .stepText {
+  text-decoration: line-through;
+  text-decoration-color: var(--aurora-soft, #8a8696);
+}
+
+.check {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border: 1.5px solid #bcb6c7;
+  border-radius: 50%;
+  color: #ffffff;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.step:hover .check {
+  border-color: var(--aurora-deep, #6842c2);
+  background: var(--aurora-tint, #f0ebff);
+}
+
+.stepDone .check,
+.stepDone:hover .check {
+  background: var(--aurora-green, #118366);
+  border-color: var(--aurora-green, #118366);
+}
+
+/* Botão + Adicionar etapa (.add-task). */
+.addStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  align-self: flex-start;
+  height: 30px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--aurora-deep, #6842c2);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 525;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.addStep:hover {
+  background: var(--aurora-hover, #f6f5fa);
+  color: var(--aurora-deep, #6842c2);
+}
+
+.addStep:active {
+  opacity: 0.83;
+}
+
+/* Links de destino (.job-links + .job-dest). */
+.jobLinks {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  margin-top: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--aurora-line, #eae8ee);
+}
+
+.jobDest {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: var(--aurora-tint, #f0ebff);
+  color: var(--aurora-deep, #6842c2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 510;
+  line-height: 1.2;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    box-shadow 140ms ease,
+    background-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.jobDest:hover {
+  box-shadow: inset 0 0 0 1px var(--aurora-purple, #7753d9);
+}
+
+.jobDest:active {
+  opacity: 0.83;
+}
+
+.jobDest svg {
+  flex: none;
+}
+
+.jobDest span {
+  overflow-wrap: anywhere;
+}
+
+.jobDestStatic {
+  cursor: default;
+}
+
+.jobDestStatic:hover {
+  box-shadow: none;
+}
+
+/* Rodapé (.dialog-actions). */
+.dialogActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: 20px;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 13px;
+}
+
+/* Botões (.plain e .primary). */
+.plain,
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease,
+    opacity 140ms ease;
+}
+
+.plain {
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid var(--aurora-line, #eae8ee);
+  border-radius: 8px;
+  background: var(--aurora-canvas, #fff);
+  color: var(--aurora-ink, #24212e);
+  font-weight: 480;
+  box-shadow: 0 1px 2px #211e3010;
+}
+
+.plain:hover {
+  background: var(--aurora-hover, #f6f5fa);
+  color: var(--aurora-deep, #6842c2);
+}
+
+.statusTrigger[aria-expanded="true"] {
+  background: var(--aurora-hover, #f6f5fa);
+  color: var(--aurora-deep, #6842c2);
+}
+
+.plain:active,
+.primary:active {
+  opacity: 0.83;
+}
+
+.plain svg,
+.primary svg {
+  flex: none;
+}
+
+.primary {
+  flex: none;
+  height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 9px;
+  background: #704acb;
+  color: #ffffff;
+  font-weight: 540;
+}
+
+.primary:hover {
+  background: #5f3ab7;
+}
+
+/* Foco visível global do protótipo (#app button:focus-visible). */
+.plain:focus-visible,
+.primary:focus-visible,
+.close:focus-visible,
+.addStep:focus-visible,
+.statusOption:focus-visible,
+.step:focus-visible,
+.editJob:focus-visible,
+.jobDest:focus-visible {
+  outline: 2px solid var(--aurora-purple, #7753d9);
+  outline-offset: 2px;
+}
+
+/* Sub-dialog `Adicionar etapa` (.org-form / .org-field). */
+.orgForm {
+  display: block;
+  color: var(--aurora-ink, #24212e);
+  font-size: 13px;
+}
+
+.fieldGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+  margin: 14px 0;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 12.5px;
+  font-weight: 480;
+  line-height: 1.3;
+}
+
+.label {
+  color: var(--aurora-muted, #736f7e);
+}
+
+.stepTextarea {
+  width: 100%;
+  min-height: 84px;
+  padding: 10px;
+  border: 1px solid var(--aurora-line, #eae8ee);
+  border-radius: 9px;
+  background: var(--aurora-canvas, #fff);
+  color: var(--aurora-ink, #24212e);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 425;
+  line-height: 1.45;
+  resize: vertical;
+  outline: none;
+}
+
+.stepTextarea::placeholder {
+  color: var(--aurora-soft, #8a8696);
+}
+
+.stepTextarea:focus,
+.stepTextarea:focus-visible {
+  border-color: var(--aurora-line, #eae8ee);
+  outline: 1px solid var(--aurora-purple, #7753d9);
+}
+
+/* Dark mode */
+:global(.dark) .panel,
+:global(.dark) .title,
+:global(.dark) .taskTitle,
+:global(.dark) .orgForm {
+  color: var(--aurora-ink, #f1edf9);
+}
+
+:global(.dark) .close {
+  color: var(--aurora-muted, #b1abc0);
+}
+
+:global(.dark) .close:hover {
+  background: var(--aurora-neutral, #343044);
+  color: var(--aurora-ink, #f1edf9);
+}
+
+:global(.dark) .statusMenu {
+  border-color: var(--aurora-line, #3c384c);
+  background: var(--aurora-canvas, #242132);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    0 2px 6px rgba(0, 0, 0, 0.3);
+}
+
+:global(.dark) .statusOption {
+  color: var(--aurora-ink, #f1edf9);
+}
+
+:global(.dark) .statusOption:hover {
+  background: var(--aurora-hover, #353146);
+  color: var(--aurora-deep, #c3aafa);
+}
+
+:global(.dark) .statusOption[aria-checked="true"] {
+  background: var(--aurora-tint, #40355a);
+  color: var(--aurora-deep, #c3aafa);
+}
+
+:global(.dark) .statusOptionIcon {
+  color: var(--aurora-muted, #b1abc0);
+}
+
+:global(.dark) .statusOption[aria-checked="true"] .statusOptionIcon {
+  color: var(--aurora-deep, #c3aafa);
+}
+
+:global(.dark) .jobMeta b {
+  color: var(--aurora-ink, #f1edf9);
+}
+
+:global(.dark) .avatarEmpty {
+  background: var(--aurora-neutral, #343044);
+  color: var(--aurora-muted, #b1abc0);
+}
+
+:global(.dark) .plain {
+  border-color: var(--aurora-line, #3c384c);
+  background: var(--aurora-canvas, #242132);
+  color: var(--aurora-ink, #f1edf9);
+  box-shadow: 0 1px 2px #00000026;
+}
+
+:global(.dark) .plain:hover,
+:global(.dark) .statusTrigger[aria-expanded="true"] {
+  background: var(--aurora-hover, #353146);
+  color: var(--aurora-deep, #c3aafa);
+}
+
+:global(.dark) .fieldGroup,
+:global(.dark) .label {
+  color: var(--aurora-muted, #b1abc0);
+}
+
+:global(.dark) .stepTextarea {
+  border-color: var(--aurora-line, #3c384c);
+  background: var(--aurora-canvas, #242132);
+  color: var(--aurora-ink, #f1edf9);
+}
+
+:global(.dark) .stepTextarea::placeholder {
+  color: var(--aurora-soft, #a099b4);
+}
+
+:global(.dark) .stepTextarea:focus,
+:global(.dark) .stepTextarea:focus-visible {
+  border-color: var(--aurora-line, #3c384c);
+  outline-color: var(--aurora-purple, #b095ff);
+}
+
+@media (max-width: 540px) {
+  .panel {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 400px) {
+  .dialogActions {
+    gap: 7px;
+  }
+
+  .plain {
+    padding: 0 10px;
+  }
+
+  .primary {
+    padding: 0 11px;
+  }
+}
+
+/* Mobile (<=767px) — leitura confortável e alvos de toque */
+@media (max-width: 767px) {
+  .panel {
+    padding: 20px 18px;
+    font-size: 14px;
+  }
+
+  .header {
+    margin-bottom: 12px;
+  }
+
+  .title {
+    font-size: 18px;
+  }
+
+  .close {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+
+  .metaRow {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .areaLabel {
+    font-size: 12.5px;
+  }
+
+  .taskTitle {
+    font-size: 21px;
+    line-height: 1.28;
+  }
+
+  .infoRow {
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    margin: 10px 0 14px;
+    padding: 4px 0 12px;
+    font-size: 13px;
+  }
+
+  .assigneeName {
+    font-size: 13.5px;
+  }
+
+  .editJob {
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+
+  .note {
+    margin: 12px 0;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .jobMeta {
+    gap: 8px;
+    margin-bottom: 8px;
+    font-size: 13.5px;
+  }
+
+  .steps {
+    margin: 6px 0 4px;
+    padding: 6px 0;
+  }
+
+  .step {
+    gap: 10px;
+    min-height: 44px;
+    padding: 10px 0;
+    font-size: 14.5px;
+  }
+
+  .check {
+    width: 20px;
+    height: 20px;
+  }
+
+  .addStep {
+    min-height: 44px;
+    padding: 0 8px;
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .jobLinks {
+    gap: 8px;
+    margin-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .jobDest {
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+
+  .dialogActions {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 18px;
+  }
+
+  .dialogActions .push {
+    display: none;
+  }
+
+  .plain,
+  .primary {
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 13.5px;
+  }
+
+  .primary {
+    padding: 0 16px;
+  }
+
+  .statusTrigger {
+    min-height: 40px;
+  }
+
+  .statusMenu {
+    min-width: 190px;
+    padding: 6px;
+    border-radius: 14px;
+  }
+
+  .statusOption {
+    gap: 10px;
+    min-height: 44px;
+    padding: 10px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+
+  .fieldGroup {
+    gap: 8px;
+    margin: 14px 0;
+    font-size: 13px;
+  }
+
+  .stepTextarea {
+    min-height: 96px;
+    padding: 12px;
+    border-radius: 12px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .taskTitle {
+    font-size: 20px;
+  }
+
+  .dialogActions {
+    gap: 6px;
+  }
+
+  .plain {
+    padding: 0 8px;
+  }
+
+  .primary {
+    padding: 0 12px;
+  }
+}

@@ -1,55 +1,184 @@
 "use client";
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import React, { useState, useRef, useCallback, useMemo } from "react";
-import { 
-  UploadCloud, 
-  FileSpreadsheet, 
-  Download, 
-  CheckCircle2, 
-  AlertTriangle, 
-  Search, 
-  X, 
+import React, { useState, useRef, useCallback, useMemo, useDeferredValue } from "react";
+import Link from "next/link";
+import {
+  UploadCloud,
+  Download,
+  CheckCircle2,
+  AlertTriangle,
+  Search,
+  X,
   ShieldCheck,
+  Maximize2,
+  Trash2,
+  Hash,
+  FileSpreadsheet,
 } from "lucide-react";
 import { useExportEtiquetas } from "@/hooks/use-etiquetas";
 import { useUserContext } from "@/context/UserContext";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import { BareButton, Button } from "@/components/ui/button";
+import { BareButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { StatusDot } from "@/components/ui/status-dot";
-import { UnderlineTabs } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { PageShell, PageHeader, KpiCard, KpiGrid } from "@/components/layout/page";
-import { TagBadge } from "@/components/ui/tag-badge";
+import {
+  SpreadsheetWorkbench,
+  type WorkbenchRow,
+} from "@/components/aurora/SpreadsheetWorkbench";
+import { useAuroraBannerConference } from "@/components/aurora/useAuroraBannerConference";
+import { useAuroraViewportScale } from "@/features/operacoes/aurora/use-aurora-viewport-scale";
+import styles from "@/features/operacoes/aurora/operacoes-aurora.module.css";
+import lisalogStyles from "./lisalog-aurora.module.css";
+import {
+  ETIQUETAS_IMPORT_ACCEPT,
+  describeDuplicateEtiquetasFile,
+  describeImportRequestError,
+  fileExtension,
+  formatImportFileSize,
+  importFileFingerprint,
+  validateEtiquetasImportFile,
+  type ValidatedEtiquetasFile,
+} from "./import-file";
+
+type EtiquetaRecord = Record<string, unknown>
+
+const fieldText = (value: unknown) => (value === null || value === undefined ? "" : String(value))
+// Mantém zeros à esquerda: nunca converte identificadores para Number.
+const rawId = (value: unknown) => (value === null || value === undefined || value === "" ? "—" : String(value))
+
+const VALID_CHANNEL_STATUSES = new Set([
+  'READY_TO_SHIP',
+  'invoice_pending',
+  'approved',
+  'APPROVED',
+  'PRINTED',
+  'SHIPPED',
+  'INVOICED',
+  'AWAITING_SHIPMENT',
+  'awaiting_shipment',
+  'A ser enviado',
+  'Aguardando coleta',
+]);
+
+// Status do canal fora do esperado é pendência de conferência, nunca erro silencioso.
+const isUnexpectedStatus = (record: EtiquetaRecord) =>
+  !VALID_CHANNEL_STATUSES.has(fieldText(record['Mktp Envio']).trim());
+
+const describeChannel = (value: unknown) => {
+  const text = fieldText(value).trim();
+  const upper = text.toUpperCase();
+  if (!text) return { label: "—", tone: "neutral" as const };
+  if (upper.includes("SHOPEE")) return { label: "Shopee", tone: "shopee" as const };
+  if (upper.includes("MERCADO LIVRE") || upper.includes("MERCADO") || upper.includes("MELI")) {
+    return { label: "Mercado Livre", tone: "meli" as const };
+  }
+  if (upper.includes("TIKTOK") || upper.includes("TIK TOK")) return { label: "TikTok", tone: "tiktok" as const };
+  return { label: text, tone: "neutral" as const };
+};
+
+const CHANNEL_TONE_CLASS = {
+  shopee: lisalogStyles.channelShopee,
+  meli: lisalogStyles.channelMeli,
+  tiktok: lisalogStyles.channelTiktok,
+  neutral: lisalogStyles.channelNeutral,
+} as const;
+
+// Nomes chegam em caixa alta do ERP; a leitura editorial usa Title Case,
+// mantendo o valor original em tooltip e na exportação.
+const NAME_PARTICLES = new Set(["de", "da", "do", "das", "dos", "e"]);
+const formatClientName = (value: unknown) => {
+  const text = fieldText(value).trim();
+  if (!text) return "—";
+  return text
+    .toLocaleLowerCase("pt-BR")
+    .split(/\s+/)
+    .map((word, index) => {
+      if (index > 0 && NAME_PARTICLES.has(word)) return word;
+      return word.replace(/(^|[-'])([a-zà-öø-ÿ])/g, (_, prefix: string, letter: string) =>
+        `${prefix}${letter.toUpperCase()}`,
+      );
+    })
+    .join(" ");
+};
+
+const recordSelectionKey = (record: EtiquetaRecord, index: number) =>
+  `${index}:${rawId(record['SEUPEDIDO'])}:${rawId(record['Número'])}`;
+
+const TRACKING_KEY_PATTERN = /rastre|tracking/i;
+const describeTrackingCode = (record: EtiquetaRecord): string | null => {
+  for (const [key, value] of Object.entries(record)) {
+    if (!TRACKING_KEY_PATTERN.test(key)) continue;
+    const text = fieldText(value).trim();
+    if (text) return text;
+  }
+  return null;
+};
 
 export default function EtiquetasPage() {
   const { activeCompany } = useUserContext();
+  const auroraScale = useAuroraViewportScale();
   const [isDragOver, setIsDragOver] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  
-  const [lastResult, setLastResult] = useState<{ 
-    totalUploaded: number; 
-    totalRecords: number; 
-    missingIds: string[]; 
-    duplicateIds: string[]; 
-    recycledIds: string[]; 
-    records: any[] 
+
+  const [lastResult, setLastResult] = useState<{
+    totalUploaded: number;
+    totalRecords: number;
+    missingIds: string[];
+    duplicateIds: string[];
+    recycledIds: string[];
+    records: any[]
   } | null>(null);
 
-  const [pillTab, setPillTab] = useState<"upload" | "divergence" | "gap">("upload");
+  const [pillTab, setPillTab] = useState<"approved" | "duplicates" | "missing">("approved");
   const [isDownloading, setIsDownloading] = useState(false);
   const [searchTableQuery, setSearchTableQuery] = useState("");
+  const deferredSearchQuery = useDeferredValue(searchTableQuery);
+  const [loteFileName, setLoteFileName] = useState<string | null>(null);
+  const [selectedRecordKey, setSelectedRecordKey] = useState<string | null>(null);
+
+  // Planilha escolhida ≠ planilha validada: só o botão explícito envia ao servidor.
+  const [stagedFile, setStagedFile] = useState<File | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [validatedFile, setValidatedFile] = useState<ValidatedEtiquetasFile | null>(null);
 
   const { mutate: exportEtiquetas, isPending: isExporting } = useExportEtiquetas();
 
+  const {
+    isOpen: isWorkbenchOpen,
+    bannerCollapsed,
+    openWorkbench,
+    closeWorkbench,
+    toggleBanner,
+  } = useAuroraBannerConference(Boolean(lastResult));
+
   const handleFile = useCallback((file: File) => {
+    const validation = validateEtiquetasImportFile(file);
+    if (!validation.valid) {
+      setStagedFile(null);
+      setImportError(validation.error ?? "Planilha não aceita.");
+      return;
+    }
+    setStagedFile(file);
+    setImportError(null);
+    setLastResult(null);
+    setLoteFileName(null);
+    setPillTab("approved");
+    setSelectedRecordKey(null);
+  }, []);
+
+  const duplicateNotice = useMemo(
+    () => describeDuplicateEtiquetasFile(stagedFile, validatedFile),
+    [stagedFile, validatedFile],
+  );
+
+  const handleValidateStagedFile = () => {
+    if (!stagedFile || isExporting) return;
+    const file = stagedFile;
+    setImportError(null);
     exportEtiquetas({ file }, {
       onSuccess: (data) => {
-        setLastResult({ 
+        setLastResult({
           totalUploaded: data?.totalUploaded || 0,
           totalRecords: data?.totalRecords || 0,
           missingIds: data?.missingIds || [],
@@ -57,17 +186,22 @@ export default function EtiquetasPage() {
           recycledIds: data?.recycledIds || [],
           records: data?.records || []
         });
-        setPillTab("upload");
-        toast.success("Planilha validada com sucesso!");
-      },
-      onError: (error: any) => {
-        setLastResult(null);
-        toast.error("Erro ao validar planilha", { 
-          description: error.message || error?.response?.data?.detail || "Ocorreu um erro desconhecido." 
+        setPillTab("approved");
+        setLoteFileName(file.name);
+        setSelectedRecordKey(null);
+        setValidatedFile({ fingerprint: importFileFingerprint(file), totalRecords: data?.totalRecords || 0 });
+        setStagedFile(null);
+        toast.success("Planilha validada e remessa registrada no servidor.", {
+          description: "A validação consulta o ERP e registra a geração; baixar o XLSX não altera o ERP.",
         });
+      },
+      onError: (error: unknown) => {
+        setImportError(
+          `${describeImportRequestError(error, "Não foi possível validar a planilha.")} A planilha continua selecionada para nova tentativa.`,
+        );
       }
     });
-  }, [exportEtiquetas]);
+  };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -82,11 +216,11 @@ export default function EtiquetasPage() {
     try {
       const today = new Date();
       const formattedDate = `${today.getDate().toString().padStart(2, '0')}-${(today.getMonth() + 1).toString().padStart(2, '0')}-${today.getFullYear().toString().slice(-2)}`;
-      
+
       const ExcelJS = (await import("exceljs")).default;
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet('Etiquetas');
-      
+
       sheet.columns = [
         { key: 'Número', width: 8, style: { alignment: { horizontal: 'center' } } },
         { key: 'Origem', width: 20, style: { alignment: { horizontal: 'center' } } },
@@ -94,7 +228,7 @@ export default function EtiquetasPage() {
         { key: 'Nome Cliente', width: 44.5 },
         { key: 'Impresso', width: 12, style: { alignment: { horizontal: 'center' } } },
       ];
-      
+
       // Legenda (Linha 1)
       const legendDate = `${today.getDate().toString().padStart(2, '0')}/${(today.getMonth() + 1).toString().padStart(2, '0')}/${today.getFullYear()}`;
       sheet.addRow(['Legenda: Número em Vermelho = Pedidos Repetidos', '', '', legendDate]);
@@ -103,7 +237,7 @@ export default function EtiquetasPage() {
       sheet.getCell('A1').alignment = { horizontal: 'left' };
       sheet.getCell('D1').font = { bold: true };
       sheet.getCell('D1').alignment = { horizontal: 'center' };
-      
+
       // Cabeçalho (Linha 2)
       const headerRow = sheet.addRow(['Número', 'Origem', 'Empresa', 'Nome Cliente', 'Impresso']);
       headerRow.font = { bold: true };
@@ -111,7 +245,9 @@ export default function EtiquetasPage() {
           cell.alignment = { horizontal: 'center' };
           cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
       });
-      
+
+      const repeatedIds = new Set([...(lastResult.duplicateIds ?? []), ...(lastResult.recycledIds ?? [])]);
+
       lastResult.records.forEach(r => {
         const origemUpper = (r['Origem'] || '').toUpperCase();
         const empresa = r['Empresa'] || activeCompany?.name || '—';
@@ -126,9 +262,9 @@ export default function EtiquetasPage() {
         row.eachCell((cell) => {
             cell.border = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
         });
-        
+
         // Cor do Número (Repetidos)
-        if (lastResult.duplicateIds.includes(r['SEUPEDIDO']) || lastResult.recycledIds?.includes(r['SEUPEDIDO'])) {
+        if (repeatedIds.has(r['SEUPEDIDO'])) {
            row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFF0000' } }; // Fundo Vermelho
            row.getCell(1).font = { color: { argb: 'FFFFFFFF' }, bold: true }; // Texto Branco
         }
@@ -165,54 +301,346 @@ export default function EtiquetasPage() {
             impressoCell.font = { color: { argb: 'FFFF0000' }, bold: true }; // Vermelho
         }
       });
-      
+
       const buffer = await workbook.xlsx.writeBuffer();
       const link = document.createElement('a');
       link.href = window.URL.createObjectURL(new Blob([buffer]));
-      
+
       const originSet = new Set(lastResult.records.map(r => (r.Origem || 'Desconhecida').trim().split(' ')[0]));
       let originName = originSet.size === 1 ? Array.from(originSet)[0] : 'Múltiplas';
       if (originName.toUpperCase() === 'MERCADO') originName = 'Mercado Livre';
       if (originName.toUpperCase() === 'TIKTOK') originName = 'TikTok';
       link.download = `Etiqueta ${formattedDate} ${originName}.xlsx`;
-      
+
       link.click();
       toast.success("Excel gerado e baixado!");
-    } catch (e) {
+    } catch {
       toast.error("Erro ao gerar Excel");
     } finally {
       setIsDownloading(false);
     }
   };
 
-  const filteredRecords = useMemo(() => {
-    if (!lastResult?.records) return [];
-    if (!searchTableQuery.trim()) return lastResult.records;
-    const q = searchTableQuery.toLowerCase();
-    return lastResult.records.filter(r => 
-      (r['Nome Cliente'] || "").toLowerCase().includes(q) || 
-      (r['Número'] || "").toString().toLowerCase().includes(q) ||
-      (r['Origem'] || "").toLowerCase().includes(q) ||
-      (r['SEUPEDIDO'] || "").toString().toLowerCase().includes(q)
+  // ── Buckets da auditoria pós-upload ──
+  // Aproveitados: linhas válidas (não repetidas/recicladas e presentes no ERP).
+  const auditBuckets = useMemo(() => {
+    const records: EtiquetaRecord[] = lastResult?.records ?? [];
+    const repeated = new Set(
+      [...(lastResult?.duplicateIds ?? []), ...(lastResult?.recycledIds ?? [])].map((id) => String(id)),
     );
-  }, [lastResult, searchTableQuery]);
+    const missing = new Set((lastResult?.missingIds ?? []).map((id) => String(id)));
+    const matches = (record: EtiquetaRecord, ids: Set<string>) =>
+      ids.has(fieldText(record['SEUPEDIDO'])) || ids.has(fieldText(record['Número']));
+    const approved: EtiquetaRecord[] = [];
+    const approvedSearchText = new Map<EtiquetaRecord, string>();
+
+    for (const record of records) {
+      if (matches(record, repeated) || matches(record, missing)) continue;
+      approved.push(record);
+      approvedSearchText.set(
+        record,
+        [
+          fieldText(record['Nome Cliente']),
+          fieldText(record['Número']),
+          fieldText(record['Origem']),
+          fieldText(record['SEUPEDIDO']),
+        ].join(' ').toLowerCase(),
+      );
+    }
+
+    return {
+      approved,
+      approvedSearchText,
+      repeatedCount: repeated.size,
+      missingCount: missing.size,
+    };
+  }, [lastResult]);
+
+  const approvedRecords = useMemo(() => {
+    if (!deferredSearchQuery.trim()) return auditBuckets.approved;
+    const q = deferredSearchQuery.toLowerCase();
+    return auditBuckets.approved.filter(r =>
+      auditBuckets.approvedSearchText.get(r)?.includes(q) ?? false,
+    );
+  }, [auditBuckets, deferredSearchQuery]);
+
+  const recordsByOrderId = useMemo(() => {
+    const map = new Map<string, EtiquetaRecord>();
+    for (const record of (lastResult?.records ?? []) as EtiquetaRecord[]) {
+      const key = String(record['SEUPEDIDO']);
+      if (!map.has(key)) map.set(key, record);
+    }
+    return map;
+  }, [lastResult]);
+
+  // Limpar o lote encerra a conferência e devolve o banner ao layout.
+  const handleClearLote = useCallback(() => {
+    setLastResult(null);
+    setPillTab("approved");
+    setSearchTableQuery("");
+    setLoteFileName(null);
+    setStagedFile(null);
+    setImportError(null);
+    setSelectedRecordKey(null);
+    closeWorkbench();
+  }, [closeWorkbench]);
+
+  // Cada vista da auditoria vira a grade da mesa, com as pendências já filtradas.
+  const conferenceRows = useMemo<WorkbenchRow[]>(() => {
+    if (!lastResult) return [];
+
+    if (pillTab === "approved") {
+      return approvedRecords.map((record, index) => {
+        const printed = Number(record['has_etiquetas_log']) === 1;
+        const channelStatus = fieldText(record['Mktp Envio']).trim();
+        const pending = isUnexpectedStatus(record);
+        return {
+          id: `approved-${index}-${rawId(record['SEUPEDIDO'])}`,
+          identifier: `Pedido ${rawId(record['Número'])}`,
+          sourceLine: index + 2,
+          previousValue: printed ? "Etiqueta impressa" : "Sem etiqueta",
+          proposedValue: channelStatus || "status em branco",
+          difference: null,
+          reason: pending
+            ? `Status no canal fora do esperado (${channelStatus || "em branco"}). Confira antes de imprimir.`
+            : `Aprovado: pedido no ERP, sem repetição · ${fieldText(record['Origem']) || "canal não identificado"}.`,
+          pending,
+        };
+      });
+    }
+
+    if (pillTab === "duplicates") {
+      const duplicateIds = lastResult.duplicateIds ?? [];
+      const recycledIds = lastResult.recycledIds ?? [];
+      return [
+        ...duplicateIds.map((id, index) => ({
+          id: `duplicate-${index}-${id}`,
+          identifier: `Pedido ${rawId(id)}`,
+          sourceLine: index + 2,
+          previousValue: "Planilha do lote",
+          proposedValue: "Repetido",
+          difference: null,
+          reason: "O mesmo pedido aparece mais de uma vez na planilha enviada: a repetição é bloqueada.",
+          pending: true,
+        })),
+        ...recycledIds.map((id, index) => ({
+          id: `recycled-${index}-${id}`,
+          identifier: `Pedido ${rawId(id)}`,
+          sourceLine: duplicateIds.length + index + 2,
+          previousValue: "Lote anterior",
+          proposedValue: "Reciclado",
+          difference: null,
+          reason: "Etiqueta já havia sido gerada em data anterior: a repetição é bloqueada.",
+          pending: true,
+        })),
+      ];
+    }
+
+    const missingIds = lastResult.missingIds ?? [];
+    return missingIds.map((id, index) => ({
+      id: `missing-${index}-${id}`,
+      identifier: `Pedido ${rawId(id)}`,
+      sourceLine: index + 2,
+      previousValue: "Planilha do canal",
+      proposedValue: "Fora do ERP",
+      difference: null,
+      reason: "Pedido não localizado no ERP nesta remessa: não entra na impressão.",
+      pending: true,
+    }));
+  }, [approvedRecords, lastResult, pillTab]);
+
+  const conferenceLabels: Record<typeof pillTab, string> = {
+    approved: "Aproveitados",
+    duplicates: "Duplicados / Reciclados",
+    missing: "Ausentes no ERP",
+  };
+
+  const recordStats = useMemo(() => {
+    const records = (lastResult?.records ?? []) as EtiquetaRecord[];
+    let divergent = 0;
+    let morning = 0;
+    let afternoon = 0;
+    for (const record of records) {
+      if (isUnexpectedStatus(record)) divergent += 1;
+      const bloco = fieldText(record['Bloco']).trim().toLowerCase();
+      if (bloco.startsWith("manh")) morning += 1;
+      else if (bloco.startsWith("tard")) afternoon += 1;
+    }
+    return {
+      divergentCount: lastResult ? divergent : null,
+      repeatedTotal: lastResult ? lastResult.duplicateIds.length + lastResult.recycledIds.length : null,
+      blockCounts: { morning, afternoon },
+    };
+  }, [lastResult]);
+  const { divergentCount, repeatedTotal, blockCounts } = recordStats;
+
+  const stepFileSelected = Boolean(stagedFile);
+  const matchPercent = lastResult
+    ? Math.round((lastResult.totalRecords / Math.max(1, lastResult.totalUploaded)) * 100)
+    : 0;
+  const repeatedPercent = lastResult
+    ? Math.round(((lastResult.duplicateIds.length + lastResult.recycledIds.length) / Math.max(1, lastResult.totalUploaded)) * 100)
+    : 0;
+
+  const approvedEntries = useMemo(
+    () =>
+      auditBuckets.approved.map((record, index) => ({
+        key: recordSelectionKey(record, index),
+        record,
+      })),
+    [auditBuckets.approved],
+  );
+  const approvedKeyByRecord = useMemo(
+    () => new Map(approvedEntries.map((entry) => [entry.record, entry.key])),
+    [approvedEntries],
+  );
+  const approvedEntryByKey = useMemo(
+    () => new Map(approvedEntries.map((entry) => [entry.key, entry])),
+    [approvedEntries],
+  );
+  const selectedRecord = useMemo(() => {
+    if (!selectedRecordKey) return null;
+    return approvedEntryByKey.get(selectedRecordKey)?.record ?? null;
+  }, [approvedEntryByKey, selectedRecordKey]);
+
+  const selectedChannel = selectedRecord ? describeChannel(selectedRecord['Origem']) : null;
+  const selectedTracking = selectedRecord ? describeTrackingCode(selectedRecord) : null;
+  const selectedPrinted = selectedRecord ? Number(selectedRecord['has_etiquetas_log']) === 1 : false;
+  const selectedChannelStatus = selectedRecord ? fieldText(selectedRecord['Mktp Envio']).trim() : "";
+  const selectedPendingStatus = selectedRecord ? isUnexpectedStatus(selectedRecord) : false;
+
+  const importErrorBanner = importError ? (
+    <div role="alert" className={lisalogStyles.errorAlert}>
+      <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+      <div className={lisalogStyles.errorBody}>
+        <p className={lisalogStyles.errorTitle}>Validação não realizada.</p>
+        <p>{importError}</p>
+        <p className={lisalogStyles.errorFoot}>Nenhuma etiqueta foi baixada.</p>
+      </div>
+    </div>
+  ) : null;
+
+  const auditTabs: Array<{
+    id: "approved" | "duplicates" | "missing";
+    label: string;
+    count: number;
+  }> = [
+    { id: "approved", label: "Aproveitados", count: auditBuckets.approved.length },
+    { id: "duplicates", label: "Duplicados", count: auditBuckets.repeatedCount },
+    { id: "missing", label: "Ausentes no ERP", count: auditBuckets.missingCount },
+  ];
 
   return (
-    <PageShell className="space-y-5 sm:space-y-6">
-      
-      {/* ── 1. Top Header Executivo ── */}
-      <PageHeader
-        title="Validação & Auditoria de Etiquetas"
-      />
+    <div
+      className={styles.page}
+      data-aurora-full-bleed="true"
+      data-size={auroraScale.size}
+      style={auroraScale.zoom !== 1 ? { zoom: auroraScale.zoom } : undefined}
+    >
+      {/* ── Banner Aurora full-bleed ── */}
+      <header className={cn(styles.coast, styles.opsCoast)}>
+        <div className={styles.coastVista} aria-hidden="true">
+          <div style={{ backgroundImage: "url(/aurora/paisagens/operacoes-claro.svg)" }} />
+          <div style={{ backgroundImage: "url(/aurora/paisagens/operacoes-escuro.svg)" }} />
+        </div>
+        <div className={styles.coastScrim} aria-hidden="true" />
 
-      {/* ── 2. Conteúdo Principal ── */}
-      <div className="animate-in fade-in duration-300 space-y-6">
-            
-            {/* Upload Dropzone & Painel de Métricas */}
-            <div className="bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs overflow-hidden flex flex-col md:flex-row">
-              
-              {/* Drop Area */}
-              <div 
+        <div className={styles.coastCopy}>
+          <div className={styles.coastTitle}>
+            <h1>Expedição e etiquetas</h1>
+            <span className={styles.coastDivider} aria-hidden="true" />
+            <Link
+              href="/tarefas?tab=colaboracao&canal=operacoes"
+              className={styles.teamButton}
+              title="Conversar em #operacoes"
+            >
+              <Hash className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>operacoes</span>
+            </Link>
+          </div>
+
+          <div className={styles.coastTools}>
+            {lastResult && (
+              <>
+                <BareButton
+                  type="button"
+                  onClick={openWorkbench}
+                  disabled={!lastResult.records?.length}
+                  title="Abrir a Mesa de Planilhas em tela cheia (J/K navegam pelas pendências)"
+                  className={styles.coastButton}
+                >
+                  <Maximize2 className="size-[15px]" aria-hidden="true" />
+                  <span className="md:hidden">Tela cheia</span>
+                  <span className="hidden md:inline">Conferir em tela cheia</span>
+                </BareButton>
+                <BareButton
+                  type="button"
+                  onClick={handleClearLote}
+                  title="Limpar o lote auditado e devolver o banner"
+                  className={styles.coastButton}
+                >
+                  <Trash2 className="size-[15px]" aria-hidden="true" />
+                  <span>Limpar lote</span>
+                </BareButton>
+              </>
+            )}
+            <BareButton
+              type="button"
+              onClick={handleDownload}
+              disabled={!lastResult?.records?.length || isDownloading}
+              title={lastResult?.records?.length ? "Gerar planilha de etiquetas em Excel" : "Valide uma planilha para gerar as etiquetas"}
+              className={cn(styles.coastButton, styles.coastButtonPrimary)}
+            >
+              {isDownloading ? <Spinner size="xs" variant="current" /> : <Download className="size-[15px]" aria-hidden="true" />}
+              <span>Gerar etiquetas</span>
+            </BareButton>
+          </div>
+        </div>
+      </header>
+
+      <div id="operacoes" className={styles.opsBody}>
+        {/* ── Faixa de 4 KPIs editoriais ── */}
+        <div className={lisalogStyles.kpiStrip} aria-label="Resumo do lote de etiquetas">
+          <div className={lisalogStyles.kpiItem}>
+            <span>Total pedidos</span>
+            <strong>{lastResult?.totalRecords ?? "—"}</strong>
+            <small>Registros identificados</small>
+          </div>
+          <div className={lisalogStyles.kpiItem}>
+            <span>Repetidos</span>
+            <strong>{repeatedTotal ?? "—"}</strong>
+            <small>Duplicados ou reciclados</small>
+          </div>
+          <div className={lisalogStyles.kpiItem}>
+            <span>Divergentes</span>
+            <strong>{divergentCount ?? "—"}</strong>
+            <small>Status fora do esperado</small>
+          </div>
+          <div className={lisalogStyles.kpiItem}>
+            <span>Não no ERP</span>
+            <strong>{lastResult?.missingIds.length ?? "—"}</strong>
+            <small>Pedidos não encontrados</small>
+          </div>
+        </div>
+
+        {/* Seletor de arquivo único: usado pelo dropzone e pelo botão "Trocar planilha". */}
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ETIQUETAS_IMPORT_ACCEPT}
+          className="hidden"
+          onChange={(e) => {
+            if (e.target.files?.[0]) handleFile(e.target.files[0]);
+            e.target.value = "";
+          }}
+        />
+
+        {/* ── Área operacional: dois estados claros ── */}
+        {!lastResult ? (
+          <div className={lisalogStyles.setupGrid}>
+            {/* Esquerda: upload editorial */}
+            <section className={lisalogStyles.uploadPanel} aria-label="Selecionar planilha de envio">
+              <div
                 onDragOver={(e) => { e.preventDefault(); setIsDragOver(true); }}
                 onDragLeave={() => setIsDragOver(false)}
                 onDrop={handleDrop}
@@ -223,430 +651,645 @@ export default function EtiquetasPage() {
                 aria-disabled={isExporting}
                 onKeyDown={(event) => {
                   if (!isExporting && (event.key === "Enter" || event.key === " ")) {
-                    event.preventDefault(); inputRef.current?.click();
+                    event.preventDefault();
+                    inputRef.current?.click();
                   }
                 }}
                 className={cn(
-                  "md:w-1/3 p-4 sm:p-6 flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-zinc-200/80 dark:border-zinc-800/80 border-dashed transition-all cursor-pointer",
-                  isDragOver
-                    ? "bg-indigo-500/[0.06]"
-                    : "bg-zinc-50/40 dark:bg-zinc-900/20 hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40",
-                  isExporting && "opacity-50 cursor-not-allowed"
+                  lisalogStyles.dropzone,
+                  isDragOver && lisalogStyles.dropzoneActive,
+                  isExporting && lisalogStyles.dropzoneBusy,
                 )}
               >
-                <Input 
-                  ref={inputRef} 
-                  type="file" 
-                  accept=".xlsx,.xls,.csv" 
-                  className="hidden" 
-                  onChange={(e) => {
-                    if (e.target.files?.[0]) handleFile(e.target.files[0]);
-                    e.target.value = '';
-                  }} 
-                />
-                
-                <div className="w-12 h-12 rounded-xl bg-white dark:bg-[#18181b] text-foreground border border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs flex items-center justify-center mb-3">
+                <div className={lisalogStyles.dropzoneIcon}>
                   {isExporting ? (
                     <Spinner size="md" variant="primary" />
                   ) : (
-                    <UploadCloud className="w-6 h-6 text-muted-foreground" />
+                    <UploadCloud className="size-5" aria-hidden="true" />
                   )}
                 </div>
 
-                <p className="font-semibold text-xs text-foreground text-center">
-                  {isExporting ? "Processando Validação..." : (isDragOver ? "Solte o arquivo da planilha" : "Importar Planilha de Envio")}
+                <p className={lisalogStyles.dropzoneTitle}>
+                  {isExporting
+                    ? "Validando planilha..."
+                    : isDragOver
+                      ? "Solte o arquivo da planilha"
+                      : stagedFile
+                        ? "Trocar a planilha selecionada"
+                        : "Selecionar planilha de envio"}
                 </p>
-                <p className="text-muted-foreground text-[11px] text-center mt-1">
-                  Arraste o arquivo Excel (.xlsx) ou CSV gerado no canal
+                <p className={lisalogStyles.dropzoneText}>
+                  Escolher o arquivo não envia nada. Formatos aceitos: .xlsx, .xls ou .csv.
                 </p>
               </div>
 
-              {/* Resultado do Upload */}
-              <div className="md:w-2/3 flex flex-col justify-between bg-white dark:bg-[#131316]">
-                <div className="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800/80 flex justify-between items-center bg-zinc-50/50 dark:bg-zinc-900/30 sm:px-6 sm:py-4">
-                  <div className="flex items-center gap-2">
-                    <StatusDot variant={lastResult ? "online" : "neutral"} size="sm" />
-                    <h3 className="text-sm font-semibold tracking-tight text-foreground">
-                      {lastResult ? "Planilha de Envio Validada com Sucesso" : "Aguardando Envio de Planilha..."}
-                    </h3>
+              {stagedFile ? (
+                <div className={lisalogStyles.fileCard}>
+                  <div className={lisalogStyles.fileRow}>
+                    <div className={lisalogStyles.fileMeta}>
+                      <FileSpreadsheet className={lisalogStyles.fileIcon} aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className={lisalogStyles.fileName} title={stagedFile.name}>
+                          {stagedFile.name}
+                        </p>
+                        <p className={lisalogStyles.fileSub}>
+                          {formatImportFileSize(stagedFile.size)} · {fileExtension(stagedFile.name).replace(".", "").toUpperCase() || "formato desconhecido"} · nada foi validado ainda
+                        </p>
+                      </div>
+                    </div>
+                    <div className={lisalogStyles.fileActions}>
+                      <button
+                        type="button"
+                        className={lisalogStyles.primaryAction}
+                        onClick={handleValidateStagedFile}
+                        disabled={isExporting}
+                      >
+                        {isExporting ? <Spinner size="xs" variant="current" /> : <ShieldCheck className="size-3.5" aria-hidden="true" />}
+                        {isExporting ? "Validando..." : "Validar planilha"}
+                      </button>
+                      <button
+                        type="button"
+                        className={lisalogStyles.ghostAction}
+                        onClick={() => {
+                          setStagedFile(null);
+                          setImportError(null);
+                        }}
+                        disabled={isExporting}
+                      >
+                        Remover
+                      </button>
+                    </div>
                   </div>
-                  {lastResult && (
-                    <Badge variant="zinc" size="xs" className="font-mono tabular-nums">
-                      {lastResult.totalRecords} registros
-                    </Badge>
+
+                  {duplicateNotice && (
+                    <p className={lisalogStyles.notice}>
+                      <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span>{duplicateNotice}</span>
+                    </p>
                   )}
-                </div>
 
-                <div className="p-4 sm:p-6">
-                  <KpiGrid className="mb-0 sm:mb-0">
-                    <KpiCard title="Total Pedidos" value={lastResult?.totalRecords ?? "—"} subtitle="Registros identificados" />
-                    <KpiCard title="Repetidos" value={lastResult ? lastResult.duplicateIds.length + lastResult.recycledIds.length : "—"}
-                      subtitle="Duplicados ou reciclados" />
-                    <KpiCard title="Divergentes" value={lastResult ? lastResult.records.filter(record => {
-                      const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED', 'AWAITING_SHIPMENT', 'awaiting_shipment', 'A ser enviado', 'Aguardando coleta'];
-                      return !validStatuses.includes((record['Mktp Envio'] || '').trim());
-                    }).length : "—"} subtitle="Status fora do esperado" />
-                    <KpiCard title="Não no ERP" value={lastResult?.missingIds.length ?? "—"} subtitle="Pedidos não encontrados" />
-                  </KpiGrid>
+                  <p className={lisalogStyles.helperText}>
+                    Validar consulta o ERP e registra esta remessa no controle de etiquetas geradas do servidor.
+                    Nenhum pedido é alterado no ERP nesta etapa.
+                  </p>
                 </div>
+              ) : (
+                <p className={lisalogStyles.helperText}>
+                  Selecione a planilha do canal. Ela fica apenas preparada até você clicar em “Validar planilha”.
+                </p>
+              )}
 
-                {lastResult && (
-                  <div className="px-4 sm:px-6 py-3 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <span className="text-muted-foreground text-[11px]">
-                      Conferência finalizada com {lastResult.totalRecords} itens processados.
-                    </span>
-                    <Button
-                      size="sm"
-                      disabled={isDownloading}
-                      onClick={handleDownload}
-                      className="w-full sm:w-auto"
+              {importErrorBanner}
+            </section>
+
+            {/* Direita: Como funciona, sem caixa pesada */}
+            <aside className={lisalogStyles.guidePanel} aria-labelledby="lisalog-guide-title">
+              <div>
+                <h2 id="lisalog-guide-title" className={lisalogStyles.sideTitle}>Como funciona</h2>
+                <p className={lisalogStyles.guideSub}>
+                  Da exportação do canal ao Excel de etiquetas, em três passos.
+                </p>
+              </div>
+
+              <ol className={lisalogStyles.guideList} aria-label="Etapas de validação e geração de etiquetas">
+                <li className={cn(lisalogStyles.guideStep, stepFileSelected && lisalogStyles.guideStepDone)}>
+                  <span className={lisalogStyles.guideNum} aria-hidden="true">
+                    {stepFileSelected ? <CheckCircle2 className="size-3.5" /> : "1"}
+                  </span>
+                  <div className="min-w-0">
+                    <h3 className={lisalogStyles.guideStepTitle}>Exporte a planilha do canal</h3>
+                    <p className={lisalogStyles.guideStepText}>
+                      Baixe a planilha de envios da Shopee, Mercado Livre ou TikTok.
+                    </p>
+                  </div>
+                </li>
+
+                <li className={cn(lisalogStyles.guideStep, stepFileSelected && lisalogStyles.guideStepActive)}>
+                  <span className={lisalogStyles.guideNum} aria-hidden="true">2</span>
+                  <div className="min-w-0">
+                    <h3 className={lisalogStyles.guideStepTitle}>Selecione e valide</h3>
+                    <p className={lisalogStyles.guideStepText}>
+                      A validação cruza com o ERP e registra a remessa, sem alterar pedidos.
+                    </p>
+                  </div>
+                </li>
+
+                <li className={lisalogStyles.guideStep}>
+                  <span className={lisalogStyles.guideNum} aria-hidden="true">3</span>
+                  <div className="min-w-0">
+                    <h3 className={lisalogStyles.guideStepTitle}>Baixe as etiquetas</h3>
+                    <p className={lisalogStyles.guideStepText}>
+                      O Excel é gerado localmente com cores e legendas, sem novo envio.
+                    </p>
+                  </div>
+                </li>
+              </ol>
+            </aside>
+          </div>
+        ) : (
+          <div className={lisalogStyles.workspace}>
+            <main className={lisalogStyles.mainColumn}>
+              {importErrorBanner}
+
+              {/* ── Abas editoriais + tabela editorial ── */}
+              <section className={lisalogStyles.results} aria-label="Registros validados do lote">
+            <div className={lisalogStyles.resultsBar}>
+              <div
+                role="tablist"
+                aria-label="Abas da auditoria de etiquetas"
+                className={lisalogStyles.tabs}
+              >
+                {auditTabs.map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={pillTab === tab.id}
+                    onClick={() => setPillTab(tab.id)}
+                    className={cn(lisalogStyles.tab, pillTab === tab.id && lisalogStyles.tabActive)}
+                  >
+                    <span>{tab.label}</span>
+                    <span className={lisalogStyles.tabCount}>{tab.count}</span>
+                  </button>
+                ))}
+              </div>
+
+              {pillTab === "approved" && (
+                <div className={lisalogStyles.searchWrap}>
+                  <Search className={lisalogStyles.searchIcon} aria-hidden="true" />
+                  <input
+                    type="text"
+                    placeholder="Filtrar por cliente, pedido ou canal..."
+                    value={searchTableQuery}
+                    onChange={(e) => setSearchTableQuery(e.target.value)}
+                    className={lisalogStyles.searchInput}
+                    aria-label="Filtrar pedidos da auditoria"
+                  />
+                  {searchTableQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSearchTableQuery("")}
+                      aria-label="Limpar busca da auditoria"
+                      className={lisalogStyles.searchClear}
                     >
-                      {isDownloading ? <Spinner size="xs" variant="inverted" /> : <Download className="w-3.5 h-3.5" />}
-                      <span>Baixar Planilha Formatada (Excel)</span>
-                    </Button>
-                  </div>
-                )}
-              </div>
+                      <X className="size-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* ── Visualizador de Dados & Painel Lateral ── */}
-            {lastResult && (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                
-                {/* Left (8 cols): Data Viewer with Sub-Tabs */}
-                <div className="min-w-0 lg:col-span-8 bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs overflow-hidden flex flex-col">
-                  
-                  {/* Toolbar & Underline Tabs (Padrão Planejamento) */}
-                  <UnderlineTabs
-                    layoutId="lisalog-audit-tabs"
-                    activeTab={pillTab}
-                    onTabChange={(id) => setPillTab(id as "upload" | "divergence" | "gap")}
-                    className="px-4 sm:px-6 mb-0 border-zinc-200/80 dark:border-zinc-800/80"
-                    tabs={[
-                      {
-                        id: "upload",
-                        label: "Auditoria da Planilha",
-                        icon: FileSpreadsheet,
-                        count: lastResult.records.length,
-                      },
-                      {
-                        id: "divergence",
-                        label: "Pedidos Repetidos",
-                        icon: CheckCircle2,
-                        count: lastResult.duplicateIds.length + lastResult.recycledIds.length,
-                      },
-                      {
-                        id: "gap",
-                        label: "Lacunas",
-                        icon: AlertTriangle,
-                        count: lastResult.missingIds.length,
-                      },
-                    ]}
-                    actions={
-                      pillTab === "upload" ? (
-                        <div className="relative py-2 sm:py-0">
-                          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                          <Input
-                            placeholder="Filtrar por cliente, pedido ou canal..."
-                            value={searchTableQuery}
-                            onChange={(e) => setSearchTableQuery(e.target.value)}
-                            className="h-8 min-h-8 max-sm:h-10 max-sm:min-h-10 w-full sm:w-72 pl-9 pr-10 text-xs"
-                            aria-label="Filtrar pedidos da auditoria"
-                          />
-                          {searchTableQuery && (
-                            <BareButton onClick={() => setSearchTableQuery("")} aria-label="Limpar busca da auditoria" className="absolute right-1 top-1/2 -translate-y-1/2 size-8 flex items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer">
-                              <X className="w-3 h-3" />
-                            </BareButton>
+            <div className={lisalogStyles.tableScroll}>
+              {/* 1. Aproveitados */}
+              {pillTab === "approved" && (
+                approvedRecords.length === 0 ? (
+                  <div className={lisalogStyles.emptyWrap}>
+                    <EmptyState
+                      size="sm"
+                      icon={<CheckCircle2 className={lisalogStyles.emptyIcon} />}
+                      title="Nenhum pedido aproveitado"
+                      description="Todos os pedidos da planilha estão repetidos/reciclados ou ausentes no ERP — confira as outras abas."
+                    />
+                  </div>
+                ) : (
+                  <table className={cn(lisalogStyles.table, lisalogStyles.tableApproved)}>
+                    <caption className="sr-only">Pedidos aproveitados na remessa validada</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Pedido</th>
+                        <th scope="col">Cliente</th>
+                        <th scope="col">Canal</th>
+                        <th scope="col">Bloco</th>
+                        <th scope="col">Impresso</th>
+                        <th scope="col">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {approvedRecords.map((row, idx) => {
+                        const channel = describeChannel(row.Origem);
+                        const printed = Number(row['has_etiquetas_log']) === 1;
+                        const pendingStatus = isUnexpectedStatus(row);
+                        const channelStatus = fieldText(row['Mktp Envio']).trim();
+                        const selectionKey = approvedKeyByRecord.get(row) ?? recordSelectionKey(row, idx);
+                        const isSelected = selectionKey === selectedRecordKey;
+
+                        return (
+                          <tr
+                            key={selectionKey}
+                            className={cn(
+                              lisalogStyles.clickableRow,
+                              isSelected && lisalogStyles.rowSelected,
+                            )}
+                            tabIndex={0}
+                            aria-selected={isSelected}
+                            onClick={() => setSelectedRecordKey(selectionKey)}
+                            onKeyDown={(event) => {
+                              if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                setSelectedRecordKey(selectionKey);
+                              }
+                            }}
+                          >
+                            <td
+                              className={lisalogStyles.numCell}
+                              title={`ID do pedido no canal: ${rawId(row['SEUPEDIDO'])}`}
+                            >
+                              {rawId(row.Número)}
+                            </td>
+                            <td
+                              className={lisalogStyles.clientCell}
+                              title={fieldText(row['Nome Cliente'])}
+                            >
+                              {formatClientName(row['Nome Cliente'])}
+                            </td>
+                            <td>
+                              <span className={cn(lisalogStyles.channel, CHANNEL_TONE_CLASS[channel.tone])}>
+                                <span className={lisalogStyles.channelDot} aria-hidden="true" />
+                                {channel.label}
+                              </span>
+                            </td>
+                            <td>
+                              <span className={lisalogStyles.blockCell}>{rawId(row.Bloco)}</span>
+                            </td>
+                            <td>
+                              {printed ? (
+                                <span className={lisalogStyles.printedYes}>Sim</span>
+                              ) : (
+                                <span className={lisalogStyles.printedNo}>Não</span>
+                              )}
+                            </td>
+                            <td>
+                              {pendingStatus ? (
+                                <span
+                                  className={lisalogStyles.statusWarn}
+                                  title={`Status no canal: ${channelStatus || 'em branco'}`}
+                                >
+                                  <span className={lisalogStyles.statusDotWarn} aria-hidden="true" />
+                                  Verificar status
+                                </span>
+                              ) : (
+                                <span
+                                  className={lisalogStyles.statusOk}
+                                  title={`Status no canal: ${channelStatus || 'em branco'}`}
+                                >
+                                  <span className={lisalogStyles.statusDotOk} aria-hidden="true" />
+                                  OK
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )
+              )}
+
+              {/* 2. Duplicados / Reciclados */}
+              {pillTab === "duplicates" && (() => {
+                const { duplicateIds, recycledIds } = lastResult;
+
+                if (duplicateIds.length === 0 && recycledIds.length === 0) {
+                  return (
+                    <div className={lisalogStyles.emptyWrap}>
+                      <EmptyState
+                        size="sm"
+                        icon={<CheckCircle2 className={lisalogStyles.emptyIcon} />}
+                        title="Nenhum pedido duplicado ou reciclado"
+                        description="A remessa analisada não contém etiquetas repetidas nesta ou em remessas anteriores."
+                      />
+                    </div>
+                  );
+                }
+
+                return (
+                  <table className={cn(lisalogStyles.table, lisalogStyles.tableTwo)}>
+                    <caption className="sr-only">Pedidos duplicados ou reciclados na remessa</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Tipo de Repetição</th>
+                        <th scope="col">Identificador / Descrição do Pedido</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {duplicateIds.map((id, idx) => {
+                        const record = recordsByOrderId.get(String(id));
+                        const shortId = record ? record['Número'] : id;
+                        return (
+                          <tr key={`dup-${idx}`}>
+                            <td>
+                              <span className={cn(lisalogStyles.typePill, lisalogStyles.typeWarn)}>
+                                <span className={lisalogStyles.statusDotWarn} aria-hidden="true" />
+                                Planilha Duplicada
+                              </span>
+                            </td>
+                            <td className={lisalogStyles.wrapCell}>
+                              <span className={lisalogStyles.idPrimary}>Pedido #{rawId(shortId)}</span>
+                              <span className={lisalogStyles.idDetail}>
+                                ID: <span className={lisalogStyles.mono}>{rawId(id)}</span> — aparece mais de uma vez na planilha enviada.
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+
+                      {recycledIds.map((id, idx) => {
+                        const record = recordsByOrderId.get(String(id));
+                        const shortId = record ? record['Número'] : id;
+                        return (
+                          <tr key={`rec-${idx}`}>
+                            <td>
+                              <span className={cn(lisalogStyles.typePill, lisalogStyles.typePurple)}>
+                                Etiqueta Reciclada
+                              </span>
+                            </td>
+                            <td className={lisalogStyles.wrapCell}>
+                              <span className={lisalogStyles.idPrimary}>Pedido #{rawId(shortId)}</span>
+                              <span className={lisalogStyles.idDetail}>
+                                ID: <span className={lisalogStyles.mono}>{rawId(id)}</span> — etiqueta já havia sido gerada em data anterior.
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                );
+              })()}
+
+              {/* 3. Ausentes no ERP */}
+              {pillTab === "missing" && (() => {
+                if (lastResult.missingIds.length === 0) {
+                  return (
+                    <div className={lisalogStyles.emptyWrap}>
+                      <EmptyState
+                        size="sm"
+                        icon={<CheckCircle2 className={lisalogStyles.emptyIcon} />}
+                        title="Nenhum pedido ausente no ERP"
+                        description="Todos os pedidos da planilha foram localizados no ERP."
+                      />
+                    </div>
+                  );
+                }
+
+                return (
+                  <table className={cn(lisalogStyles.table, lisalogStyles.tableThree)}>
+                    <caption className="sr-only">Pedidos ausentes no ERP nesta remessa</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Situação</th>
+                        <th scope="col">Sincronização</th>
+                        <th scope="col">Identificador do Pedido</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lastResult.missingIds.map((id, idx) => (
+                        <tr key={`gap-${idx}`}>
+                          <td>
+                            <span className={cn(lisalogStyles.typePill, lisalogStyles.typeWarn)}>
+                              <span className={lisalogStyles.statusDotWarn} aria-hidden="true" />
+                              Não encontrado
+                            </span>
+                          </td>
+                          <td>
+                            <span className={lisalogStyles.statusWarn}>
+                              <span className={lisalogStyles.statusDotWarn} aria-hidden="true" />
+                              Não sincronizado
+                            </span>
+                          </td>
+                          <td className={lisalogStyles.wrapCell}>
+                            <span
+                              className={cn(lisalogStyles.idPrimary, lisalogStyles.mono)}
+                              title="Identificador original, com zeros à esquerda preservados"
+                            >
+                              {rawId(id)}
+                            </span>
+                            <span className={lisalogStyles.idDetail}>
+                              Pedido não localizado no ERP nesta remessa.
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                );
+              })()}
+            </div>
+              </section>
+            </main>
+
+            <aside className={lisalogStyles.sidePanel} aria-label="Resumo do lote e pedido selecionado">
+              <section className={lisalogStyles.sideSection} aria-label="Remessa validada">
+                <div className={lisalogStyles.sideHead}>
+                  <h2 className={lisalogStyles.sideTitle}>Remessa validada</h2>
+                  <span
+                    className={lisalogStyles.remessaPill}
+                    title="Limpar o lote não desfaz este registro no servidor."
+                  >
+                    Registrada
+                  </span>
+                </div>
+
+                <div className={lisalogStyles.batchFile}>
+                  <FileSpreadsheet className={lisalogStyles.fileIcon} aria-hidden="true" />
+                  <div className="min-w-0">
+                    <p className={lisalogStyles.batchFileName} title={loteFileName ?? undefined}>
+                      {loteFileName ?? "Lote validado"}
+                    </p>
+                    <p className={lisalogStyles.batchFileCount}>
+                      {lastResult.totalRecords} registros validados
+                    </p>
+                  </div>
+                </div>
+
+                <div className={lisalogStyles.metricsStack}>
+                  <div className={lisalogStyles.metric}>
+                    <div className={lisalogStyles.metricHead}>
+                      <span>Match no ERP</span>
+                      <strong>{matchPercent}%</strong>
+                    </div>
+                    <div className={lisalogStyles.metricTrack} aria-hidden="true">
+                      <div
+                        className={lisalogStyles.metricFillMatch}
+                        style={{ width: `${matchPercent}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className={lisalogStyles.metric}>
+                    <div className={lisalogStyles.metricHead}>
+                      <span>Repetidos</span>
+                      <strong>{repeatedPercent}%</strong>
+                    </div>
+                    <div className={lisalogStyles.metricTrack} aria-hidden="true">
+                      <div
+                        className={lisalogStyles.metricFillRepeat}
+                        style={{ width: `${repeatedPercent}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <p className={lisalogStyles.blockCounts} aria-label="Distribuição por bloco">
+                  <span>
+                    Manhã <strong>{blockCounts.morning}</strong>
+                  </span>
+                  <i aria-hidden="true" />
+                  <span>
+                    Tarde <strong>{blockCounts.afternoon}</strong>
+                  </span>
+                </p>
+
+                <div className={lisalogStyles.sideActions}>
+                  <button
+                    type="button"
+                    className={lisalogStyles.primaryAction}
+                    disabled={isDownloading || !lastResult.records?.length}
+                    onClick={handleDownload}
+                  >
+                    {isDownloading ? (
+                      <Spinner size="xs" variant="current" />
+                    ) : (
+                      <Download className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span>Baixar etiquetas (.xlsx)</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={lisalogStyles.sideLink}
+                    onClick={() => inputRef.current?.click()}
+                    disabled={isExporting}
+                    title="Selecionar outra planilha de envio"
+                  >
+                    <UploadCloud className="size-3.5" aria-hidden="true" />
+                    <span>Trocar planilha</span>
+                  </button>
+                </div>
+              </section>
+
+              <section
+                className={cn(lisalogStyles.sideSection, lisalogStyles.sideSelected)}
+                aria-label="Pedido selecionado"
+              >
+                <h2 className={lisalogStyles.sideTitle}>Pedido selecionado</h2>
+
+                {selectedRecord ? (
+                  <dl className={lisalogStyles.detailList}>
+                    <div className={lisalogStyles.detailRow}>
+                      <dt>Número</dt>
+                      <dd title={`ID do pedido no canal: ${rawId(selectedRecord['SEUPEDIDO'])}`}>
+                        {rawId(selectedRecord['Número'])}
+                      </dd>
+                    </div>
+                    <div className={lisalogStyles.detailRow}>
+                      <dt>Cliente</dt>
+                      <dd
+                        className={lisalogStyles.detailClient}
+                        title={fieldText(selectedRecord['Nome Cliente'])}
+                      >
+                        {formatClientName(selectedRecord['Nome Cliente'])}
+                      </dd>
+                    </div>
+                    <div className={lisalogStyles.detailRow}>
+                      <dt>Canal</dt>
+                      <dd>
+                        <span
+                          className={cn(
+                            lisalogStyles.channel,
+                            selectedChannel ? CHANNEL_TONE_CLASS[selectedChannel.tone] : undefined,
                           )}
-                        </div>
-                      ) : undefined
-                    }
-                  />
-
-                  {/* Content Tables */}
-                  <div className="overflow-x-auto max-h-[520px] [&_th:first-child]:sm:pl-6 [&_td:first-child]:sm:pl-6 [&_th:last-child]:sm:pr-6 [&_td:last-child]:sm:pr-6">
-                    
-                    {/* 1. Auditoria Geral */}
-                    {pillTab === "upload" && (
-                      <Table className="w-full text-left text-xs whitespace-nowrap">
-                        <TableHeader className="bg-zinc-50 dark:bg-[#18181b] text-zinc-500 dark:text-zinc-400 font-medium text-[11px] border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 z-10">
-                          <TableRow>
-                            <TableHead className="px-4 py-3 font-medium text-center w-16">Número</TableHead>
-                            <TableHead className="px-4 py-3 font-medium text-center">Origem / Canal</TableHead>
-                            <TableHead className="px-4 py-3 font-medium text-center">Bloco</TableHead>
-                            <TableHead className="px-4 py-3 font-medium text-center">Impresso</TableHead>
-                            <TableHead className="px-4 py-3 font-medium">Nome do Cliente</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-                          {filteredRecords.map((row, idx) => (
-                            <TableRow key={idx} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors">
-                              <TableCell className="px-4 py-3 font-mono tabular-nums font-semibold text-center text-foreground">{row.Número}</TableCell>
-                              <TableCell className="px-4 py-3 text-center">
-                                <TagBadge color={
-                                  (row.Origem || '').toUpperCase().includes('MERCADO LIVRE') ? '#d6ad00' :
-                                  (row.Origem || '').toUpperCase().includes('SHOPEE') ? '#ee4d2d' :
-                                  (row.Origem || '').toUpperCase().includes('TIKTOK') ? '#000000' : '#64748b'
-                                }>
-                                  {row.Origem || "—"}
-                                </TagBadge>
-                              </TableCell>
-                              <TableCell className="px-4 py-3 text-center font-mono text-muted-foreground font-medium">{row.Bloco || "—"}</TableCell>
-                              <TableCell className="px-4 py-3 text-center">
-                                <Badge variant={row['has_etiquetas_log'] === 1 ? "emerald" : "rose"} size="xs" className="font-mono">
-                                  {row['has_etiquetas_log'] === 1 ? 'SIM' : 'NÃO'}
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="px-4 py-3 text-foreground font-medium max-w-[240px] truncate" title={row['Nome Cliente']}>
-                                {row['Nome Cliente'] || "—"}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    )}
-
-                    {/* 2. Pedidos Repetidos */}
-                    {pillTab === "divergence" && (() => {
-                      const { duplicateIds, recycledIds } = lastResult;
-
-                      if (duplicateIds.length === 0 && recycledIds.length === 0) {
-                        return (
-                          <EmptyState
-                            size="sm"
-                            icon={<CheckCircle2 className="text-emerald-500" />}
-                            title="Nenhum Pedido Repetido"
-                            description="A remessa analisada não contém pedidos repetidos ou duplicados."
-                          />
-                        );
-                      }
-
-                      return (
-                        <Table className="w-full text-left text-xs whitespace-nowrap">
-                          <TableHeader className="bg-zinc-50 dark:bg-[#18181b] text-zinc-500 dark:text-zinc-400 font-medium text-[11px] border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 z-10">
-                            <TableRow>
-                              <TableHead className="px-4 py-3 font-medium w-1/4">Tipo de Repetição</TableHead>
-                              <TableHead className="px-4 py-3 font-medium">Identificador / Descrição do Pedido</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-                            {duplicateIds.map((id, idx) => {
-                              const record = lastResult.records.find(r => r['SEUPEDIDO'] === id);
-                              const shortId = record ? record['Número'] : id;
-                              return (
-                                <TableRow key={`dup-${idx}`} className="hover:bg-amber-500/5 transition-colors">
-                                  <TableCell className="px-4 py-3 align-top">
-                                    <Badge variant="amber" size="sm">
-                                      Planilha Duplicada
-                                    </Badge>
-                                  </TableCell>
-                                  <TableCell className="px-4 py-3 align-top">
-                                    <span className="font-mono font-semibold text-foreground block">Pedido #{shortId}</span>
-                                    <span className="text-[10px] text-muted-foreground block mt-0.5">
-                                      ID: {id} — aparece mais de uma vez na planilha enviada.
-                                    </span>
-                                  </TableCell>
-                                </TableRow>
-                              );
-                            })}
-
-                            {recycledIds.map((id, idx) => {
-                              const record = lastResult.records.find(r => r['SEUPEDIDO'] === id);
-                              const shortId = record ? record['Número'] : id;
-                              return (
-                                <TableRow key={`rec-${idx}`} className="hover:bg-orange-500/5 transition-colors">
-                                  <TableCell className="px-4 py-3 align-top">
-                                    <TagBadge color="#ea580c" className="font-semibold">
-                                      Etiqueta Reciclada
-                                    </TagBadge>
-                                  </TableCell>
-                                  <TableCell className="px-4 py-3 align-top">
-                                    <span className="font-mono font-semibold text-foreground block">Pedido #{shortId}</span>
-                                    <span className="text-[10px] text-muted-foreground block mt-0.5">
-                                      ID: {id} — etiqueta já havia sido gerada em data anterior.
-                                    </span>
-                                  </TableCell>
-                                </TableRow>
-                              );
-                            })}
-                          </TableBody>
-                        </Table>
-                      );
-                    })()}
-
-                    {/* 3. Lacunas & Divergências */}
-                    {pillTab === "gap" && (() => {
-                      const validStatuses = ['READY_TO_SHIP', 'invoice_pending', 'approved', 'APPROVED', 'PRINTED', 'SHIPPED', 'INVOICED', 'AWAITING_SHIPMENT', 'awaiting_shipment', 'A ser enviado', 'Aguardando coleta'];
-                      const divergentRecords = lastResult.records.filter(r => {
-                        const mktp = (r['Mktp Envio'] || '').trim();
-                        return mktp === '' || !validStatuses.includes(mktp);
-                      });
-
-                      const hasMissing = lastResult.missingIds.length > 0;
-                      const hasDivergent = divergentRecords.length > 0;
-
-                      if (!hasMissing && !hasDivergent) {
-                        return (
-                          <EmptyState
-                            size="sm"
-                            icon={<CheckCircle2 className="text-emerald-500" />}
-                            title="Nenhuma Lacuna Identificada"
-                            description="Todos os pedidos da planilha constam sincronizados e com status regulares no ERP."
-                          />
-                        );
-                      }
-
-                      return (
-                        <Table className="w-full text-left text-xs whitespace-nowrap">
-                          <TableHeader className="bg-zinc-50 dark:bg-[#18181b] text-zinc-500 dark:text-zinc-400 font-medium text-[11px] border-b border-zinc-200/80 dark:border-zinc-800/80 sticky top-0 z-10">
-                            <TableRow>
-                              <TableHead className="px-4 py-3 font-medium w-1/4">Tipo de Lacuna</TableHead>
-                              <TableHead className="px-4 py-3 font-medium w-1/4">Status no Canal</TableHead>
-                              <TableHead className="px-4 py-3 font-medium">Identificador do Pedido</TableHead>
-                            </TableRow>
-                          </TableHeader>
-                          <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-                            {divergentRecords.map((row, idx) => {
-                              const mktp = (row['Mktp Envio'] || '').trim();
-                              const isAlert = ['Unshipped', 'CANCELADO', 'CANCELED'].includes(mktp);
-                              return (
-                                <TableRow key={`div-${idx}`} className="hover:bg-rose-500/5 transition-colors">
-                                  <TableCell className="px-4 py-3 align-top">
-                                    <Badge variant={isAlert ? "rose" : "zinc"} size="sm">
-                                      {isAlert ? "Status Alerta" : "Status em Branco"}
-                                    </Badge>
-                                  </TableCell>
-                                  <TableCell className="px-4 py-3 font-mono text-muted-foreground align-top">
-                                    {mktp || "—"}
-                                  </TableCell>
-                                  <TableCell className="px-4 py-3 align-top">
-                                    <span className="font-mono font-semibold text-foreground block">Pedido #{row.Número}</span>
-                                    <span className="text-[10px] text-muted-foreground">{row.Origem}</span>
-                                  </TableCell>
-                                </TableRow>
-                              );
-                            })}
-
-                            {lastResult.missingIds.map((id, idx) => (
-                              <TableRow key={`gap-${idx}`} className="hover:bg-rose-500/5 transition-colors">
-                                <TableCell className="px-4 py-3 align-top">
-                                  <Badge variant="rose" size="sm">
-                                    Não Encontrado
-                                  </Badge>
-                                </TableCell>
-                                <TableCell className="px-4 py-3 font-mono text-rose-600 dark:text-rose-400 align-top">
-                                  Não Sincronizado
-                                </TableCell>
-                                <TableCell className="px-4 py-3 font-mono font-semibold text-foreground align-top">
-                                  {id}
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      );
-                    })()}
-
-                  </div>
-                </div>
-
-                {/* Right (4 cols): Health Panel */}
-                <div className="min-w-0 lg:col-span-4 space-y-4">
-                  <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 sm:p-6 space-y-5">
-                    <div className="flex items-center justify-between pb-3 border-b border-zinc-200/80 dark:border-zinc-800/80">
-                      <h3 className="font-semibold text-sm tracking-tight text-foreground flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                        <span>Saúde da Expedição</span>
-                      </h3>
-                    </div>
-
-                    {/* Progress match score */}
-                    <div className="space-y-4">
-                      <div>
-                        <div className="flex justify-between text-xs mb-1.5 font-medium">
-                          <span className="text-muted-foreground">Match de Pedidos no ERP</span>
-                          <span className="font-mono tabular-nums text-foreground font-semibold">
-                            {Math.round((lastResult.totalRecords / Math.max(1, lastResult.totalUploaded)) * 100)}%
-                          </span>
-                        </div>
-                        <div className="h-2 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                          <div 
-                            className="h-full bg-emerald-500 rounded-full transition-all" 
-                            style={{ width: `${Math.round((lastResult.totalRecords / Math.max(1, lastResult.totalUploaded)) * 100)}%` }} 
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="flex justify-between text-xs mb-1.5 font-medium">
-                          <span className="text-muted-foreground">Taxa de Pedidos Repetidos</span>
-                          <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400 font-semibold">
-                            {Math.round(((lastResult.duplicateIds.length + lastResult.recycledIds.length) / Math.max(1, lastResult.totalUploaded)) * 100)}%
-                          </span>
-                        </div>
-                        <div className="h-2 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                          <div 
-                            className="h-full bg-amber-500 rounded-full transition-all" 
-                            style={{ width: `${Math.round(((lastResult.duplicateIds.length + lastResult.recycledIds.length) / Math.max(1, lastResult.totalUploaded)) * 100)}%` }} 
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Lista de repetidos se houver */}
-                    {(lastResult.duplicateIds.length > 0 || lastResult.recycledIds.length > 0) && (
-                      <div className="space-y-2 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80">
-                        <span className="font-semibold text-xs text-amber-600 dark:text-amber-400 block">
-                          IDs de Pedidos Repetidos ({lastResult.duplicateIds.length + lastResult.recycledIds.length})
+                        >
+                          <span className={lisalogStyles.channelDot} aria-hidden="true" />
+                          {selectedChannel?.label ?? "—"}
                         </span>
-                        <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-                          {[...lastResult.duplicateIds, ...lastResult.recycledIds].map((id, idx) => {
-                            const record = lastResult.records.find(r => r['SEUPEDIDO'] === id);
-                            const shortId = record ? record['Número'] : id;
-                            return (
-                              <div key={idx} className="p-2 bg-amber-500/5 border border-amber-500/20 rounded-lg text-xs flex justify-between items-center">
-                                <span className="font-mono font-semibold text-foreground">#{shortId}</span>
-                                <span className="text-[10px] text-muted-foreground font-mono truncate max-w-[130px]" title={id}>{id}</span>
-                              </div>
-                            );
-                          })}
-                        </div>
+                      </dd>
+                    </div>
+                    <div className={lisalogStyles.detailRow}>
+                      <dt>Bloco</dt>
+                      <dd>{rawId(selectedRecord['Bloco'])}</dd>
+                    </div>
+                    <div className={lisalogStyles.detailRow}>
+                      <dt>Impresso</dt>
+                      <dd>
+                        {selectedPrinted ? (
+                          <span className={lisalogStyles.printedYes}>Sim</span>
+                        ) : (
+                          <span className={lisalogStyles.printedNo}>Não</span>
+                        )}
+                      </dd>
+                    </div>
+                    <div className={lisalogStyles.detailRow}>
+                      <dt>Status no canal</dt>
+                      <dd>
+                        <span
+                          className={
+                            selectedPendingStatus ? lisalogStyles.statusWarn : lisalogStyles.statusOk
+                          }
+                        >
+                          <span
+                            className={
+                              selectedPendingStatus
+                                ? lisalogStyles.statusDotWarn
+                                : lisalogStyles.statusDotOk
+                            }
+                            aria-hidden="true"
+                          />
+                          {selectedChannelStatus || "em branco"}
+                        </span>
+                      </dd>
+                    </div>
+                    {selectedTracking && (
+                      <div className={lisalogStyles.detailRow}>
+                        <dt>Código de rastreio</dt>
+                        <dd className={lisalogStyles.mono} title={selectedTracking}>
+                          {selectedTracking}
+                        </dd>
                       </div>
                     )}
-                  </div>
-                </div>
-
-              </div>
-            )}
-
-            {/* Empty State / Como Funciona */}
-            {!lastResult && (
-            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-6 space-y-3">
-                <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-muted-foreground" />
-                  <span>Fluxo de Validação de Etiquetas</span>
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
-                  <div className="card-surface-elevated p-4 bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl space-y-1.5">
-                    <div className="w-6 h-6 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-mono font-semibold text-xs flex items-center justify-center">1</div>
-                    <h4 className="font-semibold text-xs text-foreground">Exportar do Canal</h4>
-                    <p className="text-[11px] text-muted-foreground">Baixe a planilha de envios da Shopee, Mercado Livre ou TikTok.</p>
-                  </div>
-                  <div className="card-surface-elevated p-4 bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl space-y-1.5">
-                    <div className="w-6 h-6 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-mono font-semibold text-xs flex items-center justify-center">2</div>
-                    <h4 className="font-semibold text-xs text-foreground">Upload Automático</h4>
-                    <p className="text-[11px] text-muted-foreground">Arraste a planilha (.xlsx ou .csv) na área de upload acima.</p>
-                  </div>
-                  <div className="card-surface-elevated p-4 bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl space-y-1.5">
-                    <div className="w-6 h-6 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 font-mono font-semibold text-xs flex items-center justify-center">3</div>
-                    <h4 className="font-semibold text-xs text-foreground">Baixar com Cores</h4>
-                    <p className="text-[11px] text-muted-foreground">Obtenha o Excel com legendas e pedidos repetidos em destaque.</p>
-                  </div>
-                </div>
-              </div>
-            )}
+                  </dl>
+                ) : (
+                  <p className={lisalogStyles.detailHint}>
+                    Clique em um pedido da lista para ver os detalhes.
+                  </p>
+                )}
+              </section>
+            </aside>
+          </div>
+        )}
       </div>
 
-    </PageShell>
+      <SpreadsheetWorkbench
+        open={isWorkbenchOpen}
+        onClose={closeWorkbench}
+        stage={isDownloading ? "applying" : "preview"}
+        stageMessage={
+          isDownloading
+            ? "Gerando o XLSX neste dispositivo. Nenhuma nova gravação é enviada ao servidor."
+            : "Conferência do resultado. A validação já registrou a remessa no controle de etiquetas geradas; “Gerar etiquetas” apenas monta o XLSX local."
+        }
+        title={`Auditoria de etiquetas · ${conferenceLabels[pillTab]}`}
+        subtitle={`${lastResult?.totalRecords ?? 0} registro(s) no lote · ${auditBuckets.approved.length} aproveitado(s) · ${auditBuckets.repeatedCount} repetido(s) · ${auditBuckets.missingCount} ausente(s)`}
+        context={[
+          conferenceLabels[pillTab],
+          `${conferenceRows.length} linha(s) nesta vista`,
+          `${lastResult?.totalUploaded ?? 0} linha(s) na planilha`,
+        ]}
+        rows={conferenceRows}
+        onlyPendingDefault={false}
+        fileName={loteFileName ?? undefined}
+        bannerCollapsed={bannerCollapsed}
+        onRestoreBanner={toggleBanner}
+        canConfirm={Boolean(lastResult?.records?.length)}
+        permissionReason="Valide uma planilha de envio para liberar a geração das etiquetas."
+        confirmLabel="Gerar etiquetas"
+        onConfirm={handleDownload}
+        summary={
+          <p className="text-muted-foreground">
+            {conferenceRows.length} linha(s) em {conferenceLabels[pillTab].toLowerCase()} · a mesa segue a
+            vista escolhida na auditoria, e a geração usa os mesmos registros validados.
+          </p>
+        }
+      />
+    </div>
   );
 }

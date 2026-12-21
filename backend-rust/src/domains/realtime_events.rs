@@ -1,11 +1,11 @@
 //! Cross-domain realtime event fan-out.
 //!
 //! Mutating API requests are mapped to a coarse domain (finance, work, ...) and
-//! published to a process-local `broadcast` channel as well as to a PostgreSQL
-//! `NOTIFY` channel (`pareto_domain_events`) so other backend processes can
-//! forward the same event to their own SSE clients. A background listener
-//! subscribed to PostgreSQL republishes events heard from other processes,
-//! skipping the echo of events published by this process.
+//! published to a process-local per-company `broadcast` channel as well as to a
+//! PostgreSQL `NOTIFY` channel (`pareto_domain_events`) so other backend
+//! processes can forward the same event to their own SSE clients. A background
+//! listener subscribed to PostgreSQL republishes events heard from other
+//! processes, skipping the echo of events published by this process.
 
 use std::{
     collections::HashMap,
@@ -19,7 +19,7 @@ use std::{
 
 use axum::{
     extract::{Query, Request, State},
-    http::{HeaderMap, Method},
+    http::{HeaderMap, HeaderValue, Method},
     middleware::Next,
     response::{
         sse::{Event, KeepAlive, Sse},
@@ -31,7 +31,7 @@ use axum::{
 use chrono::{SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::{postgres::PgListener, PgPool};
-use tokio::sync::broadcast;
+use tokio::sync::{broadcast, mpsc};
 use tokio_stream::{wrappers::BroadcastStream, StreamExt};
 
 const BROADCAST_CAPACITY: usize = 256;
@@ -39,12 +39,21 @@ const PG_CHANNEL: &str = "pareto_domain_events";
 const KEEP_ALIVE_SECONDS: u64 = 15;
 const MIN_BACKOFF_SECONDS: u64 = 2;
 const MAX_BACKOFF_SECONDS: u64 = 30;
+const NOTIFY_QUEUE_CAPACITY: usize = 1024;
 /// Local echo/dedup window. Events are keyed by their unique `id`.
 const SEEN_TTL: Duration = Duration::from_secs(120);
 
-static HUB: OnceLock<broadcast::Sender<RealtimeEvent>> = OnceLock::new();
+type CompanyHub = Mutex<HashMap<String, broadcast::Sender<RealtimeEvent>>>;
+
+static HUB: OnceLock<CompanyHub> = OnceLock::new();
+static NOTIFY_TX: OnceLock<mpsc::Sender<NotifyJob>> = OnceLock::new();
 static SEEN_IDS: OnceLock<Mutex<HashMap<String, Instant>>> = OnceLock::new();
 static EVENT_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+struct NotifyJob {
+    db: PgPool,
+    payload: String,
+}
 
 /// A single domain mutation notification delivered to SSE clients.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,8 +93,61 @@ fn next_event_id() -> String {
     format!("{nanos}-{sequence}")
 }
 
-fn hub() -> &'static broadcast::Sender<RealtimeEvent> {
-    HUB.get_or_init(|| broadcast::channel(BROADCAST_CAPACITY).0)
+fn hub() -> &'static CompanyHub {
+    HUB.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn company_key(company_slug: &str) -> String {
+    company_slug.trim().to_ascii_lowercase()
+}
+
+fn prune_empty_channels(channels: &mut HashMap<String, broadcast::Sender<RealtimeEvent>>) {
+    channels.retain(|_, sender| sender.receiver_count() > 0);
+}
+
+struct SubscriptionGuard {
+    key: String,
+}
+
+impl Drop for SubscriptionGuard {
+    fn drop(&mut self) {
+        let mut channels = hub()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let empty = channels
+            .get(&self.key)
+            .is_some_and(|sender| sender.receiver_count() == 0);
+        if empty {
+            channels.remove(&self.key);
+        }
+    }
+}
+
+fn broadcast_to_company(event: RealtimeEvent) {
+    let key = company_key(&event.company_slug);
+    if key.is_empty() {
+        return;
+    }
+    let mut channels = hub()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    prune_empty_channels(&mut channels);
+    if let Some(sender) = channels.get(&key) {
+        let _ = sender.send(event);
+    }
+}
+
+fn subscribe(company_slug: &str) -> (broadcast::Receiver<RealtimeEvent>, SubscriptionGuard) {
+    let key = company_key(company_slug);
+    let mut channels = hub()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    prune_empty_channels(&mut channels);
+    let sender = channels
+        .entry(key.clone())
+        .or_insert_with(|| broadcast::channel(BROADCAST_CAPACITY).0);
+    let receiver = sender.subscribe();
+    (receiver, SubscriptionGuard { key })
 }
 
 fn seen_ids() -> &'static Mutex<HashMap<String, Instant>> {
@@ -135,10 +197,6 @@ fn accept_remote_event(id: &str) -> bool {
     true
 }
 
-fn subscribe() -> broadcast::Receiver<RealtimeEvent> {
-    hub().subscribe()
-}
-
 /// Spawns the background PostgreSQL `LISTEN` task. Reconnects automatically
 /// with exponential backoff from 2s up to 30s.
 pub fn spawn_pg_listener(db_url: String) {
@@ -160,7 +218,7 @@ pub fn spawn_pg_listener(db_url: String) {
                                     match serde_json::from_str::<RealtimeEvent>(payload) {
                                         Ok(event) => {
                                             if accept_remote_event(&event.id) {
-                                                let _ = hub().send(event);
+                                                broadcast_to_company(event);
                                             }
                                         }
                                         Err(error) => {
@@ -201,30 +259,51 @@ pub fn spawn_pg_listener(db_url: String) {
     });
 }
 
-/// Publishes an event to local SSE subscribers immediately and asynchronously
-/// forwards it through PostgreSQL `NOTIFY`. Failures never propagate to the
-/// originating HTTP request.
+fn notify_sender() -> &'static mpsc::Sender<NotifyJob> {
+    NOTIFY_TX.get_or_init(|| {
+        let (tx, mut rx) = mpsc::channel::<NotifyJob>(NOTIFY_QUEUE_CAPACITY);
+        tokio::spawn(async move {
+            while let Some(job) = rx.recv().await {
+                if let Err(error) = sqlx::query("SELECT pg_notify($1, $2)")
+                    .bind(PG_CHANNEL)
+                    .bind(job.payload)
+                    .execute(&job.db)
+                    .await
+                {
+                    tracing::warn!(%error, "failed to publish realtime event via pg_notify");
+                }
+            }
+        });
+        tx
+    })
+}
+
+/// Publishes an event to local SSE subscribers immediately and queues it for
+/// asynchronous PostgreSQL `NOTIFY` through a single bounded worker. Failures
+/// never propagate to the originating HTTP request.
 pub fn publish_event(db: PgPool, event: RealtimeEvent) {
     mark_seen_locally(&event.id);
-    let _ = hub().send(event.clone());
-
-    tokio::spawn(async move {
-        let payload = match serde_json::to_string(&event) {
-            Ok(payload) => payload,
-            Err(error) => {
-                tracing::warn!(%error, "failed to serialize realtime event for pg_notify");
-                return;
-            }
-        };
-        if let Err(error) = sqlx::query("SELECT pg_notify($1, $2)")
-            .bind(PG_CHANNEL)
-            .bind(payload)
-            .execute(&db)
-            .await
-        {
-            tracing::warn!(%error, "failed to publish realtime event via pg_notify");
+    let payload = match serde_json::to_string(&event) {
+        Ok(payload) => Some(payload),
+        Err(error) => {
+            tracing::warn!(%error, "failed to serialize realtime event for pg_notify");
+            None
         }
-    });
+    };
+    broadcast_to_company(event);
+
+    let Some(payload) = payload else {
+        return;
+    };
+    match notify_sender().try_send(NotifyJob { db, payload }) {
+        Ok(()) => {}
+        Err(mpsc::error::TrySendError::Full(_)) => {
+            tracing::warn!("realtime pg_notify queue is full; dropping event");
+        }
+        Err(mpsc::error::TrySendError::Closed(_)) => {
+            tracing::warn!("realtime pg_notify worker is closed");
+        }
+    }
 }
 
 /// Maps an API path to the coarse domain used by the frontend invalidation
@@ -262,7 +341,7 @@ pub fn map_path_to_domain(path: &str) -> Option<&'static str> {
 
 fn is_excluded_path(path: &str) -> bool {
     let path = path.split('?').next().unwrap_or(path);
-    let excluded = ["/api/v1/presence", "/api/v1/events"];
+    let excluded = ["/api/v1/presence", "/api/v1/events", "/api/v1/aurora"];
     excluded.iter().any(|prefix| {
         path == *prefix
             || path
@@ -272,12 +351,14 @@ fn is_excluded_path(path: &str) -> bool {
 }
 
 /// `true` when a client scoped to `client_company_slug` should receive an event
-/// owned by `event_company_slug`. Empty event slug means a global event; an
-/// unscoped client only sees global events.
+/// owned by `event_company_slug`. Empty slugs never match: an unscoped event is
+/// never broadcast across tenants.
 fn event_matches_company(event_company_slug: &str, client_company_slug: &str) -> bool {
     let event_slug = event_company_slug.trim();
     let client_slug = client_company_slug.trim();
-    event_slug.is_empty() || event_slug.eq_ignore_ascii_case(client_slug)
+    !event_slug.is_empty()
+        && !client_slug.is_empty()
+        && event_slug.eq_ignore_ascii_case(client_slug)
 }
 
 fn render_event(event: &RealtimeEvent) -> Event {
@@ -321,7 +402,11 @@ pub async fn realtime_mutation_middleware(
         method,
         Method::POST | Method::PUT | Method::PATCH | Method::DELETE
     );
-    if is_mutation && response.status().is_success() && !is_excluded_path(&path) {
+    if is_mutation
+        && response.status().is_success()
+        && !is_excluded_path(&path)
+        && !company_slug.is_empty()
+    {
         if let Some(domain) = map_path_to_domain(&path) {
             let event = RealtimeEvent::new(company_slug, domain, path, method.as_str());
             publish_event(state.db.clone(), event);
@@ -337,34 +422,57 @@ struct StreamQuery {
 }
 
 /// `GET /api/v1/events/stream` — SSE stream of domain mutation events scoped to
-/// the client's `company_slug`.
+/// the caller's verified company.
 async fn stream(
     State(state): State<Arc<crate::AppState>>,
     headers: HeaderMap,
     Query(query): Query<StreamQuery>,
 ) -> Result<Sse<impl tokio_stream::Stream<Item = Result<Event, Infallible>>>, crate::ApiError> {
-    crate::verified_claims(&headers, &state).await?;
-
     let header_slug = headers
         .get("x-company-slug")
         .and_then(|value| value.to_str().ok())
         .map(str::trim)
-        .filter(|slug| !slug.is_empty())
-        .map(str::to_owned);
+        .filter(|slug| !slug.is_empty());
     let query_slug = query
         .company_slug
         .as_deref()
         .map(str::trim)
-        .filter(|slug| !slug.is_empty())
-        .map(str::to_owned);
-    let company_slug = header_slug.or(query_slug).unwrap_or_default();
-
-    let stream = BroadcastStream::new(subscribe()).filter_map(move |result| match result {
-        Ok(event) if event_matches_company(&event.company_slug, &company_slug) => {
-            Some(Ok::<Event, Infallible>(render_event(&event)))
+        .filter(|slug| !slug.is_empty());
+    if let (Some(header_slug), Some(query_slug)) = (header_slug, query_slug) {
+        if !header_slug.eq_ignore_ascii_case(query_slug) {
+            return Err(crate::ApiError::BadRequest(
+                "company_slug does not match x-company-slug".into(),
+            ));
         }
-        Ok(_) => None,
-        Err(_) => Some(Ok(lagged_event())),
+    }
+    let requested_slug = header_slug.or(query_slug);
+
+    // Verify membership through the same resolver used by every protected
+    // handler, passing the requested company slug via the header it reads.
+    let mut auth_headers = headers.clone();
+    if let Some(slug) = requested_slug {
+        let value = HeaderValue::from_str(slug)
+            .map_err(|_| crate::ApiError::BadRequest("x-company-slug header is invalid".into()))?;
+        auth_headers.insert("x-company-slug", value);
+    }
+    let actor = crate::authorized_actor(&auth_headers, &state).await?;
+    let company_slug: String = sqlx::query_scalar("SELECT slug FROM companies WHERE id=$1")
+        .bind(actor.company_id)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|_| crate::ApiError::Internal)?
+        .ok_or(crate::ApiError::Forbidden)?;
+
+    let (receiver, guard) = subscribe(&company_slug);
+    let stream = BroadcastStream::new(receiver).filter_map(move |result| {
+        let _guard = &guard;
+        match result {
+            Ok(event) if event_matches_company(&event.company_slug, &company_slug) => {
+                Some(Ok::<Event, Infallible>(render_event(&event)))
+            }
+            Ok(_) => None,
+            Err(_) => Some(Ok(lagged_event())),
+        }
     });
 
     Ok(Sse::new(stream).keep_alive(
@@ -450,15 +558,15 @@ mod tests {
     }
 
     #[test]
-    fn filters_events_by_company_slug_including_global_events() {
+    fn filters_events_by_verified_company_slug_and_rejects_empty_slugs() {
         // Scoped client receives its own company's event only.
         assert!(event_matches_company("acme", "acme"));
         assert!(event_matches_company("ACME", "acme"));
         assert!(!event_matches_company("other", "acme"));
 
-        // Global events (empty event slug) reach every client.
-        assert!(event_matches_company("", "acme"));
-        assert!(event_matches_company("", ""));
+        // Empty slugs are never treated as global broadcasts.
+        assert!(!event_matches_company("", "acme"));
+        assert!(!event_matches_company("", ""));
 
         // An unscoped client must not receive company-scoped events.
         assert!(!event_matches_company("acme", ""));
@@ -483,7 +591,7 @@ mod tests {
             .expect("send other");
         sender
             .send(RealtimeEvent::new("", "sales", "/api/v1/sales", "PUT"))
-            .expect("send global");
+            .expect("send empty");
         sender
             .send(RealtimeEvent::new("acme", "work", "/api/v1/work", "PATCH"))
             .expect("send own");
@@ -492,15 +600,15 @@ mod tests {
             .await
             .expect("event")
             .expect("payload");
-        assert_eq!(first.domain, "sales");
-        assert_eq!(first.company_slug, "");
+        assert_eq!(first.domain, "work");
+        assert_eq!(first.company_slug, "acme");
 
-        let second = tokio::time::timeout(Duration::from_millis(100), filtered.next())
-            .await
-            .expect("event")
-            .expect("payload");
-        assert_eq!(second.domain, "work");
-        assert_eq!(second.company_slug, "acme");
+        assert!(
+            tokio::time::timeout(Duration::from_millis(20), filtered.next())
+                .await
+                .is_err(),
+            "other-company and empty-slug events must be dropped"
+        );
     }
 
     #[test]
@@ -521,10 +629,13 @@ mod tests {
     }
 
     #[test]
-    fn excludes_presence_and_events_paths() {
+    fn excludes_presence_events_and_aurora_paths() {
         assert!(is_excluded_path("/api/v1/presence/heartbeat"));
         assert!(is_excluded_path("/api/v1/events/stream"));
+        assert!(is_excluded_path("/api/v1/aurora/channels"));
+        assert!(is_excluded_path("/api/v1/aurora"));
         assert!(!is_excluded_path("/api/v1/presencex/foo"));
+        assert!(!is_excluded_path("/api/v1/aurorax/foo"));
         assert!(!is_excluded_path("/api/v1/finance/entries"));
     }
 }

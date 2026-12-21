@@ -226,18 +226,25 @@ async fn upload(
     let row = db_error(sqlx::query("INSERT INTO lisalog_uploads(company_id,original_filename,reference_start,reference_end,total_services,fixed_suggested_total,variable_suggested_total,status,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,'parsed',now()) RETURNING id")
         .bind(c).bind(&filename).bind(start).bind(end).bind(total).bind(fixed).bind(variable).fetch_one(&mut *tx).await)?;
     let id: i32 = db_error(row.try_get("id"))?;
+    let mut service_names: Vec<String> = Vec::with_capacity(parsed.linhas.len());
+    let mut unit_prices: Vec<Decimal> = Vec::with_capacity(parsed.linhas.len());
+    let mut quantities: Vec<Decimal> = Vec::with_capacity(parsed.linhas.len());
+    let mut line_totals: Vec<Decimal> = Vec::with_capacity(parsed.linhas.len());
+    let mut suggested_classes: Vec<String> = Vec::with_capacity(parsed.linhas.len());
     for line in &parsed.linhas {
         let cat = if CLASSIFICATIONS.contains(&line.categoria.as_str()) {
-            &line.categoria
+            line.categoria.as_str()
         } else {
             "ignore"
         };
-        let unit = Decimal::from_f64_retain(line.valor_unitario).unwrap_or(Decimal::ZERO);
-        let qty = Decimal::from_f64_retain(line.quantidade).unwrap_or(Decimal::ZERO);
-        let amount = Decimal::from_f64_retain(line.valor_total).unwrap_or(Decimal::ZERO);
-        db_error(sqlx::query("INSERT INTO lisalog_upload_lines(upload_id,company_id,service_name,unit_price,quantity,line_total,suggested_class,final_class,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$7,now())")
-            .bind(id).bind(c).bind(&line.servico).bind(unit).bind(qty).bind(amount).bind(cat).execute(&mut *tx).await)?;
+        service_names.push(line.servico.clone());
+        unit_prices.push(Decimal::from_f64_retain(line.valor_unitario).unwrap_or(Decimal::ZERO));
+        quantities.push(Decimal::from_f64_retain(line.quantidade).unwrap_or(Decimal::ZERO));
+        line_totals.push(Decimal::from_f64_retain(line.valor_total).unwrap_or(Decimal::ZERO));
+        suggested_classes.push(cat.to_owned());
     }
+    db_error(sqlx::query("INSERT INTO lisalog_upload_lines(upload_id,company_id,service_name,unit_price,quantity,line_total,suggested_class,final_class,created_at) SELECT $1,$2,t.service_name,t.unit_price,t.quantity,t.line_total,t.suggested_class,t.suggested_class,now() FROM UNNEST($3::text[],$4::numeric[],$5::numeric[],$6::numeric[],$7::text[]) AS t(service_name,unit_price,quantity,line_total,suggested_class)")
+        .bind(id).bind(c).bind(&service_names).bind(&unit_prices).bind(&quantities).bind(&line_totals).bind(&suggested_classes).execute(&mut *tx).await)?;
     tx.commit().await.map_err(|_| LisaError::Internal)?;
     Ok(Json(load_upload(&s.db, c, id).await?))
 }
@@ -356,12 +363,21 @@ async fn apply(
 ) -> Result<Json<ApplyResponse>> {
     let (c, actor) = tenant(&headers, &s, Some("finance.lisalog_manage")).await?;
     let mut tx = s.db.begin().await.map_err(|_| LisaError::Internal)?;
-    let upload=db_error(sqlx::query("SELECT original_filename,reference_start,reference_end,applied_at FROM lisalog_uploads WHERE company_id=$1 AND id=$2 FOR UPDATE").bind(c).bind(id).fetch_optional(&mut *tx).await)?.ok_or(LisaError::NotFound)?;
+    let upload=db_error(sqlx::query("SELECT original_filename,reference_start,reference_end,status,applied_at FROM lisalog_uploads WHERE company_id=$1 AND id=$2 FOR UPDATE").bind(c).bind(id).fetch_optional(&mut *tx).await)?.ok_or(LisaError::NotFound)?;
+    let status: String = db_error(upload.try_get("status"))?;
     if upload
         .try_get::<Option<NaiveDateTime>, _>("applied_at")
         .map_err(|_| LisaError::Internal)?
         .is_some()
+        || status == "applied"
     {
+        return Err(LisaError::BadRequest(
+            "Este upload ja foi aplicado em lancamentos.".into(),
+        ));
+    }
+    // Atomic claim: only one concurrent request can flip status to applied.
+    let claimed = db_error(sqlx::query("UPDATE lisalog_uploads SET status='applied',applied_at=now() WHERE id=$1 AND company_id=$2 AND status <> 'applied' RETURNING id").bind(id).bind(c).fetch_optional(&mut *tx).await)?;
+    if claimed.is_none() {
         return Err(LisaError::BadRequest(
             "Este upload ja foi aplicado em lancamentos.".into(),
         ));
@@ -374,6 +390,8 @@ async fn apply(
     }
     let mut fixed = Decimal::ZERO;
     let mut variable = Decimal::ZERO;
+    let mut line_ids: Vec<i32> = Vec::with_capacity(lines.len());
+    let mut final_classes: Vec<String> = Vec::with_capacity(lines.len());
     for line in &lines {
         let line_id: i32 = db_error(line.try_get("id"))?;
         let inherited: String = line
@@ -394,8 +412,11 @@ async fn apply(
         } else if cls == "variable" {
             variable += amount;
         }
-        db_error(sqlx::query("UPDATE lisalog_upload_lines SET final_class=$3 WHERE company_id=$1 AND upload_id=$2 AND id=$4").bind(c).bind(id).bind(cls).bind(line_id).execute(&mut *tx).await)?;
+        line_ids.push(line_id);
+        final_classes.push(cls.to_owned());
     }
+    db_error(sqlx::query("UPDATE lisalog_upload_lines AS l SET final_class=v.final_class FROM UNNEST($3::int[],$4::text[]) AS v(line_id,final_class) WHERE l.company_id=$1 AND l.upload_id=$2 AND l.id=v.line_id")
+        .bind(c).bind(id).bind(&line_ids).bind(&final_classes).execute(&mut *tx).await)?;
     let start: Option<NaiveDate> = upload.get("reference_start");
     let end: Option<NaiveDate> = upload.get("reference_end");
     let label = p.reference_label.unwrap_or_else(|| match (start, end) {
@@ -429,7 +450,6 @@ async fn apply(
         db_error(sqlx::query("INSERT INTO audit_events(occurred_at,company_id,actor_type,actor_id,action,entity_type,entity_id,entity_label_snapshot,outcome,changes_json,source_client,created_at) VALUES(now(),$1,'user',$2,'create','financial_posting',$3,$4,'success',$5,'web',now())")
             .bind(c).bind(&actor).bind(posting_id.to_string()).bind(format!("LisaLog {kind} - {label}")).bind(json!({"amount":amount.to_string(),"source_upload_id":id}).to_string()).execute(&mut *tx).await)?;
     }
-    db_error(sqlx::query("UPDATE lisalog_uploads SET status='applied',applied_at=now() WHERE id=$1 AND company_id=$2").bind(id).bind(c).execute(&mut *tx).await)?;
     tx.commit().await.map_err(|_| LisaError::Internal)?;
     Ok(Json(ApplyResponse {
         upload_id: id,

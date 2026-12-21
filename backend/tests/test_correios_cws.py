@@ -494,7 +494,7 @@ async def test_download_nota_fiscal_pdf_lookup_and_errors():
     assert pdf_bytes.startswith(b"%PDF")
     assert filename == "nf_16216.pdf"
 
-    # Cross-company: chave_nfe on sibling company must win before numero_nota_fiscal fallback
+    # Tenant isolation: sibling company ERP credentials must never be queried.
     class _FakeComp:
         def __init__(self, server: str, database: str):
             self.erp_server = server
@@ -514,17 +514,23 @@ async def test_download_nota_fiscal_pdf_lookup_and_errors():
         async def execute(self, stmt):
             return _FakeExecCompanies()
 
+    queried_databases = []
+
     def _fake_query(sql, params=(), creds=None):
+        if creds:
+            queried_databases.append(creds.get("database"))
         if creds and creds.get("database") == "db_novoon" and "NFE_IDNOTA" in sql:
             return [erp_row]
         return []
 
     with patch("app.modules.shipping.correios_service.erp_gateway.query_rows", side_effect=_fake_query):
-        pdf_sib, fname_sib = await CorreiosCwsService.download_nota_fiscal_pdf(
-            {"server": "s1", "database": "db_animo"},
-            chave_nfe="42261155842202000172550010000162161000451450",
-            numero_nota_fiscal="16216",
-            session=_FakeSessionCompanies(),
-        )
-    assert pdf_sib.startswith(b"%PDF")
-    assert fname_sib == "nf_16216.pdf"
+        with pytest.raises(CorreiosError) as err_cross:
+            await CorreiosCwsService.download_nota_fiscal_pdf(
+                {"server": "s1", "database": "db_animo"},
+                chave_nfe="42261155842202000172550010000162161000451450",
+                numero_nota_fiscal="16216",
+                session=_FakeSessionCompanies(),
+            )
+    assert err_cross.value.status_code == 404
+    assert queried_databases
+    assert set(queried_databases) == {"db_animo"}

@@ -23,6 +23,25 @@ UPLOAD_DIR = Path("uploads/finance")
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _validate_filename(raw_filename: str | None) -> str:
+    original = raw_filename or "upload"
+    if ".." in original or "/" in original or "\\" in original:
+        raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
+    safe_name = Path(original).name
+    if not safe_name or safe_name in {".", ".."}:
+        raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
+    return safe_name
+
+
+def _resolve_file_path(base_dir: Path, filename: str) -> Path:
+    safe_name = _validate_filename(filename)
+    resolved_base = base_dir.resolve()
+    file_path = (base_dir / safe_name).resolve()
+    if not file_path.is_relative_to(resolved_base):
+        raise HTTPException(status_code=400, detail="Caminho de arquivo inválido.")
+    return file_path
+
+
 @router.post("/upload", response_model=Attachment)
 async def upload_file(
     request: Request,
@@ -36,7 +55,8 @@ async def upload_file(
     MAX_SIZE = 5 * 1024 * 1024  # 5MB
     ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg"}
 
-    ext = Path(file.filename).suffix.lower() if file.filename else ""
+    safe_filename = _validate_filename(file.filename)
+    ext = Path(safe_filename).suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
@@ -48,9 +68,8 @@ async def upload_file(
     company_dir.mkdir(parents=True, exist_ok=True)
 
     timestamp = int(utcnow().timestamp())
-    safe_filename = file.filename or "upload"
     filename = f"{timestamp}_{safe_filename}"
-    file_path = company_dir / filename
+    file_path = _resolve_file_path(company_dir, filename)
 
     content_bytes = await file.read()
     if len(content_bytes) > MAX_SIZE:
@@ -78,7 +97,8 @@ async def parse_boleto(
     MAX_SIZE = 5 * 1024 * 1024  # 5MB
     ALLOWED_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg"}
 
-    ext = Path(file.filename).suffix.lower() if file.filename else ""
+    safe_filename = _validate_filename(file.filename)
+    ext = Path(safe_filename).suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
         raise HTTPException(
             status_code=400,
@@ -89,9 +109,8 @@ async def parse_boleto(
     company_dir.mkdir(parents=True, exist_ok=True)
 
     timestamp = int(utcnow().timestamp())
-    safe_filename = file.filename or "upload"
     filename = f"{timestamp}_{safe_filename}"
-    file_path = company_dir / filename
+    file_path = _resolve_file_path(company_dir, filename)
 
     content_bytes = bytearray()
     size = 0
@@ -162,7 +181,8 @@ async def get_uploaded_file(company_id: int, filename: str, request: Request):
     if user_company_id != company_id:
         raise HTTPException(status_code=403, detail="Acesso negado a este arquivo")
 
-    file_path = UPLOAD_DIR / str(company_id) / filename
+    company_dir = UPLOAD_DIR / str(company_id)
+    file_path = _resolve_file_path(company_dir, filename)
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(file_path)

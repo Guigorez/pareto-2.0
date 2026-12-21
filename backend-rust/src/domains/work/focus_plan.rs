@@ -12,7 +12,10 @@ use chrono::{NaiveDateTime, Utc};
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, Value};
 use sqlx::{Postgres, Row, Transaction};
-use std::sync::Arc;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 #[derive(Debug)]
 enum Failure {
@@ -436,60 +439,128 @@ async fn sync_criteria(
     criteria: &[Criterion],
     source: &str,
 ) -> Result<(), Failure> {
-    let existing=db(sqlx::query("SELECT * FROM task_checklist_items WHERE company_id=$1 AND task_id=$2 ORDER BY position,id FOR UPDATE").bind(company).bind(task_id).fetch_all(&mut **tx).await)?;
-    let mut matched = Vec::new();
+    struct Existing {
+        id: i32,
+        title: String,
+        required: bool,
+    }
+    let existing_rows = db(sqlx::query("SELECT id,title,required FROM task_checklist_items WHERE company_id=$1 AND task_id=$2 ORDER BY position,id FOR UPDATE").bind(company).bind(task_id).fetch_all(&mut **tx).await)?;
+    let existing = existing_rows
+        .iter()
+        .map(|row| -> Result<Existing, Failure> {
+            Ok(Existing {
+                id: row
+                    .try_get("id")
+                    .map_err(|_| Failure::Api(crate::ApiError::Internal))?,
+                title: row
+                    .try_get("title")
+                    .map_err(|_| Failure::Api(crate::ApiError::Internal))?,
+                required: row
+                    .try_get("required")
+                    .map_err(|_| Failure::Api(crate::ApiError::Internal))?,
+            })
+        })
+        .collect::<Result<Vec<_>, Failure>>()?;
+    let mut by_id = HashMap::new();
+    let mut by_title = HashMap::new();
+    for (index, row) in existing.iter().enumerate() {
+        by_id.insert(row.id, index);
+        by_title
+            .entry(row.title.trim().to_lowercase())
+            .or_insert(index);
+    }
     let now = Utc::now().naive_utc();
+    let mut matched = HashSet::new();
+    let mut updates: HashMap<i32, (String, bool, i32, bool)> = HashMap::new();
+    let mut insert_titles = Vec::new();
+    let mut insert_positions = Vec::new();
+    let mut insert_required = Vec::new();
+    let mut insert_completed = Vec::new();
     for (position, item) in criteria.iter().enumerate() {
         let title = normalize(&item.title);
         if title.is_empty() {
             continue;
         }
         let raw_id = item.id.parse::<i32>().ok();
-        let by_id = existing
-            .iter()
-            .find(|r| raw_id.is_some_and(|id| r.try_get::<i32, _>("id").ok() == Some(id)));
-        let by_title = existing.iter().find(|r| {
-            r.try_get::<String, _>("title")
-                .ok()
-                .is_some_and(|s| s.trim().to_lowercase() == title.to_lowercase())
-        });
-        if let Some(row) = by_id.or(by_title) {
-            let id: i32 = row
-                .try_get("id")
-                .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
-            let required: bool = row
-                .try_get("required")
-                .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
-            db(sqlx::query("UPDATE task_checklist_items SET title=$3,required=$4,position=$5,completed=$6,completed_by=CASE WHEN $6 AND NOT completed THEN $7 WHEN NOT $6 THEN NULL ELSE completed_by END,completed_at=CASE WHEN $6 AND NOT completed THEN $8 WHEN NOT $6 THEN NULL ELSE completed_at END,updated_at=$8 WHERE id=$1 AND company_id=$2").bind(id).bind(company).bind(title).bind(required||item.required).bind(position as i32).bind(item.completed).bind(if source=="migration"{None}else{Some(actor)}).bind(now).execute(&mut **tx).await)?;
-            matched.push(id);
+        let matched_index = raw_id
+            .and_then(|id| by_id.get(&id).copied())
+            .or_else(|| by_title.get(&title.to_lowercase()).copied());
+        if let Some(index) = matched_index {
+            let row = &existing[index];
+            matched.insert(row.id);
+            updates.insert(
+                row.id,
+                (
+                    title,
+                    row.required || item.required,
+                    position as i32,
+                    item.completed,
+                ),
+            );
         } else {
-            let completed_by = if item.completed && source != "migration" {
-                Some(actor)
-            } else {
-                None
-            };
-            let completed_at = if item.completed { Some(now) } else { None };
-            let id:i32=db(sqlx::query_scalar("INSERT INTO task_checklist_items(company_id,task_id,title,position,required,completed,completed_by,completed_at,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$9) RETURNING id").bind(company).bind(task_id).bind(title).bind(position as i32).bind(item.required).bind(item.completed).bind(completed_by).bind(completed_at).bind(now).fetch_one(&mut **tx).await)?;
-            matched.push(id);
+            insert_titles.push(title);
+            insert_positions.push(position as i32);
+            insert_required.push(item.required);
+            insert_completed.push(item.completed);
         }
     }
+    let completed_by = if source == "migration" {
+        None
+    } else {
+        Some(actor)
+    };
+    if !updates.is_empty() {
+        let mut ids = Vec::with_capacity(updates.len());
+        let mut titles = Vec::with_capacity(updates.len());
+        let mut required = Vec::with_capacity(updates.len());
+        let mut positions = Vec::with_capacity(updates.len());
+        let mut completed = Vec::with_capacity(updates.len());
+        for (id, (title, row_required, position, row_completed)) in &updates {
+            ids.push(*id);
+            titles.push(title.clone());
+            required.push(*row_required);
+            positions.push(*position);
+            completed.push(*row_completed);
+        }
+        db(sqlx::query("UPDATE task_checklist_items AS t SET title=u.title,required=u.required,position=u.position,completed=u.completed,completed_by=CASE WHEN u.completed AND NOT t.completed THEN $7::text WHEN NOT u.completed THEN NULL ELSE t.completed_by END,completed_at=CASE WHEN u.completed AND NOT t.completed THEN $8::timestamp WHEN NOT u.completed THEN NULL ELSE t.completed_at END,updated_at=$8::timestamp FROM UNNEST($2::int[],$3::text[],$4::bool[],$5::int[],$6::bool[]) AS u(id,title,required,position,completed) WHERE t.id=u.id AND t.company_id=$1")
+            .bind(company)
+            .bind(&ids)
+            .bind(&titles)
+            .bind(&required)
+            .bind(&positions)
+            .bind(&completed)
+            .bind(completed_by)
+            .bind(now)
+            .execute(&mut **tx)
+            .await)?;
+    }
+    if !insert_titles.is_empty() {
+        db(sqlx::query("INSERT INTO task_checklist_items(company_id,task_id,title,position,required,completed,completed_by,completed_at,created_at,updated_at) SELECT $1,$2,u.title,u.position,u.required,u.completed,CASE WHEN u.completed THEN $7::text ELSE NULL END,CASE WHEN u.completed THEN $8::timestamp ELSE NULL END,$8::timestamp,$8::timestamp FROM UNNEST($3::text[],$4::int[],$5::bool[],$6::bool[]) AS u(title,position,required,completed)")
+            .bind(company)
+            .bind(task_id)
+            .bind(&insert_titles)
+            .bind(&insert_positions)
+            .bind(&insert_required)
+            .bind(&insert_completed)
+            .bind(completed_by)
+            .bind(now)
+            .execute(&mut **tx)
+            .await)?;
+    }
     if source != "ai" && source != "migration" {
-        for row in existing {
-            let id: i32 = row
-                .try_get("id")
-                .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
-            let required: bool = row
-                .try_get("required")
-                .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
-            if !required && !matched.contains(&id) {
-                db(
-                    sqlx::query("DELETE FROM task_checklist_items WHERE id=$1 AND company_id=$2")
-                        .bind(id)
-                        .bind(company)
-                        .execute(&mut **tx)
-                        .await,
-                )?;
-            }
+        let delete_ids: Vec<i32> = existing
+            .iter()
+            .filter(|row| !row.required && !matched.contains(&row.id))
+            .map(|row| row.id)
+            .collect();
+        if !delete_ids.is_empty() {
+            db(sqlx::query(
+                "DELETE FROM task_checklist_items WHERE company_id=$1 AND id = ANY($2::int[])",
+            )
+            .bind(company)
+            .bind(&delete_ids)
+            .execute(&mut **tx)
+            .await)?;
         }
     }
     Ok(())

@@ -14,7 +14,10 @@ use chrono::{Duration, FixedOffset, NaiveDate, Utc};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::{PgPool, Row};
-use std::sync::Arc;
+use std::{
+    collections::{HashMap, HashSet},
+    sync::Arc,
+};
 
 use crate::AppState;
 
@@ -51,9 +54,153 @@ async fn list_guidance(
     .fetch_all(&state.db)
     .await
     .map_err(|_| crate::ApiError::Internal)?;
+    if skus.is_empty() {
+        return Ok(Json(Value::Array(Vec::new())));
+    }
+    let clean_skus: Vec<String> = skus.iter().map(|sku| sku.trim().to_owned()).collect();
+    let today = Utc::now()
+        .with_timezone(&FixedOffset::west_opt(3 * 3600).expect("UTC-03"))
+        .date_naive();
+    let (inventory_rows, inbound_rows, case_rows, invalidation_rows) = tokio::try_join!(
+        sqlx::query(
+            "SELECT DISTINCT ON (sku) sku, product_name, quantity::float8 AS quantity, reserved::float8 AS reserved FROM inventory WHERE company_id=$1 AND sku=ANY($2) ORDER BY sku",
+        )
+        .bind(company)
+        .bind(&clean_skus)
+        .fetch_all(&state.db),
+        sqlx::query(
+            "SELECT pi.product_sku AS sku, COALESCE(op.date_entregue,op.date_aduana,op.date_transporte,op.date_embarcado,op.date_estufagem,op.date_fabricacao)::date AS arrival_date, pi.quantity::float8 AS quantity FROM purchase_item pi JOIN purchase_import_operation op ON op.id=pi.operation_id AND op.company_id=pi.company_id WHERE pi.company_id=$1 AND pi.product_sku=ANY($2) AND op.status=ANY($3::text[]) ORDER BY pi.product_sku, COALESCE(op.date_entregue,op.date_aduana,op.date_transporte,op.date_embarcado,op.date_estufagem,op.date_fabricacao) ASC NULLS LAST",
+        )
+        .bind(company)
+        .bind(&clean_skus)
+        .bind(["embarcado", "transporte", "aduana", "estufagem", "fabricacao"])
+        .fetch_all(&state.db),
+        sqlx::query(
+            "SELECT case_id,task_id::bigint AS task_id,affected_entities FROM operational_cases WHERE company_id=$1 AND status=ANY($2::text[]) ORDER BY created_at DESC",
+        )
+        .bind(company)
+        .bind(["OPEN", "IN_ANALYSIS", "ACTION_PROPOSED", "WAITING_EVIDENCE"])
+        .fetch_all(&state.db),
+        sqlx::query(
+            "SELECT DISTINCT ON (sku) sku, invalidation_reason FROM decision_invalidations WHERE company_id=$1 AND sku=ANY($2) ORDER BY sku, invalidated_at DESC",
+        )
+        .bind(company)
+        .bind(&clean_skus)
+        .fetch_all(&state.db),
+    )
+    .map_err(|_| crate::ApiError::Internal)?;
+
+    let mut inventory_map: HashMap<String, (Option<String>, f64, f64)> = HashMap::new();
+    for row in inventory_rows {
+        let sku: String = row
+            .try_get("sku")
+            .map_err(|_| crate::ApiError::Internal)?;
+        let name: Option<String> = row
+            .try_get("product_name")
+            .map_err(|_| crate::ApiError::Internal)?;
+        let quantity: Option<f64> = row
+            .try_get("quantity")
+            .map_err(|_| crate::ApiError::Internal)?;
+        let reserved: Option<f64> = row
+            .try_get("reserved")
+            .map_err(|_| crate::ApiError::Internal)?;
+        inventory_map.insert(
+            sku,
+            (name, quantity.unwrap_or(0.0), reserved.unwrap_or(0.0)),
+        );
+    }
+    let mut inbound_map: HashMap<String, (NaiveDate, f64)> = HashMap::new();
+    for row in inbound_rows {
+        let sku: String = row
+            .try_get("sku")
+            .map_err(|_| crate::ApiError::Internal)?;
+        if inbound_map.contains_key(&sku) {
+            continue;
+        }
+        let arrival: Option<NaiveDate> = row
+            .try_get("arrival_date")
+            .map_err(|_| crate::ApiError::Internal)?;
+        let Some(arrival) = arrival else { continue };
+        if arrival < today {
+            continue;
+        }
+        let quantity: Option<f64> = row
+            .try_get("quantity")
+            .map_err(|_| crate::ApiError::Internal)?;
+        inbound_map.insert(sku, (arrival, quantity.unwrap_or_default()));
+    }
+    let sku_set: HashSet<&str> = clean_skus.iter().map(String::as_str).collect();
+    let mut linked_map: HashMap<String, (Option<String>, Option<i64>)> = HashMap::new();
+    for row in case_rows {
+        let entities: Value = match row.try_get("affected_entities") {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        let Some(items) = entities.as_array() else {
+            continue;
+        };
+        let case_id: Option<String> = row.try_get::<String, _>("case_id").ok();
+        let task_id: Option<i64> = row
+            .try_get::<Option<i64>, _>("task_id")
+            .ok()
+            .flatten();
+        for item in items {
+            for identifier in [
+                item.get("canonical_sku").and_then(Value::as_str),
+                item.get("entity_id").and_then(Value::as_str),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if sku_set.contains(identifier) {
+                    linked_map
+                        .entry(identifier.to_owned())
+                        .or_insert_with(|| (case_id.clone(), task_id));
+                }
+            }
+        }
+    }
+    let mut invalidation_map: HashMap<String, Option<String>> = HashMap::new();
+    for row in invalidation_rows {
+        let sku: String = row
+            .try_get("sku")
+            .map_err(|_| crate::ApiError::Internal)?;
+        let reason: Option<String> = row
+            .try_get::<Option<String>, _>("invalidation_reason")
+            .ok()
+            .flatten();
+        invalidation_map.insert(sku, reason);
+    }
     let mut signals = Vec::with_capacity(skus.len());
-    for sku in skus {
-        signals.push(load_signal(&state.db, company, &sku, channel, period).await?);
+    for raw_sku in &skus {
+        let clean_sku = raw_sku.trim().to_owned();
+        let (name, physical_stock, reserved_stock) = inventory_map
+            .get(&clean_sku)
+            .cloned()
+            .unwrap_or((None, 0.0, 0.0));
+        let product_name = name
+            .filter(|name| !name.is_empty())
+            .unwrap_or_else(|| clean_sku.clone());
+        let next_inbound = inbound_map.get(&clean_sku).copied();
+        let (linked_case_id, linked_task_id) = linked_map
+            .get(&clean_sku)
+            .cloned()
+            .unwrap_or((None, None));
+        let invalidation_reason = invalidation_map.get(&clean_sku).cloned().flatten();
+        signals.push(build_signal(
+            company,
+            &clean_sku,
+            channel,
+            period,
+            today,
+            product_name,
+            physical_stock,
+            reserved_stock,
+            next_inbound,
+            linked_case_id,
+            linked_task_id,
+            invalidation_reason,
+        ));
     }
     signals.sort_by_key(|signal| match signal["state"].as_str() {
         Some("DECIDE") => 0,
@@ -95,13 +242,33 @@ pub(crate) async fn load_signal(
         .with_timezone(&FixedOffset::west_opt(3 * 3600).expect("UTC-03"))
         .date_naive();
     let clean_sku = sku.trim();
-    let inventory = sqlx::query(
-        "SELECT product_name,quantity::float8 AS quantity,reserved::float8 AS reserved FROM inventory WHERE company_id=$1 AND sku=$2 LIMIT 1",
+    let (inventory, inbound, cases, invalidation) = tokio::try_join!(
+        sqlx::query(
+            "SELECT product_name,quantity::float8 AS quantity,reserved::float8 AS reserved FROM inventory WHERE company_id=$1 AND sku=$2 LIMIT 1",
+        )
+        .bind(company_id)
+        .bind(clean_sku)
+        .fetch_optional(db),
+        sqlx::query(
+            "SELECT COALESCE(op.date_entregue,op.date_aduana,op.date_transporte,op.date_embarcado,op.date_estufagem,op.date_fabricacao)::date AS arrival_date,pi.quantity::float8 AS quantity FROM purchase_item pi JOIN purchase_import_operation op ON op.id=pi.operation_id AND op.company_id=pi.company_id WHERE pi.company_id=$1 AND pi.product_sku=$2 AND op.status=ANY($3::text[]) ORDER BY COALESCE(op.date_entregue,op.date_aduana,op.date_transporte,op.date_embarcado,op.date_estufagem,op.date_fabricacao) ASC NULLS LAST",
+        )
+        .bind(company_id)
+        .bind(clean_sku)
+        .bind(["embarcado", "transporte", "aduana", "estufagem", "fabricacao"])
+        .fetch_all(db),
+        sqlx::query(
+            "SELECT case_id,task_id::bigint AS task_id,affected_entities FROM operational_cases WHERE company_id=$1 AND status=ANY($2::text[]) ORDER BY created_at DESC",
+        )
+        .bind(company_id)
+        .bind(["OPEN", "IN_ANALYSIS", "ACTION_PROPOSED", "WAITING_EVIDENCE"])
+        .fetch_all(db),
+        sqlx::query(
+            "SELECT invalidation_reason FROM decision_invalidations WHERE company_id=$1 AND sku=$2 ORDER BY invalidated_at DESC LIMIT 1",
+        )
+        .bind(company_id)
+        .bind(clean_sku)
+        .fetch_optional(db),
     )
-    .bind(company_id)
-    .bind(clean_sku)
-    .fetch_optional(db)
-    .await
     .map_err(|_| crate::ApiError::Internal)?;
     let physical_stock = inventory
         .as_ref()
@@ -111,28 +278,12 @@ pub(crate) async fn load_signal(
         .as_ref()
         .and_then(|row| row.try_get::<f64, _>("reserved").ok())
         .unwrap_or(0.0);
-    let available_stock = (physical_stock - reserved_stock).max(0.0);
     let product_name = inventory
         .as_ref()
         .and_then(|row| row.try_get::<String, _>("product_name").ok())
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| clean_sku.to_owned());
 
-    // The current Inventory model has no calibrated run-rate column. Preserve
-    // Python's explicit conservative fallback rather than inventing another.
-    let daily_sales_rate = 5.0_f64;
-    let days_until_stockout = (available_stock / daily_sales_rate) as i64;
-    let stockout_date = today + Duration::days(days_until_stockout);
-
-    let inbound = sqlx::query(
-        "SELECT COALESCE(op.date_entregue,op.date_aduana,op.date_transporte,op.date_embarcado,op.date_estufagem,op.date_fabricacao)::date AS arrival_date,pi.quantity::float8 AS quantity FROM purchase_item pi JOIN purchase_import_operation op ON op.id=pi.operation_id AND op.company_id=pi.company_id WHERE pi.company_id=$1 AND pi.product_sku=$2 AND op.status=ANY($3::text[]) ORDER BY COALESCE(op.date_entregue,op.date_aduana,op.date_transporte,op.date_embarcado,op.date_estufagem,op.date_fabricacao) ASC NULLS LAST",
-    )
-    .bind(company_id)
-    .bind(clean_sku)
-    .bind(["embarcado", "transporte", "aduana", "estufagem", "fabricacao"])
-    .fetch_all(db)
-    .await
-    .map_err(|_| crate::ApiError::Internal)?;
     let next_inbound = inbound.into_iter().find_map(|row| {
         let arrival = row
             .try_get::<Option<NaiveDate>, _>("arrival_date")
@@ -145,6 +296,65 @@ pub(crate) async fn load_signal(
             )
         })
     });
+
+    let linked = cases.into_iter().find_map(|row| {
+        let entities: Value = row.try_get("affected_entities").ok()?;
+        let matches = entities.as_array().is_some_and(|items| {
+            items.iter().any(|item| {
+                item.get("canonical_sku").and_then(Value::as_str) == Some(clean_sku)
+                    || item.get("entity_id").and_then(Value::as_str) == Some(clean_sku)
+            })
+        });
+        matches.then(|| {
+            (
+                row.try_get::<String, _>("case_id").ok(),
+                row.try_get::<Option<i64>, _>("task_id").ok().flatten(),
+            )
+        })
+    });
+    let (linked_case_id, linked_task_id) = linked.unwrap_or((None, None));
+
+    let invalidation_reason = invalidation
+        .as_ref()
+        .and_then(|row| row.try_get::<String, _>("invalidation_reason").ok());
+
+    Ok(build_signal(
+        company_id,
+        clean_sku,
+        channel,
+        period,
+        today,
+        product_name,
+        physical_stock,
+        reserved_stock,
+        next_inbound,
+        linked_case_id,
+        linked_task_id,
+        invalidation_reason,
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_signal(
+    company_id: i64,
+    clean_sku: &str,
+    channel: &str,
+    period: &str,
+    today: NaiveDate,
+    product_name: String,
+    physical_stock: f64,
+    reserved_stock: f64,
+    next_inbound: Option<(NaiveDate, f64)>,
+    linked_case_id: Option<String>,
+    linked_task_id: Option<i64>,
+    invalidation_reason: Option<String>,
+) -> Value {
+    let available_stock = (physical_stock - reserved_stock).max(0.0);
+    // The current Inventory model has no calibrated run-rate column. Preserve
+    // Python's explicit conservative fallback rather than inventing another.
+    let daily_sales_rate = 5.0_f64;
+    let days_until_stockout = (available_stock / daily_sales_rate) as i64;
+    let stockout_date = today + Duration::days(days_until_stockout);
     let days_until_inbound = next_inbound.map(|(date, _)| (date - today).num_days());
     let inbound_date = next_inbound.map(|(date, _)| date);
     let inbound_quantity = next_inbound
@@ -168,46 +378,7 @@ pub(crate) async fn load_signal(
         }
     }
 
-    let cases = sqlx::query(
-        "SELECT case_id,task_id::bigint AS task_id,affected_entities FROM operational_cases WHERE company_id=$1 AND status=ANY($2::text[]) ORDER BY created_at DESC",
-    )
-    .bind(company_id)
-    .bind(["OPEN", "IN_ANALYSIS", "ACTION_PROPOSED", "WAITING_EVIDENCE"])
-    .fetch_all(db)
-    .await
-    .map_err(|_| crate::ApiError::Internal)?;
-    let linked = cases.into_iter().find_map(|row| {
-        let entities: Value = row.try_get("affected_entities").ok()?;
-        let matches = entities.as_array().is_some_and(|items| {
-            items.iter().any(|item| {
-                item.get("canonical_sku").and_then(Value::as_str) == Some(clean_sku)
-                    || item.get("entity_id").and_then(Value::as_str) == Some(clean_sku)
-            })
-        });
-        matches.then(|| {
-            (
-                row.try_get::<String, _>("case_id").ok(),
-                row.try_get::<Option<i64>, _>("task_id").ok().flatten(),
-            )
-        })
-    });
-    let (linked_case_id, linked_task_id) = linked
-        .map(|(case_id, task_id)| (case_id, task_id))
-        .unwrap_or((None, None));
-
-    let invalidation = sqlx::query(
-        "SELECT invalidation_reason FROM decision_invalidations WHERE company_id=$1 AND sku=$2 ORDER BY invalidated_at DESC LIMIT 1",
-    )
-    .bind(company_id)
-    .bind(clean_sku)
-    .fetch_optional(db)
-    .await
-    .map_err(|_| crate::ApiError::Internal)?;
-    let invalidation_reason = invalidation
-        .as_ref()
-        .and_then(|row| row.try_get::<String, _>("invalidation_reason").ok());
     let is_invalidated = invalidation_reason.is_some();
-
     let mut evidence = vec![
         format!(
             "Estoque disponível: {} un. (Físico: {}, Reservado: {})",
@@ -263,7 +434,7 @@ pub(crate) async fn load_signal(
         )
     };
 
-    Ok(json!({
+    json!({
         "signal_id": format!("ads_guidance:{company_id}:{clean_sku}:{channel}:{period}"),
         "company_id": company_id,
         "sku": clean_sku,
@@ -302,5 +473,5 @@ pub(crate) async fn load_signal(
         "invalidation_reason": invalidation_reason,
         "evidence": evidence,
         "generated_at": Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Micros, true),
-    }))
+    })
 }

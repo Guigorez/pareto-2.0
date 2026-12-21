@@ -59,6 +59,7 @@ uploads/
 *.sqlite
 *.sqlite3
 *.sql
+!/backend-rust/migrations/integrations/*.sql
 *.dump
 
 # Logs
@@ -88,6 +89,11 @@ dump_*.py
 [Nn][Uu][Ll]
 /nul
 **/nul
+nul
+
+# Local spreadsheets and design references
+planilhas/
+/visual padrão/
 
 # Project specific
 latest_files.txt
@@ -120,3 +126,8 @@ forecast-lab/*.log
 # Test artifacts
 test-results/
 playwright-report/
+
+# Local Rust toolchain/cache homes and scratch build dirs
+/.cargo-vendas/
+/.rustup-vendas/
+/.tmp-*/

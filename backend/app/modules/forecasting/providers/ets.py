@@ -45,9 +45,9 @@ def _fit_ets_numpy(
     else:
         b0 = 1.0 if is_trend_mul else 0.0
 
-    alphas = [0.1, 0.2, 0.3, 0.5, 0.7, 0.9]
-    betas = [0.01, 0.05, 0.1, 0.2] if has_trend else [0.0]
-    gammas = [0.05, 0.1, 0.2] if has_seasonal else [0.0]
+    alpha_vec = np.array([0.1, 0.2, 0.3, 0.5, 0.7, 0.9], dtype=np.float64)
+    beta_vec = np.array([0.01, 0.05, 0.1, 0.2] if has_trend else [0.0], dtype=np.float64)
+    gamma_vec = np.array([0.05, 0.1, 0.2] if has_seasonal else [0.0], dtype=np.float64)
     phi_val = 0.98 if (has_trend and damped_trend) else 1.0
 
     if has_seasonal:
@@ -63,133 +63,102 @@ def _fit_ets_numpy(
     else:
         s_init = np.zeros(1, dtype=np.float64)
 
-    best_mse = float("inf")
-    best_params = (0.3, 0.1 if has_trend else 0.0, 0.1 if has_seasonal else 0.0)
+    a_grid, b_grid, g_grid = np.meshgrid(
+        alpha_vec, beta_vec, gamma_vec, indexing="ij"
+    )
+    alpha_vec = a_grid.ravel()
+    beta_vec = b_grid.ravel()
+    gamma_vec = g_grid.ravel()
+    n_candidates = alpha_vec.size
 
-    for a in alphas:
-        for b in betas:
-            for g in gammas:
-                l = l0
-                trend_val = b0
-                s = s_init.copy()
-                sse = 0.0
-                for t in range(n):
-                    s_idx = t % m if has_seasonal else 0
-                    s_prev = s[s_idx] if has_seasonal else (1.0 if is_season_mul else 0.0)
-
-                    if has_trend:
-                        if is_trend_mul:
-                            trend_effect = max(1e-5, trend_val ** phi_val)
-                            base_pred = l * trend_effect
-                        else:
-                            trend_effect = phi_val * trend_val
-                            base_pred = l + trend_effect
-                    else:
-                        trend_effect = 1.0 if is_trend_mul else 0.0
-                        base_pred = l
-
-                    if has_seasonal:
-                        if is_season_mul:
-                            y_pred = base_pred * max(1e-5, s_prev)
-                            deseasonalized = history[t] / max(1e-5, s_prev)
-                        else:
-                            y_pred = base_pred + s_prev
-                            deseasonalized = history[t] - s_prev
-                    else:
-                        y_pred = base_pred
-                        deseasonalized = history[t]
-
-                    err = history[t] - y_pred
-                    sse += err * err
-
-                    new_l = a * deseasonalized + (1 - a) * base_pred
-
-                    if has_trend:
-                        if is_trend_mul:
-                            new_b = b * (new_l / max(1e-5, l)) + (1 - b) * trend_effect
-                        else:
-                            new_b = b * (new_l - l) + (1 - b) * trend_effect
-                    else:
-                        new_b = 1.0 if is_trend_mul else 0.0
-
-                    if has_seasonal:
-                        if is_season_mul:
-                            s[s_idx] = g * (history[t] / max(1e-5, new_l)) + (1 - g) * s_prev
-                        else:
-                            s[s_idx] = g * (history[t] - new_l) + (1 - g) * s_prev
-
-                    l = new_l
-                    trend_val = new_b
-
-                if sse < best_mse:
-                    best_mse = sse
-                    best_params = (a, b, g)
-
-    a, b, g = best_params
-    l = l0
-    trend_val = b0
-    s = s_init.copy()
-    fitted = np.zeros(n, dtype=np.float64)
+    level_vec = np.full(n_candidates, l0, dtype=np.float64)
+    trend_state_vec = np.full(n_candidates, b0, dtype=np.float64)
+    season_vec = np.tile(s_init, (n_candidates, 1))
+    sse_vec = np.zeros(n_candidates, dtype=np.float64)
+    fitted_all = np.empty((n, n_candidates), dtype=np.float64)
+    one_minus_alpha = 1.0 - alpha_vec
+    one_minus_beta = 1.0 - beta_vec
+    one_minus_gamma = 1.0 - gamma_vec
 
     for t in range(n):
-        s_idx = t % m if has_seasonal else 0
-        s_prev = s[s_idx] if has_seasonal else (1.0 if is_season_mul else 0.0)
+        y_t = float(history[t])
 
         if has_trend:
             if is_trend_mul:
-                trend_effect = max(1e-5, trend_val ** phi_val)
-                base_pred = l * trend_effect
+                trend_effect = np.maximum(1e-5, trend_state_vec**phi_val)
+                base_pred = level_vec * trend_effect
             else:
-                trend_effect = phi_val * trend_val
-                base_pred = l + trend_effect
+                trend_effect = phi_val * trend_state_vec
+                base_pred = level_vec + trend_effect
         else:
             trend_effect = 1.0 if is_trend_mul else 0.0
-            base_pred = l
+            base_pred = level_vec
 
         if has_seasonal:
+            s_idx = t % m
+            s_prev = season_vec[:, s_idx]
             if is_season_mul:
-                y_pred = base_pred * max(1e-5, s_prev)
-                deseasonalized = history[t] / max(1e-5, s_prev)
+                s_clamped = np.maximum(1e-5, s_prev)
+                y_pred = base_pred * s_clamped
+                deseasonalized = y_t / s_clamped
             else:
                 y_pred = base_pred + s_prev
-                deseasonalized = history[t] - s_prev
+                deseasonalized = y_t - s_prev
         else:
             y_pred = base_pred
-            deseasonalized = history[t]
+            deseasonalized = y_t
 
-        fitted[t] = y_pred
+        err = y_t - y_pred
+        sse_vec += err * err
+        fitted_all[t] = y_pred
 
-        new_l = a * deseasonalized + (1 - a) * base_pred
+        new_l = alpha_vec * deseasonalized + one_minus_alpha * base_pred
 
         if has_trend:
             if is_trend_mul:
-                new_b = b * (new_l / max(1e-5, l)) + (1 - b) * trend_effect
+                new_b = (
+                    beta_vec * (new_l / np.maximum(1e-5, level_vec))
+                    + one_minus_beta * trend_effect
+                )
             else:
-                new_b = b * (new_l - l) + (1 - b) * trend_effect
+                new_b = beta_vec * (new_l - level_vec) + one_minus_beta * trend_effect
         else:
-            new_b = 1.0 if is_trend_mul else 0.0
+            new_b = np.full(n_candidates, 1.0 if is_trend_mul else 0.0)
 
         if has_seasonal:
             if is_season_mul:
-                s[s_idx] = g * (history[t] / max(1e-5, new_l)) + (1 - g) * s_prev
+                season_vec[:, s_idx] = (
+                    gamma_vec * (y_t / np.maximum(1e-5, new_l))
+                    + one_minus_gamma * s_prev
+                )
             else:
-                s[s_idx] = g * (history[t] - new_l) + (1 - g) * s_prev
+                season_vec[:, s_idx] = (
+                    gamma_vec * (y_t - new_l) + one_minus_gamma * s_prev
+                )
 
-        l = new_l
-        trend_val = new_b
+        level_vec = new_l
+        trend_state_vec = new_b
+
+    best_idx = int(np.argmin(sse_vec))
+    l = float(level_vec[best_idx])
+    trend_val = float(trend_state_vec[best_idx])
+    s = season_vec[best_idx].copy()
+    fitted = fitted_all[:, best_idx]
 
     forecast = np.zeros(horizon, dtype=np.float64)
+    phi_power = 1.0
+    damped_sum = 0.0
     for h in range(1, horizon + 1):
         s_idx = (n + h - 1) % m if has_seasonal else 0
-        s_val = s[s_idx] if has_seasonal else (1.0 if is_season_mul else 0.0)
+        s_val = float(s[s_idx]) if has_seasonal else (1.0 if is_season_mul else 0.0)
 
         if has_trend:
+            phi_power *= phi_val
+            damped_sum += phi_power
             if is_trend_mul:
-                damped_power = sum(phi_val**i for i in range(1, h + 1))
-                val = l * max(1e-5, trend_val ** damped_power)
+                val = l * max(1e-5, trend_val**damped_sum)
             else:
-                trend_mult = sum(phi_val**i for i in range(1, h + 1))
-                val = l + trend_mult * trend_val
+                val = l + damped_sum * trend_val
         else:
             val = l
 

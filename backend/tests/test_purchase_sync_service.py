@@ -1,5 +1,6 @@
 """Regression tests for batched purchase-to-SOP synchronization."""
 
+from datetime import datetime
 from types import SimpleNamespace
 
 import pytest
@@ -35,8 +36,8 @@ class _Session:
         if "purchase_import_operation" in query:
             return _Result(
                 [
-                    SimpleNamespace(id=1, name="OP-1", date_entregue="2026-08-01"),
-                    SimpleNamespace(id=2, name="OP-2", date_entregue="2026-08-02"),
+                    SimpleNamespace(id=1, name="OP-1", date_entregue=datetime(2026, 8, 1)),
+                    SimpleNamespace(id=2, name="OP-2", date_entregue=datetime(2026, 8, 2)),
                 ]
             )
         if "purchase_order" in query:
@@ -51,13 +52,13 @@ class _Session:
                 [
                     SimpleNamespace(
                         order_id=10,
-                        product_sku="SKU-1",
+                        product_sku=" SKU-1 ",
                         product_name="Produto 1",
                         quantity=2,
                     ),
                     SimpleNamespace(
                         order_id=11,
-                        product_sku=" SKU-1 ",
+                        product_sku="SKU-1",
                         product_name="Produto 1",
                         quantity=3,
                     ),

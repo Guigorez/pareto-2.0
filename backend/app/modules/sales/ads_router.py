@@ -269,6 +269,7 @@ async def upload_tiktok_file(
     file: UploadFile = File(...),
     spend_date: Optional[date] = Query(None, description="Data manual opcional caso o nome do arquivo não contenha data"),
     replace_policy: str = Query("upsert"),
+    preview_token: Optional[str] = Query(None, description="Token da prévia; ausente mantém compatibilidade com clientes antigos"),
     session: AsyncSession = Depends(get_tenant_db),
 ):
     await require_capability(request, session, "marketing.ads_import", allow_any_active_team=True)
@@ -288,6 +289,7 @@ async def upload_tiktok_file(
                 spend_date=spend_date,
                 replace_policy=replace_policy,
                 commit=False,
+                expected_token=preview_token or "",
             ),
         )
     except ValueError as e:
@@ -342,6 +344,7 @@ async def upload_mercadolivre_file(
     file: UploadFile = File(...),
     spend_date: Optional[date] = Query(None, description="Data manual opcional caso o arquivo não contenha período"),
     replace_policy: str = Query("upsert"),
+    preview_token: Optional[str] = Query(None, description="Token da prévia; ausente mantém compatibilidade com clientes antigos"),
     session: AsyncSession = Depends(get_tenant_db),
 ):
     await require_capability(request, session, "marketing.ads_import", allow_any_active_team=True)
@@ -361,6 +364,7 @@ async def upload_mercadolivre_file(
                 spend_date=spend_date,
                 replace_policy=replace_policy,
                 commit=False,
+                expected_token=preview_token or "",
             ),
         )
     except ValueError as e:

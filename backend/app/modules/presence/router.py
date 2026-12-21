@@ -63,7 +63,9 @@ async def heartbeat(
     user: dict = Depends(get_current_user),
 ):
     company_id, company_slug = _resolve_company_context(request)
-    if payload.company_slug:
+    company_context = getattr(request.state, "company", None)
+    has_company_context = isinstance(company_context, dict) and company_context.get("id")
+    if payload.company_slug and not has_company_context:
         company_slug = payload.company_slug
 
     user_id = str(user.get("id") or "")

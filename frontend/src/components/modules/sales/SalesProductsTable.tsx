@@ -2,20 +2,18 @@
 import { BareButton } from "@/components/ui/button"
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { memo, Fragment, useEffect, useMemo, useState } from 'react'
+import { memo, Fragment, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import Link from 'next/link'
-import { ChevronDown, ChevronUp, Clock3, X, SlidersHorizontal, Calculator, Target, ExternalLink } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, Clock3, Package, X, Search, SlidersHorizontal, Calculator, Target } from 'lucide-react'
 
 import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
+import { getInventoryDetailHref } from '@/lib/routes'
 import type { ProductPerformance } from '@/types/dashboard'
-import { SortArrow } from '@/components/ui/sort-arrow'
-import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { EmptyState } from '@/components/ui/empty-state'
-import { MarginBadge } from '@/components/ui/margin-badge'
 import { DataTablePagination } from '@/components/ui/pagination'
 import { ProductChannelBreakdown } from '@/components/modules/sales/ProductChannelBreakdown'
 import { ProductThumbnail } from '@/components/ui/product-thumbnail'
@@ -29,6 +27,28 @@ function getFirstImageUrl(imageUrl?: string | null) {
     return firstImageUrl || null
 }
 
+/** Percentuais da tabela sempre no padrão brasileiro: "0,0%", "22,5%". */
+function formatPercentPtBr(value: number) {
+    return value.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%'
+}
+
+const MARGIN_BADGE_BASE = 'inline-flex items-center justify-center rounded-[6px] px-[7px] py-[3px] text-[12px] font-medium leading-none tabular-nums whitespace-nowrap'
+
+function marginBadgeTone(margin: number) {
+    if (margin >= 15) return 'bg-[#e6f6ef] text-[#118366] dark:bg-[#21443e] dark:text-[#72d8b2]'
+    if (margin > 0) return 'bg-[#f0ebff] text-[#6842c2] dark:bg-[#40355a] dark:text-[#c3aafa]'
+    return 'bg-[#fdecef] text-[#b43a55] dark:bg-[#44232f] dark:text-[#ff9da9]'
+}
+
+/** Flat editorial margin chip — no oval pill, no heavy border. */
+function MarginTag({ value }: { value: number }) {
+    return (
+        <span className={cn(MARGIN_BADGE_BASE, marginBadgeTone(value))}>
+            {formatPercentPtBr(value)}
+        </span>
+    )
+}
+
 interface SalesProductsTableProps {
     dataUpdatedAt: number
     endDate: Date
@@ -39,6 +59,8 @@ interface SalesProductsTableProps {
     onProductSearchChange?: (value: string) => void
     hideSearch?: boolean
     selectedChannels?: string[]
+    /** Ação de exportação exibida ao lado da busca, no cabeçalho da tabela. */
+    exportAction?: ReactNode
 }
 
 function getProductSortValue(product: ProductPerformance, key: ProductSortKey): string | number {
@@ -108,6 +130,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
     onProductSearchChange,
     hideSearch = false,
     selectedChannels,
+    exportAction,
 }: SalesProductsTableProps) {
     const [internalSearch, setInternalSearch] = useState('')
     const isControlled = controlledSearch !== undefined
@@ -184,82 +207,96 @@ export const SalesProductsTable = memo(function SalesProductsTable({
         setCurrentPage(1)
     }
 
+    const columns = [
+        ['product_name', 'Produto', 'left'],
+        ['total_revenue', 'Faturamento', 'right'],
+        ['average_ticket', 'Preço médio', 'right'],
+        ['items', 'Itens', 'right'],
+        ['acos', 'ACOS', 'right'],
+        ['tacos', 'TACOS', 'right'],
+        ['margin_percent', 'Margem', 'right'],
+    ] as const
+
     return (
-        <section id="products-table" className={`${styles.products} card-surface-elevated`} aria-label="Desempenho por produto" aria-busy={isUpdating}>
-            <div className={styles.tableHeading}>
-                <div>
-                    <div className="flex items-center gap-2">
-                        <h2 className={styles.panelTitle}>Produtos</h2>
-                        {isUpdating && <Spinner size="xs" />}
-                    </div>
+        <section id="products-table" className={styles.productsEditorial} aria-label="Desempenho por produto" aria-busy={isUpdating}>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-6 pb-3">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <h2 className={styles.productsTitle}>Produtos</h2>
+                    <span className="min-w-[22px] rounded-[6px] bg-[var(--aurora-neutral,#f3f2f6)] px-1.5 py-0.5 text-center text-xs font-medium tabular-nums text-[var(--aurora-muted)] dark:bg-white/10">
+                        {formatNumber(filteredAndSortedProducts.length)}
+                    </span>
+                    <span className={styles.syncHint}>
+                        <LastSyncBadge dataUpdatedAt={dataUpdatedAt} />
+                    </span>
+                    {isUpdating && <Spinner size="xs" />}
                 </div>
-                <div className={styles.tableMeta}>
-                    <span>{formatNumber(filteredAndSortedProducts.length)} {filteredAndSortedProducts.length === 1 ? 'produto' : 'produtos'}</span>
-                    <LastSyncBadge dataUpdatedAt={dataUpdatedAt} />
+
+                <div className="flex w-full items-center gap-2 md:w-auto">
+                    {!hideSearch && (
+                        <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-[11px] border border-[var(--sales-border)] bg-[var(--sales-surface)] px-3 text-[var(--sales-muted)] transition-colors focus-within:border-[var(--sales-accent)] md:h-[34px] md:w-[224px] md:gap-1.5 md:rounded-[8px] md:px-2.5">
+                            <Search className="size-3.5 shrink-0" aria-hidden="true" />
+                            <input
+                                type="search"
+                                aria-label="Buscar produto ou SKU"
+                                placeholder="Buscar produto ou SKU"
+                                value={productSearch}
+                                onChange={(event) => {
+                                    setProductSearch(event.target.value)
+                                    setCurrentPage(1)
+                                }}
+                                className="h-full w-full min-w-0 border-0 bg-transparent p-0 text-[13px] text-[var(--sales-ink)] shadow-none outline-none placeholder:text-[var(--sales-muted)] md:text-xs [&::-webkit-search-cancel-button]:appearance-none"
+                            />
+                            {productSearch && (
+                                <BareButton
+                                    type="button"
+                                    onClick={() => {
+                                        setProductSearch('')
+                                        setCurrentPage(1)
+                                    }}
+                                    className="grid size-8 shrink-0 place-items-center rounded-[6px] text-[var(--sales-muted)] transition-colors hover:bg-[var(--sales-subtle)] hover:text-[var(--sales-ink)] md:size-5 md:rounded-[4px]"
+                                    title="Limpar busca"
+                                    aria-label="Limpar busca"
+                                >
+                                    <X className="size-3.5" />
+                                </BareButton>
+                            )}
+                        </div>
+                    )}
+                    {exportAction}
                 </div>
             </div>
 
-            {!hideSearch && <div className="p-4 border-b border-border flex items-center justify-between gap-4">
-                <div className="w-full max-w-xs sm:max-w-sm relative">
-                    <Input
-                        placeholder="Filtrar produtos..."
-                        value={productSearch}
-                        onChange={(event) => {
-                            setProductSearch(event.target.value)
-                            setCurrentPage(1)
-                        }}
-                        className="h-10 sm:h-8 pl-3 pr-8 text-xs bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg placeholder:text-muted-foreground text-foreground shadow-none"
-                    />
-                    {productSearch && (
-                        <BareButton
-                            type="button"
-                            onClick={() => {
-                                setProductSearch('')
-                                setCurrentPage(1)
-                            }}
-                            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-0.5 rounded transition-colors cursor-pointer"
-                            title="Limpar filtro"
-                        >
-                            <X className="w-3.5 h-3.5" />
-                        </BareButton>
-                    )}
-                </div>
-            </div>}
-
-            <div className="hidden md:block w-full overflow-x-auto">
-                <Table className={styles.productsTable}>
+            <div className="hidden w-full overflow-x-auto md:block">
+                <Table className={styles.productsEditorialTable}>
                     <TableHeader>
-                        <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 bg-zinc-50/50 dark:bg-zinc-900/30">
-                            {([
-                                ['product_name', 'Produto', 'px-6'],
-                                ['total_revenue', 'Faturamento', 'px-4'],
-                                ['average_ticket', 'Preço médio/item', 'px-4'],
-                                ['items', 'Itens', 'px-4'],
-                                ['acos', 'Acos', 'px-4'],
-                                ['tacos', 'Tacos', 'px-4'],
-                                ['margin_percent', 'Margem', 'px-6'],
-                            ] as const).map(([key, label, padding]) => (
+                        <TableRow>
+                            {columns.map(([key, label, align]) => (
                                 <TableHead
                                     key={key}
                                     scope="col"
                                     aria-sort={sortConfig.key === key ? (sortConfig.direction === 'asc' ? 'ascending' : 'descending') : 'none'}
-                                    className={padding}
                                 >
-                                    <BareButton type="button" onClick={() => handleSort(key)}>
+                                    <BareButton
+                                        type="button"
+                                        onClick={() => handleSort(key)}
+                                        className={cn('inline-flex items-center gap-1', align === 'right' && 'w-full justify-end')}
+                                    >
                                         <span>{label}</span>
-                                        <SortArrow
-                                            active={sortConfig.key === key}
-                                            direction={sortConfig.direction}
-                                        />
+                                        {sortConfig.key === key && (
+                                            sortConfig.direction === 'asc'
+                                                ? <ArrowUp className="size-3.5 text-[var(--sales-accent-deep)]" aria-hidden="true" />
+                                                : <ArrowDown className="size-3.5 text-[var(--sales-accent-deep)]" aria-hidden="true" />
+                                        )}
                                     </BareButton>
                                 </TableHead>
                             ))}
+                            <TableHead aria-label="Expandir detalhes" />
                         </TableRow>
                     </TableHeader>
-                    <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
+                    <TableBody>
                         {filteredAndSortedProducts.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={7} className="p-6">
+                                <TableCell colSpan={8} className="p-6">
                                     <EmptyState size="sm" title="Nenhum produto encontrado" />
                                 </TableCell>
                             </TableRow>
@@ -268,46 +305,30 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                 const isExpanded = expandedSku === product.product_sku
                                 const margin = product.margin_percent || 0
                                 const imageUrl = getFirstImageUrl(product.image_url)
+                                const ordersCount = product.orders_count ?? 0
+                                const itemsCount = product.items_sold ?? ordersCount
 
                                 return (
                                     <Fragment key={product.product_sku || index}>
                                         <TableRow
                                             onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
-                                            className={cn(
-                                                "hover:bg-zinc-50/80 dark:hover:bg-zinc-900/40 transition-colors cursor-pointer group",
-                                                isExpanded && "bg-zinc-50/60 dark:bg-zinc-900/30"
-                                            )}
+                                            aria-expanded={isExpanded}
                                         >
-                                            <TableCell className="px-6 py-3.5 text-left">
-                                                <div className="flex items-center gap-3">
-                                                    <BareButton
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation()
-                                                            setExpandedSku(isExpanded ? null : (product.product_sku || null))
-                                                        }}
-                                                        className={cn(
-                                                            "w-6 h-6 rounded-md border border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-center shrink-0 transition-colors cursor-pointer",
-                                                            isExpanded
-                                                                ? "bg-zinc-100 dark:bg-zinc-800 text-foreground"
-                                                                : "bg-zinc-50/50 dark:bg-[#18181b] text-muted-foreground hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-foreground"
-                                                        )}
-                                                        aria-label={isExpanded ? "Recolher canais" : "Expandir canais"}
-                                                        aria-expanded={isExpanded}
-                                                    >
-                                                        {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                                                    </BareButton>
+                                            <TableCell>
+                                                <div className="flex min-w-0 items-center gap-2.5">
                                                     <ProductThumbnail
                                                         src={imageUrl}
                                                         alt={product.product_name}
                                                         size="sm"
+                                                        className="size-9 rounded-[8px] border-0 bg-[#f3f1f7] dark:bg-white/[0.06]"
+                                                        fallbackIcon={<Package className="size-4 text-[#9a94ab] stroke-[1.5]" />}
                                                     />
-                                                    <div className="flex min-w-0 flex-1 items-baseline gap-2">
-                                                        <p className="table-product-name min-w-0 truncate text-foreground" title={product.product_name}>{product.product_name}</p>
+                                                    <div className="flex min-w-0 flex-col">
+                                                        <span className="truncate text-[13.5px] font-medium text-[var(--sales-ink)]" title={product.product_name}>{product.product_name}</span>
                                                         <Link
-                                                            href={`/vendas/inventario/${encodeURIComponent(product.product_sku || '')}`}
+                                                            href={getInventoryDetailHref(product.product_sku || '', 'vendas')}
                                                             onClick={(e) => e.stopPropagation()}
-                                                            className="shrink-0 text-[11px] font-mono text-muted-foreground hover:text-primary hover:underline transition-colors"
+                                                            className={cn(styles.skuCode, 'truncate')}
                                                             title="Ver detalhes de inventário e estoque deste SKU"
                                                         >
                                                             {product.product_sku || 'SKU não informado'}
@@ -315,24 +336,38 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                     </div>
                                                 </div>
                                             </TableCell>
-                                            <TableCell className="px-4 py-3.5 text-right font-normal text-xs text-foreground tabular-nums">
-                                                {formatCurrencyWithCents(product.total_revenue)}
+                                            <TableCell>
+                                                <span className="text-[13px] font-semibold tabular-nums text-[var(--sales-ink)]">{formatCurrencyWithCents(product.total_revenue)}</span>
                                             </TableCell>
-                                            <TableCell className="px-4 py-3.5 text-right font-normal text-xs text-foreground tabular-nums">
-                                                {formatCurrencyWithCents(calculateAveragePricePerItem(product.total_revenue, product.items_sold ?? product.orders_count))}
+                                            <TableCell>
+                                                <span className="tabular-nums">{formatCurrencyWithCents(calculateAveragePricePerItem(product.total_revenue, product.items_sold ?? product.orders_count))}</span>
                                             </TableCell>
-                                            <TableCell className="px-4 py-3.5 text-left">
-                                                <p className="text-xs font-normal text-foreground tabular-nums">{formatNumber(product.items_sold ?? product.orders_count)}</p>
-                                                <p className="text-[11px] text-muted-foreground tabular-nums">{formatNumber(product.orders_count)} ped.</p>
+                                            <TableCell>
+                                                <span
+                                                    className="tabular-nums"
+                                                    title={ordersCount !== itemsCount ? `${formatNumber(ordersCount)} pedidos` : undefined}
+                                                >
+                                                    {formatNumber(itemsCount)}
+                                                </span>
                                             </TableCell>
-                                            <TableCell className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
-                                                {product.acos ? `${product.acos.toFixed(1)}%` : '0.0%'}
+                                            <TableCell>
+                                                <span className="tabular-nums">{formatPercentPtBr(product.acos ?? 0)}</span>
                                             </TableCell>
-                                            <TableCell className="px-4 py-3.5 text-left text-xs text-muted-foreground tabular-nums">
-                                                {product.tacos ? `${product.tacos.toFixed(1)}%` : '0.0%'}
+                                            <TableCell>
+                                                <span className="tabular-nums">{formatPercentPtBr(product.tacos ?? 0)}</span>
                                             </TableCell>
-                                            <TableCell className="px-6 py-3.5 text-left">
-                                                <MarginBadge value={margin} />
+                                            <TableCell>
+                                                <div className="flex items-center justify-end">
+                                                    <MarginTag value={margin} />
+                                                </div>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center justify-end">
+                                                    <ChevronRight
+                                                        className={cn('size-[15px] text-[var(--sales-muted)] transition-transform duration-200', isExpanded && 'rotate-90')}
+                                                        aria-hidden="true"
+                                                    />
+                                                </div>
                                             </TableCell>
                                         </TableRow>
                                         {isExpanded && (
@@ -342,6 +377,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                 startDate={startDate}
                                                 endDate={endDate}
                                                 selectedChannels={selectedChannels}
+                                                colSpan={8}
                                             />
                                         )}
                                     </Fragment>
@@ -352,11 +388,11 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                 </Table>
             </div>
 
-            {/* Mobile summary cards keep the primary sales signals visible without
-                forcing a six-column table into a narrow viewport. */}
-            <div className="md:hidden divide-y divide-border">
+            {/* Mobile: lista editorial (sem cartões aninhados), alvos de toque
+                confortáveis e detalhe por canal expansível. */}
+            <div className="md:hidden">
                 {filteredAndSortedProducts.length === 0 ? (
-                    <div className="p-4">
+                    <div className="py-4">
                         <EmptyState size="sm" title="Nenhum produto encontrado" />
                     </div>
                 ) : (
@@ -364,95 +400,99 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                         const margin = product.margin_percent || 0
                         const imageUrl = getFirstImageUrl(product.image_url)
                         const isExpanded = expandedSku === product.product_sku
+                        const ordersCount = product.orders_count ?? 0
+                        const itemsCount = product.items_sold ?? ordersCount
 
                         return (
-                            <div key={product.product_sku || index} className="p-3.5 sm:px-4 sm:py-4">
+                            <article key={product.product_sku || index} className={styles.mobileProductRow}>
                                 <BareButton
                                     type="button"
                                     aria-expanded={isExpanded}
                                     aria-label={`${isExpanded ? 'Recolher' : 'Abrir'} detalhes de ${product.product_name}`}
                                     onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
-                                    className="flex w-full items-start gap-3 text-left"
+                                    className={styles.mobileProductMain}
                                 >
                                     <ProductThumbnail
                                         src={imageUrl}
                                         alt={product.product_name}
                                         size="md"
-                                        className="mt-0.5 shrink-0"
+                                        className={styles.mobileProductThumb}
+                                        fallbackIcon={<Package className="size-4 text-[var(--sales-muted)] stroke-[1.5]" />}
                                     />
-                                    <div className="min-w-0 flex-1">
-                                        <div className="flex items-start justify-between gap-2.5">
-                                            <div className="min-w-0">
-                                                <p className="line-clamp-2 text-xs font-semibold leading-snug text-foreground">{product.product_name}</p>
-                                                <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">{product.product_sku || 'SKU não informado'}</p>
-                                            </div>
-                                            <MarginBadge value={margin} />
-                                        </div>
-                                    </div>
+                                    <span className="min-w-0 flex-1">
+                                        <span className="flex items-start justify-between gap-3">
+                                            <span className="min-w-0">
+                                                <span className={styles.mobileProductName}>{product.product_name}</span>
+                                                <span className={styles.mobileProductSku}>{product.product_sku || 'SKU não informado'}</span>
+                                            </span>
+                                            <MarginTag value={margin} />
+                                        </span>
+                                    </span>
                                 </BareButton>
-                                <div className="mt-3 grid grid-cols-2 gap-2.5 rounded-lg border border-border/60 bg-zinc-50/60 dark:bg-zinc-900/40 p-2.5 text-xs">
+
+                                <div className={styles.mobileProductMetrics}>
                                     <div>
-                                        <span className="block text-[11px] text-muted-foreground">Faturamento</span>
-                                        <span className="font-medium tabular-nums text-foreground">{formatCurrencyWithCents(product.total_revenue)}</span>
+                                        <span className={styles.mobileMetricLabel}>Faturamento</span>
+                                        <strong className={styles.mobileMetricValue}>{formatCurrencyWithCents(product.total_revenue)}</strong>
                                     </div>
                                     <div>
-                                        <span className="block text-[11px] text-muted-foreground">Preço médio/item</span>
-                                        <span className="font-medium tabular-nums text-foreground">{formatCurrencyWithCents(calculateAveragePricePerItem(product.total_revenue, product.items_sold ?? product.orders_count))}</span>
+                                        <span className={styles.mobileMetricLabel}>Preço médio</span>
+                                        <strong className={styles.mobileMetricValue}>{formatCurrencyWithCents(calculateAveragePricePerItem(product.total_revenue, product.items_sold ?? product.orders_count))}</strong>
                                     </div>
                                     <div>
-                                        <span className="block text-[11px] text-muted-foreground">Itens</span>
-                                        <span className="font-medium tabular-nums text-foreground">{formatNumber(product.items_sold ?? product.orders_count)}</span>
-                                        <span className="ml-1 text-[11px] text-muted-foreground">({formatNumber(product.orders_count)} ped.)</span>
+                                        <span className={styles.mobileMetricLabel}>Itens</span>
+                                        <strong className={styles.mobileMetricValue}>
+                                            {formatNumber(itemsCount)}
+                                            <em className={styles.mobileMetricNote}> ({formatNumber(ordersCount)} ped.)</em>
+                                        </strong>
                                     </div>
                                     <div>
-                                        <span className="block text-[11px] text-muted-foreground">ACOS</span>
-                                        <span className="font-medium tabular-nums text-foreground">{product.acos ? `${product.acos.toFixed(1)}%` : '0.0%'}</span>
-                                    </div>
-                                    <div>
-                                        <span className="block text-[11px] text-muted-foreground">TACOS</span>
-                                        <span className="font-medium tabular-nums text-foreground">{product.tacos ? `${product.tacos.toFixed(1)}%` : '0.0%'}</span>
+                                        <span className={styles.mobileMetricLabel}>ACOS / TACOS</span>
+                                        <strong className={styles.mobileMetricValue}>
+                                            {formatPercentPtBr(product.acos ?? 0)}
+                                            <em className={styles.mobileMetricNote}> · {formatPercentPtBr(product.tacos ?? 0)}</em>
+                                        </strong>
                                     </div>
                                 </div>
 
-                                {/* Contextual Navigation Shortcuts & Channel Toggle */}
-                                <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between gap-2 flex-wrap text-xs">
-                                    <div className="flex items-center gap-1.5 flex-wrap">
-                                        <Link
-                                            href={`/vendas/inventario/${encodeURIComponent(product.product_sku || '')}`}
-                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
-                                            title="Ver estoque, lead time e pedidos em trânsito deste SKU"
-                                        >
-                                            <SlidersHorizontal className="size-3 text-muted-foreground" />
-                                            <span>Estoque</span>
-                                        </Link>
-                                        <Link
-                                            href={`/vendas/viabilidade-margem?sku=${encodeURIComponent(product.product_sku || '')}`}
-                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
-                                            title="Simular preço, comissões e margem para este produto"
-                                        >
-                                            <Calculator className="size-3 text-muted-foreground" />
-                                            <span>Simulador</span>
-                                        </Link>
-                                        <Link
-                                            href={`/vendas/luneta`}
-                                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-100/80 dark:bg-zinc-800/60 hover:bg-zinc-200/80 dark:hover:bg-zinc-700/80 text-[11px] font-medium text-foreground transition-colors"
-                                            title="Conferir ritmo de metas e preço mínimo tolerado na Luneta"
-                                        >
-                                            <Target className="size-3 text-muted-foreground" />
-                                            <span>Metas (Luneta)</span>
-                                        </Link>
-                                    </div>
+                                <div className={styles.mobileProductActions}>
+                                    <Link
+                                        href={getInventoryDetailHref(product.product_sku || '', 'vendas')}
+                                        className={styles.mobileProductLink}
+                                        title="Ver estoque, lead time e pedidos em trânsito deste SKU"
+                                    >
+                                        <SlidersHorizontal className="size-3" aria-hidden="true" />
+                                        <span>Estoque</span>
+                                    </Link>
+                                    <Link
+                                        href={`/vendas/viabilidade-margem?sku=${encodeURIComponent(product.product_sku || '')}`}
+                                        className={styles.mobileProductLink}
+                                        title="Simular preço, comissões e margem para este produto"
+                                    >
+                                        <Calculator className="size-3" aria-hidden="true" />
+                                        <span>Simulador</span>
+                                    </Link>
+                                    <Link
+                                        href="/vendas/luneta"
+                                        className={styles.mobileProductLink}
+                                        title="Conferir ritmo de metas e preço mínimo tolerado na Luneta"
+                                    >
+                                        <Target className="size-3" aria-hidden="true" />
+                                        <span>Metas (Luneta)</span>
+                                    </Link>
                                     <BareButton
                                         type="button"
+                                        aria-expanded={isExpanded}
                                         onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
-                                        className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 cursor-pointer"
+                                        className={styles.mobileProductToggle}
                                     >
                                         <span>{isExpanded ? 'Ocultar canais' : 'Ver canais'}</span>
-                                        {isExpanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+                                        {isExpanded ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
                                     </BareButton>
                                 </div>
+
                                 {isExpanded && (
-                                    <div className="mt-3 space-y-2">
+                                    <div className={styles.mobileProductBreakdown}>
                                         <ProductChannelBreakdown
                                             sku={product.product_sku || ''}
                                             productName={product.product_name}
@@ -463,27 +503,29 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                         />
                                     </div>
                                 )}
-                            </div>
+                            </article>
                         )
                     })
                 )}
             </div>
 
-            <div className={styles.tablePagination}>
-                <DataTablePagination
-                    currentPage={safeCurrentPage}
-                    totalPages={totalPages}
-                    onPageChange={setCurrentPage}
-                    totalItems={filteredAndSortedProducts.length}
-                    pageSize={pageSize}
-                    pageSizeOptions={[10, 20, 50]}
-                    onPageSizeChange={(size) => {
-                        setPageSize(size)
-                        setCurrentPage(1)
-                    }}
-                    itemLabel="produtos"
-                />
-            </div>
+            {filteredAndSortedProducts.length > pageSize && (
+                <div className={styles.productsPagination}>
+                    <DataTablePagination
+                        currentPage={safeCurrentPage}
+                        totalPages={totalPages}
+                        onPageChange={setCurrentPage}
+                        totalItems={filteredAndSortedProducts.length}
+                        pageSize={pageSize}
+                        pageSizeOptions={[10, 20, 50]}
+                        onPageSizeChange={(size) => {
+                            setPageSize(size)
+                            setCurrentPage(1)
+                        }}
+                        itemLabel="produtos"
+                    />
+                </div>
+            )}
         </section>
     )
 })

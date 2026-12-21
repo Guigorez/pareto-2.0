@@ -31,6 +31,8 @@ import { useUpdatePosting, useDeletePosting } from "@/hooks/use-finance";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { useMyCapability } from "@/hooks/use-organization";
 
+const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+
 interface PostingDetailModalProps {
     posting: FinancialPosting | null;
     open: boolean;
@@ -59,7 +61,7 @@ export function PostingDetailModal({
     const isReceivable = posting.type === "receivable";
 
     const formatCurrency = (value: number) => {
-        return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+        return currencyFormatter.format(value);
     };
 
     const copyBarcode = () => {
@@ -130,12 +132,12 @@ export function PostingDetailModal({
             <Sheet open={open} onOpenChange={onOpenChange}>
                 <SheetContent 
                     side="right" 
-                    className="w-full sm:max-w-md md:max-w-lg p-6 bg-white dark:bg-[#131316] text-foreground border-l border-zinc-200/80 dark:border-zinc-800/80 flex flex-col h-full overflow-y-auto font-sans shadow-2xl"
+                    className="w-full sm:max-w-md md:max-w-lg p-6 max-sm:px-4 max-sm:pt-5 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white dark:bg-[#131316] text-foreground border-l border-zinc-200/80 dark:border-zinc-800/80 flex flex-col h-full overflow-y-auto font-sans shadow-2xl"
                     showCloseButton={false}
                 >
                     {/* ── 1. Top Breadcrumb & Close ── */}
-                    <div className="flex items-center justify-between pb-4">
-                        <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
+                    <div className="flex items-center justify-between gap-2 pb-4">
+                        <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground font-medium">
                             <span>Tesouraria</span>
                             <span className="text-muted-foreground font-normal">↳</span>
                             <span className="text-foreground font-semibold truncate max-w-[200px]">
@@ -412,7 +414,7 @@ export function PostingDetailModal({
                     />
 
                     {/* ── 5. Fixed Action Bar Footer ── */}
-                    <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
+                    <div className="mt-auto pt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
                         {canManageFinance && <Button
                             variant="outline"
                             size="sm"
@@ -424,7 +426,7 @@ export function PostingDetailModal({
                             <span>Excluir</span>
                         </Button>}
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             {canManageFinance && (isPaid ? (
                                 <Button
                                     type="button"

@@ -2631,6 +2631,23 @@
         "title": "Body_extract_pdf_api_v1_purchase_operations_extract_pdf_post",
         "type": "object"
       },
+      "Body_import_files_api_v1_romaneio_imports_shopee_post": {
+        "properties": {
+          "files": {
+            "items": {
+              "contentMediaType": "application/octet-stream",
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "array"
+          }
+        },
+        "required": [
+          "files"
+        ],
+        "title": "Body_import_files_api_v1_romaneio_imports_shopee_post",
+        "type": "object"
+      },
       "Body_parse_boleto_api_v1_finance_boletos_parse_post": {
         "properties": {
           "file": {
@@ -2699,6 +2716,42 @@
           "file"
         ],
         "title": "Body_preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post",
+        "type": "object"
+      },
+      "Body_upload_api_v1_romaneio_items__item_id__evidences_post": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "kind": {
+            "default": "buyer_photo",
+            "enum": [
+              "buyer_photo",
+              "receiving_photo",
+              "dispute_evidence",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_upload_api_v1_romaneio_items__item_id__evidences_post",
         "type": "object"
       },
       "Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post": {
@@ -12787,6 +12840,17 @@
             "title": "Matches",
             "type": "array"
           },
+          "preview_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Token"
+          },
           "replace_policy_options": {
             "default": [
               "upsert"
@@ -21234,6 +21298,1444 @@
         "title": "RoleAssignmentCreate",
         "type": "object"
       },
+      "RomaneioEvidenceResponse": {
+        "properties": {
+          "caption": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Caption"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "download_url": {
+            "title": "Download Url",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "item_id": {
+            "title": "Item Id",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "buyer_photo",
+              "receiving_photo",
+              "dispute_evidence",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "required": [
+          "id",
+          "item_id",
+          "kind",
+          "file_name",
+          "mime_type",
+          "size_bytes",
+          "caption",
+          "uploaded_by",
+          "created_at",
+          "download_url"
+        ],
+        "title": "RomaneioEvidenceResponse",
+        "type": "object"
+      },
+      "RomaneioImportBatchResponse": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "file_hash": {
+            "title": "File Hash",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "imported_rows": {
+            "title": "Imported Rows",
+            "type": "integer"
+          },
+          "marketplace": {
+            "title": "Marketplace",
+            "type": "string"
+          },
+          "skipped_rows": {
+            "title": "Skipped Rows",
+            "type": "integer"
+          },
+          "skipped_summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Skipped Summary",
+            "type": "object"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "total_rows": {
+            "title": "Total Rows",
+            "type": "integer"
+          },
+          "updated_rows": {
+            "title": "Updated Rows",
+            "type": "integer"
+          },
+          "uploaded_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Uploaded By"
+          }
+        },
+        "required": [
+          "id",
+          "marketplace",
+          "source_type",
+          "filename",
+          "file_hash",
+          "total_rows",
+          "imported_rows",
+          "updated_rows",
+          "skipped_rows",
+          "skipped_summary",
+          "uploaded_by",
+          "created_at"
+        ],
+        "title": "RomaneioImportBatchResponse",
+        "type": "object"
+      },
+      "RomaneioItemDetailResponse": {
+        "properties": {
+          "buyer_return_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Return Notes"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "compensation_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compensation Amount"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effective_reason": {
+            "title": "Effective Reason",
+            "type": "string"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "evidences": {
+            "items": {
+              "$ref": "#/components/schemas/RomaneioEvidenceResponse"
+            },
+            "title": "Evidences",
+            "type": "array"
+          },
+          "expects_physical_return": {
+            "title": "Expects Physical Return",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_batch_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Batch Id"
+          },
+          "lisa_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Notes"
+          },
+          "lisa_received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Received At"
+          },
+          "lisa_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Reference"
+          },
+          "lisa_status": {
+            "enum": [
+              "not_checked",
+              "awaiting",
+              "received",
+              "divergent",
+              "not_applicable"
+            ],
+            "title": "Lisa Status",
+            "type": "string"
+          },
+          "lisa_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Updated At"
+          },
+          "lisa_updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Updated By"
+          },
+          "logistics_responsibility": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logistics Responsibility"
+          },
+          "marketplace": {
+            "title": "Marketplace",
+            "type": "string"
+          },
+          "order_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Created At"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_paid_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Paid Amount"
+          },
+          "outbound_tracking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outbound Tracking Code"
+          },
+          "parent_sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Sku"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "refund_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Amount"
+          },
+          "return_delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Delivered At"
+          },
+          "return_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Id"
+          },
+          "return_requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Requested At"
+          },
+          "return_shipping_option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Shipping Option"
+          },
+          "return_tracking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Tracking Code"
+          },
+          "return_tracking_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Tracking Status"
+          },
+          "returned_quantity": {
+            "title": "Returned Quantity",
+            "type": "integer"
+          },
+          "revised_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revised Reason"
+          },
+          "seller_action_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Action Due At"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
+          },
+          "shopee_failed_delivery_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Failed Delivery Status"
+          },
+          "shopee_order_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Order Status"
+          },
+          "shopee_return_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Return Reason"
+          },
+          "shopee_return_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Return Status"
+          },
+          "shopee_solution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Solution"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Types",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "validated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validated At"
+          },
+          "validated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validated By"
+          },
+          "validation_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Notes"
+          },
+          "validation_status": {
+            "enum": [
+              "pending",
+              "valid",
+              "divergent",
+              "disputed",
+              "not_applicable"
+            ],
+            "title": "Validation Status",
+            "type": "string"
+          },
+          "variation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variation Name"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "marketplace",
+          "order_id",
+          "return_id",
+          "sku",
+          "parent_sku",
+          "product_name",
+          "variation_name",
+          "quantity",
+          "returned_quantity",
+          "source_types",
+          "expects_physical_return",
+          "shopee_order_status",
+          "shopee_return_status",
+          "shopee_solution",
+          "shopee_failed_delivery_status",
+          "shopee_return_reason",
+          "buyer_return_notes",
+          "revised_reason",
+          "logistics_responsibility",
+          "outbound_tracking_code",
+          "return_tracking_code",
+          "return_shipping_option",
+          "return_tracking_status",
+          "order_created_at",
+          "shipped_at",
+          "return_requested_at",
+          "return_delivered_at",
+          "seller_action_due_at",
+          "refund_amount",
+          "order_paid_amount",
+          "compensation_amount",
+          "validation_status",
+          "validation_notes",
+          "validated_by",
+          "validated_at",
+          "lisa_status",
+          "lisa_received_at",
+          "lisa_reference",
+          "lisa_notes",
+          "lisa_updated_by",
+          "lisa_updated_at",
+          "last_batch_id",
+          "created_at",
+          "updated_at",
+          "effective_reason",
+          "evidence_count",
+          "evidences"
+        ],
+        "title": "RomaneioItemDetailResponse",
+        "type": "object"
+      },
+      "RomaneioItemListItem": {
+        "properties": {
+          "buyer_return_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Buyer Return Notes"
+          },
+          "company_id": {
+            "title": "Company Id",
+            "type": "integer"
+          },
+          "compensation_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Compensation Amount"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effective_reason": {
+            "title": "Effective Reason",
+            "type": "string"
+          },
+          "evidence_count": {
+            "title": "Evidence Count",
+            "type": "integer"
+          },
+          "expects_physical_return": {
+            "title": "Expects Physical Return",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_batch_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Batch Id"
+          },
+          "lisa_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Notes"
+          },
+          "lisa_received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Received At"
+          },
+          "lisa_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Reference"
+          },
+          "lisa_status": {
+            "enum": [
+              "not_checked",
+              "awaiting",
+              "received",
+              "divergent",
+              "not_applicable"
+            ],
+            "title": "Lisa Status",
+            "type": "string"
+          },
+          "lisa_updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Updated At"
+          },
+          "lisa_updated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Updated By"
+          },
+          "logistics_responsibility": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logistics Responsibility"
+          },
+          "marketplace": {
+            "title": "Marketplace",
+            "type": "string"
+          },
+          "order_created_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Created At"
+          },
+          "order_id": {
+            "title": "Order Id",
+            "type": "string"
+          },
+          "order_paid_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Paid Amount"
+          },
+          "outbound_tracking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outbound Tracking Code"
+          },
+          "parent_sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Sku"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "refund_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Amount"
+          },
+          "return_delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Delivered At"
+          },
+          "return_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Id"
+          },
+          "return_requested_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Requested At"
+          },
+          "return_shipping_option": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Shipping Option"
+          },
+          "return_tracking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Tracking Code"
+          },
+          "return_tracking_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Return Tracking Status"
+          },
+          "returned_quantity": {
+            "title": "Returned Quantity",
+            "type": "integer"
+          },
+          "revised_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revised Reason"
+          },
+          "seller_action_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seller Action Due At"
+          },
+          "shipped_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shipped At"
+          },
+          "shopee_failed_delivery_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Failed Delivery Status"
+          },
+          "shopee_order_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Order Status"
+          },
+          "shopee_return_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Return Reason"
+          },
+          "shopee_return_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Return Status"
+          },
+          "shopee_solution": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shopee Solution"
+          },
+          "sku": {
+            "title": "Sku",
+            "type": "string"
+          },
+          "source_types": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Types",
+            "type": "array"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "validated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validated At"
+          },
+          "validated_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validated By"
+          },
+          "validation_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Notes"
+          },
+          "validation_status": {
+            "enum": [
+              "pending",
+              "valid",
+              "divergent",
+              "disputed",
+              "not_applicable"
+            ],
+            "title": "Validation Status",
+            "type": "string"
+          },
+          "variation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Variation Name"
+          }
+        },
+        "required": [
+          "id",
+          "company_id",
+          "marketplace",
+          "order_id",
+          "return_id",
+          "sku",
+          "parent_sku",
+          "product_name",
+          "variation_name",
+          "quantity",
+          "returned_quantity",
+          "source_types",
+          "expects_physical_return",
+          "shopee_order_status",
+          "shopee_return_status",
+          "shopee_solution",
+          "shopee_failed_delivery_status",
+          "shopee_return_reason",
+          "buyer_return_notes",
+          "revised_reason",
+          "logistics_responsibility",
+          "outbound_tracking_code",
+          "return_tracking_code",
+          "return_shipping_option",
+          "return_tracking_status",
+          "order_created_at",
+          "shipped_at",
+          "return_requested_at",
+          "return_delivered_at",
+          "seller_action_due_at",
+          "refund_amount",
+          "order_paid_amount",
+          "compensation_amount",
+          "validation_status",
+          "validation_notes",
+          "validated_by",
+          "validated_at",
+          "lisa_status",
+          "lisa_received_at",
+          "lisa_reference",
+          "lisa_notes",
+          "lisa_updated_by",
+          "lisa_updated_at",
+          "last_batch_id",
+          "created_at",
+          "updated_at",
+          "effective_reason",
+          "evidence_count"
+        ],
+        "title": "RomaneioItemListItem",
+        "type": "object"
+      },
+      "RomaneioItemListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RomaneioItemListItem"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "skip": {
+            "title": "Skip",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "skip",
+          "limit"
+        ],
+        "title": "RomaneioItemListResponse",
+        "type": "object"
+      },
+      "RomaneioItemUpdateRequest": {
+        "properties": {
+          "lisa_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Notes"
+          },
+          "lisa_received_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Received At"
+          },
+          "lisa_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Reference"
+          },
+          "lisa_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "not_checked",
+                  "awaiting",
+                  "received",
+                  "divergent",
+                  "not_applicable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lisa Status"
+          },
+          "revised_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revised Reason"
+          },
+          "validation_notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Notes"
+          },
+          "validation_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pending",
+                  "valid",
+                  "divergent",
+                  "disputed",
+                  "not_applicable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Validation Status"
+          }
+        },
+        "title": "RomaneioItemUpdateRequest",
+        "type": "object"
+      },
+      "RomaneioMultiImportResponse": {
+        "properties": {
+          "batches": {
+            "items": {
+              "$ref": "#/components/schemas/RomaneioImportBatchResponse"
+            },
+            "title": "Batches",
+            "type": "array"
+          },
+          "total_files": {
+            "title": "Total Files",
+            "type": "integer"
+          },
+          "total_imported": {
+            "title": "Total Imported",
+            "type": "integer"
+          },
+          "total_rows": {
+            "title": "Total Rows",
+            "type": "integer"
+          },
+          "total_skipped": {
+            "title": "Total Skipped",
+            "type": "integer"
+          },
+          "total_updated": {
+            "title": "Total Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "batches",
+          "total_files",
+          "total_rows",
+          "total_imported",
+          "total_updated",
+          "total_skipped"
+        ],
+        "title": "RomaneioMultiImportResponse",
+        "type": "object"
+      },
+      "RomaneioReasonSummaryItem": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "physical_count": {
+            "title": "Physical Count",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "total_refund_amount": {
+            "title": "Total Refund Amount",
+            "type": "number"
+          }
+        },
+        "required": [
+          "reason",
+          "count",
+          "physical_count",
+          "total_refund_amount"
+        ],
+        "title": "RomaneioReasonSummaryItem",
+        "type": "object"
+      },
+      "RomaneioSummaryResponse": {
+        "properties": {
+          "lisa_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Lisa Counts",
+            "type": "object"
+          },
+          "no_physical_return_count": {
+            "title": "No Physical Return Count",
+            "type": "integer"
+          },
+          "physical_return_count": {
+            "title": "Physical Return Count",
+            "type": "integer"
+          },
+          "reasons_breakdown": {
+            "items": {
+              "$ref": "#/components/schemas/RomaneioReasonSummaryItem"
+            },
+            "title": "Reasons Breakdown",
+            "type": "array"
+          },
+          "total_items": {
+            "title": "Total Items",
+            "type": "integer"
+          },
+          "total_refund_amount": {
+            "title": "Total Refund Amount",
+            "type": "number"
+          },
+          "validation_counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Validation Counts",
+            "type": "object"
+          },
+          "with_evidence_count": {
+            "title": "With Evidence Count",
+            "type": "integer"
+          },
+          "without_evidence_physical_count": {
+            "title": "Without Evidence Physical Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_items",
+          "physical_return_count",
+          "no_physical_return_count",
+          "validation_counts",
+          "with_evidence_count",
+          "without_evidence_physical_count",
+          "lisa_counts",
+          "total_refund_amount",
+          "reasons_breakdown"
+        ],
+        "title": "RomaneioSummaryResponse",
+        "type": "object"
+      },
       "SOPBatchAdjustTargetsRequest": {
         "properties": {
           "end_month": {
@@ -28355,6 +29857,17 @@
             "title": "Matches",
             "type": "array"
           },
+          "preview_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Token"
+          },
           "replace_policy_options": {
             "default": [
               "upsert"
@@ -30551,6 +32064,24 @@
               "title": "Replace Policy",
               "type": "string"
             }
+          },
+          {
+            "description": "Token da prévia; ausente mantém compatibilidade com clientes antigos",
+            "in": "query",
+            "name": "preview_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Token da prévia; ausente mantém compatibilidade com clientes antigos",
+              "title": "Preview Token"
+            }
           }
         ],
         "requestBody": {
@@ -30848,6 +32379,24 @@
               "default": "upsert",
               "title": "Replace Policy",
               "type": "string"
+            }
+          },
+          {
+            "description": "Token da prévia; ausente mantém compatibilidade com clientes antigos",
+            "in": "query",
+            "name": "preview_token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Token da prévia; ausente mantém compatibilidade com clientes antigos",
+              "title": "Preview Token"
             }
           }
         ],
@@ -44447,6 +45996,757 @@
         "summary": "Update Ticket",
         "tags": [
           "RMA / Assistência Técnica"
+        ]
+      }
+    },
+    "/api/v1/romaneio/evidences/{evidence_id}": {
+      "delete": {
+        "operationId": "delete_api_v1_romaneio_evidences__evidence_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "title": "Evidence Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete",
+        "tags": [
+          "Romaneio / Devoluções"
+        ]
+      }
+    },
+    "/api/v1/romaneio/evidences/{evidence_id}/file": {
+      "get": {
+        "operationId": "evidence_file_api_v1_romaneio_evidences__evidence_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "evidence_id",
+            "required": true,
+            "schema": {
+              "title": "Evidence Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Evidence File",
+        "tags": [
+          "Romaneio / Devoluções"
+        ]
+      }
+    },
+    "/api/v1/romaneio/export": {
+      "get": {
+        "operationId": "export_api_v1_romaneio_export_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "csv",
+              "enum": [
+                "csv",
+                "xlsx"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "validation_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "valid",
+                    "divergent",
+                    "disputed",
+                    "not_applicable"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Validation Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lisa_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "not_checked",
+                    "awaiting",
+                    "received",
+                    "divergent",
+                    "not_applicable"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lisa Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expects_physical_return",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expects Physical Return"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_evidence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Evidence"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export",
+        "tags": [
+          "Romaneio / Devoluções"
+        ]
+      }
+    },
+    "/api/v1/romaneio/imports": {
+      "get": {
+        "operationId": "batches_api_v1_romaneio_imports_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RomaneioImportBatchResponse"
+                  },
+                  "title": "Response Batches Api V1 Romaneio Imports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Batches",
+        "tags": [
+          "Romaneio / Devoluções"
+        ]
+      }
+    },
+    "/api/v1/romaneio/imports/shopee": {
+      "post": {
+        "operationId": "import_files_api_v1_romaneio_imports_shopee_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_import_files_api_v1_romaneio_imports_shopee_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RomaneioMultiImportResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import Files",
+        "tags": [
+          "Romaneio / Devoluções"
+        ]
+      }
+    },
+    "/api/v1/romaneio/items": {
+      "get": {
+        "operationId": "items_api_v1_romaneio_items_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "skip",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Skip",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Q"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source_type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "validation_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "pending",
+                    "valid",
+                    "divergent",
+                    "disputed",
+                    "not_applicable"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Validation Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lisa_status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "not_checked",
+                    "awaiting",
+                    "received",
+                    "divergent",
+                    "not_applicable"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Lisa Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expects_physical_return",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Expects Physical Return"
+            }
+          },
+          {
+            "in": "query",
+            "name": "has_evidence",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Has Evidence"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Reason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RomaneioItemListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Items",
+        "tags": [
+          "Romaneio / Devoluções"
+        ]
+      }
+    },
+    "/api/v1/romaneio/items/{item_id}": {
+      "get": {
+        "operationId": "detail_api_v1_romaneio_items__item_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RomaneioItemDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Detail",
+        "tags": [
+          "Romaneio / Devoluções"
+        ]
+      },
+      "patch": {
+        "operationId": "update_api_v1_romaneio_items__item_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RomaneioItemUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RomaneioItemDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update",
+        "tags": [
+          "Romaneio / Devoluções"
+        ]
+      }
+    },
+    "/api/v1/romaneio/items/{item_id}/evidences": {
+      "post": {
+        "operationId": "upload_api_v1_romaneio_items__item_id__evidences_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "title": "Item Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_upload_api_v1_romaneio_items__item_id__evidences_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RomaneioEvidenceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Upload",
+        "tags": [
+          "Romaneio / Devoluções"
+        ]
+      }
+    },
+    "/api/v1/romaneio/summary": {
+      "get": {
+        "operationId": "summary_api_v1_romaneio_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RomaneioSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Summary",
+        "tags": [
+          "Romaneio / Devoluções"
         ]
       }
     },

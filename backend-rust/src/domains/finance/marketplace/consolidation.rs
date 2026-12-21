@@ -55,29 +55,89 @@ fn normalized_order(value: Option<&str>, magalu: bool) -> String {
     result
 }
 
-fn month(value: &str) -> Option<u32> {
-    match value.trim().to_lowercase().as_str() {
-        "janeiro" | "jan" => Some(1),
-        "fevereiro" | "fev" => Some(2),
-        "março" | "marco" | "mar" => Some(3),
-        "abril" | "abr" => Some(4),
-        "maio" | "mai" => Some(5),
-        "junho" | "jun" => Some(6),
-        "julho" | "jul" => Some(7),
-        "agosto" | "ago" => Some(8),
-        "setembro" | "set" => Some(9),
-        "outubro" | "out" => Some(10),
-        "novembro" | "nov" => Some(11),
-        "dezembro" | "dez" => Some(12),
-        _ => None,
-    }
-}
-
 fn round2(value: Decimal) -> Decimal {
     value.round_dp(2)
 }
 fn num(value: Decimal) -> Value {
     json!(value.to_string().parse::<f64>().unwrap_or(0.0))
+}
+
+fn value_decimal(value: Option<&Value>) -> Option<Decimal> {
+    value
+        .and_then(Value::as_f64)
+        .and_then(Decimal::from_f64_retain)
+}
+
+#[derive(Clone)]
+struct CommissionRule {
+    min: Option<Decimal>,
+    max: Option<Decimal>,
+    percent: Decimal,
+    fixed_fee: Decimal,
+    erp_subsidy_percent: Decimal,
+    pix_subsidy_percent: Option<Decimal>,
+}
+
+#[derive(Clone)]
+struct ChannelConfig {
+    commission_pct: Decimal,
+    freight_pct: Decimal,
+    rules: Option<Vec<CommissionRule>>,
+}
+
+impl ChannelConfig {
+    fn load(config_values: &HashMap<String, String>, channel: &str) -> Self {
+        let commission_pct = config_values
+            .get(&format!("marketplace_{channel}_commission"))
+            .and_then(|value| value.parse::<Decimal>().ok())
+            .or_else(|| {
+                config_values
+                    .get("commission_percent")
+                    .and_then(|value| value.parse::<Decimal>().ok())
+            })
+            .unwrap_or(Decimal::new(175, 1));
+        let freight_pct = config_values
+            .get(&format!("marketplace_{channel}_freight"))
+            .and_then(|value| value.parse::<Decimal>().ok())
+            .or_else(|| {
+                config_values
+                    .get("freight_percent")
+                    .and_then(|value| value.parse::<Decimal>().ok())
+            })
+            .unwrap_or(Decimal::from(8));
+        let rules = config_values
+            .get(&format!("marketplace_{channel}_commission_rules"))
+            .and_then(|raw_rules| serde_json::from_str::<Value>(raw_rules).ok())
+            .and_then(|rules| {
+                rules.as_array().map(|rules| {
+                    rules
+                        .iter()
+                        .map(|rule| CommissionRule {
+                            min: value_decimal(rule.get("minPrice")),
+                            max: value_decimal(rule.get("maxPrice")),
+                            percent: value_decimal(rule.get("percent")).unwrap_or(Decimal::ZERO),
+                            fixed_fee: value_decimal(rule.get("fixedFee")).unwrap_or(Decimal::ZERO),
+                            erp_subsidy_percent: value_decimal(rule.get("erpSubsidyPercent"))
+                                .unwrap_or(Decimal::ZERO)
+                                .max(Decimal::ZERO),
+                            pix_subsidy_percent: value_decimal(rule.get("pixSubsidyPercent")),
+                        })
+                        .collect()
+                })
+            });
+        Self {
+            commission_pct,
+            freight_pct,
+            rules,
+        }
+    }
+
+    fn rule_for(&self, unit_price: Decimal) -> Option<&CommissionRule> {
+        self.rules.as_ref()?.iter().find(|rule| {
+            rule.min.is_none_or(|min| unit_price >= min)
+                && rule.max.is_none_or(|max| unit_price <= max)
+        })
+    }
 }
 
 async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> ApiResult<Value> {
@@ -103,7 +163,7 @@ async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> Api
     let months: Vec<u32> = records
         .iter()
         .filter_map(|r| r.try_get::<Option<String>, _>("mes").ok().flatten())
-        .filter_map(|m| month(&m))
+        .filter_map(|m| super::parse_month(&m))
         .collect();
 
     let to_record = |r: &sqlx::postgres::PgRow, blank_order: bool| -> ApiResult<Value> {
@@ -194,6 +254,7 @@ async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> Api
     let mut matched = Vec::new();
     let mut unmatched = Vec::new();
     let mut matched_sales = HashSet::new();
+    let mut channel_configs: HashMap<String, ChannelConfig> = HashMap::new();
     for r in no_order {
         unmatched.push(to_record(r, true)?);
     }
@@ -220,7 +281,8 @@ async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> Api
                     .unwrap_or(Decimal::ZERO)
             })
             .sum::<Decimal>();
-        let sale_items = by_sale.get(&sid).cloned().unwrap_or_default();
+        let sale_items: &[&sqlx::postgres::PgRow] =
+            by_sale.get(&sid).map(Vec::as_slice).unwrap_or(&[]);
         let sum: Decimal = sale_items
             .iter()
             .map(|i| {
@@ -233,44 +295,25 @@ async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> Api
         let channel = sale
             .try_get::<String, _>("channel")
             .map_err(|_| FinanceError::Internal)?;
-        let config_channel = if channel.to_uppercase().contains("MERCADO LIVRE")
-            || channel.to_uppercase() == "ML"
-        {
+        let channel_upper = channel.to_uppercase();
+        let config_channel = if channel_upper.contains("MERCADO LIVRE") || channel_upper == "ML" {
             "ML"
-        } else if channel.to_uppercase().contains("TIKTOK")
-            || channel.to_uppercase().contains("TIK TOK")
-        {
+        } else if channel_upper.contains("TIKTOK") || channel_upper.contains("TIK TOK") {
             "TIKTOK"
-        } else if channel.to_uppercase().contains("SHOPEE") {
+        } else if channel_upper.contains("SHOPEE") {
             "SHOPEE"
-        } else if channel.to_uppercase().contains("MAGALU") {
+        } else if channel_upper.contains("MAGALU") {
             "MAGALU"
-        } else if channel.to_uppercase().contains("AMAZON") {
+        } else if channel_upper.contains("AMAZON") {
             "AMAZON"
-        } else if channel.to_uppercase().contains("SITE") || channel.to_uppercase().contains("TRAY")
-        {
+        } else if channel_upper.contains("SITE") || channel_upper.contains("TRAY") {
             "SITE"
         } else {
             channel.trim()
         };
-        let commission_pct = config_values
-            .get(&format!("marketplace_{config_channel}_commission"))
-            .and_then(|value| value.parse::<Decimal>().ok())
-            .or_else(|| {
-                config_values
-                    .get("commission_percent")
-                    .and_then(|value| value.parse::<Decimal>().ok())
-            })
-            .unwrap_or(Decimal::new(175, 1));
-        let freight_pct = config_values
-            .get(&format!("marketplace_{config_channel}_freight"))
-            .and_then(|value| value.parse::<Decimal>().ok())
-            .or_else(|| {
-                config_values
-                    .get("freight_percent")
-                    .and_then(|value| value.parse::<Decimal>().ok())
-            })
-            .unwrap_or(Decimal::from(8));
+        let channel_config = channel_configs
+            .entry(config_channel.to_owned())
+            .or_insert_with(|| ChannelConfig::load(&config_values, config_channel));
         let already_consolidated = sale
             .try_get::<Option<chrono::NaiveDateTime>, _>("consolidated_at")
             .map_err(|_| FinanceError::Internal)?
@@ -278,7 +321,7 @@ async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> Api
         let existing_freight = sale
             .try_get::<Option<Decimal>, _>("real_freight")
             .map_err(|_| FinanceError::Internal)?;
-        for item in &sale_items {
+        for item in sale_items {
             let qty: Decimal = item
                 .try_get("quantity")
                 .map_err(|_| FinanceError::Internal)?;
@@ -298,53 +341,15 @@ async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> Api
             } else {
                 Decimal::ZERO
             };
-            let mut effective_commission_pct = commission_pct;
+            let mut effective_commission_pct = channel_config.commission_pct;
             let mut fixed_fee = Decimal::ZERO;
             let mut subsidy_pct = Decimal::ZERO;
-            if let Some(raw_rules) =
-                config_values.get(&format!("marketplace_{config_channel}_commission_rules"))
-            {
-                if let Ok(rules) = serde_json::from_str::<Value>(raw_rules) {
-                    if let Some(rule) = rules.as_array().and_then(|rules| {
-                        rules.iter().find(|rule| {
-                            let min = rule
-                                .get("minPrice")
-                                .and_then(Value::as_f64)
-                                .map(Decimal::from_f64_retain)
-                                .flatten();
-                            let max = rule
-                                .get("maxPrice")
-                                .and_then(Value::as_f64)
-                                .map(Decimal::from_f64_retain)
-                                .flatten();
-                            min.is_none_or(|min| unit_price >= min)
-                                && max.is_none_or(|max| unit_price <= max)
-                        })
-                    }) {
-                        effective_commission_pct = rule
-                            .get("percent")
-                            .and_then(Value::as_f64)
-                            .and_then(Decimal::from_f64_retain)
-                            .unwrap_or(Decimal::ZERO);
-                        fixed_fee = rule
-                            .get("fixedFee")
-                            .and_then(Value::as_f64)
-                            .and_then(Decimal::from_f64_retain)
-                            .unwrap_or(Decimal::ZERO);
-                        subsidy_pct = rule
-                            .get("erpSubsidyPercent")
-                            .and_then(Value::as_f64)
-                            .and_then(Decimal::from_f64_retain)
-                            .unwrap_or(Decimal::ZERO)
-                            .max(Decimal::ZERO);
-                        if let Some(pix) = rule
-                            .get("pixSubsidyPercent")
-                            .and_then(Value::as_f64)
-                            .and_then(Decimal::from_f64_retain)
-                        {
-                            effective_commission_pct += pix;
-                        }
-                    }
+            if let Some(rule) = channel_config.rule_for(unit_price) {
+                effective_commission_pct = rule.percent;
+                fixed_fee = rule.fixed_fee;
+                subsidy_pct = rule.erp_subsidy_percent;
+                if let Some(pix) = rule.pix_subsidy_percent {
+                    effective_commission_pct += pix;
                 }
             }
             let estimated_commission =
@@ -353,7 +358,7 @@ async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> Api
             est_freight += if !already_consolidated && existing_freight.is_some() {
                 existing_freight.unwrap_or_default().abs() * ratio
             } else {
-                alloc * freight_pct / Decimal::from(100)
+                alloc * channel_config.freight_pct / Decimal::from(100)
             };
             let real = round2(commission * ratio);
             match_items.push(json!({"sale_item_id":i64::from(item.try_get::<i32,_>("id").map_err(|_|FinanceError::Internal)?),"sku":item.try_get::<Option<String>,_>("code").map_err(|_|FinanceError::Internal)?,"product_name":item.try_get::<Option<String>,_>("name").map_err(|_|FinanceError::Internal)?,"quantity":num(qty),"estimated_commission":num(round2(estimated_commission)),"real_commission":num(real),"commission_delta":num(round2(real-estimated_commission))}));
@@ -419,25 +424,77 @@ async fn confirm(
                 .is_some_and(|id| accepted.contains(&id))
         })
         .collect();
+    let unmatched_cancel_ids: HashSet<i64> = preview
+        .get("unmatched_sales")
+        .and_then(Value::as_array)
+        .map(|sales| {
+            sales
+                .iter()
+                .filter_map(|sale| sale.get("sale_id").and_then(Value::as_i64))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut cancel_errors = Vec::new();
+    let allowed_cancel_sale_ids: Vec<i64> = input
+        .cancel_sale_ids
+        .iter()
+        .copied()
+        .filter(|sid| {
+            if unmatched_cancel_ids.contains(sid) {
+                true
+            } else {
+                cancel_errors.push(format!("Sale {sid} para cancelamento nao encontrada."));
+                false
+            }
+        })
+        .collect();
     let sale_ids: HashSet<i64> = chosen
         .iter()
         .filter_map(|m| m.get("sale_id").and_then(Value::as_i64))
-        .chain(input.cancel_sale_ids.iter().copied())
+        .chain(allowed_cancel_sale_ids.iter().copied())
         .collect();
     let mut tx = state.db.begin().await.map_err(|_| FinanceError::Internal)?;
     let mut sales_done = 0;
     let mut items_done = 0;
     let mut cancelled = 0;
     let mut errors = Vec::new();
-    for m in chosen {
+
+    let mut sale_ids_to_update = Vec::with_capacity(chosen.len());
+    let mut sale_freights = Vec::with_capacity(chosen.len());
+    for m in &chosen {
         let sid = m["sale_id"].as_i64().ok_or(FinanceError::Internal)?;
         let freight = m["real_freight"].as_f64().ok_or(FinanceError::Internal)?;
-        let row=sqlx::query("UPDATE sales SET real_freight=$3,consolidated_at=now() WHERE company_id=$1 AND id=$2 RETURNING id").bind(company_id).bind(sid).bind(Decimal::from_f64_retain(freight).ok_or(FinanceError::Internal)?).fetch_optional(&mut *tx).await.map_err(|_|FinanceError::Internal)?;
-        if row.is_none() {
-            errors.push(format!("Sale {sid} nao encontrada."));
+        sale_ids_to_update.push(sid);
+        sale_freights.push(Decimal::from_f64_retain(freight).ok_or(FinanceError::Internal)?);
+    }
+    let updated_sales: HashSet<i64> = if sale_ids_to_update.is_empty() {
+        HashSet::new()
+    } else {
+        let rows = sqlx::query(
+            "UPDATE sales AS s SET real_freight=u.freight,consolidated_at=now() FROM UNNEST($2::bigint[],$3::numeric[]) AS u(sale_id,freight) WHERE s.company_id=$1 AND s.id=u.sale_id RETURNING s.id::bigint AS id",
+        )
+        .bind(company_id)
+        .bind(&sale_ids_to_update)
+        .bind(&sale_freights)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|_| FinanceError::Internal)?;
+        rows.iter()
+            .map(|row| row.try_get::<i64, _>("id").map_err(|_| FinanceError::Internal))
+            .collect::<ApiResult<_>>()?
+    };
+
+    let mut plans: Vec<(i64, Option<Vec<(i64, Decimal)>>)> = Vec::with_capacity(chosen.len());
+    let mut item_sale_ids = Vec::new();
+    let mut item_ids = Vec::new();
+    let mut item_commissions = Vec::new();
+    for m in &chosen {
+        let sid = m["sale_id"].as_i64().ok_or(FinanceError::Internal)?;
+        if !updated_sales.contains(&sid) {
+            plans.push((sid, None));
             continue;
         }
-        let mut count = 0;
+        let mut match_items = Vec::new();
         for item in m["items"].as_array().ok_or(FinanceError::Internal)? {
             let iid = item["sale_item_id"]
                 .as_i64()
@@ -448,30 +505,75 @@ async fn confirm(
                     .ok_or(FinanceError::Internal)?,
             )
             .ok_or(FinanceError::Internal)?;
-            let result=sqlx::query("UPDATE sale_items SET real_commission=$4,consolidated_at=now(),consolidation_upload_id=$3 WHERE company_id=$1 AND sale_id=$2 AND id=$5").bind(company_id).bind(sid).bind(input.upload_id).bind(commission).bind(iid).execute(&mut *tx).await.map_err(|_|FinanceError::Internal)?;
-            if result.rows_affected() > 0 {
-                count += 1;
+            match_items.push((iid, commission));
+            item_sale_ids.push(sid);
+            item_ids.push(iid);
+            item_commissions.push(commission);
+        }
+        plans.push((sid, Some(match_items)));
+    }
+    let updated_items: HashSet<(i64, i64)> = if item_ids.is_empty() {
+        HashSet::new()
+    } else {
+        let rows = sqlx::query(
+            "UPDATE sale_items AS si SET real_commission=u.commission,consolidated_at=now(),consolidation_upload_id=$2 FROM UNNEST($3::bigint[],$4::bigint[],$5::numeric[]) AS u(sale_id,item_id,commission) WHERE si.company_id=$1 AND si.sale_id=u.sale_id AND si.id=u.item_id RETURNING si.sale_id::bigint AS sale_id,si.id::bigint AS id",
+        )
+        .bind(company_id)
+        .bind(input.upload_id)
+        .bind(&item_sale_ids)
+        .bind(&item_ids)
+        .bind(&item_commissions)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|_| FinanceError::Internal)?;
+        rows.iter()
+            .map(|row| {
+                Ok((
+                    row.try_get::<i64, _>("sale_id")
+                        .map_err(|_| FinanceError::Internal)?,
+                    row.try_get::<i64, _>("id")
+                        .map_err(|_| FinanceError::Internal)?,
+                ))
+            })
+            .collect::<ApiResult<_>>()?
+    };
+    for (sid, match_items) in plans {
+        let Some(match_items) = match_items else {
+            errors.push(format!("Sale {sid} nao encontrada."));
+            continue;
+        };
+        sales_done += 1;
+        for (iid, _) in match_items {
+            if updated_items.contains(&(sid, iid)) {
+                items_done += 1;
             } else {
                 errors.push(format!("SaleItem {iid} nao encontrado."));
             }
         }
-        items_done += count;
-        sales_done += 1;
     }
-    for sid in &input.cancel_sale_ids {
-        let result =
-            sqlx::query("UPDATE sales SET status='Cancelado' WHERE company_id=$1 AND id=$2")
-                .bind(company_id)
-                .bind(sid)
-                .execute(&mut *tx)
-                .await
-                .map_err(|_| FinanceError::Internal)?;
-        if result.rows_affected() > 0 {
-            cancelled += 1
-        } else {
-            errors.push(format!("Sale {sid} para cancelamento nao encontrada."));
+
+    if !allowed_cancel_sale_ids.is_empty() {
+        let rows = sqlx::query(
+            "UPDATE sales SET status='Cancelado' WHERE company_id=$1 AND id=ANY($2) RETURNING id::bigint AS id",
+        )
+        .bind(company_id)
+        .bind(&allowed_cancel_sale_ids)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|_| FinanceError::Internal)?;
+        let cancelled_ids: HashSet<i64> = rows
+            .iter()
+            .map(|row| row.try_get::<i64, _>("id").map_err(|_| FinanceError::Internal))
+            .collect::<ApiResult<_>>()?;
+        for sid in &allowed_cancel_sale_ids {
+            if cancelled_ids.contains(sid) {
+                cancelled += 1;
+            } else {
+                errors.push(format!("Sale {sid} para cancelamento nao encontrada."));
+            }
         }
     }
+    errors.extend(cancel_errors);
     record_audit(&mut tx,company_id,&actor,"finance.marketplace_consolidation_confirmed","marketplace_sales_upload",Some(input.upload_id),None,json!({"sales_consolidated":sales_done,"items_consolidated":items_done,"sales_cancelled":cancelled,"sale_ids":sale_ids})).await?;
     tx.commit().await.map_err(|_| FinanceError::Internal)?;
     let updated = sales_done + cancelled;

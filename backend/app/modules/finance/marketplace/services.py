@@ -9,7 +9,7 @@ from decimal import Decimal
 from typing import Dict, List, Optional
 
 import pandas as pd
-from sqlalchemy import func, or_, and_
+from sqlalchemy import delete, func, or_, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import desc, select
 
@@ -174,6 +174,85 @@ def _safe_str(val: object) -> Optional[str]:
     return s if s and s.lower() not in ("nan", "none", "nat") else None
 
 
+_DEDUP_EMPTY_ORDER_IDS = {"", "0", "0.0"}
+
+
+def _is_dedup_order_id(order_id: Optional[str]) -> bool:
+    if order_id is None:
+        return False
+    return order_id.strip() not in _DEDUP_EMPTY_ORDER_IDS
+
+
+def _record_dedup_key(
+    order_id: Optional[str],
+    sku: Optional[str],
+    dia: Optional[int],
+    mes: Optional[str],
+    ano: Optional[int],
+    faturamento: object,
+    frete: object,
+    comissoes: object,
+    lucro_liquido: object,
+) -> tuple:
+    return (
+        order_id,
+        sku,
+        int(dia) if dia is not None else None,
+        mes,
+        int(ano) if ano is not None else None,
+        _safe_decimal(faturamento if faturamento is not None else 0),
+        _safe_decimal(frete if frete is not None else 0),
+        _safe_decimal(comissoes if comissoes is not None else 0),
+        _safe_decimal(lucro_liquido if lucro_liquido is not None else 0),
+    )
+
+
+async def _load_existing_marketplace_keys(
+    session: AsyncSession,
+    company_id: int,
+    marketplace: str,
+    order_ids: List[str],
+) -> set:
+    existing_keys: set = set()
+    for i in range(0, len(order_ids), 500):
+        chunk = order_ids[i : i + 500]
+        result = await session.execute(
+            select(
+                MarketplaceSalesRecord.order_id,
+                MarketplaceSalesRecord.sku,
+                MarketplaceSalesRecord.dia,
+                MarketplaceSalesRecord.mes,
+                MarketplaceSalesRecord.ano,
+                MarketplaceSalesRecord.faturamento,
+                MarketplaceSalesRecord.frete,
+                MarketplaceSalesRecord.comissoes,
+                MarketplaceSalesRecord.lucro_liquido,
+            ).where(
+                MarketplaceSalesRecord.company_id == company_id,
+                MarketplaceSalesRecord.marketplace == marketplace,
+                MarketplaceSalesRecord.order_id.in_(chunk),  # type: ignore[attr-defined]
+            )
+        )
+        for row in result.all():
+            order_id, sku, dia, mes, ano, faturamento, frete, comissoes, lucro_liquido = row
+            if not _is_dedup_order_id(order_id):
+                continue
+            existing_keys.add(
+                _record_dedup_key(
+                    _safe_str(order_id),
+                    _safe_str(sku),
+                    dia,
+                    _safe_str(mes),
+                    ano,
+                    faturamento,
+                    frete,
+                    comissoes,
+                    lucro_liquido,
+                )
+            )
+    return existing_keys
+
+
 def _channel_variants_for_marketplace(marketplace: str) -> List[str]:
     base = MARKETPLACE_TO_CHANNEL.get(marketplace, marketplace.upper()).strip()
     variants = {
@@ -336,6 +415,54 @@ class MarketplaceService:
         effective_name = company_name or (company_slug or "Empresa")
         df = _apply_segregation(df, is_animo, effective_name)
 
+        rows_dict = df.to_dict(orient="records")
+
+        # Deduplica linhas identicas ja persistidas (ou repetidas no proprio arquivo)
+        # para que re-uploads da mesma planilha nao contem os pedidos em dobro.
+        candidate_keys = []
+        candidate_order_ids = set()
+        for row in rows_dict:
+            order_id = _safe_str(
+                row.get("Id do Pedido Unificado") or row.get("order_id")
+            )
+            key = _record_dedup_key(
+                order_id,
+                _safe_str(row.get("SKU")),
+                _safe_int(row.get("dia")) or None,
+                _safe_str(row.get("mes")),
+                _safe_int(row.get("ano")) or None,
+                row.get("faturamento", 0),
+                row.get("frete", 0),
+                row.get("comissoes", 0),
+                row.get("lucro_liquido", 0),
+            )
+            candidate_keys.append((order_id, key))
+            if _is_dedup_order_id(order_id):
+                candidate_order_ids.add(order_id)
+
+        existing_keys: set = set()
+        if candidate_order_ids:
+            existing_keys = await _load_existing_marketplace_keys(
+                session, company_id, marketplace, sorted(candidate_order_ids)
+            )
+
+        seen_keys = set(existing_keys)
+        keep_flags: List[bool] = []
+        for order_id, key in candidate_keys:
+            if not _is_dedup_order_id(order_id):
+                keep_flags.append(True)
+                continue
+            if key in seen_keys:
+                keep_flags.append(False)
+                continue
+            seen_keys.add(key)
+            keep_flags.append(True)
+
+        if not all(keep_flags):
+            kept_positions = [i for i, keep in enumerate(keep_flags) if keep]
+            df = df.iloc[kept_positions].reset_index(drop=True)
+            rows_dict = [rows_dict[i] for i in kept_positions]
+
         # Resumo financeiro geral
         total_faturamento = _safe_decimal(df["faturamento"].sum() if "faturamento" in df.columns else 0)
         total_frete = _safe_decimal(df["frete"].sum() if "frete" in df.columns else 0)
@@ -365,7 +492,6 @@ class MarketplaceService:
         records_db: List[MarketplaceSalesRecord] = []
         records_schema: List[MarketplaceSalesRecordSchema] = []
 
-        rows_dict = df.to_dict(orient="records")
         for row in rows_dict:
             rec = MarketplaceSalesRecord(
                 upload_id=upload.id,  # type: ignore[arg-type]
@@ -581,14 +707,13 @@ class MarketplaceService:
         if not upload:
             return False
 
-        # Deleta records associados
-        recs_result = await session.execute(
-            select(MarketplaceSalesRecord).where(
-                MarketplaceSalesRecord.upload_id == upload_id
+        # Deleta records associados em lote
+        await session.execute(
+            delete(MarketplaceSalesRecord).where(
+                MarketplaceSalesRecord.upload_id == upload_id,
+                MarketplaceSalesRecord.company_id == company_id,
             )
         )
-        for rec in recs_result.scalars().all():
-            await session.delete(rec)
 
         await session.delete(upload)
         await session.commit()

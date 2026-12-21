@@ -1,5 +1,5 @@
-import MyDayWorkspace from "@/features/work-management/my-day-workspace"
+import { AuroraMyDay } from "@/features/aurora-work/AuroraMyDay"
 
 export default function MyDayPage() {
-  return <MyDayWorkspace />
+  return <AuroraMyDay />
 }

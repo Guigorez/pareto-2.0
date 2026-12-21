@@ -24,12 +24,31 @@ from app.modules.purchase.models import (
     OperationDocument,
     PurchaseOrder,
 )
-from app.modules.purchase.service import recalculate_order
+from app.modules.purchase.service import recalculate_operation
 
 router = APIRouter(tags=["Purchase Operation Documents & Costs"])
 
 PURCHASE_UPLOAD_DIR = Path("uploads/purchase")
 PURCHASE_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def _validate_document_filename(raw_filename: str | None) -> str:
+    original = raw_filename or "upload"
+    if ".." in original or "/" in original or "\\" in original:
+        raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
+    safe_name = Path(original).name
+    if not safe_name or safe_name in {".", ".."}:
+        raise HTTPException(status_code=400, detail="Nome de arquivo inválido.")
+    return safe_name
+
+
+def _resolve_document_path(filename: str) -> Path:
+    safe_name = _validate_document_filename(filename)
+    resolved_base = PURCHASE_UPLOAD_DIR.resolve()
+    file_path = (PURCHASE_UPLOAD_DIR / safe_name).resolve()
+    if not file_path.is_relative_to(resolved_base):
+        raise HTTPException(status_code=400, detail="Caminho de arquivo inválido.")
+    return file_path
 
 
 from ._common import require_company_operation
@@ -100,8 +119,7 @@ async def upsert_definitive_costs(
         select(PurchaseOrder.id).where(PurchaseOrder.operation_id == operation_id)
     )
     container_ids = container_result.scalars().all()
-    for container_id in container_ids:
-        await recalculate_order(db, container_id, commit=False)
+    await recalculate_operation(db, operation_id, commit=False)
 
     record_audit_event(
         db,
@@ -151,9 +169,10 @@ async def upload_document(
 ):
     await require_procurement_capability(request, db, "procurement.documents_manage")
     await _require_company_operation(db, operation_id, request.state.company["id"])
+    safe_filename = _validate_document_filename(file.filename)
     timestamp = int(utcnow().timestamp())
-    safe_name = f"{timestamp}_{file.filename}"
-    file_path = PURCHASE_UPLOAD_DIR / safe_name
+    safe_name = f"{timestamp}_{safe_filename}"
+    file_path = _resolve_document_path(safe_name)
 
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
@@ -161,7 +180,7 @@ async def upload_document(
     doc = OperationDocument(
         operation_id=operation_id,
         doc_type=doc_type,
-        file_name=file.filename,
+        file_name=safe_filename,
         file_url=f"{settings.API_V1_STR}/purchase/operations/documents/file/{safe_name}",
     )
     db.add(doc)
@@ -191,17 +210,18 @@ async def serve_document(
     request: Request,
     db: AsyncSession = Depends(get_async_session),
 ):
+    safe_filename = _validate_document_filename(filename)
     result = await db.execute(
         select(OperationDocument)
         .join(ImportOperation, OperationDocument.operation_id == ImportOperation.id)
         .where(
-            OperationDocument.file_url.like(f"%/{filename}"),
+            OperationDocument.file_url.like(f"%/{safe_filename}"),
             ImportOperation.company_id == request.state.company["id"],
         )
     )
     if not result.scalars().first():
         raise HTTPException(status_code=404, detail="File not found")
-    file_path = PURCHASE_UPLOAD_DIR / filename
+    file_path = _resolve_document_path(safe_filename)
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found")
     return FileResponse(file_path)
@@ -228,8 +248,8 @@ async def delete_document(
 
     # Try to delete from disk
     try:
-        fname = doc.file_url.split("/")[-1]
-        fpath = PURCHASE_UPLOAD_DIR / fname
+        fname = _validate_document_filename(doc.file_url.split("/")[-1])
+        fpath = _resolve_document_path(fname)
         if fpath.exists():
             fpath.unlink()
     except Exception:

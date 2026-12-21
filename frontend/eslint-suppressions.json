@@ -1,27 +1,12 @@
 {
-  "src/app/compras/pesquisa-importacao/components/PdfUploader.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/app/vendas/lisalog/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "src/app/vendas/luneta/[period]/overview/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
-  "src/app/vendas/luneta/[period]/page.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
+      "count": 1
     }
   },
   "src/app/vendas/luneta/page.tsx": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 11
+      "count": 9
     }
   },
   "src/components/layout/MainLayoutWrapper.tsx": {
@@ -39,42 +24,9 @@
       "count": 5
     }
   },
-  "src/components/modules/config/TeamsSettings.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/modules/config/VisualExplorer/ExplorerCanvas.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 11
-    }
-  },
-  "src/components/modules/inventory/ProductDescriptionEditor.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/modules/inventory/analytics/AgingInventoryChart.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/modules/purchases/AddLooseSparePartDialog.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    },
-    "prefer-const": {
-      "count": 1
-    }
-  },
   "src/components/modules/purchases/AddProductDialog.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 48
-    }
-  },
-  "src/components/modules/purchases/AddSparePartDialog.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
     }
   },
   "src/components/modules/purchases/CatalogExplorer.tsx": {
@@ -90,29 +42,6 @@
       "count": 6
     }
   },
-  "src/components/modules/purchases/EditContainerDialog.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "react/no-unescaped-entities": {
-      "count": 6
-    }
-  },
-  "src/components/modules/purchases/ImportGanttChart.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/modules/purchases/ImportTimeline.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/modules/purchases/OperationDetail.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/components/modules/purchases/OperationFinanceiro.tsx": {
     "react-hooks/set-state-in-effect": {
       "count": 1
@@ -126,14 +55,14 @@
       "count": 1
     }
   },
+  "src/components/modules/purchases/PdfUploader.tsx": {
+    "@typescript-eslint/no-explicit-any": {
+      "count": 2
+    }
+  },
   "src/components/modules/purchases/ProductDetailModal.tsx": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/components/modules/purchases/SmartDistributeButton.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
     }
   },
   "src/components/modules/purchases/document_preview/ItemsTab.tsx": {
@@ -156,38 +85,8 @@
       "count": 4
     }
   },
-  "src/components/modules/sales/AdsTableAstryx.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "src/components/modules/sales/AdsWeeklyPlanner.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/modules/sales/DecisionTagSelector.tsx": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/modules/sales/ManageDecisionsModal.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
-  "src/components/modules/sales/ProductRow.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/components/modules/sales/goals/GoalMarginSimulator.tsx": {
     "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/components/modules/sales/goals/ImportSOPDialog.tsx": {
-    "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
   },
@@ -219,11 +118,6 @@
       "count": 1
     }
   },
-  "src/features/assistencia/use-assistencia.ts": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
   "src/features/sales-dashboard/__tests__/location-pipeline.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -234,16 +128,6 @@
       "count": 4
     }
   },
-  "src/hooks/use-decision-tags.ts": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/hooks/use-dre.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/hooks/use-etiquetas.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -252,16 +136,6 @@
   "src/hooks/use-media-query.ts": {
     "react-hooks/set-state-in-effect": {
       "count": 1
-    }
-  },
-  "src/hooks/use-product-decisions.ts": {
-    "react-hooks/set-state-in-effect": {
-      "count": 1
-    }
-  },
-  "src/lib/retrospective-pptx.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
     }
   },
   "src/providers/SandboxProvider.tsx": {

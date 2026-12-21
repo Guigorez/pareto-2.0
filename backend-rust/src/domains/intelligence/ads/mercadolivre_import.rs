@@ -353,28 +353,46 @@ async fn confirm(
             })
             .collect();
 
-        for item in &inspection.raw_item_records {
+        let mut pending_groups: Vec<(usize, String)> = Vec::new();
+        let mut pending_skus: HashSet<String> = HashSet::new();
+        for (idx, item) in inspection.raw_item_records.iter().enumerate() {
             if !applicable_ids.contains(&item.external_id) {
                 continue;
             }
             let Some(sku) = inspection.ext_to_sku.get(&item.external_id).cloned() else {
                 continue;
             };
-            if inspection.sku_to_group.contains_key(&sku) {
+            if inspection.sku_to_group.contains_key(&sku) || !pending_skus.insert(sku.clone()) {
                 continue;
             }
-            let code = format!("MLB-{}", item.external_id);
-            let existing_grp: Option<i64> = db(sqlx::query_scalar(
-                "SELECT id::bigint FROM ads_product_groups WHERE company_id=$1 AND code=$2 AND channel='ML' LIMIT 1",
+            pending_groups.push((idx, sku));
+        }
+        let mut existing_by_code = HashMap::<String, i64>::new();
+        if !pending_groups.is_empty() {
+            let codes: Vec<String> = pending_groups
+                .iter()
+                .map(|(idx, _)| format!("MLB-{}", inspection.raw_item_records[*idx].external_id))
+                .collect();
+            for row in db(sqlx::query(
+                "SELECT id::bigint AS id, code FROM ads_product_groups WHERE company_id=$1 AND channel='ML' AND code=ANY($2)",
             )
             .bind(actor.company_id)
-            .bind(&code)
-            .fetch_optional(&mut *tx)
-            .await)?;
-
-            let grp_id = if let Some(id) = existing_grp {
+            .bind(&codes)
+            .fetch_all(&mut *tx)
+            .await)?
+            {
+                let id: i64 = db(row.try_get("id"))?;
+                let code: String = db(row.try_get("code"))?;
+                existing_by_code.entry(code).or_insert(id);
+            }
+        }
+        for (idx, sku) in pending_groups {
+            let external_id = inspection.raw_item_records[idx].external_id.clone();
+            let code = format!("MLB-{external_id}");
+            let grp_id = if let Some(&id) = existing_by_code.get(&code) {
                 id
             } else {
+                let item = &inspection.raw_item_records[idx];
                 let group_name = if item.name.chars().count() > 100 {
                     format!("{}...", item.name.chars().take(97).collect::<String>())
                 } else {
@@ -386,7 +404,7 @@ async fn confirm(
                 .bind(actor.company_id)
                 .bind(&code)
                 .bind(&group_name)
-                .bind(&item.external_id)
+                .bind(&external_id)
                 .fetch_one(&mut *tx)
                 .await)?;
 
@@ -475,6 +493,27 @@ async fn confirm(
             }
         }
 
+        let group_ids: Vec<i64> = sku_order
+            .iter()
+            .filter_map(|sku| spends_by_sku.get(sku).and_then(|entry| entry.group_id))
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        let mut group_members: HashMap<i64, Vec<String>> = HashMap::new();
+        if !group_ids.is_empty() {
+            for row in db(sqlx::query(
+                "SELECT group_id::bigint AS group_id, btrim(product_sku) AS sku FROM ads_product_group_items WHERE company_id=$1 AND group_id=ANY($2) AND btrim(product_sku)<>'' ORDER BY group_id, is_primary DESC, CASE WHEN is_primary THEN -id ELSE id END",
+            )
+            .bind(actor.company_id)
+            .bind(&group_ids)
+            .fetch_all(&mut *tx)
+            .await)?
+            {
+                let group_id: i64 = db(row.try_get("group_id"))?;
+                let member: String = db(row.try_get("sku"))?;
+                group_members.entry(group_id).or_default().push(member);
+            }
+        }
         for sku in &sku_order {
             let entry = &spends_by_sku[sku];
             let existing = db(sqlx::query(
@@ -530,17 +569,10 @@ async fn confirm(
             };
 
             if entry.orders_with_ads > 0 && entry.spent >= 0.0 {
-                let mut members = if let Some(gid) = entry.group_id {
-                    db(sqlx::query_scalar::<_, String>(
-                        "SELECT btrim(product_sku) FROM ads_product_group_items WHERE company_id=$1 AND group_id=$2 AND btrim(product_sku)<>'' ORDER BY is_primary DESC, CASE WHEN is_primary THEN -id ELSE id END",
-                    )
-                    .bind(actor.company_id)
-                    .bind(gid)
-                    .fetch_all(&mut *tx)
-                    .await)?
-                } else {
-                    Vec::new()
-                };
+                let mut members = entry
+                    .group_id
+                    .and_then(|gid| group_members.get(&gid).cloned())
+                    .unwrap_or_default();
                 if members.is_empty() {
                     members.push(entry.product_sku.clone());
                 }
@@ -1394,12 +1426,11 @@ struct ParsedMlTable {
     data_rows: Vec<Vec<String>>,
 }
 
-fn parse_ml_table(sheets: &[Vec<Vec<String>>]) -> Result<ParsedMlTable, String> {
+fn parse_ml_table(mut sheets: Vec<Vec<Vec<String>>>) -> Result<ParsedMlTable, String> {
     let mut period_str: Option<String> = None;
-    let mut header_row: Option<Vec<String>> = None;
-    let mut data_rows: Vec<Vec<String>> = Vec::new();
+    let mut found: Option<(usize, usize, Vec<String>)> = None;
 
-    for sheet_rows in sheets {
+    for (sheet_idx, sheet_rows) in sheets.iter().enumerate() {
         for (idx, row) in sheet_rows.iter().enumerate() {
             if row.is_empty() {
                 continue;
@@ -1430,7 +1461,7 @@ fn parse_ml_table(sheets: &[Vec<Vec<String>>]) -> Result<ParsedMlTable, String> 
                 }
             }
 
-            if header_row.is_some() {
+            if found.is_some() {
                 continue;
             }
 
@@ -1470,22 +1501,25 @@ fn parse_ml_table(sheets: &[Vec<Vec<String>>]) -> Result<ParsedMlTable, String> 
             });
 
             if has_ad_code && has_ad_title {
-                header_row = Some(
+                found = Some((
+                    sheet_idx,
+                    idx,
                     row.iter()
                         .map(|c| c.trim().trim_start_matches('\u{feff}').to_owned())
                         .collect(),
-                );
-                data_rows = sheet_rows[idx + 1..].to_vec();
+                ));
             }
         }
     }
 
-    let Some(header_row) = header_row else {
+    let Some((sheet_idx, header_idx, header_row)) = found else {
         return Err(
             "Cabeçalho da tabela Mercado Livre não encontrado (esperado 'Código do anúncio' e 'Título do anúncio patrocinado')."
                 .into(),
         );
     };
+    let mut sheet_rows = sheets.swap_remove(sheet_idx);
+    let data_rows = sheet_rows.split_off(header_idx + 1);
     Ok(ParsedMlTable {
         period_str,
         header_row,
@@ -1874,17 +1908,31 @@ async fn resolve_ml_catalog_mappings(
         }
     }
 
-    for (ext_id, p_sku) in &ext_to_sku {
-        if !sku_to_group.contains_key(p_sku) {
-            let existing_grp: Option<i64> = db(sqlx::query_scalar(
-                "SELECT id::bigint FROM ads_product_groups WHERE company_id=$1 AND code=$2 AND channel='ML' LIMIT 1",
-            )
-            .bind(company_id)
-            .bind(format!("MLB-{ext_id}"))
-            .fetch_optional(&mut *conn)
-            .await)?;
-            if let Some(grp_id) = existing_grp {
-                sku_to_group.insert(p_sku.clone(), grp_id);
+    let missing_groups: Vec<(String, String)> = ext_to_sku
+        .iter()
+        .filter(|(_, p_sku)| !sku_to_group.contains_key(p_sku.as_str()))
+        .map(|(ext_id, p_sku)| (format!("MLB-{ext_id}"), p_sku.clone()))
+        .collect();
+    if !missing_groups.is_empty() {
+        let codes: Vec<String> = missing_groups.iter().map(|(code, _)| code.clone()).collect();
+        let rows = db(sqlx::query(
+            "SELECT id::bigint AS id, code FROM ads_product_groups WHERE company_id=$1 AND channel='ML' AND code=ANY($2)",
+        )
+        .bind(company_id)
+        .bind(&codes)
+        .fetch_all(&mut *conn)
+        .await)?;
+        let mut by_code = HashMap::<String, i64>::new();
+        for row in rows {
+            let code: String = db(row.try_get("code"))?;
+            let id: i64 = db(row.try_get("id"))?;
+            by_code.entry(code).or_insert(id);
+        }
+        for (code, p_sku) in missing_groups {
+            if !sku_to_group.contains_key(&p_sku) {
+                if let Some(&grp_id) = by_code.get(&code) {
+                    sku_to_group.insert(p_sku, grp_id);
+                }
             }
         }
     }
@@ -2024,45 +2072,39 @@ async fn inspect_ml_file(
 ) -> ApiResult<MlInspection> {
     let is_xlsx =
         filename.to_ascii_lowercase().ends_with(".xlsx") || content.starts_with(b"PK\x03\x04");
-    let mut raw_sheets: Vec<Vec<Vec<String>>> = if is_xlsx {
-        extract_sheets_from_xlsx(content).map_err(bad)?
+    let mut total_file_rows: usize;
+    let parsed = if is_xlsx {
+        let sheets = extract_sheets_from_xlsx(content).map_err(bad)?;
+        total_file_rows = sheets.iter().map(Vec::len).sum();
+        if total_file_rows == 0 {
+            return Err(bad("Arquivo vazio ou sem dados legíveis."));
+        }
+        parse_ml_table(sheets).map_err(bad)?
     } else {
         let text = decode_csv_bytes(content);
-        vec![build_csv_rows_auto(&text)]
-    };
-
-    let mut raw_rows: Vec<Vec<String>> = raw_sheets
-        .iter()
-        .flat_map(|s| s.iter().cloned())
-        .collect();
-    if raw_rows.is_empty() {
-        return Err(bad("Arquivo vazio ou sem dados legíveis."));
-    }
-
-    let parsed = match parse_ml_table(&raw_sheets) {
-        Ok(table) => table,
-        Err(err) => {
-            if is_xlsx {
-                return Err(bad(err));
-            }
-            let text = decode_csv_bytes(content);
-            let mut found = None;
-            for delim in [';', '\t', '|', ','] {
-                let alt_rows = parse_csv_rows(&text, delim);
-                let alt_sheets = vec![alt_rows.clone()];
-                if let Ok(table) = parse_ml_table(&alt_sheets) {
-                    raw_sheets = alt_sheets;
-                    raw_rows = raw_sheets
-                        .iter()
-                        .flat_map(|s| s.iter().cloned())
-                        .collect();
-                    found = Some(table);
-                    break;
+        let sheets = vec![build_csv_rows_auto(&text)];
+        total_file_rows = sheets.iter().map(Vec::len).sum();
+        if total_file_rows == 0 {
+            return Err(bad("Arquivo vazio ou sem dados legíveis."));
+        }
+        match parse_ml_table(sheets) {
+            Ok(table) => table,
+            Err(err) => {
+                let mut found = None;
+                for delim in [';', '\t', '|', ','] {
+                    let alt_rows = parse_csv_rows(&text, delim);
+                    let alt_count = alt_rows.len();
+                    let alt_sheets = vec![alt_rows];
+                    if let Ok(table) = parse_ml_table(alt_sheets) {
+                        total_file_rows = alt_count;
+                        found = Some(table);
+                        break;
+                    }
                 }
-            }
-            match found {
-                Some(table) => table,
-                None => return Err(bad(err)),
+                match found {
+                    Some(table) => table,
+                    None => return Err(bad(err)),
+                }
             }
         }
     };
@@ -2869,7 +2911,7 @@ async fn inspect_ml_file(
         "date_valid": date_valid,
         "date_error": date_error,
         "can_import": can_import,
-        "total_file_rows": raw_rows.len(),
+        "total_file_rows": total_file_rows,
         "valid_data_rows": raw_item_records.len() + aggregate_rows.len(),
         "matched_rows_count": matched_items.len(),
         "ignored_rows_count": ignored_count,

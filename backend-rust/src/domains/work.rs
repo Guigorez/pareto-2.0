@@ -25,6 +25,7 @@ mod tasks;
 #[path = "work/views.rs"]
 mod views;
 
+#[allow(unused_imports)]
 pub(super) use tasks::{task_response, task_visible};
 
 use axum::Router;

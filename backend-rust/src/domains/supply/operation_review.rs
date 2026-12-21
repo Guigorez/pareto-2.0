@@ -204,13 +204,13 @@ async fn decide_review(
             .ok()
             .flatten()
             .unwrap_or(1.0);
-        sqlx::query("UPDATE purchase_import_operation SET approval_status='approved',approved_total_fob=$3,approved_total_cif=$4,approved_total_landed_cost=$5,approved_exchange_rate=$6,reviewed_by=$7,reviewed_at=now(),review_decision='approved',review_notes=$8,updated_at=now() WHERE id=$1 AND company_id=$2 RETURNING to_jsonb(purchase_import_operation) AS v")
+        sqlx::query("UPDATE purchase_import_operation SET approval_status='approved',approved_total_fob=$3,approved_total_cif=$4,approved_total_landed_cost=$5,approved_exchange_rate=$6,reviewed_by=$7,reviewed_at=now(),review_decision='approved',review_notes=$8,updated_at=now() WHERE id=$1 AND company_id=$2")
             .bind(id).bind(actor.company_id).bind(fob).bind(cif).bind(landed).bind(exchange).bind(&actor.user_id).bind(&input.notes).execute(&mut *tx).await.map_err(|_| internal())?;
     } else if input.decision == "changes_requested" {
-        sqlx::query("UPDATE purchase_import_operation SET approval_status='changes_requested',reviewed_by=$3,reviewed_at=now(),review_decision='changes_requested',review_notes=$4,updated_at=now() WHERE id=$1 AND company_id=$2 RETURNING to_jsonb(purchase_import_operation) AS v")
+        sqlx::query("UPDATE purchase_import_operation SET approval_status='changes_requested',reviewed_by=$3,reviewed_at=now(),review_decision='changes_requested',review_notes=$4,updated_at=now() WHERE id=$1 AND company_id=$2")
             .bind(id).bind(actor.company_id).bind(&actor.user_id).bind(&input.notes).execute(&mut *tx).await.map_err(|_| internal())?;
     } else {
-        sqlx::query("UPDATE purchase_import_operation SET approval_status='draft',review_decision='reopened',review_notes=$3,updated_at=now() WHERE id=$1 AND company_id=$2 RETURNING to_jsonb(purchase_import_operation) AS v")
+        sqlx::query("UPDATE purchase_import_operation SET approval_status='draft',review_decision='reopened',review_notes=$3,updated_at=now() WHERE id=$1 AND company_id=$2")
             .bind(id).bind(actor.company_id).bind(&input.notes).execute(&mut *tx).await.map_err(|_| internal())?;
     };
     let value = operation_response(&mut tx, actor.company_id, id).await?;

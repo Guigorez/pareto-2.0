@@ -25,20 +25,6 @@ export interface AccessCapability {
   implemented: boolean
 }
 
-export interface AccessRole {
-  id: number
-  company_id: number
-  slug: string
-  name: string
-  description?: string | null
-  default_scope: string
-  is_system: boolean
-  is_active: boolean
-  capability_ids: number[]
-  created_at: string
-  updated_at: string
-}
-
 export interface OperationalResponsibility {
   id: number
   company_id: number
@@ -171,7 +157,6 @@ const organizationKeys = {
   overview: ["organization", "overview"] as const,
   functions: ["organization", "functions"] as const,
   capabilities: ["organization", "capabilities"] as const,
-  roles: ["organization", "roles"] as const,
   responsibilities: ["organization", "responsibilities"] as const,
   responsibilityTemplate: (responsibilityId: number) => ["organization", "responsibility-template", responsibilityId] as const,
   coverage: ["organization", "coverage"] as const,
@@ -199,13 +184,6 @@ export function useOrganizationCapabilities() {
   return useQuery({
     queryKey: organizationKeys.capabilities,
     queryFn: async () => (await api.get<AccessCapability[]>("/organization/capabilities")).data,
-  })
-}
-
-export function useAccessRoles() {
-  return useQuery({
-    queryKey: organizationKeys.roles,
-    queryFn: async () => (await api.get<AccessRole[]>("/organization/roles")).data,
   })
 }
 
@@ -289,20 +267,6 @@ export function useCreateOrganizationFunction() {
   })
 }
 
-export function useCreateAccessRole() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async (payload: {
-      slug: string
-      name: string
-      description?: string
-      default_scope: string
-      capability_ids: number[]
-    }) => (await api.post<AccessRole>("/organization/roles", payload)).data,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKeys.roles }),
-  })
-}
-
 export function useCreateOperationalResponsibility() {
   const queryClient = useQueryClient()
   return useMutation({
@@ -340,20 +304,6 @@ export function useUpsertResponsibilityChecklistTemplate() {
         queryKey: organizationKeys.responsibilityTemplate(variables.responsibilityId),
       })
     },
-  })
-}
-
-export function useAssignAccessRole() {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: async ({ userId, ...payload }: {
-      userId: string
-      role_id: number
-      starts_at?: string
-      ends_at?: string
-      reason?: string
-    }) => (await api.post(`/organization/users/${userId}/roles`, payload)).data,
-    onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: organizationKeys.access(variables.userId) }),
   })
 }
 

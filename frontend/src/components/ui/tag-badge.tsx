@@ -34,7 +34,7 @@ export function TagBadge({ color, className, style, ...props }: TagBadgeProps) {
   return (
     <span
       data-slot="tag-badge"
-      className={cn(className, TAG_BADGE_BASE_CLASS)}
+      className={cn(TAG_BADGE_BASE_CLASS, className)}
       style={getTagStyle(color, style)}
       {...props}
     />
@@ -48,9 +48,9 @@ export function TagBadgeButton({ color, className, style, type = "button", ...pr
       data-slot="tag-badge-button"
       type={type}
       className={cn(
+        TAG_BADGE_BASE_CLASS,
         "cursor-pointer text-left disabled:cursor-not-allowed disabled:opacity-60",
         className,
-        TAG_BADGE_BASE_CLASS,
       )}
       style={getTagStyle(color, style)}
       {...props}

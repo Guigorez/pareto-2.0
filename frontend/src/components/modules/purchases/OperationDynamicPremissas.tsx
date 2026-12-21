@@ -1,12 +1,12 @@
 'use client';
 
 import { Checkbox } from "@/components/ui/checkbox"
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
+import Link from 'next/link';
 import { ImportOperation, PurchaseCustomCost } from '@/api/purchase';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { BareButton, Button } from "@/components/ui/button";
-import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
     DropdownMenu,
@@ -23,21 +23,25 @@ import {
     DialogTitle,
     DialogFooter,
 } from '@/components/ui/dialog';
-import { 
-    Plus, 
-    Trash2, 
-    RotateCcw, 
-    BookmarkPlus, 
-    FolderKanban, 
-    Check, 
+import {
+    Plus,
+    Trash2,
+    RotateCcw,
+    BookmarkPlus,
+    Check,
     Save,
-    DollarSign,
-    Anchor,
-    Building2,
-    Layers
+    Layers,
+    ChevronDown,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import {
+    formatBrl,
+    formatUsd,
+    type ImportSkuSegment,
+} from '@/features/compras/aurora/import-metrics';
+import { ImportContainerMiniArtwork } from '@/features/compras/aurora/ImportContainerLoadSvg';
+import styles from '@/features/compras/aurora/planning-tabs.module.css';
 
 export type DynamicCostItem = PurchaseCustomCost;
 
@@ -214,12 +218,74 @@ function parseBrazilianNumber(strVal: string): number {
     return parseFloat(clean) || 0;
 }
 
+const COST_DISPLAY_ORDER = [
+    'freight_value',
+    'insurance_value',
+    'thc_value',
+    'customs_broker_fee',
+    'storage_fee',
+    'siscomex_value',
+    'inspection_fee',
+    'lisa_reception_fee',
+    'freight_agent_fee',
+    'merchant_marine_tax',
+    'other_customs_expenses',
+    'icms_fixed_cost',
+    'advisory_fee',
+    'li_licensing_fee',
+    'national_transport_cost',
+];
+
+const COST_LABEL_OVERRIDES: Record<string, string> = {
+    exchange_rate: 'Dólar Compras',
+    freight_value: 'Frete marítimo',
+    insurance_value: 'Seguro internacional',
+    thc_value: 'Capatazia',
+    customs_broker_fee: 'Desembaraço',
+    storage_fee: 'Armazenagem',
+    siscomex_value: 'Taxa Siscomex',
+    inspection_fee: 'Inspeção',
+    lisa_reception_fee: 'Recebimento LisaLog',
+    freight_agent_fee: 'Agente de Carga',
+    merchant_marine_tax: 'AFRMM',
+    other_customs_expenses: 'Outras Despesas',
+    icms_fixed_cost: 'ICMS',
+    advisory_fee: 'Assessoria',
+    li_licensing_fee: 'Anuência L.I.',
+    national_transport_cost: 'Transporte Nacional',
+};
+
+function getCostLabel(item: DynamicCostItem): string {
+    return COST_LABEL_OVERRIDES[item.id] ?? item.name;
+}
+
 interface Props {
     operation: ImportOperation;
     onChange: (updated: ImportOperation) => void;
+    containerLabel?: string;
+    segments?: ImportSkuSegment[];
+    totalUnits?: number;
+    totalCbm?: number;
+    baseUsd?: number;
+    onSavePremissas?: () => void;
+    savingPremissas?: boolean;
+    onOpenClosing?: () => void;
+    onOpenTaxes?: () => void;
 }
 
-export function OperationDynamicPremissas({ operation, onChange }: Props) {
+export function OperationDynamicPremissas({
+    operation,
+    onChange,
+    containerLabel,
+    segments,
+    totalUnits,
+    totalCbm,
+    baseUsd,
+    onSavePremissas,
+    savingPremissas,
+    onOpenClosing,
+    onOpenTaxes,
+}: Props) {
     const [items, setItems] = useState<DynamicCostItem[]>(() => getInitialItems(operation));
     const [savedTemplates, setSavedTemplates] = useState<CostTemplate[]>(readSavedTemplates);
     const [activeTemplateName, setActiveTemplateName] = useState<string>('Padrão Marítimo 40HQ (Referência)');
@@ -417,11 +483,6 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
         }
     };
 
-    // Group items by category
-    const itemsOrigem = useMemo(() => items.filter(i => i.category === 'origem'), [items]);
-    const itemsNacionalizacao = useMemo(() => items.filter(i => i.category === 'nacionalizacao'), [items]);
-    const itemsOutros = useMemo(() => items.filter(i => i.category === 'outros'), [items]);
-
     // Sum estimated expenses in BRL for quick executive summary
     const summary = useMemo(() => {
         const usdRate = items.find(i => i.id === 'exchange_rate')?.value || operation.exchange_rate || 5.40;
@@ -457,289 +518,358 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
         setIsAddCostOpen(true);
     };
 
+    const exchangeItem = useMemo(
+        () => items.find(i => i.id === 'exchange_rate'),
+        [items]
+    );
+
+    const handleExchangeRateChange = (value: number) => {
+        if (exchangeItem) {
+            handleValueChange('exchange_rate', value);
+            return;
+        }
+        syncToOperation([
+            {
+                id: 'exchange_rate',
+                name: 'Dólar Compras',
+                category: 'origem',
+                currency: 'BRL',
+                value,
+                isRemovable: false,
+            },
+            ...items,
+        ]);
+    };
+
+    const displayCosts = useMemo(() => {
+        return items
+            .filter(i => i.id !== 'exchange_rate')
+            .sort((a, b) => {
+                const aIndex = COST_DISPLAY_ORDER.indexOf(a.id);
+                const bIndex = COST_DISPLAY_ORDER.indexOf(b.id);
+                const aOrder = aIndex === -1 ? Number.MAX_SAFE_INTEGER : aIndex;
+                const bOrder = bIndex === -1 ? Number.MAX_SAFE_INTEGER : bIndex;
+                return aOrder - bOrder;
+            });
+    }, [items]);
+
+    const convertedCargoBrl = (baseUsd ?? 0) * summary.usdRate;
+    const totalFixedBrl = summary.totalExpensesBrl;
+    const totalScenarioBrl = convertedCargoBrl + totalFixedBrl;
+    const safeTotalUnits = totalUnits ?? 0;
+
     return (
-        <div className="space-y-5">
-
-            {/* ── Top Dynamic Control Bar (Template Manager & Quick Actions) ── */}
-            <div className="card-surface-elevated flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3.5 shadow-xs">
-                
-                {/* Left: Template Selector & Info */}
-                <div className="flex items-center gap-2.5 flex-wrap">
-                    <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                        <FolderKanban className="w-4 h-4 text-zinc-500 dark:text-zinc-400" />
-                        <span>Layout de Custos:</span>
-                    </div>
-
-                    {/* Template Dropdown */}
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 gap-1.5 px-3 text-xs font-medium cursor-pointer"
+        <div className={styles.premissasLayout}>
+            <div className="min-w-0">
+                <section className="min-w-0">
+                    <div className={styles.sectionTop}>
+                        <h3 className={styles.sectionHeading}>
+                            Câmbio de compra
+                        </h3>
+                        <div className="flex items-center gap-1">
+                            <button
+                                type="button"
+                                onClick={() => handleApplyTemplate(PRESET_TEMPLATES[0])}
+                                className="inline-flex h-7 max-sm:min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[11px] font-medium text-[var(--aurora-ink)] shadow-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]/40 active:opacity-80"
+                                title="Restaurar lista padrão de despesas com valores de referência"
                             >
-                                <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
-                                <span>{activeTemplateName}</span>
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="start" className="w-72">
-                            <DropdownMenuLabel className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                                Modelos Nativos do Sistema
-                            </DropdownMenuLabel>
-                            {PRESET_TEMPLATES.map(tpl => {
-                                const tplSum = getTemplateSummary(tpl, summary.usdRate);
-                                return (
-                                    <DropdownMenuItem
-                                        key={tpl.id}
-                                        onClick={() => handleApplyTemplate(tpl)}
-                                        className="cursor-pointer text-xs flex items-center justify-between py-2"
-                                    >
-                                        <div className="min-w-0 pr-2">
-                                            <div className="font-semibold text-zinc-900 dark:text-zinc-100 truncate">{tpl.name}</div>
-                                            <div className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate font-mono tabular-nums">
-                                                {tplSum.hasValues 
-                                                    ? `${tplSum.count} itens • R$ ${tplSum.totalBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                                                    : `${tplSum.count} itens • Valores em branco`}
-                                            </div>
-                                        </div>
-                                        {activeTemplateName === tpl.name && <Check className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100 shrink-0 ml-2" />}
-                                    </DropdownMenuItem>
-                                );
-                            })}
+                                <RotateCcw className="size-3.5 text-[var(--aurora-purple)]" />
+                                <span>Restaurar</span>
+                            </button>
 
-                            {savedTemplates.length > 0 && (
-                                <>
-                                    <DropdownMenuSeparator />
-                                    <DropdownMenuLabel className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                                        Seus Modelos Salvos
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        className="group h-7 max-sm:min-h-9 cursor-pointer gap-1.5 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[11px] font-medium text-[var(--aurora-ink)] shadow-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]/40 data-[state=open]:bg-[var(--aurora-hover)]"
+                                        title={`Modelos de custos · ${activeTemplateName}`}
+                                    >
+                                        <Layers className="size-3.5 text-[var(--aurora-purple)]" />
+                                        <span>Modelos</span>
+                                        <ChevronDown className="size-3 text-[var(--aurora-muted)] transition-transform duration-200 ease-out group-data-[state=open]:rotate-180" />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                    align="end"
+                                    sideOffset={6}
+                                    className="w-72 max-w-[calc(100vw-1.5rem)] rounded-[14px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-1.5 text-[var(--aurora-ink)] shadow-[0_12px_32px_-12px_rgba(24,20,38,0.18),0_2px_6px_-2px_rgba(24,20,38,0.06)] dark:shadow-[0_18px_44px_-12px_rgba(0,0,0,0.6),0_2px_8px_-2px_rgba(0,0,0,0.35)]"
+                                >
+                                    <DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium tracking-[0.01em] text-[var(--aurora-muted)]">
+                                        Modelos Nativos do Sistema
                                     </DropdownMenuLabel>
-                                    {savedTemplates.map(tpl => {
+                                    {PRESET_TEMPLATES.map(tpl => {
                                         const tplSum = getTemplateSummary(tpl, summary.usdRate);
+                                        const isSelected = activeTemplateName === tpl.name;
                                         return (
                                             <DropdownMenuItem
                                                 key={tpl.id}
                                                 onClick={() => handleApplyTemplate(tpl)}
-                                                className="cursor-pointer text-xs flex items-center justify-between group py-2"
+                                                className={cn(
+                                                    "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-xs transition-colors duration-100",
+                                                    isSelected
+                                                        ? "bg-[var(--aurora-tint)] text-[var(--aurora-deep)] focus:bg-[var(--aurora-tint)] focus:text-[var(--aurora-deep)]"
+                                                        : "text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
+                                                )}
                                             >
                                                 <div className="min-w-0 pr-2">
-                                                    <span className="font-semibold text-zinc-900 dark:text-zinc-100 truncate block">{tpl.name}</span>
-                                                    <span className="text-[10px] text-zinc-500 dark:text-zinc-400 truncate block font-mono tabular-nums">
+                                                    <div className={cn("truncate text-[12px] font-semibold", isSelected ? "text-[var(--aurora-deep)]" : "text-[var(--aurora-ink)]")}>
+                                                        {tpl.name}
+                                                    </div>
+                                                    <div className="truncate font-mono text-[10px] tabular-nums text-[var(--aurora-muted)]">
                                                         {tplSum.hasValues
-                                                            ? `${tplSum.count} itens • R$ ${tplSum.totalBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-                                                            : `${tplSum.count} itens • Valores em branco`}
-                                                    </span>
+                                                            ? `${tplSum.count} itens · R$ ${tplSum.totalBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                                            : `${tplSum.count} itens · Valores em branco`}
+                                                    </div>
                                                 </div>
-                                                <div className="flex items-center gap-1 shrink-0">
-                                                    {activeTemplateName === tpl.name && <Check className="w-3.5 h-3.5 text-zinc-900 dark:text-zinc-100" />}
-                                                    <BareButton
-                                                        type="button"
-                                                        onClick={(e) => {
-                                                            e.stopPropagation();
-                                                            const updatedTpl: CostTemplate = { ...tpl, items: items.map(i => ({ ...i })) };
-                                                            const updated = savedTemplates.map(t => t.id === tpl.id ? updatedTpl : t);
-                                                            setSavedTemplates(updated);
-                                                            try {
-                                                                localStorage.setItem(STORAGE_TEMPLATES_KEY, JSON.stringify(updated));
-                                                                toast.success(`Modelo "${tpl.name}" atualizado com valores da tela!`);
-                                                            } catch (err) {
-                                                                console.error(err);
-                                                            }
-                                                        }}
-                                                        className="p-1 text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                        title={`Atualizar modelo "${tpl.name}" com valores da tela`}
-                                                    >
-                                                        <Save className="w-3 h-3" />
-                                                    </BareButton>
-                                                    <BareButton
-                                                        type="button"
-                                                        onClick={(e) => handleDeleteSavedTemplate(tpl.id, tpl.name, e)}
-                                                        className="p-1 text-zinc-400 hover:text-rose-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                                                        title="Excluir este modelo salvo"
-                                                    >
-                                                        <Trash2 className="w-3 h-3" />
-                                                    </BareButton>
-                                                </div>
+                                                {isSelected && <Check className="ml-2 size-3.5 shrink-0 text-[var(--aurora-purple)]" />}
                                             </DropdownMenuItem>
                                         );
                                     })}
-                                </>
-                            )}
-                        </DropdownMenuContent>
-                    </DropdownMenu>
 
-                    {/* Quick Button: Update active saved template */}
-                    {activeSavedTemplate && (
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={handleQuickUpdateActiveTemplate}
-                            className="h-8 gap-1.5 px-3 text-xs font-medium text-emerald-700 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/15 cursor-pointer"
-                            title={`Salvar os valores atuais da tela no modelo "${activeSavedTemplate.name}"`}
-                        >
-                            <Save className="w-3.5 h-3.5" />
-                            <span>Salvar em &quot;{activeSavedTemplate.name}&quot;</span>
-                        </Button>
-                    )}
+                                    {savedTemplates.length > 0 && (
+                                        <>
+                                            <DropdownMenuSeparator className="-mx-1.5 my-1.5 h-px bg-[var(--aurora-line)]" />
+                                            <DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium tracking-[0.01em] text-[var(--aurora-muted)]">
+                                                Seus Modelos Salvos (neste dispositivo)
+                                            </DropdownMenuLabel>
+                                            {savedTemplates.map(tpl => {
+                                                const tplSum = getTemplateSummary(tpl, summary.usdRate);
+                                                const isSelected = activeTemplateName === tpl.name;
+                                                return (
+                                                    <DropdownMenuItem
+                                                        key={tpl.id}
+                                                        onClick={() => handleApplyTemplate(tpl)}
+                                                        className={cn(
+                                                            "group flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-xs transition-colors duration-100",
+                                                            isSelected
+                                                                ? "bg-[var(--aurora-tint)] text-[var(--aurora-deep)] focus:bg-[var(--aurora-tint)] focus:text-[var(--aurora-deep)]"
+                                                                : "text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
+                                                        )}
+                                                    >
+                                                        <div className="min-w-0 pr-2">
+                                                            <span className={cn("block truncate text-[12px] font-semibold", isSelected ? "text-[var(--aurora-deep)]" : "text-[var(--aurora-ink)]")}>
+                                                                {tpl.name}
+                                                            </span>
+                                                            <span className="block truncate font-mono text-[10px] tabular-nums text-[var(--aurora-muted)]">
+                                                                {tplSum.hasValues
+                                                                    ? `${tplSum.count} itens · R$ ${tplSum.totalBrl.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                                                                    : `${tplSum.count} itens · Valores em branco`}
+                                                            </span>
+                                                        </div>
+                                                        <div className="flex shrink-0 items-center gap-1">
+                                                            {isSelected && <Check className="size-3.5 shrink-0 text-[var(--aurora-purple)]" />}
+                                                            <BareButton
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    const updatedTpl: CostTemplate = { ...tpl, items: items.map(i => ({ ...i })) };
+                                                                    const updated = savedTemplates.map(t => t.id === tpl.id ? updatedTpl : t);
+                                                                    setSavedTemplates(updated);
+                                                                    try {
+                                                                        localStorage.setItem(STORAGE_TEMPLATES_KEY, JSON.stringify(updated));
+                                                                        toast.success(`Modelo "${tpl.name}" atualizado com valores da tela!`);
+                                                                    } catch (err) {
+                                                                        console.error(err);
+                                                                    }
+                                                                }}
+                                                                className="cursor-pointer rounded-md p-1 text-[var(--aurora-muted)] opacity-0 transition-all duration-150 hover:bg-[var(--aurora-canvas)]/60 hover:text-[var(--aurora-purple)] focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                                                                title={`Atualizar modelo "${tpl.name}" com valores da tela`}
+                                                            >
+                                                                <Save className="size-3" />
+                                                            </BareButton>
+                                                            <BareButton
+                                                                type="button"
+                                                                onClick={(e) => handleDeleteSavedTemplate(tpl.id, tpl.name, e)}
+                                                                className="cursor-pointer rounded-md p-1 text-[var(--aurora-muted)] opacity-0 transition-all duration-150 hover:bg-[var(--aurora-canvas)]/60 hover:text-rose-500 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                                                                title="Excluir este modelo salvo"
+                                                            >
+                                                                <Trash2 className="size-3" />
+                                                            </BareButton>
+                                                        </div>
+                                                    </DropdownMenuItem>
+                                                );
+                                            })}
+                                        </>
+                                    )}
 
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                            setNewTemplateName(activeSavedTemplate ? activeSavedTemplate.name : '');
-                            setIsSaveTemplateOpen(true);
-                        }}
-                        className="h-8 gap-1.5 px-3 text-xs font-medium cursor-pointer"
-                        title="Salvar a lista atual de itens como um novo modelo padrão"
-                    >
-                        <BookmarkPlus className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
-                        <span className="hidden sm:inline">Salvar como Modelo</span>
-                    </Button>
+                                    <div className="mt-1.5 border-t border-[var(--aurora-line)] pt-1.5">
+                                        {activeSavedTemplate && (
+                                            <DropdownMenuItem
+                                                onClick={handleQuickUpdateActiveTemplate}
+                                                className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-[var(--aurora-ink)] transition-colors duration-100 hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
+                                                title={`Salvar os valores atuais da tela no modelo "${activeSavedTemplate.name}"`}
+                                            >
+                                                <Save className="size-3.5 shrink-0 text-[var(--aurora-purple)]" />
+                                                <span className="truncate">Atualizar &quot;{activeSavedTemplate.name}&quot;</span>
+                                            </DropdownMenuItem>
+                                        )}
+                                        <DropdownMenuItem
+                                            onClick={() => {
+                                                setNewTemplateName(activeSavedTemplate ? activeSavedTemplate.name : '');
+                                                setIsSaveTemplateOpen(true);
+                                            }}
+                                            className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-[var(--aurora-ink)] transition-colors duration-100 hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
+                                            title="Salvar a lista atual de itens como um novo modelo padrão"
+                                        >
+                                            <BookmarkPlus className="size-3.5 shrink-0 text-[var(--aurora-purple)]" />
+                                            <span>Salvar como Modelo</span>
+                                        </DropdownMenuItem>
+                                    </div>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
+                    </div>
 
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleApplyTemplate(PRESET_TEMPLATES[0])}
-                        className="h-8 gap-1.5 px-2.5 text-xs text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-                        title="Restaurar lista padrão de despesas com valores de referência"
-                    >
-                        <RotateCcw className="w-3 h-3" />
-                        <span className="hidden md:inline">Restaurar Padrão</span>
-                    </Button>
-                </div>
-
-                {/* Right: Total Summary Pill */}
-                <div className="flex items-center gap-3">
-                    <div className="flex items-center gap-2 text-xs">
-                        <span className="text-zinc-500 dark:text-zinc-400 text-[11px]">Total Despesas Fixas:</span>
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100 font-mono tabular-nums bg-zinc-50/80 dark:bg-zinc-900/50 px-2.5 py-0.5 rounded-md border border-zinc-200/80 dark:border-zinc-800/80">
-                            R$ {(summary.totalNacBrl + summary.totalOutrosBrl).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    <div className={styles.rateRow}>
+                        <span className={styles.rateBase}>
+                            <small>Base da operação</small>
+                            <b>{formatUsd(baseUsd ?? 0)}</b>
                         </span>
-                    </div>
-                </div>
-
-            </div>
-
-            {/* ── 3 Dynamic Cost Cards Grid ── */}
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                
-                {/* ── Card 1: Câmbio e Frete Global ── */}
-                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden flex flex-col justify-between">
-                    <div>
-                        <div className="px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800/70 flex items-center justify-between">
-                            <div className="flex items-center gap-1.5">
-                                <DollarSign className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                                    1. Câmbio e Origem
-                                </span>
-                            </div>
-                            <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                                {itemsOrigem.length} {itemsOrigem.length === 1 ? 'item' : 'itens'}
-                            </span>
+                        <div className={styles.rateControl}>
+                            <span>US$ 1 =</span>
+                            <CostInputBox
+                                variant="rate"
+                                value={exchangeItem ? exchangeItem.value : summary.usdRate}
+                                currency="BRL"
+                                onChange={handleExchangeRateChange}
+                                ariaLabel="Dólar Compras (R$)"
+                            />
                         </div>
-                        <div className="p-4 space-y-3.5">
-                            {itemsOrigem.map(item => (
-                                <CostItemRow
-                                    key={item.id}
-                                    item={item}
+                    </div>
+                </section>
+
+                <section className="min-w-0">
+                    <div className={styles.sectionTop}>
+                        <h3 className={styles.sectionHeading}>
+                            Custos adicionais
+                        </h3>
+                        {onOpenTaxes ? (
+                            <button
+                                type="button"
+                                onClick={onOpenTaxes}
+                                className={styles.inlineLink}
+                            >
+                                Tributos e NCMs ↗
+                            </button>
+                        ) : (
+                            <Link
+                                href="/compras/catalogo?tab=tributos"
+                                className={styles.inlineLink}
+                            >
+                                Tributos e NCMs ↗
+                            </Link>
+                        )}
+                    </div>
+
+                    <div className={styles.costGrid}>
+                        {displayCosts.map(item => (
+                            <div key={item.id} className={cn(styles.costField, "group/item")}>
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className={styles.costFieldLabel}>
+                                        {getCostLabel(item)}
+                                    </span>
+                                    {item.isRemovable !== false && (
+                                        <BareButton
+                                            type="button"
+                                            onClick={() => handleRemoveItem(item.id, item.name)}
+                                            className="-m-1 shrink-0 p-1.5 text-zinc-400 opacity-60 transition-opacity hover:text-rose-500 focus-visible:opacity-100 sm:m-0 sm:p-0.5 sm:opacity-0 sm:group-hover/item:opacity-100 cursor-pointer"
+                                            title={`Remover ${item.name}`}
+                                            aria-label={`Remover ${item.name}`}
+                                        >
+                                            <Trash2 className="size-3" />
+                                        </BareButton>
+                                    )}
+                                </div>
+                                <CostInputBox
+                                    value={item.value}
+                                    currency={item.currency}
                                     onChange={(val) => handleValueChange(item.id, val)}
-                                    onRemove={() => handleRemoveItem(item.id, item.name)}
+                                    ariaLabel={`${getCostLabel(item)} (${item.currency})`}
                                 />
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="p-3 border-t border-zinc-200/60 dark:border-zinc-800/60">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openAddCostDialog('origem')}
-                            className="w-full h-8 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 border-dashed gap-1.5 cursor-pointer"
-                        >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Adicionar Custo de Origem</span>
-                        </Button>
-                    </div>
-                </div>
-
-                {/* ── Card 2: Nacionalização ── */}
-                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden flex flex-col justify-between">
-                    <div>
-                        <div className="px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800/70 flex items-center justify-between">
-                            <div className="flex items-center gap-1.5">
-                                <Anchor className="w-4 h-4 text-sky-600 dark:text-sky-400" />
-                                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                                    2. Nacionalização & Porto
-                                </span>
                             </div>
-                            <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                                {itemsNacionalizacao.length} {itemsNacionalizacao.length === 1 ? 'item' : 'itens'}
-                            </span>
-                        </div>
-                        <div className="p-4 space-y-3.5">
-                            {itemsNacionalizacao.map(item => (
-                                <CostItemRow
-                                    key={item.id}
-                                    item={item}
-                                    onChange={(val) => handleValueChange(item.id, val)}
-                                    onRemove={() => handleRemoveItem(item.id, item.name)}
-                                />
-                            ))}
-                        </div>
+                        ))}
                     </div>
 
-                    <div className="p-3 border-t border-zinc-200/60 dark:border-zinc-800/60">
-                        <Button
-                            variant="outline"
-                            size="sm"
+                    <div className="flex justify-start pt-2">
+                        <button
+                            type="button"
                             onClick={() => openAddCostDialog('nacionalizacao')}
-                            className="w-full h-8 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 border-dashed gap-1.5 cursor-pointer"
+                            className={styles.ghostAction}
                         >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Adicionar Custo de Nacionalização</span>
-                        </Button>
+                            <Plus className="size-3.5" />
+                            <span>Adicionar custo</span>
+                        </button>
                     </div>
-                </div>
+                </section>
 
-                {/* ── Card 3: Outros Custos ── */}
-                <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden flex flex-col justify-between">
-                    <div>
-                        <div className="px-4 py-3 border-b border-zinc-200/70 dark:border-zinc-800/70 flex items-center justify-between">
-                            <div className="flex items-center gap-1.5">
-                                <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                                    3. Outros Custos & CD
-                                </span>
-                            </div>
-                            <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                                {itemsOutros.length} {itemsOutros.length === 1 ? 'item' : 'itens'}
-                            </span>
-                        </div>
-                        <div className="p-4 space-y-3.5">
-                            {itemsOutros.map(item => (
-                                <CostItemRow
-                                    key={item.id}
-                                    item={item}
-                                    onChange={(val) => handleValueChange(item.id, val)}
-                                    onRemove={() => handleRemoveItem(item.id, item.name)}
-                                />
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="p-3 border-t border-zinc-200/60 dark:border-zinc-800/60">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openAddCostDialog('outros')}
-                            className="w-full h-8 text-xs font-medium text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 border-dashed gap-1.5 cursor-pointer"
-                        >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Adicionar Outro Custo</span>
-                        </Button>
-                    </div>
-                </div>
-
+                <p className={styles.infoNote}>
+                    Para testar o impacto de uma mudança, inclua apenas valores extras. A base já é o custo total do embarque. Modelos salvos ficam apenas neste navegador.
+                </p>
             </div>
+
+            <aside className={styles.scenarioCard}>
+                <div aria-live="polite">
+                    <span className={styles.scenarioEyebrow}>
+                        Cenário · {containerLabel || 'Operação'}
+                    </span>
+                    <strong className={styles.scenarioTotal}>
+                        {formatBrl(totalScenarioBrl)}
+                    </strong>
+                    <small className={styles.scenarioDelta}>
+                        {totalFixedBrl > 0 ? `+ ${formatBrl(totalFixedBrl)} em adicionais` : 'Sem adicionais'}
+                    </small>
+
+                    <div className={styles.scenarioLines}>
+                        <div className={styles.scenarioLine}>
+                            <span>Carga convertida</span>
+                            <b>{formatBrl(convertedCargoBrl)}</b>
+                        </div>
+                        <div className={styles.scenarioLine}>
+                            <span>Adicionais</span>
+                            <b>{formatBrl(totalFixedBrl)}</b>
+                        </div>
+                        <div className={cn(styles.scenarioLine, styles.scenarioLineStrong)}>
+                            <span>Média por unidade</span>
+                            <b>{safeTotalUnits > 0 ? formatBrl(totalScenarioBrl / safeTotalUnits) : '—'}</b>
+                        </div>
+                    </div>
+
+                    <div className={styles.scenarioContainerWrap}>
+                        <ImportContainerMiniArtwork segments={segments ?? []} totalCbm={totalCbm ?? 0} />
+                    </div>
+
+                    <div className={styles.scenarioActions}>
+                        {onSavePremissas ? (
+                            <>
+                                <button
+                                    type="button"
+                                    className={styles.primaryBtn}
+                                    onClick={onSavePremissas}
+                                    disabled={savingPremissas}
+                                >
+                                    {savingPremissas ? 'Salvando...' : 'Salvar premissas'}
+                                </button>
+                                <button
+                                    type="button"
+                                    className={cn(styles.secondaryBtn, "w-full")}
+                                    onClick={() => onOpenClosing?.()}
+                                >
+                                    Conferir fechamento →
+                                </button>
+                            </>
+                        ) : (
+                            <button
+                                type="button"
+                                className={styles.primaryBtn}
+                                onClick={() => onOpenClosing?.()}
+                            >
+                                Conferir fechamento →
+                            </button>
+                        )}
+                    </div>
+                </div>
+            </aside>
 
             {/* ── Add Cost Dialog ── */}
             <Dialog open={isAddCostOpen} onOpenChange={setIsAddCostOpen}>
@@ -832,7 +962,7 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                             Este modelo guardará as despesas e estimativas configuradas para serem reutilizadas em novas operações com 1 clique.
                         </p>
 
-                        <div className="bg-zinc-50/80 dark:bg-zinc-900/50 p-2.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 space-y-1 text-[11px]">
+                        <div className="bg-[#fcfbfd] dark:bg-white/[0.03] p-2.5 rounded-lg border border-[#eae8ee] dark:border-[#2a2736] space-y-1 text-[11px]">
                             <div className="flex justify-between text-zinc-500 dark:text-zinc-400">
                                 <span>Total de despesas configuradas:</span>
                                 <span className="font-semibold text-zinc-900 dark:text-zinc-100 font-mono tabular-nums">{items.length} itens</span>
@@ -889,45 +1019,45 @@ export function OperationDynamicPremissas({ operation, onChange }: Props) {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
-
         </div>
     );
 }
 
-// ── Individual Dynamic Cost Row Component ──
-interface CostItemRowProps {
-    item: DynamicCostItem;
+// ── Clean Cost Input with currency prefix ──
+interface CostInputBoxProps {
+    value: number | undefined | null;
+    currency: DynamicCostItem['currency'];
     onChange: (value: number) => void;
-    onRemove: () => void;
+    ariaLabel: string;
+    variant?: 'cost' | 'rate';
 }
 
-function CostItemRow({ item, onChange, onRemove }: CostItemRowProps) {
+function CostInputBox({ value, currency, onChange, ariaLabel, variant = 'cost' }: CostInputBoxProps) {
     const [isFocused, setIsFocused] = useState(false);
     const [localStr, setLocalStr] = useState<string>('');
 
     const formatDisplay = (val: number | undefined | null) => {
         if (val == null || val === 0) return '';
-        // If small rate like exchange_rate 5.3, format 5,30
         return new Intl.NumberFormat('pt-BR', {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2
         }).format(val);
     };
 
+    const safeValue = value ?? 0;
+    const prefix = currency === 'USD' ? 'US$' : currency === '%' ? '%' : 'R$';
+
     const handleFocus = () => {
         setIsFocused(true);
-        // Show editable plain number string on focus
-        setLocalStr(item.value === 0 || item.value == null ? '' : item.value.toString().replace('.', ','));
+        setLocalStr(safeValue === 0 ? '' : safeValue.toString().replace('.', ','));
     };
 
     const handleTextChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const val = e.target.value;
-        // Allow typing numbers, dots, commas, hyphens
         if (val !== '' && !/^[0-9.,-]*$/.test(val)) return;
 
         setLocalStr(val);
-        const parsed = parseBrazilianNumber(val);
-        onChange(parsed);
+        onChange(parseBrazilianNumber(val));
     };
 
     const handleBlur = () => {
@@ -937,45 +1067,22 @@ function CostItemRow({ item, onChange, onRemove }: CostItemRowProps) {
         setLocalStr(parsed === 0 ? '' : formatDisplay(parsed));
     };
 
-    const prefix = item.currency === 'USD' ? 'US$' : item.currency === '%' ? '%' : 'R$';
-
     return (
-        <div className="space-y-1 group/item relative">
-            <div className="flex items-center justify-between">
-                <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 flex items-center gap-1.5">
-                    <span>{item.name} ({prefix})</span>
-                    {item.isAuto && (
-                        <Badge variant="zinc" size="xs">
-                            Automático
-                        </Badge>
-                    )}
-                </Label>
-
-                {item.isRemovable !== false && (
-                    <BareButton
-                        type="button"
-                        onClick={onRemove}
-                        className="opacity-0 group-hover/item:opacity-100 p-1 text-zinc-400 hover:text-rose-500 rounded transition-all cursor-pointer"
-                        title={`Remover ${item.name}`}
-                    >
-                        <Trash2 className="w-3 h-3" />
-                    </BareButton>
-                )}
-            </div>
-
-            <div className="relative">
-                <Input
-                    type="text"
-                    value={isFocused ? localStr : (item.value === 0 || item.value == null ? '' : formatDisplay(item.value))}
-                    onChange={handleTextChange}
-                    onFocus={handleFocus}
-                    onBlur={handleBlur}
-                    placeholder="0,00"
-                    className={cn(
-                        "font-mono tabular-nums text-xs h-8"
-                    )}
-                />
-            </div>
+        <div className={variant === 'rate' ? styles.rateInputBox : styles.costInputBox}>
+            <span className={styles.costPrefix}>
+                {prefix}
+            </span>
+            <input
+                type="text"
+                inputMode="decimal"
+                aria-label={ariaLabel}
+                value={isFocused ? localStr : formatDisplay(safeValue)}
+                onChange={handleTextChange}
+                onFocus={handleFocus}
+                onBlur={handleBlur}
+                placeholder="0,00"
+                className={styles.costInput}
+            />
         </div>
     );
 }

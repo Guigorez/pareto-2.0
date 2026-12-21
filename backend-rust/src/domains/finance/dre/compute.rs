@@ -3,6 +3,8 @@ use chrono::{Datelike, NaiveDate, Utc};
 use serde_json::{json, Value};
 use sqlx::{postgres::PgConnection, Row};
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use tokio::task::JoinSet;
 
 const MONTHS: [&str; 12] = [
     "Janeiro",
@@ -25,27 +27,6 @@ const LEGACY_INTEREST: [&str; 6] = [
     "juros_bndes_santander",
     "juros_emprestimo_caixa_fgi",
     "juros_pronampe",
-];
-const DEFAULT_SUBCATEGORIES: [(&str, &str, &str, i32); 9] = [
-    ("lisa_variavel", "Lisa Variavel", "cogs", 10),
-    ("ads", "ADS (Publicidade)", "variable", 10),
-    ("lisa_fixo", "Logistica: Lisa Fixo", "fixed", 10),
-    ("salarios", "Pessoal: Salarios Animoshop", "fixed", 20),
-    ("pagamento_terceiros", "Pagamento de Terceiros", "fixed", 30),
-    ("tecnologia_sistemas", "Tecnologia e Sistemas", "fixed", 40),
-    (
-        "outras_despesas_admin",
-        "Outras Despesas Admin",
-        "fixed",
-        50,
-    ),
-    ("juros", "Juros", "financial", 10),
-    (
-        "outras_despesas_financeiras",
-        "Outros custos financeiros",
-        "financial",
-        20,
-    ),
 ];
 
 #[derive(Clone, Debug)]
@@ -73,7 +54,7 @@ struct Sale {
     items_count: f64,
     items_json: String,
     real_freight: Option<f64>,
-    uf: Option<String>,
+    uf: String,
 }
 #[derive(Clone, Default)]
 pub(super) struct DreData {
@@ -104,6 +85,79 @@ pub(super) struct DreData {
     cogs_defs: Vec<Definition>,
     fixed_defs: Vec<Definition>,
     financial_defs: Vec<Definition>,
+}
+
+#[derive(Clone, Default)]
+struct ChannelRates {
+    commission_rate: f64,
+    freight_rate: f64,
+    subsidy_rate: f64,
+    tax_base_pp: f64,
+    marketplace: bool,
+}
+impl ChannelRates {
+    fn from_configs(config: &HashMap<String, String>, channel: &str) -> Self {
+        let commission_rate = normalize_rate(
+            config
+                .get(&format!("marketplace_{channel}_commission"))
+                .or_else(|| config.get("commission_percent")),
+            0.175,
+        );
+        let freight_rate = normalize_rate(
+            config
+                .get(&format!("marketplace_{channel}_freight"))
+                .or_else(|| config.get("freight_percent")),
+            0.0,
+        );
+        let subsidy_rate = config
+            .get(&format!("marketplace_{channel}_erp_subsidy"))
+            .and_then(|v| v.parse::<f64>().ok())
+            .unwrap_or(0.0)
+            .max(0.0)
+            / 100.0;
+        let base = config
+            .get("tax_percent")
+            .and_then(|x| x.parse::<f64>().ok())
+            .unwrap_or(8.5);
+        let ch_difal: f64 = config
+            .get(&format!("marketplace_{channel}_difal"))
+            .and_then(|x| x.parse().ok())
+            .unwrap_or(match channel {
+                "SHOPEE" => 1.0,
+                "ML" => 1.5,
+                _ => 0.0,
+            });
+        let marketplace = [
+            "SHOPEE",
+            "ML",
+            "MERCADO LIVRE",
+            "AMAZON",
+            "OLIST",
+            "MAGALU",
+            "MADEIRA MADEIRA",
+            "VIA VAREJO",
+            "SITE",
+            "TRAY",
+            "TIKTOK",
+        ]
+        .iter()
+        .any(|t| channel.contains(t));
+        Self {
+            commission_rate,
+            freight_rate,
+            subsidy_rate,
+            tax_base_pp: base + ch_difal,
+            marketplace,
+        }
+    }
+}
+
+struct Preloaded {
+    configs: HashMap<String, String>,
+    cogs_defs: Vec<Definition>,
+    fixed_defs: Vec<Definition>,
+    financial_defs: Vec<Definition>,
+    product_costs: HashMap<String, f64>,
 }
 
 fn internal<T>(r: Result<T, sqlx::Error>) -> Result<T, DreError> {
@@ -241,26 +295,99 @@ async fn compute_single_conn(
     } else {
         current_month_bounds()?
     };
+    let preloaded = load_preloaded(conn, company_id).await?;
+    compute_loaded(
+        conn,
+        company_id,
+        first,
+        last,
+        year,
+        month,
+        mode,
+        exclude_air_fryer,
+        &preloaded,
+    )
+    .await
+}
+
+async fn load_preloaded(
+    conn: &mut PgConnection,
+    company_id: i64,
+) -> Result<Preloaded, DreError> {
     let configs = load_configs(conn, company_id).await?;
     let defs = load_definitions(conn, company_id).await?;
-    let cogs_defs = defs
-        .iter()
-        .filter(|d| d.block == "cogs")
-        .cloned()
-        .collect::<Vec<_>>();
-    let fixed_defs = defs
-        .iter()
-        .filter(|d| d.block == "fixed")
-        .cloned()
-        .collect::<Vec<_>>();
-    let mut financial_defs = defs
-        .iter()
-        .filter(|d| d.block == "financial")
-        .cloned()
-        .collect::<Vec<_>>();
+    let mut cogs_defs = Vec::new();
+    let mut fixed_defs = Vec::new();
+    let mut financial_defs = Vec::new();
+    for def in defs {
+        match def.block.as_str() {
+            "cogs" => cogs_defs.push(def),
+            "fixed" => fixed_defs.push(def),
+            "financial" => financial_defs.push(def),
+            _ => {}
+        }
+    }
     if financial_defs.iter().any(|d| d.code == "juros") {
         financial_defs.retain(|d| !LEGACY_INTEREST.contains(&d.code.as_str()) || d.code == "juros");
     }
+    let product_costs = load_product_costs(conn, company_id).await?;
+    Ok(Preloaded {
+        configs,
+        cogs_defs,
+        fixed_defs,
+        financial_defs,
+        product_costs,
+    })
+}
+
+async fn load_product_costs(
+    conn: &mut PgConnection,
+    company_id: i64,
+) -> Result<HashMap<String, f64>, DreError> {
+    let inv = internal(
+        sqlx::query(
+            "SELECT material_id::text,sku,cost_price::text FROM inventory WHERE company_id=$1",
+        )
+        .bind(company_id)
+        .fetch_all(&mut *conn)
+        .await,
+    )?;
+    let mut product_costs = HashMap::new();
+    for r in inv {
+        let material: String = r.try_get("material_id").unwrap_or_default();
+        let sku: Option<String> = r.try_get("sku").ok().flatten();
+        let cost = number(&r, "cost_price");
+        if cost > 0.0 {
+            product_costs.insert(material, cost);
+            if let Some(sku) = sku {
+                let sku = sku.trim().to_owned();
+                if !sku.is_empty() {
+                    product_costs.insert(sku, cost);
+                }
+            }
+        }
+    }
+    Ok(product_costs)
+}
+
+async fn compute_loaded(
+    conn: &mut PgConnection,
+    company_id: i64,
+    first: NaiveDate,
+    last: NaiveDate,
+    year: Option<i32>,
+    month: Option<i32>,
+    mode: &str,
+    exclude_air_fryer: bool,
+    preloaded: &Preloaded,
+) -> Result<DreData, DreError> {
+    let Preloaded {
+        configs,
+        cogs_defs,
+        fixed_defs,
+        financial_defs,
+        product_costs,
+    } = preloaded;
 
     let sale_rows = internal(sqlx::query("SELECT id,issue_date,total_value::text,total_cost::text,channel,status,items_count,items,real_freight::text,uf FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 ORDER BY id")
         .bind(company_id).bind(first).bind(last).fetch_all(&mut *conn).await)?;
@@ -276,7 +403,7 @@ async fn compute_single_conn(
                 id: i64::from(r.try_get::<i32, _>("id").ok()?),
                 total: number(r, "total_value"),
                 total_cost: number(r, "total_cost"),
-                channel: r.try_get("channel").unwrap_or_default(),
+                channel: normalize_channel(&r.try_get::<String, _>("channel").unwrap_or_default()),
                 items_count: r
                     .try_get::<Option<i32>, _>("items_count")
                     .ok()
@@ -284,7 +411,13 @@ async fn compute_single_conn(
                     .unwrap_or(0) as f64,
                 items_json: r.try_get("items").unwrap_or_else(|_| "[]".into()),
                 real_freight: optional_number(r, "real_freight"),
-                uf: r.try_get("uf").ok().flatten(),
+                uf: r
+                    .try_get::<Option<String>, _>("uf")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default()
+                    .trim()
+                    .to_uppercase(),
             })
         })
         .collect();
@@ -326,38 +459,6 @@ async fn compute_single_conn(
         }
     }
 
-    let mut product_costs = HashMap::<String, f64>::new();
-    let inv = internal(
-        sqlx::query(
-            "SELECT material_id::text,sku,cost_price::text FROM inventory WHERE company_id=$1",
-        )
-        .bind(company_id)
-        .fetch_all(&mut *conn)
-        .await,
-    )?;
-    let mut sku_material: HashMap<String, Vec<String>> = HashMap::new();
-    for r in inv {
-        let material: String = r.try_get("material_id").unwrap_or_default();
-        let sku: Option<String> = r.try_get("sku").ok().flatten();
-        let cost = number(&r, "cost_price");
-        if cost > 0.0 {
-            product_costs.insert(material.clone(), cost);
-            if let Some(sku) = sku {
-                let sku = sku.trim().to_owned();
-                if !sku.is_empty() {
-                    product_costs.insert(sku.clone(), cost);
-                    sku_material.entry(sku).or_default().push(material);
-                }
-            }
-        }
-    }
-    let mut weights = HashMap::<String, f64>::new();
-    if table_exists(conn, "product_profiles").await? {
-        if let Ok(rows)=sqlx::query("SELECT product_sku,weight_kg::text,length_cm::text,width_cm::text,height_cm::text FROM product_profiles WHERE company_id=$1 AND weight_kg IS NOT NULL").bind(company_id).fetch_all(&mut *conn).await {
-            for r in rows { let sku:String=r.try_get("product_sku").unwrap_or_default(); let weight=number(&r,"weight_kg"); if sku.trim().is_empty() || weight<=0.0 {continue;} let (l,w,h)=(number(&r,"length_cm"),number(&r,"width_cm"),number(&r,"height_cm")); let cubic=l*w*h/6000.0; let billed=if l>0.0&&w>0.0&&h>0.0&&cubic>=5.0 {weight.max(cubic)} else {weight}; weights.insert(sku.trim().into(),billed); if let Some(ids)=sku_material.get(sku.trim()) {for id in ids {weights.insert(id.clone(),billed);}} }
-        }
-    }
-
     let mut prepared: Vec<(Sale, Vec<Item>, f64)> = Vec::new();
     for sale in sales {
         let mut items = items_map.remove(&sale.id).unwrap_or_default();
@@ -375,12 +476,65 @@ async fn compute_single_conn(
         prepared.push((sale, items, total));
     }
     let gross: f64 = prepared.iter().map(|x| x.2).sum();
-    let mut taxes_estimated = 0.0;
-    for (s, _, total) in &prepared {
-        taxes_estimated += taxes(*total, &configs, &s.channel, s.uf.as_deref());
+    let mut channel_rates: HashMap<String, ChannelRates> = HashMap::new();
+    let mut state_rates: HashMap<String, f64> = HashMap::new();
+    for (sale, _, _) in &prepared {
+        channel_rates
+            .entry(sale.channel.clone())
+            .or_insert_with(|| ChannelRates::from_configs(configs, &sale.channel));
+        state_rates
+            .entry(sale.uf.clone())
+            .or_insert_with(|| state_difal_rate(configs, &sale.uf));
     }
-    let taxes_actual =
-        posting_total(conn, company_id, first, last, &["impostos_real"], "payable").await?;
+    let mut taxes_estimated = 0.0;
+    for (sale, _, total) in &prepared {
+        let rates = &channel_rates[&sale.channel];
+        let st = state_rates[&sale.uf];
+        taxes_estimated += *total * ((rates.tax_base_pp + st) / 100.0);
+    }
+
+    let cogs_codes = cogs_defs
+        .iter()
+        .map(|d| d.code.as_str())
+        .collect::<Vec<_>>();
+    let fixed_codes = fixed_defs
+        .iter()
+        .map(|d| d.code.as_str())
+        .collect::<Vec<_>>();
+    let mut financial_codes = financial_defs
+        .iter()
+        .map(|d| d.code.clone())
+        .collect::<HashSet<_>>();
+    financial_codes.extend(LEGACY_INTEREST.iter().map(|s| (*s).to_string()));
+    let mut posting_codes = Vec::<&str>::new();
+    posting_codes.extend(cogs_codes.iter().copied());
+    posting_codes.extend(fixed_codes.iter().copied());
+    posting_codes.extend(financial_codes.iter().map(String::as_str));
+    posting_codes.push("impostos_real");
+    posting_codes.push("ads");
+    let posting_rows = internal(sqlx::query("SELECT type,dre_subcategory,title,COALESCE(SUM(amount),0)::text AS title_total,COALESCE(SUM(SUM(amount)) OVER (PARTITION BY type,dre_subcategory),0)::text AS subtotal FROM financial_postings WHERE company_id=$1 AND type='payable' AND dre_subcategory=ANY($2) AND COALESCE(competence_date,due_date) BETWEEN $3 AND $4 GROUP BY type,dre_subcategory,title")
+        .bind(company_id).bind(posting_codes.as_slice()).bind(first).bind(last).fetch_all(&mut *conn).await)?;
+    let mut subcategory_totals: HashMap<String, f64> = HashMap::new();
+    let mut financial_title_rows: Vec<(String, String, f64)> = Vec::new();
+    for r in posting_rows {
+        let Ok(code) = r.try_get::<String, _>("dre_subcategory") else {
+            continue;
+        };
+        let subtotal = number(&r, "subtotal");
+        subcategory_totals.entry(code.clone()).or_insert(subtotal);
+        if financial_codes.contains(&code) {
+            let title: String = r
+                .try_get::<Option<String>, _>("title")
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            financial_title_rows.push((code, title, number(&r, "title_total")));
+        }
+    }
+    let taxes_actual = subcategory_totals
+        .get("impostos_real")
+        .copied()
+        .unwrap_or(0.0);
     let (taxes, taxes_used) = match mode {
         "estimated" => (taxes_estimated, "estimated"),
         "actual" => (taxes_actual, "actual"),
@@ -398,19 +552,22 @@ async fn compute_single_conn(
         if sale.total_cost > 0.0 && !exclude_air_fryer {
             cmv += sale.total_cost;
         } else {
-            cmv += extract_cost(items, &product_costs);
+            cmv += extract_cost(items, product_costs);
         }
     }
 
-    let cogs_codes = cogs_defs
+    let cogs = cogs_codes
         .iter()
-        .map(|d| d.code.as_str())
-        .collect::<Vec<_>>();
-    let cogs = posting_group(conn, company_id, first, last, &cogs_codes, "payable").await?;
+        .filter_map(|code| {
+            subcategory_totals
+                .get(*code)
+                .map(|value| ((*code).to_string(), *value))
+        })
+        .collect::<HashMap<_, _>>();
     let lisa: f64 = cogs.values().sum();
     let market_revenue: f64 = prepared
         .iter()
-        .filter(|(s, _, _)| marketplace_channel(&s.channel))
+        .filter(|(s, _, _)| channel_rates[&s.channel].marketplace)
         .map(|x| x.2)
         .sum();
     let store_revenue = gross - market_revenue;
@@ -427,35 +584,15 @@ async fn compute_single_conn(
     let mut freight_estimated = 0.0;
     let mut freight_hybrid = 0.0;
     for (sale, items, total) in &prepared {
+        let rates = &channel_rates[&sale.channel];
         if items.is_empty() {
             let qty = sale.items_count.max(1.0);
             let unit = total / qty;
-            let comm = commission(unit, qty, &sale.channel, &configs, None)
-                - subsidy(*total, &sale.channel, &configs, None);
+            let comm = commission(unit, qty, rates, None) - subsidy(*total, rates, None);
             fee_estimated += comm;
             fee_hybrid += comm;
-            freight_estimated += freight(
-                *total,
-                1.0,
-                &sale.channel,
-                &configs,
-                None,
-                true,
-                unit,
-                qty,
-                None,
-            );
-            freight_hybrid += freight(
-                *total,
-                1.0,
-                &sale.channel,
-                &configs,
-                sale.real_freight,
-                false,
-                unit,
-                qty,
-                None,
-            );
+            freight_estimated += freight(*total, 1.0, rates, None, true);
+            freight_hybrid += freight(*total, 1.0, rates, sale.real_freight, false);
         } else {
             let raw = items
                 .iter()
@@ -482,34 +619,12 @@ async fn compute_single_conn(
                 } else {
                     0.0
                 };
-                let weight = weights.get(&i.code).copied();
-                fee_estimated += commission(unit, i.quantity, &sale.channel, &configs, None)
-                    - subsidy(allocated, &sale.channel, &configs, None);
-                fee_hybrid +=
-                    commission(unit, i.quantity, &sale.channel, &configs, i.real_commission)
-                        - subsidy(allocated, &sale.channel, &configs, i.real_commission);
-                freight_estimated += freight(
-                    allocated,
-                    ratio,
-                    &sale.channel,
-                    &configs,
-                    None,
-                    true,
-                    unit,
-                    i.quantity,
-                    weight,
-                );
-                freight_hybrid += freight(
-                    allocated,
-                    ratio,
-                    &sale.channel,
-                    &configs,
-                    sale.real_freight,
-                    false,
-                    unit,
-                    i.quantity,
-                    weight,
-                );
+                fee_estimated += commission(unit, i.quantity, rates, None)
+                    - subsidy(allocated, rates, None);
+                fee_hybrid += commission(unit, i.quantity, rates, i.real_commission)
+                    - subsidy(allocated, rates, i.real_commission);
+                freight_estimated += freight(allocated, ratio, rates, None, true);
+                freight_hybrid += freight(allocated, ratio, rates, sale.real_freight, false);
             }
         }
     }
@@ -519,55 +634,42 @@ async fn compute_single_conn(
         _ => (fee_hybrid, freight_hybrid),
     };
     let ads_module = ads_total(conn, company_id, first, last).await?;
-    let ads_postings = posting_total(conn, company_id, first, last, &["ads"], "payable").await?;
+    let ads_postings = subcategory_totals.get("ads").copied().unwrap_or(0.0);
     let ads = if ads_module > 0.0 {
         ads_module
     } else {
         ads_postings
     };
     let contribution = gross_profit - marketplace_fees - freight - ads;
-    let fixed_codes = fixed_defs
+    let fixed = fixed_codes
         .iter()
-        .map(|d| d.code.as_str())
-        .collect::<Vec<_>>();
-    let fixed = posting_group(conn, company_id, first, last, &fixed_codes, "payable").await?;
+        .filter_map(|code| {
+            subcategory_totals
+                .get(*code)
+                .map(|value| ((*code).to_string(), *value))
+        })
+        .collect::<HashMap<_, _>>();
     let fixed_total: f64 = fixed.values().sum();
     let ebitda = contribution - fixed_total;
-    let mut financial_codes = financial_defs
-        .iter()
-        .map(|d| d.code.clone())
-        .collect::<HashSet<_>>();
-    financial_codes.extend(LEGACY_INTEREST.iter().map(|s| s.to_string()));
-    let financial_codes_v = financial_codes
-        .iter()
-        .map(String::as_str)
-        .collect::<Vec<_>>();
-    let raw_financial =
-        posting_group(conn, company_id, first, last, &financial_codes_v, "payable").await?;
     let mut financial = HashMap::new();
-    for (code, value) in raw_financial {
-        let key = if LEGACY_INTEREST.contains(&code.as_str()) {
-            "juros".into()
-        } else {
-            code
-        };
-        *financial.entry(key).or_insert(0.0) += value;
+    for code in &financial_codes {
+        if let Some(value) = subcategory_totals.get(code) {
+            let key = if LEGACY_INTEREST.contains(&code.as_str()) {
+                "juros".to_string()
+            } else {
+                code.clone()
+            };
+            *financial.entry(key).or_insert(0.0) += *value;
+        }
     }
-    let title_rows=internal(sqlx::query("SELECT dre_subcategory,title,COALESCE(SUM(amount),0)::text AS total FROM financial_postings WHERE company_id=$1 AND type='payable' AND dre_subcategory=ANY($2) AND COALESCE(competence_date,due_date) BETWEEN $3 AND $4 GROUP BY dre_subcategory,title")
-        .bind(company_id).bind(&financial_codes_v).bind(first).bind(last).fetch_all(&mut *conn).await)?;
     let mut financial_titles: HashMap<String, Vec<(String, f64)>> = HashMap::new();
-    for r in title_rows {
-        let code: String = r.try_get("dre_subcategory").unwrap_or_default();
+    for (code, title, total) in financial_title_rows {
         let key = if LEGACY_INTEREST.contains(&code.as_str()) {
-            "juros".into()
+            "juros".to_string()
         } else {
             code
         };
-        let title: String = r.try_get("title").unwrap_or_default();
-        financial_titles
-            .entry(key)
-            .or_default()
-            .push((title, number(&r, "total")));
+        financial_titles.entry(key).or_default().push((title, total));
     }
     for titles in financial_titles.values_mut() {
         titles.sort_by(|a, b| a.0.to_lowercase().cmp(&b.0.to_lowercase()));
@@ -599,9 +701,9 @@ async fn compute_single_conn(
         gross_margin_percent: safe_pct(gross_profit, net_revenue),
         net_margin_percent: safe_pct(net_income, gross),
         taxes_mode: taxes_used.into(),
-        cogs_defs,
-        fixed_defs,
-        financial_defs,
+        cogs_defs: cogs_defs.clone(),
+        fixed_defs: fixed_defs.clone(),
+        financial_defs: financial_defs.clone(),
     })
 }
 
@@ -624,10 +726,51 @@ async fn load_definitions(
     conn: &mut PgConnection,
     company_id: i64,
 ) -> Result<Vec<Definition>, DreError> {
-    for (code, label, block, sort) in DEFAULT_SUBCATEGORIES {
-        internal(sqlx::query("INSERT INTO dre_subcategory_definitions(company_id,code,label,block,sort_order,is_active,created_at,updated_at) VALUES($1,$2,$3,$4,$5,TRUE,now(),now()) ON CONFLICT(company_id,code) DO NOTHING").bind(company_id).bind(code).bind(label).bind(block).bind(sort).execute(&mut *conn).await)?;
+    let select_sql = "SELECT code,label,block FROM dre_subcategory_definitions WHERE company_id=$1 AND is_active=TRUE ORDER BY block,sort_order,label";
+    let mut rows = internal(
+        sqlx::query(select_sql)
+            .bind(company_id)
+            .fetch_all(&mut *conn)
+            .await,
+    )?;
+    if rows.is_empty() {
+        let has_any = internal(
+            sqlx::query_scalar::<_, bool>(
+                "SELECT EXISTS(SELECT 1 FROM dre_subcategory_definitions WHERE company_id=$1)",
+            )
+            .bind(company_id)
+            .fetch_one(&mut *conn)
+            .await,
+        )?;
+        if !has_any {
+            internal(
+                sqlx::query(
+                    r#"
+                    INSERT INTO dre_subcategory_definitions(company_id,code,label,block,sort_order,is_active,created_at,updated_at) VALUES
+                      ($1,'lisa_variavel','Lisa Variavel','cogs',10,TRUE,now(),now()),
+                      ($1,'ads','ADS (Publicidade)','variable',10,TRUE,now(),now()),
+                      ($1,'lisa_fixo','Logistica: Lisa Fixo','fixed',10,TRUE,now(),now()),
+                      ($1,'salarios','Pessoal: Salarios Animoshop','fixed',20,TRUE,now(),now()),
+                      ($1,'pagamento_terceiros','Pagamento de Terceiros','fixed',30,TRUE,now(),now()),
+                      ($1,'tecnologia_sistemas','Tecnologia e Sistemas','fixed',40,TRUE,now(),now()),
+                      ($1,'outras_despesas_admin','Outras Despesas Admin','fixed',50,TRUE,now(),now()),
+                      ($1,'juros','Juros','financial',10,TRUE,now(),now()),
+                      ($1,'outras_despesas_financeiras','Outros custos financeiros','financial',20,TRUE,now(),now())
+                    ON CONFLICT(company_id,code) DO NOTHING
+                    "#,
+                )
+                .bind(company_id)
+                .execute(&mut *conn)
+                .await,
+            )?;
+            rows = internal(
+                sqlx::query(select_sql)
+                    .bind(company_id)
+                    .fetch_all(&mut *conn)
+                    .await,
+            )?;
+        }
     }
-    let rows=internal(sqlx::query("SELECT code,label,block FROM dre_subcategory_definitions WHERE company_id=$1 AND is_active=TRUE ORDER BY block,sort_order,label").bind(company_id).fetch_all(&mut *conn).await)?;
     Ok(rows
         .into_iter()
         .filter_map(|r| {
@@ -648,36 +791,6 @@ async fn table_exists(conn: &mut PgConnection, table: &str) -> Result<bool, DreE
             .await,
     )?;
     Ok(row.try_get("present").unwrap_or(false))
-}
-async fn posting_group(
-    conn: &mut PgConnection,
-    company: i64,
-    first: NaiveDate,
-    last: NaiveDate,
-    codes: &[&str],
-    kind: &str,
-) -> Result<HashMap<String, f64>, DreError> {
-    if codes.is_empty() {
-        return Ok(HashMap::new());
-    }
-    let rows=internal(sqlx::query("SELECT dre_subcategory,COALESCE(SUM(amount),0)::text AS total FROM financial_postings WHERE company_id=$1 AND type=$2 AND dre_subcategory=ANY($3) AND COALESCE(competence_date,due_date) BETWEEN $4 AND $5 GROUP BY dre_subcategory").bind(company).bind(kind).bind(codes).bind(first).bind(last).fetch_all(&mut *conn).await)?;
-    Ok(rows
-        .into_iter()
-        .filter_map(|r| Some((r.try_get("dre_subcategory").ok()?, number(&r, "total"))))
-        .collect())
-}
-async fn posting_total(
-    conn: &mut PgConnection,
-    company: i64,
-    first: NaiveDate,
-    last: NaiveDate,
-    codes: &[&str],
-    kind: &str,
-) -> Result<f64, DreError> {
-    Ok(posting_group(conn, company, first, last, codes, kind)
-        .await?
-        .values()
-        .sum())
 }
 async fn ads_total(
     conn: &mut PgConnection,
@@ -759,14 +872,7 @@ fn extract_cost(items: &[Item], costs: &HashMap<String, f64>) -> f64 {
     items
         .iter()
         .filter(|i| i.quantity > 0.0)
-        .map(|i| {
-            costs
-                .get(&i.code)
-                .or_else(|| costs.get(&i.code))
-                .copied()
-                .unwrap_or(i.cost)
-                * i.quantity
-        })
+        .map(|i| costs.get(&i.code).copied().unwrap_or(i.cost) * i.quantity)
         .sum()
 }
 fn excluded_name(s: &str) -> bool {
@@ -775,26 +881,10 @@ fn excluded_name(s: &str) -> bool {
 }
 fn valid_sale_status(raw: &str) -> bool {
     let s = raw.trim().to_uppercase();
-    ![
-        "REFUNDED",
-        "REEMBOLSADO",
-        "REEMBOLSADA",
-        "CANCELED",
-        "CANCELLED",
-        "CANCELADO",
-        "CANCELADA",
-        "RETURNED",
-        "DEVOLVIDO",
-        "DEVOLVIDA",
-        "ESTORNADO",
-        "ESTORNADA",
-        "NOTFOUND",
-        "TO_CONFIRM",
-    ]
-    .contains(&s.as_str())
-        && !(["CANCEL", "REFUND", "REEMBOLS", "RETURN", "DEVOLV", "ESTORN"]
+    !matches!(s.as_str(), "NOTFOUND" | "TO_CONFIRM")
+        && !["CANCEL", "REFUND", "REEMBOLS", "RETURN", "DEVOLV", "ESTORN"]
             .iter()
-            .any(|x| s.contains(x)))
+            .any(|x| s.contains(x))
 }
 fn normalize_channel(raw: &str) -> String {
     let clean = raw
@@ -824,24 +914,6 @@ fn normalize_channel(raw: &str) -> String {
         _ => clean,
     }
 }
-fn marketplace_channel(raw: &str) -> bool {
-    let n = normalize_channel(raw);
-    [
-        "SHOPEE",
-        "ML",
-        "MERCADO LIVRE",
-        "AMAZON",
-        "OLIST",
-        "MAGALU",
-        "MADEIRA MADEIRA",
-        "VIA VAREJO",
-        "SITE",
-        "TRAY",
-        "TIKTOK",
-    ]
-    .iter()
-    .any(|t| n.contains(t))
-}
 fn normalize_rate(v: Option<&String>, fallback: f64) -> f64 {
     let Some(v) = v else { return fallback };
     let Ok(mut n) = v.parse::<f64>() else {
@@ -852,374 +924,448 @@ fn normalize_rate(v: Option<&String>, fallback: f64) -> f64 {
     }
     n
 }
-fn tax_rate(config: &HashMap<String, String>, channel: &str, uf: Option<&str>) -> f64 {
-    let base = config
-        .get("tax_percent")
-        .and_then(|x| x.parse::<f64>().ok())
-        .unwrap_or(8.5);
-    let ch = normalize_channel(channel);
-    let ch_key = format!("marketplace_{ch}_difal");
-    let ch_difal = config
-        .get(&ch_key)
-        .and_then(|x| x.parse().ok())
-        .unwrap_or(match ch.as_str() {
-            "SHOPEE" => 1.0,
-            "ML" => 1.5,
-            _ => 0.0,
-        });
-    let state_key = format!("state_{}_difal", uf.unwrap_or("").trim().to_uppercase());
-    let st = config
+fn state_difal_rate(config: &HashMap<String, String>, uf: &str) -> f64 {
+    let state_key = format!("state_{uf}_difal");
+    config
         .get(&state_key)
         .and_then(|x| x.parse().ok())
         .unwrap_or(if state_key == "state_PE_difal" {
             5.0
         } else {
             0.0
-        });
-    (base + ch_difal + st) / 100.0
+        })
 }
-fn taxes(value: f64, config: &HashMap<String, String>, channel: &str, uf: Option<&str>) -> f64 {
-    value * tax_rate(config, channel, uf)
-}
-fn commission(
-    unit: f64,
-    qty: f64,
-    channel: &str,
-    config: &HashMap<String, String>,
-    real: Option<f64>,
-) -> f64 {
+fn commission(unit: f64, qty: f64, rates: &ChannelRates, real: Option<f64>) -> f64 {
     if let Some(x) = real {
         return x.abs();
     }
     if unit <= 0.0 || qty <= 0.0 {
         return 0.0;
     }
-    let ch = normalize_channel(channel);
-    let key = format!("marketplace_{ch}_commission");
-    unit * normalize_rate(
-        config
-            .get(&key)
-            .or_else(|| config.get("commission_percent")),
-        0.175,
-    ) * qty
+    unit * rates.commission_rate * qty
 }
-fn subsidy(total: f64, channel: &str, config: &HashMap<String, String>, real: Option<f64>) -> f64 {
+fn subsidy(total: f64, rates: &ChannelRates, real: Option<f64>) -> f64 {
     if real.is_some() || total <= 0.0 {
         return 0.0;
     }
-    let key = format!("marketplace_{}_erp_subsidy", normalize_channel(channel));
-    config
-        .get(&key)
-        .and_then(|v| v.parse::<f64>().ok())
-        .unwrap_or(0.0)
-        .max(0.0)
-        / 100.0
-        * total
+    rates.subsidy_rate * total
 }
 fn freight(
     total: f64,
     ratio: f64,
-    channel: &str,
-    config: &HashMap<String, String>,
+    rates: &ChannelRates,
     real: Option<f64>,
     use_raw: bool,
-    _unit: f64,
-    _qty: f64,
-    _weight: Option<f64>,
 ) -> f64 {
     if !use_raw {
         if let Some(v) = real {
             return v.abs() * ratio;
         }
     }
-    let ch = normalize_channel(channel);
-    let key = format!("marketplace_{ch}_freight");
-    let rate = normalize_rate(
-        config.get(&key).or_else(|| config.get("freight_percent")),
-        0.0,
-    );
-    total * rate
+    total * rates.freight_rate
 }
 
-fn blocks(d: &DreData, gross: f64) -> Vec<Value> {
-    let item = |key: &str,
-                label: &str,
-                value: f64,
-                display: &str,
-                deduction: bool,
-                result: bool,
-                sub: bool| json!({"key":key,"label":label,"value":value,"display_mode":display,"is_deduction":deduction,"is_result":result,"is_subitem":sub,"pct_gross":if display=="percent"||matches!(key,"faturamento_loja_virtual"|"faturamento_marketplaces"|"gastos_fixos_totais"|"despesas_financeiras_totais"){Value::Null}else{pct(value,gross).map(|v|json!(v)).unwrap_or(Value::Null)}});
-    let revenue = vec![
-        item(
-            "faturamento_bruto",
-            "(+) Faturamento Bruto Total",
-            d.gross_revenue,
+#[derive(Clone)]
+enum Source {
+    GrossRevenue,
+    StoreRevenue,
+    MarketplaceRevenue,
+    Taxes,
+    Refunds,
+    NetRevenue,
+    Cmv,
+    GrossProfit,
+    GrossMarginPercent,
+    MarketplaceFees,
+    Freight,
+    Ads,
+    ContributionMargin,
+    ContributionPercent,
+    FixedTotal,
+    Ebitda,
+    FinancialTotal,
+    NetIncome,
+    NetMarginPercent,
+    Cogs(String),
+    Fixed(String),
+    Financial(String),
+    Literal(f64),
+}
+impl Source {
+    fn value(&self, d: &DreData) -> f64 {
+        match self {
+            Self::GrossRevenue => d.gross_revenue,
+            Self::StoreRevenue => d.store_revenue,
+            Self::MarketplaceRevenue => d.marketplace_revenue,
+            Self::Taxes => d.taxes,
+            Self::Refunds => d.refunds,
+            Self::NetRevenue => d.net_revenue,
+            Self::Cmv => d.cmv,
+            Self::GrossProfit => d.gross_profit,
+            Self::GrossMarginPercent => d.gross_margin_percent,
+            Self::MarketplaceFees => d.marketplace_fees,
+            Self::Freight => d.freight,
+            Self::Ads => d.ads,
+            Self::ContributionMargin => d.contribution_margin,
+            Self::ContributionPercent => d.contribution_percent,
+            Self::FixedTotal => d.fixed_total,
+            Self::Ebitda => d.ebitda,
+            Self::FinancialTotal => d.financial_total,
+            Self::NetIncome => d.net_income,
+            Self::NetMarginPercent => d.net_margin_percent,
+            Self::Cogs(code) => d.cogs.get(code).copied().unwrap_or(0.0),
+            Self::Fixed(code) => d.fixed.get(code).copied().unwrap_or(0.0),
+            Self::Financial(code) => d.financial.get(code).copied().unwrap_or(0.0),
+            Self::Literal(value) => *value,
+        }
+    }
+}
+struct LayoutItem {
+    key: String,
+    label: String,
+    display: &'static str,
+    deduction: bool,
+    result: bool,
+    sub: bool,
+    source: Source,
+}
+struct LayoutBlock {
+    id: &'static str,
+    label: &'static str,
+    result_label: &'static str,
+    result_key: &'static str,
+    result_source: Source,
+    items: Vec<LayoutItem>,
+}
+fn build_layout(
+    cogs_defs: &[Definition],
+    fixed_defs: &[Definition],
+    financial_defs: &[Definition],
+    financial_titles: Option<&HashMap<String, Vec<(String, f64)>>>,
+) -> Vec<LayoutBlock> {
+    let mk_item = |key: String,
+                   label: String,
+                   display: &'static str,
+                   deduction: bool,
+                   result: bool,
+                   sub: bool,
+                   source: Source| LayoutItem {
+        key,
+        label,
+        display,
+        deduction,
+        result,
+        sub,
+        source,
+    };
+    let revenue_items = vec![
+        mk_item(
+            "faturamento_bruto".into(),
+            "(+) Faturamento Bruto Total".into(),
             "currency",
             false,
             false,
             false,
+            Source::GrossRevenue,
         ),
-        item(
-            "faturamento_loja_virtual",
-            "Faturamento Loja Virtual",
-            d.store_revenue,
+        mk_item(
+            "faturamento_loja_virtual".into(),
+            "Faturamento Loja Virtual".into(),
             "currency",
             false,
             false,
             true,
+            Source::StoreRevenue,
         ),
-        item(
-            "faturamento_marketplaces",
-            "Faturamento Marketplaces",
-            d.marketplace_revenue,
+        mk_item(
+            "faturamento_marketplaces".into(),
+            "Faturamento Marketplaces".into(),
             "currency",
             false,
             false,
             true,
+            Source::MarketplaceRevenue,
         ),
-        item(
-            "impostos",
-            "(-) Impostos",
-            d.taxes,
+        mk_item(
+            "impostos".into(),
+            "(-) Impostos".into(),
             "currency",
             true,
             false,
             false,
+            Source::Taxes,
         ),
-        item(
-            "devolucoes",
-            "(-) Devolucoes e Cancelamentos",
-            d.refunds,
+        mk_item(
+            "devolucoes".into(),
+            "(-) Devolucoes e Cancelamentos".into(),
             "currency",
             true,
             false,
             false,
+            Source::Refunds,
         ),
-        item(
-            "receita_liquida",
-            "(=) RECEITA LIQUIDA",
-            d.net_revenue,
+        mk_item(
+            "receita_liquida".into(),
+            "(=) RECEITA LIQUIDA".into(),
             "currency",
             false,
             true,
             false,
+            Source::NetRevenue,
         ),
     ];
-    let mut cogs = vec![item(
-        "cmv",
-        "(-) CMV (Custo Mercadoria Vendida)",
-        d.cmv,
+    let mut cogs_items = vec![mk_item(
+        "cmv".into(),
+        "(-) CMV (Custo Mercadoria Vendida)".into(),
         "currency",
         true,
         false,
         false,
+        Source::Cmv,
     )];
-    for def in &d.cogs_defs {
-        cogs.push(item(
-            &def.code,
-            &format!("(-) {}", def.label),
-            *d.cogs.get(&def.code).unwrap_or(&0.0),
+    for def in cogs_defs {
+        cogs_items.push(mk_item(
+            def.code.clone(),
+            format!("(-) {}", def.label),
             "currency",
             true,
             false,
             false,
+            Source::Cogs(def.code.clone()),
         ));
     }
-    cogs.push(item(
-        "lucro_bruto",
-        "(=) LUCRO BRUTO",
-        d.gross_profit,
+    cogs_items.push(mk_item(
+        "lucro_bruto".into(),
+        "(=) LUCRO BRUTO".into(),
         "currency",
         false,
         true,
         false,
+        Source::GrossProfit,
     ));
-    cogs.push(item(
-        "margem_bruta_percent",
-        "% Margem Bruta",
-        d.gross_margin_percent,
+    cogs_items.push(mk_item(
+        "margem_bruta_percent".into(),
+        "% Margem Bruta".into(),
         "percent",
         false,
         false,
         false,
+        Source::GrossMarginPercent,
     ));
-    let variable = vec![
-        item(
-            "taxas_marketplace",
-            "(-) Taxas Marketplace / Comissoes",
-            d.marketplace_fees,
+    let variable_items = vec![
+        mk_item(
+            "taxas_marketplace".into(),
+            "(-) Taxas Marketplace / Comissoes".into(),
             "currency",
             true,
             false,
             false,
+            Source::MarketplaceFees,
         ),
-        item(
-            "frete",
-            "(-) Frete de Envio (Expedicao)",
-            d.freight,
+        mk_item(
+            "frete".into(),
+            "(-) Frete de Envio (Expedicao)".into(),
             "currency",
             true,
             false,
             false,
+            Source::Freight,
         ),
-        item("ads", "(-) ADS", d.ads, "currency", true, false, false),
-        item(
-            "margem_contribuicao",
-            "(=) MARGEM DE CONTRIBUICAO",
-            d.contribution_margin,
+        mk_item(
+            "ads".into(),
+            "(-) ADS".into(),
+            "currency",
+            true,
+            false,
+            false,
+            Source::Ads,
+        ),
+        mk_item(
+            "margem_contribuicao".into(),
+            "(=) MARGEM DE CONTRIBUICAO".into(),
             "currency",
             false,
             true,
             false,
+            Source::ContributionMargin,
         ),
-        item(
-            "margem_contribuicao_percent",
-            "% Margem de Contribuicao",
-            d.contribution_percent,
+        mk_item(
+            "margem_contribuicao_percent".into(),
+            "% Margem de Contribuicao".into(),
             "percent",
             false,
             false,
             false,
+            Source::ContributionPercent,
         ),
     ];
-    let mut fixed = vec![item(
-        "gastos_fixos_totais",
-        "(-) GASTOS FIXOS TOTAIS",
-        d.fixed_total,
+    let mut fixed_items = vec![mk_item(
+        "gastos_fixos_totais".into(),
+        "(-) GASTOS FIXOS TOTAIS".into(),
         "currency",
         true,
         false,
         false,
+        Source::FixedTotal,
     )];
-    for def in &d.fixed_defs {
-        fixed.push(item(
-            &def.code,
-            &def.label,
-            *d.fixed.get(&def.code).unwrap_or(&0.0),
+    for def in fixed_defs {
+        fixed_items.push(mk_item(
+            def.code.clone(),
+            def.label.clone(),
             "currency",
             true,
             false,
             true,
+            Source::Fixed(def.code.clone()),
         ));
     }
-    fixed.push(item(
-        "ebitda",
-        "(=) EBITDA (RESULTADO OPERACIONAL)",
-        d.ebitda,
+    fixed_items.push(mk_item(
+        "ebitda".into(),
+        "(=) EBITDA (RESULTADO OPERACIONAL)".into(),
         "currency",
         false,
         true,
         false,
+        Source::Ebitda,
     ));
-    let mut financial = vec![item(
-        "despesas_financeiras_totais",
-        "(-) DESPESAS FINANCEIRAS TOTAIS",
-        d.financial_total,
+    let mut financial_items = vec![mk_item(
+        "despesas_financeiras_totais".into(),
+        "(-) DESPESAS FINANCEIRAS TOTAIS".into(),
         "currency",
         true,
         false,
         false,
+        Source::FinancialTotal,
     )];
-    for def in &d.financial_defs {
-        financial.push(item(
-            &def.code,
-            &def.label,
-            *d.financial.get(&def.code).unwrap_or(&0.0),
+    for def in financial_defs {
+        financial_items.push(mk_item(
+            def.code.clone(),
+            def.label.clone(),
             "currency",
             true,
             false,
             true,
+            Source::Financial(def.code.clone()),
         ));
-        if let Some(titles) = d.financial_titles.get(&def.code) {
+        if let Some(titles) = financial_titles.and_then(|map| map.get(&def.code)) {
             for (title, value) in titles {
-                financial.push(item(
-                    &format!("{}:{}", def.code, title),
-                    &format!("- {title}"),
-                    *value,
+                financial_items.push(mk_item(
+                    format!("{}:{}", def.code, title),
+                    format!("- {title}"),
                     "currency",
                     true,
                     false,
                     true,
+                    Source::Literal(*value),
                 ));
             }
         }
     }
-    financial.push(item(
-        "lucro_liquido",
-        "(=) LUCRO LIQUIDO DO EXERCICIO",
-        d.net_income,
+    financial_items.push(mk_item(
+        "lucro_liquido".into(),
+        "(=) LUCRO LIQUIDO DO EXERCICIO".into(),
         "currency",
         false,
         true,
         false,
+        Source::NetIncome,
     ));
-    financial.push(item(
-        "margem_liquida_real",
-        "% Margem Liquida Real",
-        d.net_margin_percent,
+    financial_items.push(mk_item(
+        "margem_liquida_real".into(),
+        "% Margem Liquida Real".into(),
         "percent",
         false,
         false,
         false,
+        Source::NetMarginPercent,
     ));
     vec![
-        block(
-            "revenue",
-            "1. BLOCO DE RECEITA",
-            revenue,
-            d.net_revenue,
-            "(=) RECEITA LIQUIDA",
-            "receita_liquida",
-            gross,
-        ),
-        block(
-            "cogs",
-            "2. BLOCO DO PRODUTO (O Custo da Mercadoria)",
-            cogs,
-            d.gross_profit,
-            "(=) LUCRO BRUTO",
-            "lucro_bruto",
-            gross,
-        ),
-        block(
-            "variable",
-            "3. BLOCO DE VENDAS (Despesas Variaveis)",
-            variable,
-            d.contribution_margin,
-            "(=) MARGEM DE CONTRIBUICAO",
-            "margem_contribuicao",
-            gross,
-        ),
-        block(
-            "fixed",
-            "4. BLOCO DE ESTRUTURA (Despesas Fixas Operacionais)",
-            fixed,
-            d.ebitda,
-            "(=) EBITDA (RESULTADO OPERACIONAL)",
-            "ebitda",
-            gross,
-        ),
-        block(
-            "financial",
-            "5. BLOCO FINANCEIRO (Divida e Capital)",
-            financial,
-            d.net_income,
-            "(=) LUCRO LIQUIDO DO EXERCICIO",
-            "lucro_liquido",
-            gross,
-        ),
+        LayoutBlock {
+            id: "revenue",
+            label: "1. BLOCO DE RECEITA",
+            result_label: "(=) RECEITA LIQUIDA",
+            result_key: "receita_liquida",
+            result_source: Source::NetRevenue,
+            items: revenue_items,
+        },
+        LayoutBlock {
+            id: "cogs",
+            label: "2. BLOCO DO PRODUTO (O Custo da Mercadoria)",
+            result_label: "(=) LUCRO BRUTO",
+            result_key: "lucro_bruto",
+            result_source: Source::GrossProfit,
+            items: cogs_items,
+        },
+        LayoutBlock {
+            id: "variable",
+            label: "3. BLOCO DE VENDAS (Despesas Variaveis)",
+            result_label: "(=) MARGEM DE CONTRIBUICAO",
+            result_key: "margem_contribuicao",
+            result_source: Source::ContributionMargin,
+            items: variable_items,
+        },
+        LayoutBlock {
+            id: "fixed",
+            label: "4. BLOCO DE ESTRUTURA (Despesas Fixas Operacionais)",
+            result_label: "(=) EBITDA (RESULTADO OPERACIONAL)",
+            result_key: "ebitda",
+            result_source: Source::Ebitda,
+            items: fixed_items,
+        },
+        LayoutBlock {
+            id: "financial",
+            label: "5. BLOCO FINANCEIRO (Divida e Capital)",
+            result_label: "(=) LUCRO LIQUIDO DO EXERCICIO",
+            result_key: "lucro_liquido",
+            result_source: Source::NetIncome,
+            items: financial_items,
+        },
     ]
 }
-fn block(
-    id: &str,
-    label: &str,
-    items: Vec<Value>,
-    result: f64,
-    result_label: &str,
-    result_key: &str,
-    gross: f64,
-) -> Value {
-    json!({"id":id,"label":label,"items":items,"result_value":result,"result_label":result_label,"result_key":result_key,"pct_gross":pct(result,gross)})
+
+fn blocks(d: &DreData, gross: f64) -> Vec<Value> {
+    build_layout(
+        &d.cogs_defs,
+        &d.fixed_defs,
+        &d.financial_defs,
+        Some(&d.financial_titles),
+    )
+    .into_iter()
+    .map(|block| {
+        let items = block
+            .items
+            .iter()
+            .map(|item| {
+                let value = item.source.value(d);
+                let pct_gross = if item.display == "percent"
+                    || matches!(
+                        item.key.as_str(),
+                        "faturamento_loja_virtual"
+                            | "faturamento_marketplaces"
+                            | "gastos_fixos_totais"
+                            | "despesas_financeiras_totais"
+                    )
+                {
+                    Value::Null
+                } else {
+                    json!(pct(value, gross))
+                };
+                json!({
+                    "key": &item.key,
+                    "label": &item.label,
+                    "value": value,
+                    "display_mode": item.display,
+                    "is_deduction": item.deduction,
+                    "is_result": item.result,
+                    "is_subitem": item.sub,
+                    "pct_gross": pct_gross
+                })
+            })
+            .collect::<Vec<_>>();
+        let result = block.result_source.value(d);
+        json!({"id": block.id, "label": block.label, "items": items, "result_value": result, "result_label": block.result_label, "result_key": block.result_key, "pct_gross": pct(result, gross)})
+    })
+    .collect()
 }
 
 pub(super) fn single_response(
@@ -1260,338 +1406,100 @@ pub(super) async fn comparative_response(
     mode: &str,
     exclude: bool,
 ) -> Result<Value, DreError> {
-    let mut all = Vec::new();
-    for month in start..=end {
-        all.push(
-            compute_single(
-                state,
-                company,
-                Some(year),
-                Some(month),
-                None,
-                None,
-                mode,
-                exclude,
-            )
-            .await?,
-        );
-    }
+    let mut conn = internal(state.db.acquire().await)?;
+    let preloaded = Arc::new(load_preloaded(&mut conn, company).await?);
+    drop(conn);
     let months = (start..=end).collect::<Vec<_>>();
+    let mut all: Vec<DreData> = Vec::with_capacity(months.len());
+    const MAX_CONCURRENT_MONTHS: usize = 4;
+    for chunk in months.chunks(MAX_CONCURRENT_MONTHS) {
+        let mut tasks = JoinSet::new();
+        for &month in chunk {
+            let pool = state.db.clone();
+            let preloaded = Arc::clone(&preloaded);
+            let mode = mode.to_owned();
+            tasks.spawn(async move {
+                let mut conn = internal(pool.acquire().await)?;
+                let (first, last) = month_bounds(year, month)?;
+                let data = compute_loaded(
+                    &mut conn,
+                    company,
+                    first,
+                    last,
+                    Some(year),
+                    Some(month),
+                    &mode,
+                    exclude,
+                    &preloaded,
+                )
+                .await?;
+                Ok::<_, DreError>((month, data))
+            });
+        }
+        let mut chunk_results: Vec<(i32, DreData)> = Vec::with_capacity(chunk.len());
+        while let Some(joined) = tasks.join_next().await {
+            match joined {
+                Ok(Ok(result)) => chunk_results.push(result),
+                Ok(Err(error)) => return Err(error),
+                Err(error) => {
+                    tracing::error!(error = %error, "DRE comparative task failed");
+                    return Err(DreError::Internal);
+                }
+            }
+        }
+        chunk_results.sort_by_key(|(month, _)| *month);
+        all.extend(chunk_results.into_iter().map(|(_, data)| data));
+    }
     let labels = months
         .iter()
         .map(|m| format!("{} {}", month_name(*m), year))
         .collect::<Vec<_>>();
-    let cols = |values: Vec<f64>| -> Vec<Value> {
-        values.iter().enumerate().map(|(i,v)|json!({"year":year,"month":months[i],"period_label":labels[i],"value":v,"pct_gross":pct(*v,all[i].gross_revenue)})).collect()
+    let gross = all.iter().map(|d| d.gross_revenue).collect::<Vec<_>>();
+    let month_cols = |values: &[f64]| -> Vec<Value> {
+        values
+            .iter()
+            .enumerate()
+            .map(|(i, v)| {
+                json!({"year":year,"month":months[i],"period_label":labels[i],"value":v,"pct_gross":pct(*v,gross[i])})
+            })
+            .collect()
     };
-    let item_line = |key: &str,
-                     label: &str,
-                     display: &str,
-                     deduction: bool,
-                     result: bool,
-                     sub: bool,
-                     values: Vec<f64>| json!({"key":key,"label":label,"display_mode":display,"is_deduction":deduction,"is_result":result,"is_subitem":sub,"months":cols(values)});
-    let vals = |f: fn(&DreData) -> f64| all.iter().map(f).collect::<Vec<_>>();
-    let by_code = |f: fn(&DreData) -> &HashMap<String, f64>, code: &str| {
-        all.iter()
-            .map(|d| *f(d).get(code).unwrap_or(&0.0))
-            .collect::<Vec<_>>()
+    let empty_defs: Vec<Definition> = Vec::new();
+    let (defs_c, defs_f, defs_n) = match all.first() {
+        Some(d) => (&d.cogs_defs[..], &d.fixed_defs[..], &d.financial_defs[..]),
+        None => (&empty_defs[..], &empty_defs[..], &empty_defs[..]),
     };
-    let defs_c = &all.first().map(|d| d.cogs_defs.clone()).unwrap_or_default();
-    let defs_f = &all
-        .first()
-        .map(|d| d.fixed_defs.clone())
-        .unwrap_or_default();
-    let defs_n = &all
-        .first()
-        .map(|d| d.financial_defs.clone())
-        .unwrap_or_default();
-    let revenue = vec![
-        item_line(
-            "faturamento_bruto",
-            "(+) Faturamento Bruto Total",
-            "currency",
-            false,
-            false,
-            false,
-            vals(|d| d.gross_revenue),
-        ),
-        item_line(
-            "faturamento_loja_virtual",
-            "Faturamento Loja Virtual",
-            "currency",
-            false,
-            false,
-            true,
-            vals(|d| d.store_revenue),
-        ),
-        item_line(
-            "faturamento_marketplaces",
-            "Faturamento Marketplaces",
-            "currency",
-            false,
-            false,
-            true,
-            vals(|d| d.marketplace_revenue),
-        ),
-        item_line(
-            "impostos",
-            "(-) Impostos",
-            "currency",
-            true,
-            false,
-            false,
-            vals(|d| d.taxes),
-        ),
-        item_line(
-            "devolucoes",
-            "(-) Devolucoes e Cancelamentos",
-            "currency",
-            true,
-            false,
-            false,
-            vals(|d| d.refunds),
-        ),
-        item_line(
-            "receita_liquida",
-            "(=) RECEITA LIQUIDA",
-            "currency",
-            false,
-            true,
-            false,
-            vals(|d| d.net_revenue),
-        ),
-    ];
-    let mut cogs = vec![item_line(
-        "cmv",
-        "(-) CMV (Custo Mercadoria Vendida)",
-        "currency",
-        true,
-        false,
-        false,
-        vals(|d| d.cmv),
-    )];
-    for def in defs_c {
-        cogs.push(item_line(
-            &def.code,
-            &format!("(-) {}", def.label),
-            "currency",
-            true,
-            false,
-            false,
-            by_code(|d| &d.cogs, &def.code),
-        ));
-    }
-    cogs.push(item_line(
-        "lucro_bruto",
-        "(=) LUCRO BRUTO",
-        "currency",
-        false,
-        true,
-        false,
-        vals(|d| d.gross_profit),
-    ));
-    cogs.push(item_line(
-        "margem_bruta_percent",
-        "% Margem Bruta",
-        "percent",
-        false,
-        false,
-        false,
-        vals(|d| d.gross_margin_percent),
-    ));
-    let variable = vec![
-        item_line(
-            "taxas_marketplace",
-            "(-) Taxas Marketplace / Comissoes",
-            "currency",
-            true,
-            false,
-            false,
-            vals(|d| d.marketplace_fees),
-        ),
-        item_line(
-            "frete",
-            "(-) Frete de Envio (Expedicao)",
-            "currency",
-            true,
-            false,
-            false,
-            vals(|d| d.freight),
-        ),
-        item_line(
-            "ads",
-            "(-) ADS",
-            "currency",
-            true,
-            false,
-            false,
-            vals(|d| d.ads),
-        ),
-        item_line(
-            "margem_contribuicao",
-            "(=) MARGEM DE CONTRIBUICAO",
-            "currency",
-            false,
-            true,
-            false,
-            vals(|d| d.contribution_margin),
-        ),
-        item_line(
-            "margem_contribuicao_percent",
-            "% Margem de Contribuicao",
-            "percent",
-            false,
-            false,
-            false,
-            vals(|d| d.contribution_percent),
-        ),
-    ];
-    let mut fixed = vec![item_line(
-        "gastos_fixos_totais",
-        "(-) GASTOS FIXOS TOTAIS",
-        "currency",
-        true,
-        false,
-        false,
-        vals(|d| d.fixed_total),
-    )];
-    for def in defs_f {
-        fixed.push(item_line(
-            &def.code,
-            &def.label,
-            "currency",
-            true,
-            false,
-            true,
-            by_code(|d| &d.fixed, &def.code),
-        ));
-    }
-    fixed.push(item_line(
-        "ebitda",
-        "(=) EBITDA (RESULTADO OPERACIONAL)",
-        "currency",
-        false,
-        true,
-        false,
-        vals(|d| d.ebitda),
-    ));
-    let mut fin = vec![item_line(
-        "despesas_financeiras_totais",
-        "(-) DESPESAS FINANCEIRAS TOTAIS",
-        "currency",
-        true,
-        false,
-        false,
-        vals(|d| d.financial_total),
-    )];
-    for def in defs_n {
-        fin.push(item_line(
-            &def.code,
-            &def.label,
-            "currency",
-            true,
-            false,
-            true,
-            by_code(|d| &d.financial, &def.code),
-        ));
-    }
-    fin.push(item_line(
-        "lucro_liquido",
-        "(=) LUCRO LIQUIDO DO EXERCICIO",
-        "currency",
-        false,
-        true,
-        false,
-        vals(|d| d.net_income),
-    ));
-    fin.push(item_line(
-        "margem_liquida_real",
-        "% Margem Liquida Real",
-        "percent",
-        false,
-        false,
-        false,
-        vals(|d| d.net_margin_percent),
-    ));
-    let gross = vals(|d| d.gross_revenue);
-    let cblocks = vec![
-        comp_block(
-            "revenue",
-            "1. BLOCO DE RECEITA",
-            "(=) RECEITA LIQUIDA",
-            "receita_liquida",
-            revenue,
-            vals(|d| d.net_revenue),
-            &months,
-            year,
-            &labels,
-            &gross,
-        ),
-        comp_block(
-            "cogs",
-            "2. BLOCO DO PRODUTO (O Custo da Mercadoria)",
-            "(=) LUCRO BRUTO",
-            "lucro_bruto",
-            cogs,
-            vals(|d| d.gross_profit),
-            &months,
-            year,
-            &labels,
-            &gross,
-        ),
-        comp_block(
-            "variable",
-            "3. BLOCO DE VENDAS (Despesas Variaveis)",
-            "(=) MARGEM DE CONTRIBUICAO",
-            "margem_contribuicao",
-            variable,
-            vals(|d| d.contribution_margin),
-            &months,
-            year,
-            &labels,
-            &gross,
-        ),
-        comp_block(
-            "fixed",
-            "4. BLOCO DE ESTRUTURA (Despesas Fixas Operacionais)",
-            "(=) EBITDA (RESULTADO OPERACIONAL)",
-            "ebitda",
-            fixed,
-            vals(|d| d.ebitda),
-            &months,
-            year,
-            &labels,
-            &gross,
-        ),
-        comp_block(
-            "financial",
-            "5. BLOCO FINANCEIRO (Divida e Capital)",
-            "(=) LUCRO LIQUIDO DO EXERCICIO",
-            "lucro_liquido",
-            fin,
-            vals(|d| d.net_income),
-            &months,
-            year,
-            &labels,
-            &gross,
-        ),
-    ];
+    let layout = build_layout(defs_c, defs_f, defs_n, None);
+    let cblocks = layout
+        .iter()
+        .map(|block| {
+            let items = block
+                .items
+                .iter()
+                .map(|item| {
+                    let values = all
+                        .iter()
+                        .map(|d| item.source.value(d))
+                        .collect::<Vec<_>>();
+                    json!({
+                        "key": &item.key,
+                        "label": &item.label,
+                        "display_mode": item.display,
+                        "is_deduction": item.deduction,
+                        "is_result": item.result,
+                        "is_subitem": item.sub,
+                        "months": month_cols(&values)
+                    })
+                })
+                .collect::<Vec<_>>();
+            let values = all
+                .iter()
+                .map(|d| block.result_source.value(d))
+                .collect::<Vec<_>>();
+            json!({"id": block.id, "label": block.label, "result_label": block.result_label, "result_key": block.result_key, "items": items, "result_months": month_cols(&values)})
+        })
+        .collect::<Vec<_>>();
     Ok(
         json!({"year":year,"month_start":start,"month_end":end,"period_labels":labels,"blocks":cblocks}),
     )
-}
-fn comp_block(
-    id: &str,
-    label: &str,
-    result_label: &str,
-    result_key: &str,
-    items: Vec<Value>,
-    values: Vec<f64>,
-    months: &[i32],
-    year: i32,
-    labels: &[String],
-    gross: &[f64],
-) -> Value {
-    json!({"id":id,"label":label,"result_label":result_label,"result_key":result_key,"items":items,"result_months":values.iter().enumerate().map(|(i,v)|json!({"year":year,"month":months[i],"period_label":labels[i],"value":v,"pct_gross":pct(*v,gross[i])})).collect::<Vec<_>>()})
 }

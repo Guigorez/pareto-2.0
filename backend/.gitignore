@@ -26,3 +26,4 @@ OLD/
 *.sqlite
 *.sqlite3
 uploads/
+private_uploads/

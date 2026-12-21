@@ -1,0 +1,48 @@
+#pareto-link-menu {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: 216px;
+  max-width: calc(100vw - 12px);
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--border, #d4d4d8);
+  border-radius: 8px;
+  background: var(--popover, #fff);
+  color: var(--popover-foreground, #18181b);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 16%);
+  font: inherit;
+  font-size: 13px;
+}
+
+#pareto-link-menu button {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+#pareto-link-menu button:hover,
+#pareto-link-menu button:focus-visible {
+  background: var(--accent, #f4f4f5);
+  color: var(--accent-foreground, #18181b);
+}
+
+#pareto-link-menu button:focus-visible {
+  outline: 2px solid var(--ring, #1758c7);
+  outline-offset: -2px;
+}
+
+#pareto-link-menu .link-menu-status {
+  margin: 0;
+  padding: 4px 9px;
+}
+
+#pareto-link-menu .link-menu-status:empty { display: none; }

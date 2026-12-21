@@ -101,7 +101,7 @@ def generate_mold_invoice_xlsx(operation: dict, containers: list[dict], override
     # Logo Box: E2:E6
     ws.merge_cells("E2:E6")
     style_range(ws, "E2:E6")
-    assets_dir = os.path.join(os.path.dirname(__file__), "assets")
+    assets_dir = os.path.join(os.path.dirname(__file__), "..", "assets")
     custom_logo = (ov.get("logo_url") or factory_data.get("logo_url") or "").strip()
     is_aoja = "aoja" in seller_name.lower() or "aoja" in factory_data.get("name", "").lower() or "aoja" in custom_logo.lower()
     logo_path = None

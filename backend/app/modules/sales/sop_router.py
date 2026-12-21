@@ -193,6 +193,15 @@ async def delete_sheet(
 async def list_sheet_products(
     request: Request, sheet_id: int, session: AsyncSession = Depends(get_tenant_db)
 ):
+    company_id = request.state.company["id"]
+    sheet = (
+        await session.execute(
+            select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)
+        )
+    ).scalars().first()
+    if not sheet:
+        raise HTTPException(status_code=404, detail="Sheet not found")
+
     products = (
         await session.execute(
             select(SOPSheetProduct)
@@ -448,6 +457,13 @@ async def get_available_products(
 ):
     """Lista produtos do inventário que NÃO estão na aba informada, e não estão ocultos no ProductProfile."""
     company_id = request.state.company["id"]
+    sheet = (
+        await session.execute(
+            select(SOPSheet).where(SOPSheet.id == sheet_id, SOPSheet.company_id == company_id)
+        )
+    ).scalars().first()
+    if not sheet:
+        raise HTTPException(status_code=404, detail="Sheet not found")
 
     # 1. Get hidden SKUs
     hidden_skus = set(

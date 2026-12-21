@@ -2,8 +2,13 @@
 //! Extração tabular precisa de serviços logísticos, classificação Fixa vs Variável e conferência em < 2ms.
 
 use crate::common::{parse_brl_value, remove_diacritics};
-use regex::Regex;
 use serde::{Deserialize, Serialize};
+
+crate::static_regex! {
+    re_periodo => r"(\d{2})/(\d{2})/(\d{4})\s+a\s+(\d{2})/(\d{2})/(\d{4})";
+    re_total => r"(?i)TOTAL DOS SERVICOS[^R$]*R\$\s*([\d\.,]+)";
+    re_line => r"^(?P<service>.+?)\s+(?P<unit>-?[\d\.,]+)\s+(?P<qty>-?[\d\.,]+)\s+(?P<total>-?[\d\.,]+)$";
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LisaLogLinhaServico {
@@ -99,8 +104,7 @@ pub fn extrair_fatura_lisalog(bytes: &[u8]) -> LisaLogResultado {
     }
 
     // 1. Extração do Período
-    let re_periodo = Regex::new(r"(\d{2})/(\d{2})/(\d{4})\s+a\s+(\d{2})/(\d{2})/(\d{4})").unwrap();
-    if let Some(cap) = re_periodo.captures(&texto_pdf) {
+    if let Some(cap) = re_periodo().captures(&texto_pdf) {
         let d1 = format!("{}-{}-{}", &cap[3], &cap[2], &cap[1]);
         let d2 = format!("{}-{}-{}", &cap[6], &cap[5], &cap[4]);
         res.periodo_inicio = Some(d1);
@@ -108,18 +112,14 @@ pub fn extrair_fatura_lisalog(bytes: &[u8]) -> LisaLogResultado {
     }
 
     // 2. Extração do Total Geral
-    let re_total = Regex::new(r"(?i)TOTAL DOS SERVICOS[^R$]*R\$\s*([\d\.,]+)").unwrap();
-    if let Some(cap) = re_total.captures(&texto_pdf) {
+    if let Some(cap) = re_total().captures(&texto_pdf) {
         if let Some(m) = cap.get(1) {
             res.total_servicos = parse_brl_value(m.as_str());
         }
     }
 
     // 3. Extração das Linhas de Serviço
-    let re_line = Regex::new(
-        r"^(?P<service>.+?)\s+(?P<unit>-?[\d\.,]+)\s+(?P<qty>-?[\d\.,]+)\s+(?P<total>-?[\d\.,]+)$",
-    )
-    .unwrap();
+    let re_line = re_line();
     let mut in_table = false;
     let mut linhas_parseadas = Vec::new();
 

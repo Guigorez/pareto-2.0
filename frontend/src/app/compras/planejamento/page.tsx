@@ -1,135 +1,108 @@
 'use client';
 
-import React, { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
+import { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
+import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { 
-    getOrders, 
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
     getOperations,
-    getOperation, 
-    updateOperation, 
-    PurchaseOrder, 
-    PurchaseItem, 
-    ImportOperation, 
-    deleteItem, 
-    deleteOperationItem, 
-    getDefinitiveCosts, 
-    DefinitiveCost 
+    updateOperation,
+    PurchaseOrder,
+    PurchaseItem,
+    ImportOperation,
 } from '@/api/purchase';
 import api from '@/services/api';
-import { 
-    MoreHorizontal, 
-    Plus, 
-    Package, 
+import { useUserContext } from '@/context/UserContext';
+import {
+    MoreHorizontal,
+    Plus,
+    Package,
     Loader2,
-    ChevronRight,
-    FileText,
-    Edit2,
-    Trash2,
-    DollarSign,
-    Receipt,
-    Download,
-    Save,
+    ChevronDown,
+    LayoutGrid,
     SlidersHorizontal,
+    ReceiptText,
+    Landmark,
     FileSpreadsheet,
     FileCode2,
     BarChart3,
-    MapPin,
-    Calendar,
-    Target,
-    Activity,
-    ArrowRight,
-    Lock,
-    Wrench
+    Ship,
+    RefreshCw,
+    Edit2,
+    MessageSquare,
+    Check,
 } from 'lucide-react';
-import { BareButton, Button } from "@/components/ui/button";
-import { Badge } from '@/components/ui/badge';
-import { SegmentedControl } from '@/components/ui/segmented-control';
+import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { EmptyState } from '@/components/ui/empty-state';
-import { UnderlineTabs } from '@/components/ui/tabs';
-import { NumberTicker } from '@/components/ui/number-ticker';
-import { MarginBadge } from '@/components/ui/margin-badge';
-import { ProductThumbnail } from '@/components/ui/product-thumbnail';
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import {
+    DropdownMenu,
+    DropdownMenuTrigger,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuLabel,
+} from '@/components/ui/dropdown-menu';
 import { AddProductDialog } from '@/components/modules/purchases/AddProductDialog';
-import { AddSparePartDialog } from '@/components/modules/purchases/AddSparePartDialog';
-import { AddLooseSparePartDialog } from '@/components/modules/purchases/AddLooseSparePartDialog';
 import { EditDispatchDialog } from '@/components/modules/purchases/EditDispatchDialog';
-import { EditPaymentDialog } from '@/components/modules/purchases/EditPaymentDialog';
-import { EditDatesDialog } from '@/components/modules/purchases/EditDatesDialog';
-import { EditProductDialog } from '@/components/modules/purchases/EditProductDialog';
 import { ProductDetailModal } from '@/components/modules/purchases/ProductDetailModal';
-import { OperationNotesSidebar } from '@/components/modules/purchases/OperationNotesSidebar';
-import OperationDetail from '@/components/modules/purchases/OperationDetail';
+import { OperationDynamicPremissas } from '@/components/modules/purchases/OperationDynamicPremissas';
+import { OperationPrecoDefinitivo } from '@/components/modules/purchases/OperationPrecoDefinitivo';
+import { OperationFinanceiro } from '@/components/modules/purchases/OperationFinanceiro';
+import { CreateOperationDialog } from '@/components/modules/purchases/CreateOperationDialog';
+import { SyncSOPDialog } from '@/components/modules/purchases/SyncSOPDialog';
 import { DocumentPreviewModal } from '@/components/modules/purchases/DocumentPreviewModal';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { useAuroraViewportScale } from '@/features/operacoes/aurora/use-aurora-viewport-scale';
+import styles from '@/features/compras/aurora/importacoes-aurora.module.css';
+import { ImportPlanningOverview } from '@/features/compras/aurora/ImportPlanningOverview';
+import {
+    computeOperationSegments,
+    getOperationItemsFlat,
+    getOperationStatusBucket,
+    getOperationStatusLabel,
+    type ImportFleetStatus,
+} from '@/features/compras/aurora/import-metrics';
 
-const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string; stepIndex: number; colorClass: string }> = {
-    planning: { 
-        label: 'Planejamento', 
-        badge: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
-        dot: 'bg-zinc-400',
-        stepIndex: 1,
-        colorClass: 'bg-zinc-500'
-    },
-    pending: { 
-        label: 'Pendente', 
-        badge: 'bg-zinc-100 text-zinc-700 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
-        dot: 'bg-zinc-400',
-        stepIndex: 1,
-        colorClass: 'bg-zinc-500'
-    },
-    negociacao: { 
-        label: 'Negociação', 
-        badge: 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400',
-        dot: 'bg-amber-500',
-        stepIndex: 1,
-        colorClass: 'bg-amber-500'
-    },
-    fabricacao: { 
-        label: 'Fabricação', 
-        badge: 'bg-orange-500/10 text-orange-600 border-orange-500/20 dark:text-orange-400',
-        dot: 'bg-orange-500',
-        stepIndex: 2,
-        colorClass: 'bg-orange-500'
-    },
-    estufagem: { 
-        label: 'Estufagem', 
-        badge: 'bg-amber-600/10 text-amber-700 border-amber-600/20 dark:text-amber-400',
-        dot: 'bg-amber-600',
-        stepIndex: 3,
-        colorClass: 'bg-amber-600'
-    },
-    embarcado: { 
-        label: 'Embarcado', 
-        badge: 'bg-sky-500/10 text-sky-600 border-sky-500/20 dark:text-sky-400',
-        dot: 'bg-sky-500',
-        stepIndex: 4,
-        colorClass: 'bg-sky-500'
-    },
-    transporte: { 
-        label: 'Transporte', 
-        badge: 'bg-blue-500/10 text-blue-600 border-blue-500/20 dark:text-blue-400',
-        dot: 'bg-blue-500',
-        stepIndex: 5,
-        colorClass: 'bg-blue-500'
-    },
-    aduana: { 
-        label: 'Aduana', 
-        badge: 'bg-rose-500/10 text-rose-600 border-rose-500/20 dark:text-rose-400',
-        dot: 'bg-rose-500',
-        stepIndex: 6,
-        colorClass: 'bg-rose-500'
-    },
-    entregue: { 
-        label: 'Entregue', 
-        badge: 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400',
-        dot: 'bg-emerald-500',
-        stepIndex: 7,
-        colorClass: 'bg-emerald-500'
-    },
+type PlanningTabId = 'overview' | 'premissas' | 'preco_definitivo' | 'financeiro';
+
+const PLANNING_TABS: ReadonlyArray<{
+    id: PlanningTabId;
+    label: string;
+    icon: typeof LayoutGrid;
+}> = [
+    { id: 'overview', label: 'Visão geral', icon: LayoutGrid },
+    { id: 'premissas', label: 'Premissas', icon: SlidersHorizontal },
+    { id: 'preco_definitivo', label: 'Preço definitivo', icon: ReceiptText },
+    { id: 'financeiro', label: 'Financeiro', icon: Landmark },
+];
+
+const STATUS_CONFIG: Record<string, { label: string }> = {
+    planning: { label: 'Planejamento' },
+    pending: { label: 'Pendente' },
+    negociacao: { label: 'Negociação' },
+    fabricacao: { label: 'Fabricação' },
+    estufagem: { label: 'Estufagem' },
+    embarcado: { label: 'Embarcado' },
+    transporte: { label: 'Transporte' },
+    aduana: { label: 'Aduana' },
+    entregue: { label: 'Entregue' },
 };
+
+const STATUS_TONE_CLASS: Record<ImportFleetStatus, string> = {
+    transit: styles.statusTransit,
+    planned: styles.statusPlanned,
+    past: styles.statusPast,
+};
+
+function normalizePlanningTab(raw: string | null): PlanningTabId {
+    const value = (raw || 'overview').toLowerCase();
+    if (value === 'premissas') return 'premissas';
+    if (value === 'preco_definitivo' || value === 'preco-definitivo') return 'preco_definitivo';
+    if (value === 'financeiro') return 'financeiro';
+    return 'overview';
+}
 
 export default function PlanningPage() {
     return (
@@ -151,34 +124,44 @@ export default function PlanningPage() {
 function PlanningContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
-    const operationId = searchParams.get('operationId');
-    const orderId = searchParams.get('orderId');
-    const currentTab = searchParams.get('tab') || 'overview';
+    const { activeCompanySlug } = useUserContext();
+    const queryClient = useQueryClient();
+    const auroraScale = useAuroraViewportScale();
 
-    const [orders, setOrders] = useState<PurchaseOrder[]>([]);
-    const [activeOrder, setActiveOrder] = useState<PurchaseOrder | null>(null);
-    const [activeOperation, setActiveOperation] = useState<ImportOperation | null>(null);
-    const [loading, setLoading] = useState(true);
+    const opParam = searchParams.get('op');
+    const operationIdParam = searchParams.get('operationId');
+    const orderId = searchParams.get('orderId');
+    const requestedOperationId = opParam || operationIdParam;
+    const currentTab = normalizePlanningTab(searchParams.get('tab'));
+    const parsedRequestedOperationId = requestedOperationId ? parseInt(requestedOperationId, 10) : NaN;
+    const parsedOrderId = orderId ? parseInt(orderId, 10) : NaN;
+    const requestedOrderId = Number.isFinite(parsedOrderId) ? parsedOrderId : null;
+
+    const {
+        data: operationsData,
+        isLoading: loading,
+        refetch: refetchOperations,
+    } = useQuery({
+        queryKey: ['import-operations', activeCompanySlug],
+        queryFn: () => getOperations(),
+    });
+    const operationsList = useMemo(() => operationsData ?? [], [operationsData]);
+
+    const [operationDraft, setOperationDraft] = useState<ImportOperation | null>(null);
     const [savingPremissas, setSavingPremissas] = useState(false);
+    const [savingDefinitive, setSavingDefinitive] = useState(false);
+    const [savingFinanceiro, setSavingFinanceiro] = useState(false);
     const [isAddProductOpen, setIsAddProductOpen] = useState(false);
     const [isDispatchDialogOpen, setIsDispatchDialogOpen] = useState(false);
-    const [isPaymentDialogOpen, setIsPaymentDialogOpen] = useState(false);
-    const [isDatesDialogOpen, setIsDatesDialogOpen] = useState(false);
-    const [definitiveCosts, setDefinitiveCosts] = useState<DefinitiveCost | null>(null);
-
-    const [isEditProductOpen, setIsEditProductOpen] = useState(false);
-    const [editProduct, setEditProduct] = useState<PurchaseItem | null>(null);
     const [isDetailOpen, setIsDetailOpen] = useState(false);
     const [detailProduct, setDetailProduct] = useState<PurchaseItem | null>(null);
     const [downloadingReport, setDownloadingReport] = useState<string | null>(null);
-    const [changingCalculationMode, setChangingCalculationMode] = useState(false);
     const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
     const [previewDocType, setPreviewDocType] = useState<'proforma' | 'commercial-invoice' | 'packing-list' | 'mold'>('proforma');
-    const [isSparePartOpen, setIsSparePartOpen] = useState(false);
-    const [sparePartTargetProduct, setSparePartTargetProduct] = useState<PurchaseItem | null>(null);
-    const [isLooseSparePartOpen, setIsLooseSparePartOpen] = useState(false);
+    const [isCreateOperationOpen, setIsCreateOperationOpen] = useState(false);
+    const [isSyncSopOpen, setIsSyncSopOpen] = useState(false);
 
-    const handleTabChange = (newTab: string) => {
+    const handleTabChange = useCallback((newTab: string) => {
         const params = new URLSearchParams(searchParams.toString());
         if (newTab === 'overview') {
             params.delete('tab');
@@ -186,12 +169,24 @@ function PlanningContent() {
             params.set('tab', newTab);
         }
         router.push(`/compras/planejamento?${params.toString()}`);
-    };
+    }, [router, searchParams]);
+
+    const setActiveTab = useCallback((tab: PlanningTabId) => {
+        handleTabChange(tab);
+    }, [handleTabChange]);
+
+    const handleOperationSelect = useCallback((operationId: number) => {
+        const params = new URLSearchParams(searchParams.toString());
+        params.set('op', String(operationId));
+        params.delete('operationId');
+        params.delete('orderId');
+        router.push(`/compras/planejamento?${params.toString()}`);
+    }, [router, searchParams]);
 
     const downloadReport = async (reportKey: string, label: string) => {
-        const idToUse = activeOperation?.id || operationId;
+        const idToUse = activeOperation?.id;
         if (!idToUse) return;
-        
+
         setDownloadingReport(reportKey);
         try {
             const res = await api.get(`/reports/operations/${idToUse}/${reportKey}`, {
@@ -217,20 +212,25 @@ function PlanningContent() {
     };
 
     const getItemDisplayName = useCallback((item?: Partial<PurchaseItem> | null): string => {
-        if (!item) return "Produto Sem Nome";
-        const name = (item.product_name || "").replace(/[\s\u00a0]+/g, ' ').trim();
+        if (!item) return 'Produto Sem Nome';
+        const name = (item.product_name || '').replace(/[\s\u00a0]+/g, ' ').trim();
         if (name) return name;
-        const desc = (item.description || "").replace(/[\s\u00a0]+/g, ' ').trim();
+        const desc = (item.description || '').replace(/[\s\u00a0]+/g, ' ').trim();
         if (desc) return desc;
-        const code = (item.product_code || "").replace(/[\s\u00a0]+/g, ' ').trim();
+        const code = (item.product_code || '').replace(/[\s\u00a0]+/g, ' ').trim();
         if (code) return code;
-        return "Produto Sem Nome";
+        return 'Produto Sem Nome';
     }, []);
 
     const aggregateItems = useCallback((items: PurchaseItem[]): PurchaseItem[] => {
         const grouped = new Map<string, PurchaseItem>();
-        
+        const seenIds = new Set<number>();
+
         items.forEach(item => {
+            if (typeof item.id === 'number') {
+                if (seenIds.has(item.id)) return;
+                seenIds.add(item.id);
+            }
             const displayName = getItemDisplayName(item);
             const key = displayName;
 
@@ -247,19 +247,28 @@ function PlanningContent() {
                 const qpc = item.quantity_per_carton || 1;
                 itemCbm = (cbmPerCarton / qpc) * itemQty;
             }
+            const applyMarginFallback = <T extends { margin_no_difal_percent?: number | null }>(variant: T): T => {
+                if (
+                    (variant.margin_no_difal_percent === undefined
+                        || variant.margin_no_difal_percent === null
+                        || variant.margin_no_difal_percent === 0)
+                    && item.margin_no_difal_percent
+                ) {
+                    variant.margin_no_difal_percent = item.margin_no_difal_percent;
+                }
+                return variant;
+            };
 
             if (!grouped.has(key)) {
-                const clone = JSON.parse(JSON.stringify(item));
-                clone.product_name = displayName;
-                clone.total_fob = itemFob;
-                clone.total_cbm = itemCbm;
-                if (clone.variants) {
-                    clone.variants.forEach((v: Record<string, unknown>) => {
-                        if ((v.margin_no_difal_percent === undefined || v.margin_no_difal_percent === null || v.margin_no_difal_percent === 0) && item.margin_no_difal_percent) {
-                            v.margin_no_difal_percent = item.margin_no_difal_percent;
-                        }
-                    });
-                }
+                const clone: PurchaseItem = {
+                    ...item,
+                    product_name: displayName,
+                    total_fob: itemFob,
+                    total_cbm: itemCbm,
+                    ...(item.variants
+                        ? { variants: item.variants.map(v => applyMarginFallback({ ...v })) }
+                        : {}),
+                };
                 grouped.set(key, clone);
             } else {
                 const g = grouped.get(key)!;
@@ -268,7 +277,7 @@ function PlanningContent() {
                 g.total_fob = (g.total_fob || 0) + itemFob;
                 g.total_import_cost = (g.total_import_cost || 0) + (item.total_import_cost || 0);
                 g.final_total_cost = (g.final_total_cost || 0) + (item.final_total_cost || 0);
-                
+
                 if (item.variants && item.variants.length > 0) {
                     if (!g.variants) g.variants = [];
                     item.variants.forEach(v => {
@@ -279,17 +288,13 @@ function PlanningContent() {
                                 existV.margin_no_difal_percent = v.margin_no_difal_percent;
                             }
                         } else {
-                            const vClone = JSON.parse(JSON.stringify(v));
-                            if ((vClone.margin_no_difal_percent === undefined || vClone.margin_no_difal_percent === null || vClone.margin_no_difal_percent === 0) && item.margin_no_difal_percent) {
-                                vClone.margin_no_difal_percent = item.margin_no_difal_percent;
-                            }
-                            g.variants!.push(vClone);
+                            g.variants!.push(applyMarginFallback({ ...v }));
                         }
                     });
                 }
             }
         });
-        
+
         const result = Array.from(grouped.values());
         result.forEach(g => {
             if (g.quantity && g.quantity > 0) {
@@ -301,1021 +306,583 @@ function PlanningContent() {
         return result;
     }, [getItemDisplayName]);
 
-    const applyOperationSnapshot = useCallback((op: ImportOperation) => {
-        setActiveOperation(op);
-        setOrders(op.containers || []);
+    const selectedOperation = useMemo<ImportOperation | null>(() => {
+        if (operationsList.length === 0) return null;
+        if (Number.isFinite(parsedRequestedOperationId)) {
+            const found = operationsList.find(op => op.id === parsedRequestedOperationId);
+            if (found) return found;
+        }
+        if (requestedOrderId !== null) {
+            const owningOperation = operationsList.find(op =>
+                op.id === requestedOrderId
+                || (op.containers ?? []).some(container => container.id === requestedOrderId),
+            );
+            if (owningOperation) return owningOperation;
+        }
+        return operationsList[0];
+    }, [operationsList, parsedRequestedOperationId, requestedOrderId]);
 
-        const containers = op.containers || [];
-        const rawItems = [...(op.items || []), ...containers.flatMap(c => c.items || [])];
+    const activeOperation = useMemo<ImportOperation | null>(() => {
+        if (!selectedOperation) return null;
+        if (operationDraft && operationDraft.id === selectedOperation.id) return operationDraft;
+        return selectedOperation;
+    }, [selectedOperation, operationDraft]);
+
+    const setActiveOperation = useCallback((
+        value: ImportOperation | ((prev: ImportOperation | null) => ImportOperation | null) | null,
+    ) => {
+        setOperationDraft(prev => {
+            const base = prev && selectedOperation && prev.id === selectedOperation.id
+                ? prev
+                : selectedOperation;
+            return typeof value === 'function' ? value(base) : value;
+        });
+    }, [selectedOperation]);
+
+    const refreshOperations = useCallback(async () => {
+        setOperationDraft(null);
+        await refetchOperations();
+    }, [refetchOperations]);
+
+    useEffect(() => {
+        setOperationDraft(null);
+    }, [selectedOperation?.id]);
+
+    const orders = useMemo<PurchaseOrder[]>(
+        () => (activeOperation?.containers ?? []) as PurchaseOrder[],
+        [activeOperation],
+    );
+
+    const activeOrder = useMemo<PurchaseOrder | null>(() => {
+        if (!activeOperation) return null;
+        const containers = activeOperation.containers ?? [];
+        if (requestedOrderId !== null) {
+            const matched = containers.find(container => container.id === requestedOrderId);
+            if (matched) {
+                return {
+                    ...matched,
+                    operation_id: matched.operation_id ?? activeOperation.id,
+                } as PurchaseOrder;
+            }
+        }
+        const rawItems = [...(activeOperation.items || []), ...containers.flatMap(c => c.items || [])];
         const allItems = aggregateItems(rawItems);
         const total_products_value = rawItems.reduce(
             (acc, item) => acc + (item.total_fob || ((item.quantity || 0) * (item.unit_fob || 0)) || 0),
             0,
         );
-
-        setActiveOrder({
+        return {
             id: -1,
-            operation_id: op.id,
-            name: op.name || 'Visão Geral',
+            operation_id: activeOperation.id,
+            name: activeOperation.name || 'Visão Geral',
             items: allItems,
             total_products_value,
-        } as PurchaseOrder);
-    }, [aggregateItems]);
+        } as PurchaseOrder;
+    }, [activeOperation, aggregateItems, requestedOrderId]);
 
-    const loadData = useCallback(async () => {
-        setLoading(true);
-        try {
-            if (orderId) {
-                const data = await getOrders();
-                setOrders(data);
-                const found = data.find(o => o.id === parseInt(orderId));
-                setActiveOrder(found || data[data.length - 1]);
-                const opId = found?.operation_id || data[data.length - 1]?.operation_id;
-                if (opId) {
-                    try {
-                        const costsPromise = getDefinitiveCosts(opId).catch((error) => {
-                            console.error("Failed to fetch definitive costs", error);
-                            return null;
-                        });
-                        const [op, costs] = await Promise.all([
-                            getOperation(opId),
-                            costsPromise,
-                        ]);
-                        setActiveOperation(op);
-                        setDefinitiveCosts(costs);
-                    } catch (e) {
-                        console.error("Failed to fetch operation or definitive costs for order", e);
-                    }
-                }
-            } else if (operationId) {
-                const parsedOperationId = parseInt(operationId);
-                const costsPromise = getDefinitiveCosts(parsedOperationId).catch((error) => {
-                    console.error("Failed to fetch definitive costs", error);
-                    return null;
-                });
-                const [op, costs] = await Promise.all([
-                    getOperation(parsedOperationId),
-                    costsPromise,
-                ]);
-                applyOperationSnapshot(op);
-                setDefinitiveCosts(costs);
-            } else {
-                const allOps = await getOperations();
-                if (allOps && allOps.length > 0) {
-                    const firstOp = allOps[0];
-                    const costsPromise = getDefinitiveCosts(firstOp.id).catch(() => null);
-                    const [op, costs] = await Promise.all([
-                        getOperation(firstOp.id),
-                        costsPromise,
-                    ]);
-                    applyOperationSnapshot(op);
-                    setDefinitiveCosts(costs);
-                }
-            }
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setLoading(false);
-        }
-    }, [applyOperationSnapshot, operationId, orderId]);
-
-    useEffect(() => {
-        loadData();
-    }, [loadData]);
-
-    // Listen for save events from OperationDetail
+    // Listen for save events from the operation tabs
     useEffect(() => {
         const handleSaveStatus = (event: Event) => {
-            const detail = (event as CustomEvent<boolean>).detail;
-            setSavingPremissas(Boolean(detail));
-        };
-        const handleCostsUpdated = (event: Event) => {
-            const updated = (event as CustomEvent<DefinitiveCost>).detail;
-            if (updated) {
-                setDefinitiveCosts(updated);
-            }
+            const detail = Boolean((event as CustomEvent<boolean>).detail);
+            setSavingPremissas(detail);
+            setSavingDefinitive(detail);
+            setSavingFinanceiro(detail);
         };
         window.addEventListener('operation-saving-status', handleSaveStatus);
-        window.addEventListener('operation-definitive-costs-updated', handleCostsUpdated);
         return () => {
             window.removeEventListener('operation-saving-status', handleSaveStatus);
-            window.removeEventListener('operation-definitive-costs-updated', handleCostsUpdated);
         };
     }, []);
 
-    const hasDefinitiveCosts = useMemo(() => {
-        if (!definitiveCosts) return false;
-        const dynamicTotal = Object.values(definitiveCosts.dynamic_costs || {}).reduce((acc, val) => acc + (Number(val) || 0), 0);
-        const standardTotal = 
-            (Number(definitiveCosts.ii_value) || 0) +
-            (Number(definitiveCosts.ipi_value) || 0) +
-            (Number(definitiveCosts.pis_value) || 0) +
-            (Number(definitiveCosts.cofins_value) || 0) +
-            (Number(definitiveCosts.siscomex_value) || 0) +
-            (Number(definitiveCosts.icms_value) || 0) +
-            (Number(definitiveCosts.afrmm_value) || 0) +
-            (Number(definitiveCosts.armazenagem_dtc) || 0) +
-            (Number(definitiveCosts.armazenagem_clif) || 0) +
-            (Number(definitiveCosts.transporte_dtc) || 0) +
-            (Number(definitiveCosts.scanner_ioa) || 0) +
-            (Number(definitiveCosts.honorarios_despacho) || 0) +
-            (Number(definitiveCosts.emissao_li) || 0) +
-            (Number(definitiveCosts.taxa_li) || 0) +
-            (Number(definitiveCosts.sda_value) || 0) +
-            (Number(definitiveCosts.transporte_value) || 0) +
-            (Number(definitiveCosts.tarifas_bancarias) || 0) +
-            (Number(definitiveCosts.inmetro_value) || 0) +
-            (Number(definitiveCosts.recebimento_lisa) || 0) +
-            (Number(definitiveCosts.inspecao_qima) || 0) +
-            (Number(definitiveCosts.produtos_pi) || 0) +
-            (Number(definitiveCosts.produtos_mold) || 0) +
-            (Number(definitiveCosts.frete_gnh_value) || 0);
-        return (dynamicTotal + standardTotal) > 0;
-    }, [definitiveCosts]);
+    const applyUpdatedOperation = useCallback((updated: ImportOperation) => {
+        setActiveOperation(prev => {
+            if (!prev) return updated;
+            return {
+                ...prev,
+                ...updated,
+                containers: updated.containers ?? prev.containers,
+                items: updated.items ?? prev.items,
+            };
+        });
+        queryClient.setQueryData<ImportOperation[]>(['import-operations', activeCompanySlug], (current) => {
+            if (!current) return current;
+            return current.map(op => (
+                op.id === updated.id
+                    ? {
+                        ...op,
+                        ...updated,
+                        containers: updated.containers ?? op.containers,
+                        items: updated.items ?? op.items,
+                    }
+                    : op
+            ));
+        });
+    }, [activeCompanySlug, queryClient, setActiveOperation]);
 
-    async function handleCalculationModeChange(mode: string) {
-        if (!activeOperation || changingCalculationMode || activeOperation.calculation_mode === mode) return;
-
-        if (mode === 'preco_definitivo' && !hasDefinitiveCosts) {
-            toast.error('Não é possível ativar o Preço Definitivo: nenhum custo definitivo cadastrado.');
-            return;
-        }
-
-        const previousOperation = activeOperation;
-        const previousOrders = orders;
-        const previousActiveOrder = activeOrder;
-        setChangingCalculationMode(true);
-        setActiveOperation((current) => current ? { ...current, calculation_mode: mode } : current);
+    const handleSaveOperation = useCallback(async (successMessage = 'Premissas salvas com sucesso!') => {
+        if (!activeOperation || savingPremissas) return;
+        setSavingPremissas(true);
+        window.dispatchEvent(new CustomEvent('operation-saving-status', { detail: true }));
 
         try {
-            const updatedOperation = await updateOperation(activeOperation.id, { calculation_mode: mode });
-            applyOperationSnapshot(updatedOperation);
-            toast.success('Base de cálculo atualizada!');
-        } catch (error: unknown) {
-            setActiveOperation(previousOperation);
-            setOrders(previousOrders);
-            setActiveOrder(previousActiveOrder);
-            console.error(error);
-            const msg = (error as { response?: { data?: { detail?: string } } })?.response?.data?.detail || 'Erro ao atualizar base de cálculo';
-            toast.error(msg);
-        } finally {
-            setChangingCalculationMode(false);
-        }
-    }
-
-    async function handleDeleteProduct(productName: string) {
-        if (!activeOperation && !orderId) return;
-        if (!confirm(`Deseja realmente excluir o produto "${productName}"?`)) return;
-
-        setLoading(true);
-        try {
-            if (activeOperation) {
-                const uniqueItemIds = new Set<number>();
-
-                (activeOperation.items || []).forEach(item => {
-                    if (item.id && (getItemDisplayName(item) === productName || item.product_name === productName)) {
-                        uniqueItemIds.add(item.id);
-                    }
-                });
-
-                (activeOperation.containers || []).forEach(container => {
-                    (container.items || []).forEach(item => {
-                        if (item.id && (getItemDisplayName(item) === productName || item.product_name === productName)) {
-                            uniqueItemIds.add(item.id);
-                        }
-                    });
-                });
-
-                (activeOrder?.items || []).forEach(item => {
-                    if (item.id && (getItemDisplayName(item) === productName || item.product_name === productName)) {
-                        uniqueItemIds.add(item.id);
-                    }
-                });
-
-                for (const itemId of Array.from(uniqueItemIds)) {
-                    try {
-                        await deleteOperationItem(activeOperation.id, itemId);
-                    } catch (err: unknown) {
-                        const status = (err as { response?: { status?: number } })?.response?.status;
-                        if (status !== 404) {
-                            throw err;
-                        }
-                    }
-                }
-            } else if (orderId && activeOrder) {
-                const uniqueItemIds = new Set<number>();
-                (activeOrder.items || []).forEach(item => {
-                    if (item.id && (getItemDisplayName(item) === productName || item.product_name === productName)) {
-                        uniqueItemIds.add(item.id);
-                    }
-                });
-
-                for (const itemId of Array.from(uniqueItemIds)) {
-                    try {
-                        await deleteItem(activeOrder.id, itemId);
-                    } catch (err: unknown) {
-                        const status = (err as { response?: { status?: number } })?.response?.status;
-                        if (status !== 404) {
-                            throw err;
-                        }
-                    }
-                }
-            }
-            toast.success(`Produto "${productName}" excluído com sucesso!`);
-            await loadData();
+            const updateData: Partial<ImportOperation> = { ...activeOperation };
+            delete updateData.id;
+            delete updateData.containers;
+            delete updateData.created_at;
+            delete updateData.updated_at;
+            const updated = await updateOperation(activeOperation.id, updateData);
+            applyUpdatedOperation(updated);
+            toast.success(successMessage);
         } catch (error) {
             console.error(error);
-            toast.error('Erro ao excluir o produto');
+            toast.error('Erro ao salvar operação');
         } finally {
-            setLoading(false);
+            setSavingPremissas(false);
+            window.dispatchEvent(new CustomEvent('operation-saving-status', { detail: false }));
         }
-    }
+    }, [activeOperation, applyUpdatedOperation, savingPremissas]);
 
-    if (loading) {
-        return (
-            <div className="w-full min-h-[400px] flex items-center justify-center bg-card rounded-xl border border-border">
-                <div className="text-center space-y-3 text-muted-foreground">
-                    <Spinner size="lg" className="mx-auto" />
-                    <p className="text-xs font-medium">Carregando planejamento da operação...</p>
-                </div>
-            </div>
+    const handleSavePremissas = useCallback(
+        () => handleSaveOperation('Premissas salvas com sucesso!'),
+        [handleSaveOperation],
+    );
+
+    const handleSaveDefinitiveCosts = useCallback(() => {
+        if (savingDefinitive) return;
+        window.dispatchEvent(new CustomEvent('operation-trigger-save'));
+    }, [savingDefinitive]);
+
+    const handleSaveFinanceiro = useCallback(
+        () => handleSaveOperation('Financeiro salvo com sucesso!'),
+        [handleSaveOperation],
+    );
+
+    const handleFinanceiroUpdate = useCallback((data: Partial<ImportOperation>) => {
+        setActiveOperation(prev => (prev ? { ...prev, ...data } : prev));
+    }, [setActiveOperation]);
+
+    const handleOpenProductBySku = useCallback((sku: string) => {
+        if (!activeOperation) return;
+        const normalized = sku.trim().toLowerCase();
+        const items = getOperationItemsFlat(activeOperation);
+        const found = items.find(item => {
+            const codes = [item.product_sku, item.product_code]
+                .filter((value): value is string => Boolean(value))
+                .map(value => String(value).trim().toLowerCase());
+            if (codes.includes(normalized)) return true;
+            if (`sku-${item.id}` === normalized) return true;
+            return (item.product_name || '').trim().toLowerCase() === normalized;
+        });
+        if (found) {
+            setDetailProduct(found);
+            setIsDetailOpen(true);
+        }
+    }, [activeOperation]);
+
+    const overviewData = useMemo(() => {
+        if (!activeOperation) {
+            return { segments: [], totalQty: 0, totalCbm: 0, totalBrl: 0, totalUsd: 0 };
+        }
+        const { segments, totalQty, totalCbm } = computeOperationSegments(activeOperation);
+        const items = getOperationItemsFlat(activeOperation);
+        const containers = activeOperation.containers ?? [];
+        const containerTotal = containers.reduce(
+            (sum, container) => sum + (Number(container.final_total_cost) || 0),
+            0,
         );
-    }
+        const itemsTotal = items.reduce(
+            (sum, item) => sum + (Number(item.final_total_cost) || 0),
+            0,
+        );
+        const totalBrl = containerTotal > 0 ? containerTotal : itemsTotal;
+        const exchangeRate = Number(activeOperation.exchange_rate) || 0;
+        const fobTotal = items.reduce((sum, item) => {
+            const totalFob = Number(item.total_fob) || 0;
+            const fallbackFob = (Number(item.unit_fob) || 0) * (Number(item.quantity) || 0);
+            return sum + (totalFob > 0 ? totalFob : fallbackFob);
+        }, 0);
+        const totalUsd = exchangeRate > 0 && totalBrl > 0 ? totalBrl / exchangeRate : fobTotal;
+        return { segments, totalQty, totalCbm, totalBrl, totalUsd };
+    }, [activeOperation]);
 
-    const suppliers = activeOrder?.items 
-        ? Array.from(new Set(activeOrder.items.map(item => item.supplier).filter(Boolean)))
-        : [];
-    const suppliersText = suppliers.length > 0 ? suppliers.join(', ') : 'Ningbo Haus & Fornecedores Globais';
+    const operationSegments = overviewData;
+    const activeTotalBrl = overviewData.totalBrl;
+    const activeTotalUsd = overviewData.totalUsd;
+    const containerLabel = activeOperation
+        ? activeOperation.name?.trim() || `Contêiner #${activeOperation.id}`
+        : '';
 
-    const statusKey = activeOperation?.status?.toLowerCase() || 'negociacao';
-    const statusCfg = STATUS_CONFIG[statusKey] || STATUS_CONFIG.negociacao;
-
-    const total_products_value = activeOrder?.total_products_value || 0;
-    const total_cbm = (activeOrder?.items || []).reduce((acc, item) => acc + (item.total_cbm || 0), 0);
-    const totalQty = (activeOrder?.items || []).reduce((acc, item) => acc + (item.quantity || 0), 0);
-    const totalCost = activeOperation?.containers?.reduce((a, c) => a + (c.final_total_cost || 0), 0) || 0;
-
-    const progressPct = Math.round((statusCfg.stepIndex / 7) * 100);
-
-    const TABS = [
-        { id: 'overview', label: 'Visão Geral', icon: Activity, count: null },
-        { id: 'premissas', label: 'Premissas', icon: SlidersHorizontal, count: null },
-        { id: 'preco_definitivo', label: 'Preço Definitivo', icon: DollarSign, count: null },
-        { id: 'financeiro', label: 'Financeiro', icon: Receipt, count: null },
-    ];
-
-    const startDateStr = activeOperation?.date_negociacao 
-        ? new Date(activeOperation.date_negociacao).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' })
-        : '10 de Ago';
-
-    const targetDateStr = activeOperation?.date_entregue
-        ? new Date(activeOperation.date_entregue).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
-        : activeOperation?.date_aduana 
-        ? new Date(activeOperation.date_aduana).toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' })
-        : '18 de Out, 2026';
-
-    const isDefinitiveMode = activeOperation?.calculation_mode === 'preco_definitivo';
-    const activeOpId = activeOperation?.id || (operationId ? Number(operationId) : null);
+    const statusBucket: ImportFleetStatus = activeOperation
+        ? getOperationStatusBucket(activeOperation)
+        : 'planned';
+    const statusLabel = getOperationStatusLabel(statusBucket);
 
     return (
-        <div className={cn(
-            "w-full min-h-dvh pb-[calc(4rem+env(safe-area-inset-bottom))] transition-colors",
-            isDefinitiveMode && "bg-emerald-500/[0.015]"
-        )}>
-            
-            {/* ── 1. Hero Header (Topo Executivo) ── */}
-            <div className={cn(
-                "pt-2 pb-5 border-b mb-5 transition-colors",
-                isDefinitiveMode ? "border-emerald-500/20" : "border-zinc-200/80 dark:border-zinc-800/80"
-            )}>
-                <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
-                    
-                    <div>
-                        <div className="flex items-center gap-2.5 flex-wrap">
-                            <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                                {activeOperation?.name || activeOrder?.name || 'Planejamento de Operação'}
-                            </h1>
+        <div
+            className={styles.page}
+            data-aurora-full-bleed="true"
+            data-size={auroraScale.size}
+            style={auroraScale.zoom !== 1 ? { zoom: auroraScale.zoom } : undefined}
+        >
+            <header className={cn(styles.coast, styles.planningCoast)}>
+                <div className={styles.coastVista} aria-hidden="true">
+                    <div style={{ backgroundImage: 'url(/aurora/paisagens/planejamento-claro.svg)' }} />
+                    <div style={{ backgroundImage: 'url(/aurora/paisagens/planejamento-escuro.svg)' }} />
+                </div>
+                <div className={styles.coastScrim} aria-hidden="true" />
 
-                            {/* Mode Pill Badge */}
-                            {isDefinitiveMode ? (
-                                <Badge variant="emerald" size="xs" dot>
-                                    Valores reais
-                                </Badge>
-                            ) : (
-                                <Badge variant="zinc" size="xs">
-                                    Premissas (Estimado)
-                                </Badge>
-                            )}
-                        </div>
-
-                        {/* Location & Logistical Route Subtitle */}
-                        <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 mt-1 flex-wrap">
-                            <MapPin className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" />
-                            <span>
-                                {suppliersText} · Origem: Ningbo (CN){' '}
-                                <ArrowRight className="inline w-3 h-3 mx-0.5 text-zinc-400 dark:text-zinc-500" />{' '}
-                                {activeOperation?.dispatch_port || 'Porto de Entrada (BR)'} · Destino: {activeOperation?.dispatch_destination || 'Não informado'}
-                            </span>
-                        </div>
+                <div className={styles.coastCopy}>
+                    <div className={styles.coastTitle}>
+                        <h1>Planejamento</h1>
+                        <span className={styles.coastDivider} aria-hidden="true" />
+                        <Link
+                            href="/tarefas?tab=colaboracao&canal=importacoes"
+                            className={styles.teamButton}
+                            title="Conversar em #importacoes"
+                        >
+                            <MessageSquare className="size-3.5" aria-hidden="true" />
+                            <span>importacoes</span>
+                        </Link>
                     </div>
 
-                    {/* Top Action Buttons */}
-                    <div className="flex items-center gap-2.5 flex-wrap shrink-0">
-                        {/* XLSX Reports Dropdown */}
+                    <div className={styles.coastTools}>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="cursor-pointer"
+                                <button
+                                    type="button"
+                                    className={styles.coastButton}
+                                    aria-label="Selecionar operação de importação"
                                 >
-                                    <Download className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
-                                    <span>Relatórios XLSX</span>
-                                </Button>
+                                    <Ship className="size-[15px]" aria-hidden="true" />
+                                    <span>{activeOperation ? `Contêiner #${activeOperation.id}` : 'Contêiner'}</span>
+                                    <ChevronDown className="size-3.5" aria-hidden="true" />
+                                </button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end" className="w-56 text-xs">
-                                <DropdownMenuItem 
-                                    onClick={() => {
-                                        setPreviewDocType('proforma');
-                                        setIsPreviewModalOpen(true);
-                                    }} 
-                                    className="cursor-pointer"
-                                >
-                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-blue-600 dark:text-blue-400" />
-                                    <div className="flex items-center justify-between w-full">
-                                        <span className="font-medium">Proforma Invoice (PI)</span>
-                                        <Badge variant="indigo" size="xs" className="ml-2">Preview</Badge>
+                            <DropdownMenuContent align="start" className="w-64 text-xs">
+                                {operationsList.length === 0 ? (
+                                    <div className="px-2 py-1.5 text-[11px] text-muted-foreground">
+                                        Nenhuma operação encontrada
                                     </div>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => downloadReport('packing-list', 'Packing List (PL)')} disabled={downloadingReport !== null}>
-                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
-                                    <span>Packing List (PL)</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => downloadReport('spare-parts', 'Detalhes de Peças (Spare Parts)')} disabled={downloadingReport !== null}>
-                                    <Wrench className="w-3.5 h-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
-                                    <span>Detalhes de Peças (Spare Parts)</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => downloadReport('commercial-invoice', 'Commercial Invoice (CI)')} disabled={downloadingReport !== null}>
-                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-amber-600 dark:text-amber-400" />
-                                    <span>Commercial Invoice (CI)</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem 
-                                    onClick={() => {
-                                        setPreviewDocType('mold');
-                                        setIsPreviewModalOpen(true);
-                                    }} 
-                                    className="cursor-pointer"
-                                >
-                                    <FileCode2 className="w-3.5 h-3.5 mr-2 text-indigo-600 dark:text-indigo-400" />
-                                    <div className="flex items-center justify-between w-full">
-                                        <span className="font-medium">Proforma Mold (70%)</span>
-                                        <Badge variant="indigo" size="xs" className="ml-2">Preview</Badge>
-                                    </div>
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem onClick={() => downloadReport('summary', 'Resumo da Operação')} disabled={downloadingReport !== null} className="cursor-pointer">
-                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-indigo-600 dark:text-indigo-400" />
-                                    <span>Resumo da Operação</span>
-                                </DropdownMenuItem>
-                                <DropdownMenuItem onClick={() => downloadReport('unit-cost', 'Custo Unitário')} disabled={downloadingReport !== null} className="cursor-pointer">
-                                    <BarChart3 className="w-3.5 h-3.5 mr-2 text-rose-600 dark:text-rose-400" />
-                                    <span>Custo Unitário por SKU</span>
-                                </DropdownMenuItem>
+                                ) : (
+                                    operationsList.map((op) => {
+                                        const opCfg = STATUS_CONFIG[op.status?.toLowerCase() || 'negociacao'] || STATUS_CONFIG.negociacao;
+                                        return (
+                                            <DropdownMenuItem
+                                                key={op.id}
+                                                onClick={() => handleOperationSelect(op.id)}
+                                                className="flex cursor-pointer items-center justify-between gap-2"
+                                            >
+                                                <span className="min-w-0">
+                                                    <span className="block truncate font-medium">
+                                                        {op.name || `Operação #${op.id}`}
+                                                    </span>
+                                                    <span className="block text-[10px] text-muted-foreground">
+                                                        Contêiner #{op.id} · {opCfg.label}
+                                                    </span>
+                                                </span>
+                                                {op.id === activeOperation?.id && (
+                                                    <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                                                )}
+                                            </DropdownMenuItem>
+                                        );
+                                    })
+                                )}
                             </DropdownMenuContent>
                         </DropdownMenu>
 
-                        {/* Edit Dispatch / Operation */}
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setIsDispatchDialogOpen(true)}
-                            className="cursor-pointer"
-                        >
-                            <Edit2 className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
-                            <span>Editar Despacho</span>
-                        </Button>
-
-                        {/* Primary Button */}
-                        {currentTab === 'premissas' ? (
-                            <Button
-                                size="sm"
-                                onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
-                                disabled={savingPremissas}
-                                className="cursor-pointer"
+                        {activeOperation ? (
+                            <Link
+                                href={`/compras/embarques?op=${activeOperation.id}`}
+                                className={styles.coastButton}
                             >
-                                {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                                <span>{savingPremissas ? 'Salvando...' : 'Salvar Premissas'}</span>
-                            </Button>
-                        ) : (currentTab === 'preco-definitivo' || currentTab === 'preco_definitivo') ? (
-                            <Button
-                                size="sm"
-                                onClick={() => window.dispatchEvent(new CustomEvent('operation-trigger-save'))}
-                                disabled={savingPremissas}
-                                className="bg-emerald-600 text-white hover:bg-emerald-700 cursor-pointer shadow-xs"
-                            >
-                                {savingPremissas ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                                <span>{savingPremissas ? 'Salvando...' : 'Salvar Custos Reais'}</span>
-                            </Button>
-                        ) : isDefinitiveMode ? (
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled
-                                title="Carga consolidada no modo Preço Definitivo. Para adicionar novos produtos, alterne para o modo Premissas."
-                                className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/30 cursor-not-allowed opacity-85"
-                            >
-                                <Lock className="w-3.5 h-3.5" />
-                                <span>Carga Consolidada</span>
-                            </Button>
+                                <Ship className="size-[15px]" aria-hidden="true" />
+                                <span>Embarque</span>
+                            </Link>
                         ) : (
-                            <Button
-                                size="sm"
-                                onClick={() => setIsAddProductOpen(true)}
-                                className="cursor-pointer"
-                            >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>Adicionar Produto</span>
-                            </Button>
+                            <button type="button" className={styles.coastButton} disabled>
+                                <Ship className="size-[15px]" aria-hidden="true" />
+                                <span>Embarque</span>
+                            </button>
                         )}
-                    </div>
 
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <button
+                                    type="button"
+                                    className={styles.coastButton}
+                                    aria-label="Ações administrativas da operação"
+                                    title="Ações administrativas"
+                                >
+                                    <MoreHorizontal className="size-[15px]" aria-hidden="true" />
+                                </button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-64 text-xs">
+                                <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
+                                    Relatórios XLSX
+                                </DropdownMenuLabel>
+                                <DropdownMenuItem
+                                    disabled={!activeOperation}
+                                    onClick={() => {
+                                        setPreviewDocType('proforma');
+                                        setIsPreviewModalOpen(true);
+                                    }}
+                                    className="cursor-pointer"
+                                >
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-blue-600 dark:text-blue-400" />
+                                    <span>Proforma Invoice (PI)</span>
+                                    <span className="ml-auto text-[10px] text-muted-foreground">Prévia</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() => downloadReport('packing-list', 'Packing List (PL)')}
+                                    disabled={!activeOperation || downloadingReport !== null}
+                                >
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
+                                    <span>Packing List (PL)</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() => downloadReport('spare-parts', 'Detalhes de Peças (Spare Parts)')}
+                                    disabled={!activeOperation || downloadingReport !== null}
+                                >
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
+                                    <span>Detalhes de Peças (Spare Parts)</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() => downloadReport('commercial-invoice', 'Commercial Invoice (CI)')}
+                                    disabled={!activeOperation || downloadingReport !== null}
+                                >
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-amber-600 dark:text-amber-400" />
+                                    <span>Commercial Invoice (CI)</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    disabled={!activeOperation}
+                                    onClick={() => {
+                                        setPreviewDocType('mold');
+                                        setIsPreviewModalOpen(true);
+                                    }}
+                                    className="cursor-pointer"
+                                >
+                                    <FileCode2 className="w-3.5 h-3.5 mr-2 text-indigo-600 dark:text-indigo-400" />
+                                    <span>Proforma Mold (70%)</span>
+                                    <span className="ml-auto text-[10px] text-muted-foreground">Prévia</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    onClick={() => downloadReport('summary', 'Resumo da Operação')}
+                                    disabled={!activeOperation || downloadingReport !== null}
+                                    className="cursor-pointer"
+                                >
+                                    <FileSpreadsheet className="w-3.5 h-3.5 mr-2 text-indigo-600 dark:text-indigo-400" />
+                                    <span>Resumo da Operação</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() => downloadReport('unit-cost', 'Custo Unitário')}
+                                    disabled={!activeOperation || downloadingReport !== null}
+                                    className="cursor-pointer"
+                                >
+                                    <BarChart3 className="w-3.5 h-3.5 mr-2 text-rose-600 dark:text-rose-400" />
+                                    <span>Custo Unitário por SKU</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    disabled={!activeOperation}
+                                    onClick={() => setIsDispatchDialogOpen(true)}
+                                    className="cursor-pointer"
+                                >
+                                    <Edit2 className="w-3.5 h-3.5 mr-2 text-zinc-500 dark:text-zinc-400" />
+                                    <span>Editar despacho</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    disabled={!activeOperation || activeOperation.calculation_mode === 'preco_definitivo'}
+                                    onClick={() => setIsAddProductOpen(true)}
+                                    className="cursor-pointer"
+                                    title={
+                                        activeOperation?.calculation_mode === 'preco_definitivo'
+                                            ? 'Carga consolidada no modo Preço Definitivo. Alterne para o modo Premissas para adicionar novos produtos.'
+                                            : undefined
+                                    }
+                                >
+                                    <Plus className="w-3.5 h-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
+                                    <span>Adicionar produto</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() => setIsCreateOperationOpen(true)}
+                                    className="cursor-pointer"
+                                >
+                                    <Plus className="w-3.5 h-3.5 mr-2 text-zinc-500 dark:text-zinc-400" />
+                                    <span>Nova operação</span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={() => setIsSyncSopOpen(true)}
+                                    className="cursor-pointer"
+                                >
+                                    <RefreshCw className="w-3.5 h-3.5 mr-2 text-zinc-500 dark:text-zinc-400" />
+                                    <span>Sincronizar S&OP</span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
+            </header>
 
-                {/* ── 2. Inline Key Metrics Row (Faixa Horizontal de Métricas) ── */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-y-3 gap-x-6 pt-4 mt-4 border-t border-zinc-200/70 dark:border-zinc-800/70 text-xs">
-                    
-                    {/* 1. Valor FOB */}
-                    <div className={cn(
-                        "transition-all",
-                        isDefinitiveMode && "p-2 -m-2 rounded-lg bg-emerald-500/5 border border-emerald-500/20"
-                    )}>
-                        <span className={cn(
-                            "text-[11px] font-medium flex items-center justify-between gap-2",
-                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-zinc-500 dark:text-zinc-400"
-                        )}>
-                            <span>Valor FOB (USD)</span>
-                            {isDefinitiveMode && (
-                                <Badge variant="emerald" size="xs">Real</Badge>
-                            )}
-                        </span>
-                        <div className={cn(
-                            "text-base font-semibold font-mono tabular-nums mt-0.5",
-                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-900 dark:text-zinc-100"
-                        )}>
-                            <NumberTicker value={total_products_value} prefix="$ " decimals={2} duration={600} />
-                        </div>
-                    </div>
-
-                    {/* 2. Custo CIF */}
-                    <div className={cn(
-                        "transition-all",
-                        isDefinitiveMode && "p-2 -m-2 rounded-lg bg-emerald-500/10 border border-emerald-500/30"
-                    )}>
-                        <span className={cn(
-                            "text-[11px] font-medium flex items-center justify-between gap-2",
-                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400 font-semibold" : "text-zinc-500 dark:text-zinc-400"
-                        )}>
-                            <span>Custo CIF (BRL)</span>
-                            {isDefinitiveMode ? (
-                                <Badge variant="emerald" size="xs">Fechado</Badge>
-                            ) : (
-                                <Badge variant="zinc" size="xs">Estimado</Badge>
-                            )}
-                        </span>
-                        <div className={cn(
-                            "text-base font-semibold font-mono tabular-nums mt-0.5",
-                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-900 dark:text-zinc-100"
-                        )}>
-                            <NumberTicker value={totalCost} prefix="R$ " decimals={2} duration={650} />
-                        </div>
-                    </div>
-
-                    {/* 3. Ocupação do Container */}
-                    <div>
-                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Ocupação Container</span>
-                        <div className="text-xs font-mono tabular-nums font-semibold text-zinc-900 dark:text-zinc-100 mt-1 flex items-center gap-1.5">
-                            <span className={cn("font-semibold", isDefinitiveMode ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-900 dark:text-zinc-100")}>
-                                <NumberTicker value={Math.round((total_cbm / 64) * 100)} suffix="%" duration={500} />
-                            </span>
-                            <span className="text-zinc-500 dark:text-zinc-400 font-normal">· {total_cbm.toFixed(1)} / 64 m³</span>
-                        </div>
-                    </div>
-
-                    {/* 4. Previsão de Entrega */}
-                    <div>
-                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Previsão de Entrega</span>
-                        <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 mt-1 flex items-center gap-1.5">
-                            <Calendar className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500" />
-                            <span>{targetDateStr}</span>
-                        </div>
-                    </div>
-
-                    {/* 5. Cia. Despachante */}
-                    <div>
-                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Despachante</span>
-                        {activeOperation?.dispatch_company ? (
-                            <div className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 mt-1 flex items-center gap-1.5 truncate" title={activeOperation.dispatch_company}>
-                                <div className="w-4 h-4 rounded-full bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-950 flex items-center justify-center text-[9px] font-bold shrink-0">
-                                    {activeOperation.dispatch_company.trim().charAt(0).toUpperCase()}
-                                </div>
-                                <span className="truncate">{activeOperation.dispatch_company}</span>
-                            </div>
-                        ) : (
-                            <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mt-1">
-                                Não informado
-                            </div>
-                        )}
-                    </div>
-
-                </div>
-            </div>
-
-            {/* ── 3. Sub-Navigation Tabs (Underline Tab Bar com Indicador Deslizante) ── */}
-            <UnderlineTabs
-                tabs={TABS}
-                activeTab={currentTab || 'overview'}
-                onTabChange={handleTabChange}
-                activeColorClass={isDefinitiveMode ? "text-emerald-700 dark:text-emerald-300" : undefined}
-                indicatorClassName={isDefinitiveMode ? "bg-emerald-600" : undefined}
-                actions={
-                    currentTab === 'overview' && activeOperation ? (
-                        <div className="flex items-center gap-2 pb-2 sm:pb-0 sm:self-center">
-                            <span className="text-xs text-zinc-500 dark:text-zinc-400 font-medium hidden sm:inline whitespace-nowrap">
-                                Base de Cálculo:
-                            </span>
-                            <SegmentedControl
-                                size="xs"
-                                layoutId="planning-calc-mode"
-                                value={isDefinitiveMode ? 'preco_definitivo' : 'premissas'}
-                                onChange={(val) => handleCalculationModeChange(val)}
-                                disabled={changingCalculationMode}
-                                items={[
-                                    { id: 'premissas', label: 'Premissas', icon: SlidersHorizontal },
-                                    {
-                                        id: 'preco_definitivo',
-                                        icon: Lock,
-                                        disabled: !hasDefinitiveCosts,
-                                        label: (
-                                            <span title={!hasDefinitiveCosts ? "Bloqueado: Preencha e salve os custos na aba Preço Definitivo para habilitar esta base de cálculo." : undefined}>
-                                                Preço Definitivo
-                                            </span>
-                                        ),
-                                    },
-                                ]}
-                            />
-                        </div>
-                    ) : null
-                }
-            />
-
-            {/* ── Mode Notice Banner (Visual Cue Strip) ── */}
-            {currentTab === 'overview' && (
-                <div className={cn(
-                    "flex items-center justify-between px-3.5 py-2 rounded-lg border text-xs mb-6 transition-all",
-                    isDefinitiveMode 
-                        ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200" 
-                        : "bg-zinc-50/70 dark:bg-zinc-900/40 border-zinc-200/80 dark:border-zinc-800/80 text-zinc-600 dark:text-zinc-400"
-                )}>
-                    <div className="flex items-center gap-2">
-                        {isDefinitiveMode ? (
-                            <>
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                                <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                                    Modo Preço Definitivo Ativo
-                                </span>
-                                <span className="hidden md:inline text-emerald-700/80 dark:text-emerald-400/80 text-[11px]">
-                                    · Todos os custos CIF, impostos DI e despesas unitárias refletem os valores reais fechados.
-                                </span>
-                            </>
-                        ) : (
-                            <>
-                                <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" />
-                                <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                                    Modo Premissas (Simulação)
-                                </span>
-                                <span className="hidden md:inline text-zinc-500 dark:text-zinc-400 text-[11px]">
-                                    · Valores estimados conforme premissas e alíquotas padrão da operação.
-                                </span>
-                            </>
-                        )}
-                    </div>
-
-                    <BareButton
-                        type="button"
-                        onClick={() => handleTabChange(isDefinitiveMode ? 'preco_definitivo' : 'premissas')}
-                        className={cn(
-                            "text-[11px] font-medium hover:underline cursor-pointer flex items-center gap-1 shrink-0 ml-2",
-                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-700 dark:text-zinc-300"
-                        )}
+            <div className={styles.impBody}>
+                <div className={styles.inlineTabs}>
+                    <div
+                        className={styles.inlineTabsGroup}
+                        role="tablist"
+                        aria-label="Seções do planejamento"
                     >
-                        <span>{isDefinitiveMode ? 'Ver Fechamento Real' : 'Ajustar Premissas'}</span>
-                        <ChevronRight className="w-3 h-3" />
-                    </BareButton>
+                        {PLANNING_TABS.map((tab) => {
+                            const Icon = tab.icon;
+                            const isActive = currentTab === tab.id;
+                            return (
+                                <button
+                                    key={tab.id}
+                                    type="button"
+                                    role="tab"
+                                    id={`planning-tab-${tab.id}`}
+                                    aria-selected={isActive}
+                                    aria-controls={`planning-panel-${tab.id}`}
+                                    className={cn(styles.inlineTab, isActive && styles.inlineTabActive)}
+                                    onClick={() => handleTabChange(tab.id)}
+                                >
+                                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                                    <span>{tab.label}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+
+                    {activeOperation ? (
+                        <span className={cn(styles.statusPill, STATUS_TONE_CLASS[statusBucket])}>
+                            {statusLabel}
+                        </span>
+                    ) : null}
                 </div>
-            )}
 
-            {/* ── 4. Main Content Area (Visão Geral / Sub-Views) ── */}
-            <div className="w-full">
-                
-                {currentTab === 'overview' && (
-                    <div className="flex flex-col lg:flex-row gap-6 items-start animate-in fade-in-50 duration-200">
-                        
-                        {/* ── Left Column (Produtos & Ciclo - expande ocupando a largura disponível) ── */}
-                        <div className="flex-1 min-w-0 space-y-6 w-full">
-                            
-                            {/* Card A: Pipeline & Cronograma da Operação */}
-                            <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-5 shadow-xs">
-                                
-                                <div className="flex items-center justify-between mb-3">
-                                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
-                                        Ciclo Operacional & Prazos
-                                    </span>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-[11px] text-zinc-500 dark:text-zinc-400 font-medium font-mono tabular-nums">
-                                            {activeOperation?.containers?.length || 1} Container{(activeOperation?.containers?.length || 1) > 1 ? 's' : ''} (40&apos; HC)
-                                        </span>
-                                        <span className="text-zinc-300 dark:text-zinc-700 text-xs hidden sm:inline">•</span>
-                                        <BareButton
-                                            type="button"
-                                            onClick={() => setIsDatesDialogOpen(true)}
-                                            className="inline-flex items-center gap-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
-                                            title="Ajustar datas do cronograma"
-                                        >
-                                            <Calendar className="w-3 h-3" />
-                                            <span>Ajustar Datas</span>
-                                        </BareButton>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-4 text-xs text-zinc-500 dark:text-zinc-400">
-                                    <div className="flex items-center gap-1">
-                                        <Calendar className="w-3.5 h-3.5" />
-                                        <span>Início: {startDateStr}</span>
-                                    </div>
-                                    <span className="text-zinc-300 dark:text-zinc-700">•</span>
-                                    <div className="flex items-center gap-1">
-                                        <Target className="w-3.5 h-3.5" />
-                                        <span>Previsão Entrega: {targetDateStr}</span>
-                                    </div>
-                                </div>
-
-                                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-2 leading-relaxed">
-                                    Acompanhamento de fabricação, inspeção de qualidade, estufagem e desembaraço aduaneiro. Total de {(activeOrder?.items || []).length} SKUs e {totalQty.toLocaleString('pt-BR')} unidades.
-                                </p>
-
-                                {/* Clean MoleUI Progress Bar Strip */}
-                                <div className="mt-5 pt-3.5 border-t border-zinc-200/70 dark:border-zinc-800/70">
-                                    
-                                    <div className="flex items-center justify-between text-xs mb-1.5">
-                                        <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-[11px]">
-                                            Etapa {statusCfg.stepIndex} de 7: {statusCfg.label}
-                                        </span>
-                                        <span className="text-rose-600 dark:text-rose-400 font-medium text-[11px]">
-                                            {statusCfg.stepIndex <= 3 ? 'Aguardando Estufagem' : statusCfg.stepIndex <= 5 ? 'Em Trânsito Internacional' : 'Liberação Aduaneira'}
-                                        </span>
-                                    </div>
-
-                                    <div className="h-6 w-full bg-zinc-100 dark:bg-zinc-900 rounded-md overflow-hidden p-0.5 border border-zinc-200/80 dark:border-zinc-800/80 flex items-center relative">
-                                        <div 
-                                            className="h-full bg-emerald-600 dark:bg-emerald-500 rounded-sm flex items-center justify-center text-white text-[11px] font-medium font-mono tabular-nums px-2.5 transition-all"
-                                            style={{ width: `${Math.max(18, progressPct)}%` }}
-                                        >
-                                            <span className="truncate">Etapa {statusCfg.stepIndex} de 7</span>
-                                        </div>
-
-                                        {/* Target End Milestone Marker */}
-                                        <div className="absolute right-3 text-[10px] font-mono tabular-nums font-medium text-zinc-500 dark:text-zinc-400">
-                                            {targetDateStr}
-                                        </div>
-                                    </div>
-
-                                    {/* Sub-Legenda & Milestone Nodes */}
-                                    <div className="flex items-center justify-between text-[11px] text-zinc-500 dark:text-zinc-400 mt-2">
-                                        <span>Kick-off · {startDateStr}</span>
-                                        <span>Entrega CD · {targetDateStr}</span>
-                                    </div>
-                                </div>
-
-                            </div>
-
-                            {/* Card B: Produtos & Itens da Carga */}
-                            <div className={cn(
-                                "rounded-xl border bg-white dark:bg-[#131316] shadow-xs overflow-hidden transition-all",
-                                isDefinitiveMode ? "border-emerald-500/30" : "border-zinc-200/80 dark:border-zinc-800/80"
-                            )}>
-                                
-                                {/* Header */}
-                                <div className={cn(
-                                    "px-4 py-3 border-b flex items-center justify-between transition-colors",
-                                    isDefinitiveMode
-                                        ? "bg-emerald-500/10 border-emerald-500/20"
-                                        : "bg-zinc-50/50 dark:bg-zinc-900/30 border-zinc-200/70 dark:border-zinc-800/70"
-                                )}>
-                                    <div className="flex items-center gap-2">
-                                        <h3 className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
-                                            Produtos & Carga
-                                        </h3>
-                                        <Badge
-                                            variant={isDefinitiveMode ? "emerald" : "zinc"}
-                                            size="xs"
-                                            className="font-mono tabular-nums"
-                                        >
-                                            {(activeOrder?.items || []).length} SKUs · {totalQty.toLocaleString('pt-BR')} un
-                                            {isDefinitiveMode && ' · Custos Finais'}
-                                        </Badge>
-                                    </div>
-
-                                    {isDefinitiveMode ? (
-                                        <Badge
-                                            variant="emerald"
-                                            size="xs"
-                                            title="Carga bloqueada para novas adições no modo Preço Definitivo"
-                                        >
-                                            <Lock className="w-2.5 h-2.5 mr-1" />
-                                            Carga Fechada
-                                        </Badge>
-                                    ) : (
-                                        <div className="flex items-center gap-1.5">
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => setIsLooseSparePartOpen(true)}
-                                                className="h-7 text-xs text-zinc-600 dark:text-zinc-400 hover:text-emerald-600 dark:hover:text-emerald-400 gap-1 px-2 cursor-pointer"
-                                                title="Adicionar peças de reposição avulsas ao contêiner"
-                                            >
-                                                <Wrench className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                                                <span>Peças Avulsas</span>
-                                            </Button>
-                                            <Button
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => setIsAddProductOpen(true)}
-                                                className="h-7 text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 gap-1 px-2.5 cursor-pointer"
-                                            >
-                                                <Plus className="w-3.5 h-3.5" />
-                                                <span>Adicionar</span>
-                                            </Button>
-                                        </div>
-                                    )}
-                                </div>
-
-                                {/* Table Rows */}
-                                <div className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-                                    {(!activeOrder?.items || activeOrder.items.length === 0) ? (
-                                        <EmptyState
-                                            icon={<Package className="size-6" />}
-                                            title="Nenhum produto cadastrado neste pedido"
-                                            description="Adicione itens do catálogo ou insira novos produtos diretamente na ordem."
-                                            action={
-                                                <div className="flex items-center gap-2">
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() => setIsLooseSparePartOpen(true)}
-                                                        className="gap-1.5"
-                                                    >
-                                                        <Wrench className="size-3.5 text-emerald-600 dark:text-emerald-400" />
-                                                        Peças Avulsas
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="soft"
-                                                        onClick={() => setIsAddProductOpen(true)}
-                                                        className="gap-1.5"
-                                                    >
-                                                        <Plus className="size-3.5" />
-                                                        Adicionar Primeiro Produto
-                                                    </Button>
-                                                </div>
-                                            }
-                                        />
-                                    ) : (
-                                        activeOrder.items.map((item, idx) => {
-                                            return (
-                                                <div 
-                                                    key={idx}
-                                                    className="p-3.5 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/30 transition-colors flex items-center gap-3.5 text-xs group"
-                                                >
-                                                    {/* Thumbnail */}
-                                                    <ProductThumbnail
-                                                        src={item.photo_url}
-                                                        alt={item.product_name || "Product"}
-                                                        size="lg"
-                                                    />
-
-                                                    {/* Product Info & Margin Chips */}
-                                                    <div className="flex-1 min-w-0 pr-2">
-                                                        <div className="flex items-center gap-2 mb-0.5">
-                                                            <span className="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">
-                                                                {item.supplier || 'Fornecedor não informado'}
-                                                            </span>
-                                                            {item.is_spare_part && (
-                                                                <Badge variant="emerald" size="xs">
-                                                                    <Wrench className="w-2.5 h-2.5 mr-1" />
-                                                                    Peças de Reposição
-                                                                </Badge>
-                                                            )}
-                                                        </div>
-                                                        <div className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs truncate" title={item.product_name}>
-                                                            {item.product_name}
-                                                        </div>
-                                                        {item.is_spare_part && item.description && (
-                                                            <div className="text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2 mt-0.5 whitespace-pre-line font-mono bg-zinc-50/80 dark:bg-zinc-900/50 px-1.5 py-0.5 rounded border border-zinc-200/70 dark:border-zinc-800/70">
-                                                                {item.description}
-                                                            </div>
-                                                        )}
-
-                                                        {/* Margin / Voltage Breakdown */}
-                                                        {item.variants && item.variants.length > 0 ? (
-                                                            <div className="flex items-center gap-1.5 mt-1 flex-wrap">
-                                                                <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium">MC s/ Difal:</span>
-                                                                {[...item.variants].sort((a, b) => (a.voltage || '').localeCompare(b.voltage || '')).map((v, i) => {
-                                                                    const marginVal = ((v.margin_no_difal_percent !== undefined && v.margin_no_difal_percent !== null && v.margin_no_difal_percent !== 0)
-                                                                        ? v.margin_no_difal_percent
-                                                                        : (item.margin_no_difal_percent || 0)) * 100;
-                                                                    return (
-                                                                        <MarginBadge
-                                                                            key={i}
-                                                                            value={marginVal}
-                                                                        >
-                                                                            {v.voltage}: <strong>{marginVal.toFixed(1)}%</strong>
-                                                                        </MarginBadge>
-                                                                    );
-                                                                })}
-                                                            </div>
-                                                        ) : (item.margin_no_difal_percent !== undefined && item.margin_no_difal_percent !== null) ? (
-                                                            <div className="flex items-center gap-1.5 mt-1">
-                                                                <span className="text-[10px] text-zinc-500 dark:text-zinc-400 font-medium">MC s/ Difal:</span>
-                                                                <MarginBadge value={(item.margin_no_difal_percent || 0) * 100}>
-                                                                    <strong>{((item.margin_no_difal_percent || 0) * 100).toFixed(1)}%</strong>
-                                                                </MarginBadge>
-                                                            </div>
-                                                        ) : null}
-                                                    </div>
-
-                                                    {/* Unit FOB Price */}
-                                                    <div className="text-right shrink-0">
-                                                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mb-0.5">
-                                                            {isDefinitiveMode ? 'FOB Real' : 'Preço FOB'}
-                                                        </div>
-                                                        <div className={cn(
-                                                            "font-mono font-semibold tabular-nums",
-                                                            isDefinitiveMode ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-900 dark:text-zinc-100"
-                                                        )}>
-                                                            ${((item.unit_fob && item.unit_fob > 0) 
-                                                                ? item.unit_fob 
-                                                                : ((item.total_fob && item.quantity && item.quantity > 0) ? (item.total_fob / item.quantity) : 0)
-                                                            ).toFixed(2)}
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Quantity */}
-                                                    <div className="text-right shrink-0 min-w-[50px]">
-                                                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mb-0.5">Qtd</div>
-                                                        <div className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                                                            {item.quantity?.toLocaleString('pt-BR')}
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Volume */}
-                                                    <div className="text-right shrink-0 min-w-[60px]">
-                                                        <div className="text-[10px] text-zinc-500 dark:text-zinc-400 mb-0.5">Volume</div>
-                                                        <div className="font-mono font-semibold text-zinc-900 dark:text-zinc-100 tabular-nums">
-                                                            {((item.total_cbm && item.total_cbm > 0)
-                                                                ? item.total_cbm
-                                                                : (item.carton_length && item.carton_width && item.carton_height && item.quantity
-                                                                    ? (((item.carton_length * item.carton_width * item.carton_height) / 1_000_000) / (item.quantity_per_carton || 1)) * item.quantity
-                                                                    : 0)
-                                                            ).toFixed(2)} m³
-                                                        </div>
-                                                    </div>
-
-                                                    {/* Actions Menu */}
-                                                    <div className="shrink-0 flex items-center">
-                                                        <DropdownMenu>
-                                                            <DropdownMenuTrigger asChild>
-                                                                <Button variant="ghost" size="icon" className="h-8 w-8 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer">
-                                                                    <MoreHorizontal className="h-4 w-4" />
-                                                                </Button>
-                                                            </DropdownMenuTrigger>
-                                                            <DropdownMenuContent align="end" className="text-xs">
-                                                                <DropdownMenuItem onClick={() => { setDetailProduct(item); setIsDetailOpen(true); }}>
-                                                                    <FileText className="w-3.5 h-3.5 mr-2 text-zinc-500 dark:text-zinc-400" />
-                                                                    <span>Detalhamento Técnico</span>
-                                                                </DropdownMenuItem>
-
-                                                                {!item.is_spare_part && !isDefinitiveMode && (
-                                                                    <DropdownMenuItem onClick={() => { setSparePartTargetProduct(item); setIsSparePartOpen(true); }} className="cursor-pointer">
-                                                                        <Wrench className="w-3.5 h-3.5 mr-2 text-emerald-600 dark:text-emerald-400" />
-                                                                        <span>Peças de Reposição</span>
-                                                                    </DropdownMenuItem>
-                                                                )}
-
-                                                                {!isDefinitiveMode ? (
-                                                                    <>
-                                                                        <DropdownMenuItem onClick={() => { setEditProduct(item); setIsEditProductOpen(true); }}>
-                                                                            <Edit2 className="w-3.5 h-3.5 mr-2 text-zinc-500 dark:text-zinc-400" />
-                                                                            <span>Editar Produto</span>
-                                                                        </DropdownMenuItem>
-                                                                        <DropdownMenuSeparator />
-                                                                        <DropdownMenuItem 
-                                                                            variant="destructive"
-                                                                            onClick={() => handleDeleteProduct(item.product_name || '')}
-                                                                        >
-                                                                            <Trash2 className="size-3.5" />
-                                                                            <span>Excluir</span>
-                                                                        </DropdownMenuItem>
-                                                                    </>
-                                                                ) : (
-                                                                    <>
-                                                                        <DropdownMenuSeparator />
-                                                                        <div className="px-2 py-1.5 text-[10px] text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5 bg-zinc-50 dark:bg-zinc-900 rounded">
-                                                                            <Lock className="w-3 h-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                                                                            <span>Edição bloqueada no Preço Definitivo</span>
-                                                                        </div>
-                                                                    </>
-                                                                )}
-                                                            </DropdownMenuContent>
-                                                        </DropdownMenu>
-                                                    </div>
-                                                </div>
-                                            );
-                                        })
-                                    )}
-                                </div>
-                            </div>
-
+                {loading && !activeOperation ? (
+                    <div className="flex min-h-[320px] items-center justify-center">
+                        <div className="text-center space-y-3 text-muted-foreground">
+                            <Spinner size="lg" className="mx-auto" />
+                            <p className="text-xs font-medium">Carregando planejamento da operação...</p>
                         </div>
-
-                        {/* ── Right Column (Chat & Diário - 380px fixo alinhado à direita e sticky) ── */}
-                        <div className="w-full lg:w-[380px] shrink-0 flex flex-col lg:sticky lg:top-4">
-                            
-                            {/* Card: Notas & Diário de Bordo da Operação */}
-                            {activeOpId && (
-                                <OperationNotesSidebar 
-                                    operationId={activeOpId} 
-                                    className="w-full h-[660px] max-h-[calc(100vh-80px)]"
+                    </div>
+                ) : !activeOperation ? (
+                    <EmptyState
+                        icon={<Package className="size-6" />}
+                        title="Nenhuma operação de importação encontrada"
+                        description="Crie uma nova operação para começar o planejamento de compras e embarques."
+                        action={
+                            <Button type="button" size="sm" onClick={() => setIsCreateOperationOpen(true)} className="gap-1.5">
+                                <Plus className="size-3.5" />
+                                Nova operação
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <>
+                        {currentTab === 'overview' && (
+                            <div
+                                role="tabpanel"
+                                id="planning-panel-overview"
+                                aria-labelledby="planning-tab-overview"
+                                className="animate-page-enter min-w-0"
+                            >
+                                <ImportPlanningOverview
+                                    operation={activeOperation}
+                                    segments={overviewData.segments}
+                                    totalQty={overviewData.totalQty}
+                                    totalCbm={overviewData.totalCbm}
+                                    totalBrl={overviewData.totalBrl}
+                                    totalUsd={overviewData.totalUsd}
+                                    onOpenPremissas={() => handleTabChange('premissas')}
+                                    onOpenPrecoDefinitivo={() => handleTabChange('preco_definitivo')}
+                                    onOpenFinanceiro={() => handleTabChange('financeiro')}
+                                    onOpenFactory={() => router.push('/compras/fabricas')}
+                                    onOpenProduct={handleOpenProductBySku}
+                                    onOpenVolumeView={() => router.push(`/compras/embarques?op=${activeOperation.id}`)}
+                                    onViewVoyage={() => router.push(`/compras/embarques?op=${activeOperation.id}&vista=detalhe`)}
                                 />
-                            )}
+                            </div>
+                        )}
 
-                        </div>
+                        {currentTab === 'premissas' && (
+                            <div
+                                role="tabpanel"
+                                id="planning-panel-premissas"
+                                aria-labelledby="planning-tab-premissas"
+                                className="animate-page-enter min-w-0 pt-5"
+                            >
+                                <OperationDynamicPremissas
+                                    key={activeOperation.id}
+                                    operation={activeOperation}
+                                    onChange={(updated) => setActiveOperation(updated)}
+                                    containerLabel={containerLabel}
+                                    segments={operationSegments.segments}
+                                    totalUnits={operationSegments.totalQty}
+                                    totalCbm={operationSegments.totalCbm}
+                                    baseUsd={activeTotalUsd}
+                                    onSavePremissas={handleSavePremissas}
+                                    savingPremissas={savingPremissas}
+                                    onOpenClosing={() => setActiveTab('preco_definitivo')}
+                                    onOpenTaxes={() => router.push('/compras/catalogo?tab=tributos')}
+                                />
+                            </div>
+                        )}
 
-                    </div>
+                        {currentTab === 'preco_definitivo' && (
+                            <div
+                                role="tabpanel"
+                                id="planning-panel-preco_definitivo"
+                                aria-labelledby="planning-tab-preco_definitivo"
+                                className="animate-page-enter min-w-0 pt-5"
+                            >
+                                <OperationPrecoDefinitivo
+                                    key={activeOperation.id}
+                                    operationId={activeOperation.id}
+                                    operation={activeOperation}
+                                    containerLabel={containerLabel}
+                                    forecastBrl={activeTotalBrl}
+                                    totalUnits={operationSegments.totalQty}
+                                    totalCbm={operationSegments.totalCbm}
+                                    onSaveDefinitive={handleSaveDefinitiveCosts}
+                                    savingDefinitive={savingDefinitive}
+                                    onOpenPremissas={() => setActiveTab('premissas')}
+                                    onOpenFinanceiro={() => setActiveTab('financeiro')}
+                                />
+                            </div>
+                        )}
+
+                        {currentTab === 'financeiro' && (
+                            <div
+                                role="tabpanel"
+                                id="planning-panel-financeiro"
+                                aria-labelledby="planning-tab-financeiro"
+                                className="animate-page-enter min-w-0 pt-5"
+                            >
+                                <OperationFinanceiro
+                                    key={activeOperation.id}
+                                    operation={activeOperation}
+                                    onUpdate={handleFinanceiroUpdate}
+                                    onSaveFinanceiro={handleSaveFinanceiro}
+                                    savingFinanceiro={savingFinanceiro}
+                                    onOpenVoyage={() => router.push(`/compras/embarques?op=${activeOperation.id}&vista=detalhe`)}
+                                    onOpenClosing={() => setActiveTab('preco_definitivo')}
+                                />
+                            </div>
+                        )}
+                    </>
                 )}
-
-                {/* ── Sub-Views (Premissas, Preço Definitivo, Financeiro, Arquivos, Notas) ── */}
-                {currentTab !== 'overview' && currentTab !== 'produtos' && activeOpId && (
-                    <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-6 shadow-xs">
-                        <OperationDetail 
-                            operationId={activeOpId} 
-                            initialTab={currentTab} 
-                        />
-                    </div>
-                )}
-
             </div>
 
             {/* Modals & Dialogs */}
             {activeOrder && (
-                <AddProductDialog 
+                <AddProductDialog
                     container={activeOrder.id === -1 ? null : activeOrder}
                     allContainers={activeOrder.id === -1 ? orders : [activeOrder]}
                     operationId={activeOperation?.id || activeOrder?.operation_id}
                     open={isAddProductOpen}
                     onOpenChange={setIsAddProductOpen}
-                    onSuccess={loadData}
-                />
-            )}
-
-            {sparePartTargetProduct && (
-                <AddSparePartDialog
-                    container={activeOrder?.id === -1 ? null : activeOrder}
-                    allContainers={orders}
-                    productItem={sparePartTargetProduct}
-                    open={isSparePartOpen}
-                    onOpenChange={(v) => {
-                        setIsSparePartOpen(v);
-                        if (!v) setSparePartTargetProduct(null);
-                    }}
-                    onSuccess={loadData}
-                />
-            )}
-
-            <AddLooseSparePartDialog
-                container={activeOrder?.id === -1 ? null : activeOrder}
-                allContainers={orders}
-                open={isLooseSparePartOpen}
-                onOpenChange={setIsLooseSparePartOpen}
-                onSuccess={loadData}
-            />
-
-            {editProduct && (
-                <EditProductDialog
-                    item={editProduct}
-                    container={activeOrder?.id === -1 ? null : activeOrder}
-                    open={isEditProductOpen}
-                    onOpenChange={setIsEditProductOpen}
-                    onSuccess={loadData}
+                    onSuccess={refreshOperations}
                 />
             )}
 
@@ -1325,7 +892,7 @@ function PlanningContent() {
                     exchangeRate={activeOperation?.exchange_rate || 5.0}
                     open={isDetailOpen}
                     onOpenChange={setIsDetailOpen}
-                    onSuccess={loadData}
+                    onSuccess={refreshOperations}
                 />
             )}
 
@@ -1334,30 +901,10 @@ function PlanningContent() {
                 onOpenChange={setIsDispatchDialogOpen}
                 operation={activeOperation}
                 onSave={(updated) => {
-                    setActiveOperation(updated);
-                    loadData();
+                    applyUpdatedOperation(updated);
+                    void refreshOperations();
                 }}
             />
-
-            <EditDatesDialog
-                open={isDatesDialogOpen}
-                onOpenChange={setIsDatesDialogOpen}
-                operation={activeOperation}
-                onSave={(updated) => {
-                    setActiveOperation(updated);
-                    loadData();
-                }}
-            />
-
-            {activeOperation && (
-                <EditPaymentDialog
-                    open={isPaymentDialogOpen}
-                    onOpenChange={setIsPaymentDialogOpen}
-                    operation={activeOperation}
-                    definitiveCosts={definitiveCosts}
-                    onUpdate={loadData}
-                />
-            )}
 
             <DocumentPreviewModal
                 isOpen={isPreviewModalOpen}
@@ -1365,7 +912,18 @@ function PlanningContent() {
                 operation={activeOperation}
                 containers={orders}
                 docType={previewDocType}
-                onUpdated={loadData}
+                onUpdated={refreshOperations}
+            />
+
+            <CreateOperationDialog
+                open={isCreateOperationOpen}
+                onOpenChange={setIsCreateOperationOpen}
+            />
+
+            <SyncSOPDialog
+                open={isSyncSopOpen}
+                onOpenChange={setIsSyncSopOpen}
+                operations={operationsList.length > 0 ? operationsList : activeOperation ? [activeOperation] : []}
             />
         </div>
     );

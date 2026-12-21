@@ -35,13 +35,13 @@ export interface SegmentedControlProps<T extends string = string> {
 
 const sizeStyles = {
   xs: {
-    container: "h-7 max-sm:h-11 p-0.5 rounded-lg text-[11px] gap-0.5",
-    item: "h-6 max-sm:h-10 px-2 py-0.5 rounded-md text-[11px] gap-1",
+    container: "h-7 max-sm:h-9 p-0.5 rounded-lg text-[11px] gap-0.5",
+    item: "h-6 max-sm:h-8 px-2 py-0.5 rounded-md text-[11px] gap-1",
     icon: "size-3",
   },
   sm: {
-    container: "h-8 max-sm:h-11 p-0.5 rounded-md text-xs gap-0",
-    item: "h-7 max-sm:h-10 px-3 rounded-md text-xs gap-1.5",
+    container: "h-8 max-sm:h-9 p-0.5 rounded-md text-xs gap-0",
+    item: "h-7 max-sm:h-8 px-3 rounded-md text-xs gap-1.5",
     icon: "size-3.5",
   },
   md: {

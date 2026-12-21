@@ -126,14 +126,14 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-3xl h-[85vh] p-0 overflow-hidden flex flex-col bg-card text-foreground border-border">
-                <DialogHeader className="p-6 pb-4 border-b border-border bg-muted/20">
+                <DialogHeader className="p-4 pb-4 sm:p-6 sm:pb-4 border-b border-border bg-muted/20">
                     <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display flex items-center gap-2">
                         <Factory className="w-4 h-4 text-primary" />
                         <span>{isEdit ? `Editar Fábrica · ${factory?.name}` : 'Cadastrar Nova Fábrica de Produto'}</span>
                     </DialogTitle>
                 </DialogHeader>
                 
-                <ScrollArea className="flex-1 p-6">
+                <ScrollArea className="flex-1 p-4 sm:p-6">
                     <Form {...form}>
                         <form id="factory-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pb-6">
                             
@@ -282,8 +282,8 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                     </Form>
                 </ScrollArea>
                 
-                <div className="p-4 border-t border-border flex justify-end gap-2 bg-muted/20">
-                    <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground cursor-pointer">
+                <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-border flex justify-end gap-2 bg-muted/20">
+                    <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 max-sm:h-10 text-xs bg-card border-border hover:bg-muted text-foreground cursor-pointer">
                         Cancelar
                     </Button>
                     <Button 
@@ -291,7 +291,7 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                         size="sm"
                         form="factory-form" 
                         disabled={mutation.isPending}
-                        className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 cursor-pointer"
+                        className="h-8 max-sm:h-10 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 cursor-pointer"
                     >
                         {mutation.isPending ? 'Salvando...' : isEdit ? 'Salvar Alterações' : 'Cadastrar Fábrica'}
                     </Button>

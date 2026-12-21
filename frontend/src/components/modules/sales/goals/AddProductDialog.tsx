@@ -2,9 +2,7 @@
 
 import { useState } from "react"
 import { Plus, Check, Package, Search } from "lucide-react"
-import { BareButton, Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { BareButton } from "@/components/ui/button"
 import {
     Dialog, DialogContent, DialogDescription,
     DialogFooter, DialogHeader, DialogTitle,
@@ -28,18 +26,21 @@ interface AddProductDialogProps {
     onAdd: (item: InventoryItem, targetVolume: number) => void
 }
 
+const fieldClassName =
+    "h-10 w-full rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 text-sm font-semibold tabular-nums text-[var(--aurora-ink)] outline-none transition-[border-color,box-shadow] duration-150 placeholder:font-normal placeholder:text-[var(--aurora-soft)] focus:border-[var(--aurora-purple)] focus:ring-[3px] focus:ring-[var(--aurora-tint)]"
+
 export function AddProductDialog({
     open, onOpenChange, inventory, existingIds, onAdd
 }: AddProductDialogProps) {
     const [selectedItem, setSelectedItem] = useState<InventoryItem | null>(null)
     const [targetVolume, setTargetVolume] = useState(100)
     const [search, setSearch] = useState("")
-    
+
     const financialConfigs = useFinancialConfigs()
-    const variableCostsRate = 
-        (financialConfigs.tax_percent + 
-         financialConfigs.commission_percent + 
-         financialConfigs.freight_percent + 
+    const variableCostsRate =
+        (financialConfigs.tax_percent +
+         financialConfigs.commission_percent +
+         financialConfigs.freight_percent +
          financialConfigs.ads_percent) / 100
     const targetMargin = 0.20 // 20%
     const divisor = 1 - variableCostsRate - targetMargin
@@ -76,34 +77,46 @@ export function AddProductDialog({
 
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
-            <DialogContent className="sm:max-w-lg bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl">
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
-                        <Package className="h-4 w-4 text-indigo-500" />
-                        Adicionar Produto à Meta
-                    </DialogTitle>
-                    <DialogDescription className="text-xs text-muted-foreground">
-                        Selecione um produto do inventário e defina o volume planejado para o mês.
-                    </DialogDescription>
+            <DialogContent className="sm:max-w-lg gap-0 overflow-hidden rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-0 text-[var(--aurora-ink)] shadow-xl shadow-black/10">
+                <DialogHeader className="space-y-0 px-6 pt-6 pb-4">
+                    <div className="flex items-start gap-3 pr-8">
+                        <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--aurora-tint)] text-[var(--aurora-deep)]">
+                            <Package className="size-[18px]" />
+                        </span>
+                        <div className="min-w-0 space-y-1">
+                            <DialogTitle className="text-[17px] leading-tight font-semibold tracking-[-0.028em] text-[var(--aurora-ink)]">
+                                Adicionar Produto à Meta
+                            </DialogTitle>
+                            <DialogDescription className="text-xs leading-relaxed text-[var(--aurora-muted)]">
+                                Selecione um produto do inventário e defina o volume planejado para o mês.
+                            </DialogDescription>
+                        </div>
+                    </div>
                 </DialogHeader>
 
-                <div className="space-y-4 py-2">
-                    <div className="space-y-1.5 w-full">
-                        <Label className="text-xs font-medium text-muted-foreground">Produto</Label>
-                        <div className="w-full rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/40 dark:bg-[#18181b] overflow-hidden">
-                            <div className="flex items-center gap-2 px-3 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]">
-                                <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-                                <Input
+                <div className="space-y-5 px-6 pb-5">
+                    <div className="w-full space-y-1.5">
+                        <label
+                            htmlFor="add-product-search"
+                            className="block text-xs font-medium text-[var(--aurora-muted)]"
+                        >
+                            Produto
+                        </label>
+                        <div className="w-full overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)]">
+                            <div className="flex items-center gap-2 border-b border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3">
+                                <Search className="size-4 shrink-0 text-[var(--aurora-muted)]" />
+                                <input
+                                    id="add-product-search"
                                     type="text"
                                     placeholder="Buscar por nome ou SKU..."
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
-                                    className="flex w-full py-2 text-xs bg-transparent outline-none placeholder:text-muted-foreground text-foreground"
+                                    className="h-11 w-full min-w-0 border-0 bg-transparent p-0 text-[13px] text-[var(--aurora-ink)] outline-none placeholder:text-[var(--aurora-soft)] focus:ring-0"
                                 />
                             </div>
-                            <div className="max-h-[190px] overflow-y-auto p-1 space-y-0.5">
+                            <div className="max-h-[240px] space-y-0.5 overflow-y-auto p-1.5">
                                 {filteredItems.length === 0 ? (
-                                    <p className="py-4 text-center text-xs text-muted-foreground">
+                                    <p className="py-8 text-center text-xs text-[var(--aurora-muted)]">
                                         Nenhum produto encontrado.
                                     </p>
                                 ) : (
@@ -115,22 +128,37 @@ export function AddProductDialog({
                                                 type="button"
                                                 onClick={() => setSelectedItem(item)}
                                                 className={cn(
-                                                    "flex items-center gap-2.5 w-full px-2.5 py-1.5 rounded-lg text-left text-xs transition-colors cursor-pointer",
-                                                    isSelected ? "bg-indigo-500/10 text-foreground font-medium" : "hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 text-foreground"
+                                                    "flex w-full cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2.5 text-left transition-colors",
+                                                    isSelected
+                                                        ? "bg-[var(--aurora-tint)]"
+                                                        : "hover:bg-[var(--aurora-hover)]"
                                                 )}
                                             >
-                                                <div className={cn(
-                                                    "w-4 h-4 shrink-0 rounded flex items-center justify-center border transition-colors",
-                                                    isSelected ? "bg-indigo-600 border-indigo-600 text-white" : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#131316]"
-                                                )}>
-                                                    {isSelected && <Check className="h-3 w-3 text-white" />}
-                                                </div>
-                                                <div className="flex flex-col min-w-0 flex-1">
-                                                    <span className="font-medium truncate text-foreground">{item.product_name}</span>
-                                                    <span className="text-[10px] text-muted-foreground font-mono tabular-nums mt-0.5">
-                                                        SKU: {item.sku || "N/A"} • Estoque: {item.quantity} un • Custo: R$ {item.cost_price.toFixed(2)}
+                                                <span
+                                                    className={cn(
+                                                        "flex size-4 shrink-0 items-center justify-center rounded-[5px] border transition-colors",
+                                                        isSelected
+                                                            ? "border-[var(--aurora-purple)] bg-[var(--aurora-purple)] text-white dark:text-[#221a3a]"
+                                                            : "border-[var(--aurora-line)] bg-[var(--aurora-canvas)]"
+                                                    )}
+                                                >
+                                                    {isSelected && <Check className="size-3 text-current" strokeWidth={3} />}
+                                                </span>
+                                                <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                                    <span
+                                                        className={cn(
+                                                            "truncate text-[13px] leading-snug",
+                                                            isSelected
+                                                                ? "font-semibold text-[var(--aurora-deep)]"
+                                                                : "font-medium text-[var(--aurora-ink)]"
+                                                        )}
+                                                    >
+                                                        {item.product_name}
                                                     </span>
-                                                </div>
+                                                    <span className="truncate text-[11px] text-[var(--aurora-muted)] tabular-nums">
+                                                        SKU: {item.sku || "N/A"} · Estoque: {item.quantity} un · Custo: R$ {item.cost_price.toFixed(2)}
+                                                    </span>
+                                                </span>
                                             </BareButton>
                                         )
                                     })
@@ -140,45 +168,54 @@ export function AddProductDialog({
                     </div>
 
                     <div className="space-y-1.5">
-                        <Label className="text-xs font-medium text-muted-foreground">Meta Mensal (unidades)</Label>
-                        <Input
+                        <label
+                            htmlFor="add-product-target"
+                            className="block text-xs font-medium text-[var(--aurora-muted)]"
+                        >
+                            Meta Mensal (unidades)
+                        </label>
+                        <input
+                            id="add-product-target"
                             type="number"
                             min={1}
                             value={targetVolume}
                             onChange={(e) => setTargetVolume(Math.max(0, Number(e.target.value)))}
-                            className="bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800 text-foreground font-mono tabular-nums text-sm font-semibold rounded-lg h-9"
+                            className={fieldClassName}
                         />
                     </div>
 
                     {selectedItem && (
-                        <div className="card-surface-elevated bg-zinc-50/50 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl p-3 text-xs text-muted-foreground space-y-1 font-mono tabular-nums">
-                            <p><strong className="text-foreground">Custo unitário:</strong> R$ {selectedItem.cost_price.toFixed(2)}</p>
-                            <p><strong className="text-foreground">Estoque atual:</strong> {selectedItem.quantity} un</p>
-                            <p><strong className="text-foreground">Preço sugerido:</strong> R$ {((selectedItem.cost_price + logisticsVal) / safeDivisor).toFixed(2)} (20% margem líquida)</p>
+                        <div className="space-y-1.5 rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-3.5 text-xs text-[var(--aurora-muted)] tabular-nums">
+                            <p>
+                                <strong className="font-medium text-[var(--aurora-ink)]">Custo unitário:</strong> R$ {selectedItem.cost_price.toFixed(2)}
+                            </p>
+                            <p>
+                                <strong className="font-medium text-[var(--aurora-ink)]">Estoque atual:</strong> {selectedItem.quantity} un
+                            </p>
+                            <p>
+                                <strong className="font-medium text-[var(--aurora-ink)]">Preço sugerido:</strong> R$ {((selectedItem.cost_price + logisticsVal) / safeDivisor).toFixed(2)} (20% margem líquida)
+                            </p>
                         </div>
                     )}
                 </div>
 
-                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80 mt-4">
-                    <Button
+                <DialogFooter className="flex items-center justify-end gap-2 border-t border-[var(--aurora-line)] px-6 py-4">
+                    <BareButton
                         type="button"
-                        variant="outline"
-                        size="sm"
                         onClick={() => handleOpenChange(false)}
-                        className="h-8 px-3 text-xs font-medium rounded-lg cursor-pointer"
+                        className="inline-flex h-9 cursor-pointer items-center justify-center rounded-lg px-3.5 text-[13px] font-medium text-[var(--aurora-muted)] transition-colors outline-none hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-tint)]"
                     >
                         Cancelar
-                    </Button>
-                    <Button
+                    </BareButton>
+                    <BareButton
                         type="button"
-                        size="sm"
                         onClick={handleAdd}
                         disabled={!selectedItem || targetVolume <= 0}
-                        className="h-8 px-3.5 text-xs font-medium rounded-lg gap-1.5 cursor-pointer"
+                        className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-[9px] bg-[var(--aurora-purple)] px-3.5 text-[13px] font-medium text-white transition-colors outline-none hover:bg-[var(--aurora-deep)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-tint)] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-[var(--aurora-purple)] dark:text-[#221a3a]"
                     >
-                        <Plus className="h-3.5 w-3.5" />
+                        <Plus className="size-3.5" />
                         Adicionar
-                    </Button>
+                    </BareButton>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

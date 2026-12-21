@@ -12,6 +12,7 @@ Modes:
 
 import asyncio
 import json
+from contextlib import aclosing
 from datetime import date, datetime, timedelta
 from typing import Literal, Optional
 
@@ -89,6 +90,32 @@ async def _get_company_erp_creds(db: AsyncSession, company_id: int) -> Optional[
     return None
 
 
+async def _load_company_erp_creds(company_id: int) -> Optional[dict]:
+    """Load ERP credentials in a short-lived session and close it before ERP I/O."""
+    async with aclosing(get_async_session()) as session_stream:
+        async for db in session_stream:
+            try:
+                return await _get_company_erp_creds(db, company_id)
+            finally:
+                if db.in_transaction():
+                    await db.rollback()
+    return None
+
+
+def _is_postgres_db(db: AsyncSession) -> bool:
+    try:
+        bind = db.get_bind()
+        dialect = getattr(getattr(bind, "dialect", None), "name", None)
+        if dialect:
+            return dialect == "postgresql"
+        return "postgresql" in str(getattr(bind, "url", ""))
+    except Exception:
+        try:
+            return "postgresql" in str(db.get_bind().url)
+        except Exception:
+            return False
+
+
 async def sync_sales_range(
     company_id: int,
     start_date: date,
@@ -108,40 +135,42 @@ async def sync_sales_range(
         include_cancellations=include_cancellations,
     )
 
+    creds = await _load_company_erp_creds(company_id)
+    if not creds:
+        log.error("sync_range_no_credentials", company_id=company_id)
+        return 0
+
+    # 1. Fetch from ERP BEFORE opening the Postgres write transaction.
+    fetcher = (
+        _fetch_sales_polars_with_cancellations
+        if include_cancellations
+        else _fetch_sales_polars
+    )
+    sales_df = await asyncio.to_thread(fetcher, start_date, end_date, creds)
+
+    if sales_df.is_empty():
+        log.info("sync_range_no_data", start_date=str(start_date), end_date=str(end_date))
+        return 0
+
     async for db in get_async_session():
         try:
-            creds = await _get_company_erp_creds(db, company_id)
-            if not creds:
-                log.error("sync_range_no_credentials", company_id=company_id)
-                return 0
-
-            # 1. Fetch from ERP
-            fetcher = (
-                _fetch_sales_polars_with_cancellations
-                if include_cancellations
-                else _fetch_sales_polars
-            )
-            sales_df = await asyncio.to_thread(fetcher, start_date, end_date, creds)
-            
-            if sales_df.is_empty():
-                log.info("sync_range_no_data", start_date=str(start_date), end_date=str(end_date))
-                return 0
-            
             # 2. Bulk upsert to local DB (sales + sale_items)
             upserted = await _bulk_upsert_sales(db, sales_df, company_id)
-            
+
             # 3. Update daily aggregates
             await _update_daily_summary(db, start_date, end_date, company_id)
-            
+
             # 4. Commit
             await db.commit()
             from app.modules.sales.analytics_service import AnalyticsService
+            from app.modules.sales.data_hub import invalidate_company
             AnalyticsService.clear_cache()
-            
+            invalidate_company(company_id)
+
             elapsed = (datetime.now() - start_time).total_seconds()
             log.info("sync_range_complete", upserted=upserted, elapsed_seconds=round(elapsed, 1))
             return upserted
-            
+
         except Exception as e:
             await db.rollback()
             log.error("sync_range_error", error=str(e))
@@ -159,21 +188,23 @@ async def sync_inventory_from_erp(company_id: int):
     start_time = datetime.now()
     log.info("inventory_sync_started", company_id=company_id)
 
-    
+    creds = await _load_company_erp_creds(company_id)
+    if not creds:
+        log.error("inventory_sync_no_credentials", company_id=company_id)
+        return
+
+    # 1. Fetch from ERP (offloaded to thread) BEFORE opening the write transaction.
+    df = await asyncio.to_thread(_fetch_inventory_polars, creds)
+
+    if df.is_empty():
+        log.info("inventory_sync_no_data")
+        return
+
+    # Prefetch product weights/dimensions while no DB transaction is held.
+    erp_material_rows = await asyncio.to_thread(_fetch_erp_material_weights, creds)
+
     async for db in get_async_session():
         try:
-            creds = await _get_company_erp_creds(db, company_id)
-            if not creds:
-                log.error("inventory_sync_no_credentials", company_id=company_id)
-                return
-
-            # 1. Fetch from ERP (offloaded to thread)
-            df = await asyncio.to_thread(_fetch_inventory_polars, creds)
-            
-            if df.is_empty():
-                log.info("inventory_sync_no_data")
-                return
-
             # Fetch user cost overrides and non-physical flags from product_profiles
             res = await db.execute(
                 text(
@@ -195,7 +226,7 @@ async def sync_inventory_from_erp(company_id: int):
 
             # Apply overrides to Polars DataFrame
             from app.modules.inventory.cost_overrides import get_cost_for_sku
-            
+
             def get_correct_cost(sku: str, erp_cost: float) -> float:
                 sku_clean = str(sku or "").strip()
                 if sku_clean in user_costs:
@@ -211,23 +242,31 @@ async def sync_inventory_from_erp(company_id: int):
             # 2. Bulk Upsert Current Inventory & zero items absent from ERP stock > 0
             upserted = await _bulk_upsert_inventory(db, df, company_id)
             zeroed_items = await _zero_missing_inventory(db, df, company_id)
-            
+
             # 3. Create History Snapshot (global physical totals)
             await _create_inventory_snapshot(db, df, company_id, non_physical_skus)
-            
+
             # 4. Create Per-Product History Snapshot (individual SKUs + newly zeroed items)
             await _create_inventory_item_snapshot(db, df, company_id, zeroed_items)
 
             # 5. Backfill blank product weights & dimensions from ERP MATERIAIS
-            await sync_product_weights_from_erp(db, company_id, creds, overwrite=False)
+            await sync_product_weights_from_erp(
+                db,
+                company_id,
+                creds,
+                overwrite=False,
+                erp_rows=erp_material_rows,
+            )
 
             await db.commit()
             from app.modules.sales.analytics_service import AnalyticsService
+            from app.modules.sales.data_hub import invalidate_company
             AnalyticsService.clear_cache()
-            
+            invalidate_company(company_id)
+
             elapsed = (datetime.now() - start_time).total_seconds()
             log.info("inventory_sync_complete", upserted=upserted, elapsed_seconds=round(elapsed, 1))
-            
+
         except Exception as e:
             await db.rollback()
             log.error("inventory_sync_error", error=str(e))
@@ -287,6 +326,7 @@ async def sync_product_weights_from_erp(
     company_id: int,
     creds: dict,
     overwrite: bool = False,
+    erp_rows: Optional[list[dict]] = None,
 ) -> dict[str, int]:
     """
     Import weights (kg) and box dimensions (cm) from ERP dbo.MATERIAIS into product_profiles.
@@ -295,7 +335,8 @@ async def sync_product_weights_from_erp(
     from app.modules.inventory.models import ProductProfile
     from sqlmodel import func, select as sm_select
 
-    erp_rows = await asyncio.to_thread(_fetch_erp_material_weights, creds)
+    if erp_rows is None:
+        erp_rows = await asyncio.to_thread(_fetch_erp_material_weights, creds)
     by_sku: dict[str, dict[str, Optional[float]]] = {}
     for row in erp_rows:
         sku = str(row.get("sku") or "").strip()
@@ -394,8 +435,9 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame, company_id:
 
 
     if params_list:
+        distinct_op = "IS DISTINCT FROM" if _is_postgres_db(db) else "IS NOT"
         await db.execute(
-            text("""
+            text(f"""
                 INSERT INTO inventory (company_id, material_id, product_name, sku, barcode, quantity, reserved, cost_price, synced_at)
                 VALUES (:company_id, :material_id, :product_name, :sku, :barcode, :quantity, :reserved, :cost_price, :synced_at)
                 ON CONFLICT (company_id, material_id) DO UPDATE SET
@@ -406,6 +448,13 @@ async def _bulk_upsert_inventory(db: AsyncSession, df: pl.DataFrame, company_id:
                     reserved = :reserved,
                     cost_price = :cost_price,
                     synced_at = :synced_at
+                WHERE
+                    inventory.product_name {distinct_op} excluded.product_name
+                    OR inventory.sku {distinct_op} excluded.sku
+                    OR inventory.barcode {distinct_op} excluded.barcode
+                    OR inventory.quantity {distinct_op} excluded.quantity
+                    OR inventory.reserved {distinct_op} excluded.reserved
+                    OR inventory.cost_price {distinct_op} excluded.cost_price
             """),
             params_list
         )
@@ -476,8 +525,9 @@ async def _create_inventory_snapshot(
         total_val += qty * cost
         items_count += 1
     
+    distinct_op = "IS DISTINCT FROM" if _is_postgres_db(db) else "IS NOT"
     await db.execute(
-        text("""
+        text(f"""
             INSERT INTO inventory_history (company_id, snapshot_date, total_quantity, total_value_cost, total_items_count, synced_at)
             VALUES (:company_id, :snapshot_date, :total_quantity, :total_value_cost, :total_items_count, :synced_at)
             ON CONFLICT (company_id, snapshot_date) DO UPDATE SET
@@ -485,6 +535,10 @@ async def _create_inventory_snapshot(
                 total_value_cost = :total_value_cost,
                 total_items_count = :total_items_count,
                 synced_at = :synced_at
+            WHERE
+                inventory_history.total_quantity {distinct_op} excluded.total_quantity
+                OR inventory_history.total_value_cost {distinct_op} excluded.total_value_cost
+                OR inventory_history.total_items_count {distinct_op} excluded.total_items_count
         """),
         {
             "company_id": company_id,
@@ -538,8 +592,9 @@ async def _create_inventory_item_snapshot(
         })
     
     if params_list:
+        distinct_op = "IS DISTINCT FROM" if _is_postgres_db(db) else "IS NOT"
         await db.execute(
-            text("""
+            text(f"""
                 INSERT INTO inventory_item_history (company_id, material_id, snapshot_date, quantity, reserved, cost_price, synced_at)
                 VALUES (:company_id, :material_id, :snapshot_date, :quantity, :reserved, :cost_price, :synced_at)
                 ON CONFLICT (company_id, material_id, snapshot_date) DO UPDATE SET
@@ -547,6 +602,10 @@ async def _create_inventory_item_snapshot(
                     reserved = :reserved,
                     cost_price = :cost_price,
                     synced_at = :synced_at
+                WHERE
+                    inventory_item_history.quantity {distinct_op} excluded.quantity
+                    OR inventory_item_history.reserved {distinct_op} excluded.reserved
+                    OR inventory_item_history.cost_price {distinct_op} excluded.cost_price
             """),
             params_list
         )
@@ -887,18 +946,18 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
 
     if params_list:
         # Determine DB dialect
-        db_url = str(db.get_bind().url) if hasattr(db, "get_bind") else ""
-        is_postgres = "postgresql" in db_url
+        is_postgres = _is_postgres_db(db)
+        distinct_op = "IS DISTINCT FROM" if is_postgres else "IS NOT"
 
         # SQLite caps bound host parameters at ~999 (50 * 18 cols = 900); Postgres handles 500+ easily.
         BATCH_SIZE = 500 if is_postgres else 50
         total_upserted = 0
 
-        from sqlalchemy import bindparam, case as sa_case, func as sa_func
+        from sqlalchemy import bindparam, case as sa_case, func as sa_func, or_
         from sqlalchemy.dialects.postgresql import insert as pg_insert
         from app.modules.sales.models import Sale
 
-        upsert_sales_sql = """
+        upsert_sales_sql = f"""
             INSERT INTO sales (company_id, erp_order_id, issue_date, order_hour, channel, status, total_value, total_cost, items_count, items, uf, city, gender, freight_value, real_freight, difal_amount, marketplace_order_id, synced_at)
             VALUES (:company_id, :erp_order_id, :issue_date, :order_hour, :channel, :status, :total_value, :total_cost, :items_count, :items, :uf, :city, :gender, :freight_value, :real_freight, :difal_amount, :marketplace_order_id, :synced_at)
             ON CONFLICT (company_id, erp_order_id) DO UPDATE SET
@@ -921,6 +980,27 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                 difal_amount = :difal_amount,
                 marketplace_order_id = COALESCE(:marketplace_order_id, sales.marketplace_order_id),
                 synced_at = :synced_at
+            WHERE
+                sales.issue_date {distinct_op} excluded.issue_date
+                OR sales.order_hour {distinct_op} excluded.order_hour
+                OR sales.total_value {distinct_op} excluded.total_value
+                OR sales.total_cost {distinct_op} excluded.total_cost
+                OR sales.status {distinct_op} excluded.status
+                OR sales.channel {distinct_op} excluded.channel
+                OR sales.items_count {distinct_op} excluded.items_count
+                OR sales.items {distinct_op} excluded.items
+                OR sales.uf {distinct_op} excluded.uf
+                OR sales.city {distinct_op} excluded.city
+                OR sales.gender {distinct_op} excluded.gender
+                OR sales.freight_value {distinct_op} excluded.freight_value
+                OR sales.real_freight {distinct_op} CASE
+                    WHEN sales.consolidated_at IS NOT NULL THEN sales.real_freight
+                    ELSE COALESCE(excluded.real_freight, sales.real_freight)
+                END
+                OR sales.difal_amount {distinct_op} excluded.difal_amount
+                OR sales.marketplace_order_id {distinct_op} COALESCE(
+                    excluded.marketplace_order_id, sales.marketplace_order_id
+                )
         """
 
         for i in range(0, len(params_list), BATCH_SIZE):
@@ -929,6 +1009,17 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
 
             if is_postgres:
                 pg_stmt = pg_insert(Sale).values(batch_params)
+                real_freight_expr = sa_case(
+                    (Sale.consolidated_at.is_not(None), Sale.real_freight),
+                    else_=sa_func.coalesce(
+                        pg_stmt.excluded.real_freight,
+                        Sale.real_freight,
+                    ),
+                )
+                marketplace_expr = sa_func.coalesce(
+                    pg_stmt.excluded.marketplace_order_id,
+                    Sale.marketplace_order_id,
+                )
                 pg_stmt = pg_stmt.on_conflict_do_update(
                     index_elements=["company_id", "erp_order_id"],
                     set_={
@@ -944,22 +1035,47 @@ async def _bulk_upsert_sales(db: AsyncSession, df: pl.DataFrame, company_id: int
                         "city": pg_stmt.excluded.city,
                         "gender": pg_stmt.excluded.gender,
                         "freight_value": pg_stmt.excluded.freight_value,
-                        "real_freight": sa_case(
-                            (Sale.consolidated_at.is_not(None), Sale.real_freight),
-                            else_=sa_func.coalesce(
-                                pg_stmt.excluded.real_freight,
-                                Sale.real_freight,
-                            ),
-                        ),
+                        "real_freight": real_freight_expr,
                         "difal_amount": pg_stmt.excluded.difal_amount,
-                        "marketplace_order_id": sa_func.coalesce(
-                            pg_stmt.excluded.marketplace_order_id,
-                            Sale.marketplace_order_id,
-                        ),
+                        "marketplace_order_id": marketplace_expr,
                         "synced_at": pg_stmt.excluded.synced_at,
                     },
+                    where=or_(
+                        Sale.issue_date.is_distinct_from(pg_stmt.excluded.issue_date),
+                        Sale.order_hour.is_distinct_from(pg_stmt.excluded.order_hour),
+                        Sale.total_value.is_distinct_from(pg_stmt.excluded.total_value),
+                        Sale.total_cost.is_distinct_from(pg_stmt.excluded.total_cost),
+                        Sale.status.is_distinct_from(pg_stmt.excluded.status),
+                        Sale.channel.is_distinct_from(pg_stmt.excluded.channel),
+                        Sale.items_count.is_distinct_from(pg_stmt.excluded.items_count),
+                        Sale.items.is_distinct_from(pg_stmt.excluded["items"]),
+                        Sale.uf.is_distinct_from(pg_stmt.excluded.uf),
+                        Sale.city.is_distinct_from(pg_stmt.excluded.city),
+                        Sale.gender.is_distinct_from(pg_stmt.excluded.gender),
+                        Sale.freight_value.is_distinct_from(pg_stmt.excluded.freight_value),
+                        Sale.real_freight.is_distinct_from(real_freight_expr),
+                        Sale.difal_amount.is_distinct_from(pg_stmt.excluded.difal_amount),
+                        Sale.marketplace_order_id.is_distinct_from(marketplace_expr),
+                    ),
                 ).returning(Sale.id, Sale.erp_order_id)
-                id_rows = (await db.execute(pg_stmt)).fetchall()
+                id_rows = list((await db.execute(pg_stmt)).fetchall())
+                # Rows skipped by WHERE are not returned by RETURNING; fetch their
+                # ids so sale_items are still reconciled for unchanged orders.
+                returned_ids = {row[1] for row in id_rows}
+                missing_ids = [eid for eid in erp_ids if eid not in returned_ids]
+                if missing_ids:
+                    missing_stmt = text(
+                        "SELECT id, erp_order_id FROM sales "
+                        "WHERE company_id = :company_id AND erp_order_id IN :ids"
+                    ).bindparams(bindparam("ids", expanding=True))
+                    id_rows.extend(
+                        (
+                            await db.execute(
+                                missing_stmt,
+                                {"company_id": company_id, "ids": missing_ids},
+                            )
+                        ).fetchall()
+                    )
             else:
                 await db.execute(text(upsert_sales_sql), batch_params)
                 stmt = text(
@@ -1023,7 +1139,10 @@ async def _upsert_sale_items(
             continue
         synced_sale_ids_with_items.add(sale_id)
         for item in items:
-            code = str(item.get("code") or "").strip() or None
+            # Always normalize missing codes to an empty string: NULLs would
+            # otherwise bypass the unique (sale_id, code) constraint on SQLite
+            # and Postgres and silently create duplicate rows.
+            code = str(item.get("code") or "").strip()
             name = (item.get("name") or "").strip() or None
             qty = float(item.get("quantity") or 0)
             price = float(item.get("price") or 0)
@@ -1078,18 +1197,18 @@ async def _upsert_sale_items(
         return
 
     if is_postgres is None:
-        db_url = str(db.get_bind().url) if hasattr(db, "get_bind") else ""
-        is_postgres = "postgresql" in db_url
+        is_postgres = _is_postgres_db(db)
 
     # Upsert in batches to stay within SQLite/PostgreSQL parameter limits.
     # ON CONFLICT targets the unique index uq_sale_items_sale_code (sale_id, code).
     # Fields belonging to the consolidation flow (real_commission, consolidated_at,
     # consolidation_upload_id) are never touched by this upsert.
     ITEM_BATCH_SIZE = 500 if is_postgres else 100
+    distinct_op = "IS DISTINCT FROM" if is_postgres else "IS NOT"
     for i in range(0, len(item_params), ITEM_BATCH_SIZE):
         batch = item_params[i:i + ITEM_BATCH_SIZE]
         await db.execute(
-            text("""
+            text(f"""
                 INSERT INTO sale_items
                     (sale_id, company_id, code, name, quantity, price, cost,
                      real_commission, consolidated_at, consolidation_upload_id)
@@ -1101,6 +1220,11 @@ async def _upsert_sale_items(
                     quantity = excluded.quantity,
                     price    = excluded.price,
                     cost     = excluded.cost
+                WHERE
+                    sale_items.name {distinct_op} excluded.name
+                    OR sale_items.quantity {distinct_op} excluded.quantity
+                    OR sale_items.price {distinct_op} excluded.price
+                    OR sale_items.cost {distinct_op} excluded.cost
             """),
             batch
         )

@@ -1,9 +1,10 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Pareto",
-  "version": "0.1.0",
+  "productName": "Pareto Aurora",
+  "version": "0.1.5",
   "identifier": "com.pareto.desktop",
   "build": {
+    "beforeBuildCommand": { "cwd": "../frontend", "script": "npm run build:desktop" },
     "frontendDist": "../frontend/out",
     "devUrl": "http://127.0.0.1:3000"
   },
@@ -11,15 +12,16 @@
     "windows": [
       {
         "label": "main",
-        "title": "Pareto",
+        "create": false,
+        "title": "Pareto Aurora",
         "width": 1366,
         "height": 820,
         "minWidth": 1024,
         "minHeight": 680,
         "resizable": true,
         "center": true,
-        "decorations": true,
-        "visible": true
+        "decorations": false,
+        "visible": false
       }
     ],
     "security": {
@@ -29,6 +31,17 @@
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
+    "publisher": "Pareto",
+    "shortDescription": "Pareto Aurora — Sistema Operacional do Economista",
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper" },
+      "nsis": {
+        "languages": ["PortugueseBR"],
+        "displayLanguageSelector": false,
+        "installMode": "currentUser",
+        "compression": "lzma"
+      }
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

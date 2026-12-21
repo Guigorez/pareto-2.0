@@ -30,7 +30,7 @@ export async function downloadFile(url: string, filename: string) {
         // Resolve URL if relative
         let finalUrl = url;
         if (url.startsWith('/')) {
-            const baseUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace('/api/v1', '').replace(/\/+$/, '');
+            const baseUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
             finalUrl = `${baseUrl}${url}`;
         }
 
@@ -54,15 +54,25 @@ export async function downloadFile(url: string, filename: string) {
     }
 }
 
+const BRL_FORMATTER = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+const NUMBER_FORMATTER = new Intl.NumberFormat('pt-BR');
+
+const PERCENT_FORMATTER = new Intl.NumberFormat('pt-BR', {
+  style: 'percent',
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+});
+
 export const formatCurrency = (value: number | string | null | undefined) => {
   const num = typeof value === 'number' ? value : parseFloat(String(value ?? 0));
   const safeNum = Number.isFinite(num) ? num : 0;
-  return new Intl.NumberFormat('pt-BR', { 
-    style: 'currency', 
-    currency: 'BRL', 
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2 
-  }).format(safeNum);
+  return BRL_FORMATTER.format(safeNum);
 };
 
 export const formatCurrencyWithCents = formatCurrency;
@@ -70,17 +80,13 @@ export const formatCurrencyWithCents = formatCurrency;
 export const formatNumber = (value: number | string | null | undefined) => {
   const num = typeof value === 'number' ? value : parseFloat(String(value ?? 0));
   const safeNum = Number.isFinite(num) ? num : 0;
-  return new Intl.NumberFormat('pt-BR').format(safeNum);
+  return NUMBER_FORMATTER.format(safeNum);
 };
 
 export const formatPercent = (value: number | string | null | undefined) => {
   const num = typeof value === 'number' ? value : parseFloat(String(value ?? 0));
   const safeNum = Number.isFinite(num) ? num : 0;
-  return new Intl.NumberFormat('pt-BR', {
-    style: 'percent',
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1
-  }).format(safeNum / 100);
+  return PERCENT_FORMATTER.format(safeNum / 100);
 };
 
 /**
@@ -126,7 +132,7 @@ export function resolveImageUrl(url?: string | null): string {
   }
   if (url.startsWith('/uploads/')) {
     const rawApi = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-    const backendBase = rawApi.replace('/api/v1', '').replace(/\/+$/, '');
+    const backendBase = rawApi.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
     return `${backendBase}${url}`;
   }
   return url;

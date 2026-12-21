@@ -1,26 +1,50 @@
 "use client"
 
+import { AlertTriangle, CheckCircle2, Info, Loader2, XCircle } from "lucide-react"
 import { useTheme } from "next-themes"
 import { Toaster as Sonner } from "sonner"
 
+import { cn } from "@/lib/utils"
+
+import styles from "./sonner.module.css"
+
 type ToasterProps = React.ComponentProps<typeof Sonner>
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const auroraIcons: NonNullable<ToasterProps["icons"]> = {
+    success: <CheckCircle2 size={15} aria-hidden="true" />,
+    error: <XCircle size={15} aria-hidden="true" />,
+    warning: <AlertTriangle size={15} aria-hidden="true" />,
+    info: <Info size={15} aria-hidden="true" />,
+    loading: <Loader2 size={15} className="animate-spin" aria-hidden="true" />,
+}
+
+const Toaster = ({
+    className,
+    icons,
+    theme,
+    toastOptions,
+    ...props
+}: ToasterProps) => {
     const { resolvedTheme } = useTheme()
 
     return (
         <Sonner
-            theme={resolvedTheme === "dark" ? "dark" : "light"}
-            className="toaster group"
+            theme={theme ?? (resolvedTheme === "dark" ? "dark" : "light")}
+            mobileOffset={{ bottom: "calc(4.75rem + env(safe-area-inset-bottom))", left: "12px", right: "12px" }}
+            className={cn("toaster group", styles.toaster, className)}
+            icons={{ ...auroraIcons, ...icons }}
             toastOptions={{
+                ...toastOptions,
                 classNames: {
-                    toast:
-                        "group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg font-sans",
-                    description: "group-[.toast]:text-muted-foreground",
-                    actionButton:
-                        "group-[.toast]:bg-primary group-[.toast]:text-primary-foreground",
-                    cancelButton:
-                        "group-[.toast]:bg-muted group-[.toast]:text-muted-foreground",
+                    toast: cn("group toast", styles.toast),
+                    title: styles.title,
+                    description: styles.description,
+                    content: styles.content,
+                    icon: styles.icon,
+                    actionButton: styles.actionButton,
+                    cancelButton: styles.cancelButton,
+                    closeButton: styles.closeButton,
+                    ...toastOptions?.classNames,
                 },
             }}
             {...props}

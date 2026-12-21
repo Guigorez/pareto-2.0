@@ -208,11 +208,6 @@ export const AVAILABLE_BANKS: BankDefinition[] = [
     { id: 'sicredi', name: 'Sicredi', color: '#006837', logo: 'SIC', logoUrl: '' },
 ];
 
-export const INITIAL_BANK_ACCOUNTS: BankAccount[] = [
-    { id: 1, bankId: 'santander', bankName: 'Santander', accountNumber: '•••• •••• •••• 7788', balance: 180000, color: '#c00000', logo: '', logoUrl: '/logos/santander.svg', description: 'Conta Matriz' },
-    { id: 2, bankId: 'caixa', bankName: 'Caixa Econômica', accountNumber: '•••• •••• •••• 9876', balance: 15000, color: '#004f93', logo: '', logoUrl: '/logos/caixa.svg', description: 'Reserva Operacional' },
-];
-
 export const CONTAINER_ACTIVE_STATUSES = ['fabricacao', 'estufagem', 'embarcado', 'transporte', 'aduana'];
 
 export interface PostingComment {

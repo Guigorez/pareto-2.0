@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useIsFetching } from "@tanstack/react-query";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import styles from "./startup-curtain.module.css";
 
@@ -11,15 +11,27 @@ interface StartupCurtainProps {
   children: ReactNode;
 }
 
+function isHiddenDesktopView() {
+  return "__TAURI_INTERNALS__" in window && document.visibilityState === "hidden";
+}
+
 export function StartupCurtain({ ready, collapsed, children }: StartupCurtainProps) {
+  const mobile = useMediaQuery("(max-width: 767px)");
+  const aurora = mobile || process.env.NEXT_PUBLIC_TAURI_BUILD === "1";
+  const product = aurora ? "Pareto Aurora" : "Pareto Nala";
   const [complete, setComplete] = useState(false);
   const [settled, setSettled] = useState(false);
-  const pendingQueries = useIsFetching({
-    type: "active",
-    predicate: (query) => query.state.status === "pending",
-  });
-  const loading = !ready || pendingQueries > 0;
+  // The shell owns its readiness signal (auth, workspace and permissions).
+  // Subscribing to every active query here held the entrance open on page data
+  // and transformed a slow route into a blank curtain.
+  const loading = !ready;
   const canOpen = !loading && settled;
+
+  useEffect(() => {
+    if (complete) {
+      window.dispatchEvent(new Event("pareto-content-ready"));
+    }
+  }, [complete]);
 
   useEffect(() => {
     if (complete) return;
@@ -27,15 +39,32 @@ export function StartupCurtain({ ready, collapsed, children }: StartupCurtainPro
     // Mount the page under the curtain first. Two frames let its effects and
     // dependent queries register before deciding there is nothing left to load.
     let secondFrame: number | undefined;
-    const firstFrame = window.requestAnimationFrame(() => {
+    let firstFrame: number | undefined;
+    const settle = () => {
+      if (isHiddenDesktopView()) {
+        if (firstFrame !== undefined) window.cancelAnimationFrame(firstFrame);
+        if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame);
+        firstFrame = undefined;
+        secondFrame = undefined;
+        setSettled(!loading);
+        return;
+      }
+
       if (loading) {
         setSettled(false);
-      } else {
-        secondFrame = window.requestAnimationFrame(() => setSettled(true));
+        return;
       }
-    });
+
+      firstFrame = window.requestAnimationFrame(() => {
+        secondFrame = window.requestAnimationFrame(() => setSettled(true));
+      });
+    };
+
+    settle();
+    document.addEventListener("visibilitychange", settle);
     return () => {
-      window.cancelAnimationFrame(firstFrame);
+      document.removeEventListener("visibilitychange", settle);
+      if (firstFrame !== undefined) window.cancelAnimationFrame(firstFrame);
       if (secondFrame !== undefined) window.cancelAnimationFrame(secondFrame);
     };
   }, [loading, complete]);
@@ -43,9 +72,15 @@ export function StartupCurtain({ ready, collapsed, children }: StartupCurtainPro
   useEffect(() => {
     if (!canOpen || complete) return;
 
-    // Also release the shell if animations are disabled or the tab is backgrounded.
-    const fallback = window.setTimeout(() => setComplete(true), 1_100);
-    return () => window.clearTimeout(fallback);
+    // A new native tab is prepared while its WebView is hidden. Skip the
+    // decorative transition only after the application content is ready.
+    if (isHiddenDesktopView()) {
+      let cancelled = false;
+      queueMicrotask(() => {
+        if (!cancelled) setComplete(true);
+      });
+      return () => { cancelled = true; };
+    }
   }, [canOpen, complete]);
 
   return (
@@ -73,16 +108,18 @@ export function StartupCurtain({ ready, collapsed, children }: StartupCurtainPro
           <div className={styles.brand} aria-hidden="true">
             <Image
               className={styles.mark}
-              src="/logos/pareto.svg"
+              src={aurora ? "/logos/aurora/simbolo-escuro.svg" : "/logos/nala/simbolo-escuro.svg"}
               width={44}
               height={44}
               alt=""
               priority
             />
-            <span className={styles.wordmark}>Pareto</span>
+            <span className={styles.wordmark}>
+              {product}
+            </span>
           </div>
           <p className={styles.status} role="status">
-            {canOpen ? "Abrindo Pareto…" : "Inicializando Pareto…"}
+            {canOpen ? `Abrindo ${product}…` : `Inicializando ${product}…`}
           </p>
         </div>
       )}

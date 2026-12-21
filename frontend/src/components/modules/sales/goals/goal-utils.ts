@@ -64,3 +64,70 @@ export function distributeVolume(total: number, count: number): number[] {
         i === count - 1 ? base + remainder : base
     )
 }
+
+/** Soma volumes semanais aceitando valores ausentes ou inválidos como zero. */
+export function sumWeeklyVolumes(volumes: readonly number[] | null | undefined): number {
+    if (!volumes || volumes.length === 0) return 0
+    return volumes.reduce((sum, value) => sum + (Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0), 0)
+}
+
+/**
+ * Ajusta a distribuição semanal para que a soma feche com a meta mensal.
+ *
+ * - Semana sem valores ou zerada recebe a divisão uniforme.
+ * - Quando a soma difere do total, o formato da distribuição é preservado por
+ *   rateio proporcional com arredondamento de maior resto, sem sobras.
+ * - O resultado é sempre inteiro, não negativo e com soma exata.
+ */
+export function reconcileWeeklyVolumes(
+    total: number,
+    weeklyVolumes: readonly number[] | null | undefined,
+    count: number,
+): number[] {
+    const safeCount = Math.max(0, Math.trunc(count))
+    if (safeCount === 0) return []
+
+    const numericTotal = Number(total)
+    const targetTotal = Math.max(0, Math.round(Number.isFinite(numericTotal) ? numericTotal : 0))
+    const source = Array.from({ length: safeCount }, (_, index) => {
+        const value = Number(weeklyVolumes?.[index])
+        return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0
+    })
+
+    const sourceTotal = source.reduce((sum, value) => sum + value, 0)
+    if (sourceTotal === targetTotal) return source
+    if (sourceTotal === 0 || targetTotal === 0) {
+        return targetTotal === 0 ? Array.from({ length: safeCount }, () => 0) : distributeVolume(targetTotal, safeCount)
+    }
+
+    const quotas = source.map((value) => (value * targetTotal) / sourceTotal)
+    const reconciled = quotas.map((quota) => Math.floor(quota))
+    let remaining = targetTotal - reconciled.reduce((sum, value) => sum + value, 0)
+
+    const byLargestRemainder = quotas
+        .map((quota, index) => ({ index, remainder: quota - Math.floor(quota) }))
+        .sort((a, b) => b.remainder - a.remainder || a.index - b.index)
+
+    for (let cursor = 0; cursor < byLargestRemainder.length && remaining > 0; cursor += 1) {
+        reconciled[byLargestRemainder[cursor].index] += 1
+        remaining -= 1
+    }
+
+    return reconciled
+}
+
+/**
+ * Lê `weekly_config[].volume` persistido e reconcilia com a meta mensal.
+ * Configurações antigas sem volume caem na divisão uniforme.
+ */
+export function weeklyVolumesFromConfig(
+    monthlyTarget: number,
+    weeklyConfig: readonly unknown[] | null | undefined,
+    periodCount: number,
+): number[] {
+    const saved = (weeklyConfig ?? []).map((week) => {
+        const value = Number((week as { volume?: unknown } | null | undefined)?.volume)
+        return Number.isFinite(value) ? value : 0
+    })
+    return reconcileWeeklyVolumes(monthlyTarget, saved, periodCount)
+}

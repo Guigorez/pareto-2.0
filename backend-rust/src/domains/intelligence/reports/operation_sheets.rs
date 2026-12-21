@@ -5,9 +5,11 @@
 use super::*;
 use rust_xlsxwriter::Image;
 use std::{
+    collections::HashMap,
     net::{IpAddr, SocketAddr},
     time::Duration,
 };
+use tokio::sync::Semaphore;
 
 fn text(
     ws: &mut Worksheet,
@@ -840,7 +842,6 @@ pub(super) async fn packing_list(
             "YOUR SIGNATURE AND COMPANY STAMP HERE",
             &bold,
         )?;
-        let _ = global;
         for col in 0..33 {
             ws.set_column_width(col, if col == 0 { 2.0 } else { 10.0 })
                 .map_err(|_| internal())?;
@@ -920,6 +921,13 @@ async fn add_spare_sheet(
     for c in 11..=14 {
         text(ws, 1, c, "KGS", &head)?;
     }
+    let photo_urls: Vec<String> = containers
+        .iter()
+        .flat_map(|c| items(c))
+        .filter(|it| spare(it))
+        .map(|it| string(it, "photo_url", ""))
+        .collect();
+    let photos = public_images(&photo_urls).await;
     let mut r = 2;
     let (mut qsum, mut csum, mut cbms, mut nws, mut gws) = (0., 0., 0., 0., 0.);
     let mut found = false;
@@ -1006,8 +1014,8 @@ async fn add_spare_sheet(
                 text(ws, r, col, v.as_str(), &normal)?;
             }
             let photo = string(it, "photo_url", "");
-            if let Some(bytes) = safe_public_image(&photo).await {
-                if let Ok(image) = Image::new_from_buffer(&bytes) {
+            if let Some(bytes) = photos.get(&photo) {
+                if let Ok(image) = Image::new_from_buffer(bytes) {
                     ws.insert_image_fit_to_cell(r, 4, &image, false)
                         .map_err(|_| internal())?;
                 } else {
@@ -1055,53 +1063,99 @@ async fn add_spare_sheet(
     Ok(())
 }
 
-async fn safe_public_image(raw: &str) -> Option<Vec<u8>> {
-    #[cfg(test)]
-    if raw == "https://fixture.invalid/report-photo.png" {
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../backend/app/modules/reports/assets/mold_tool_photo.png");
-        return std::fs::read(path).ok();
-    }
-    let url = reqwest::Url::parse(raw).ok()?;
-    if !matches!(url.scheme(), "http" | "https") || url.username() != "" || url.password().is_some()
-    {
-        return None;
-    }
-    let host = url.host_str()?;
-    let port = url.port_or_known_default()?;
-    let addresses: Vec<SocketAddr> = tokio::net::lookup_host((host, port)).await.ok()?.collect();
-    if addresses.is_empty() || addresses.iter().any(|a| !public_ip(a.ip())) {
-        return None;
-    }
-    for address in addresses {
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(3))
-            .resolve(host, address)
-            .build()
-            .ok()?;
-        let response = client
-            .get(url.clone())
-            .header(reqwest::header::USER_AGENT, "Pareto report exporter")
-            .send()
-            .await
-            .ok()?;
-        if !response.status().is_success() {
-            return None;
+async fn public_images(raw_urls: &[String]) -> HashMap<String, Vec<u8>> {
+    let mut out = HashMap::new();
+    let mut seen = std::collections::HashSet::new();
+    let mut targets: Vec<(String, reqwest::Url, String, SocketAddr)> = Vec::new();
+    for raw in raw_urls {
+        if raw.is_empty() || !seen.insert(raw.clone()) {
+            continue;
         }
-        if response
-            .content_length()
-            .is_some_and(|len| len > 5 * 1024 * 1024)
+        #[cfg(test)]
+        if raw == "https://fixture.invalid/report-photo.png" {
+            let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../backend/app/modules/reports/assets/mold_tool_photo.png");
+            if let Ok(bytes) = std::fs::read(path) {
+                out.insert(raw.clone(), bytes);
+            }
+            continue;
+        }
+        let Some(url) = reqwest::Url::parse(raw).ok() else {
+            continue;
+        };
+        if !matches!(url.scheme(), "http" | "https")
+            || !url.username().is_empty()
+            || url.password().is_some()
         {
-            return None;
+            continue;
         }
-        let bytes = response.bytes().await.ok()?;
-        if bytes.len() > 5 * 1024 * 1024 {
-            return None;
+        let Some(host) = url.host_str().map(str::to_owned) else {
+            continue;
+        };
+        let Some(port) = url.port_or_known_default() else {
+            continue;
+        };
+        let Ok(addresses) = tokio::net::lookup_host((host.as_str(), port)).await else {
+            continue;
+        };
+        let addresses: Vec<SocketAddr> = addresses.collect();
+        if addresses.is_empty() || addresses.iter().any(|a| !public_ip(a.ip())) {
+            continue;
         }
-        return Some(bytes.to_vec());
+        targets.push((raw.clone(), url, host, addresses[0]));
     }
-    None
+    if targets.is_empty() {
+        return out;
+    }
+    let mut builder = reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(3));
+    let mut resolved_hosts = std::collections::HashSet::new();
+    for (_, _, host, address) in &targets {
+        if resolved_hosts.insert(host.clone()) {
+            builder = builder.resolve(host, *address);
+        }
+    }
+    let Ok(client) = builder.build() else {
+        return out;
+    };
+    let semaphore = std::sync::Arc::new(Semaphore::new(8));
+    let mut tasks = tokio::task::JoinSet::new();
+    for (raw, url, _, _) in targets {
+        let client = client.clone();
+        let semaphore = std::sync::Arc::clone(&semaphore);
+        tasks.spawn(async move {
+            let _permit = semaphore.acquire_owned().await.ok()?;
+            let response = client
+                .get(url)
+                .header(reqwest::header::USER_AGENT, "Pareto report exporter")
+                .send()
+                .await
+                .ok()?;
+            if !response.status().is_success() {
+                return None;
+            }
+            if response
+                .content_length()
+                .is_some_and(|len| len > 5 * 1024 * 1024)
+            {
+                return None;
+            }
+            let bytes = response.bytes().await.ok()?;
+            if bytes.len() > 5 * 1024 * 1024 {
+                return None;
+            }
+            Some((raw, bytes.to_vec()))
+        });
+    }
+    while let Some(joined) = tasks.join_next().await {
+        if let Ok(Some((raw, bytes))) = joined {
+            if Image::new_from_buffer(&bytes).is_ok() {
+                out.insert(raw, bytes);
+            }
+        }
+    }
+    out
 }
 fn public_ip(ip: IpAddr) -> bool {
     match ip {

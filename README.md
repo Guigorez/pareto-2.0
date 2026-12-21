@@ -1,22 +1,22 @@
 # Pareto 2.0
 
-Monorepo poliglota do Pareto, com frontend Next.js e backend FastAPI.
+Monorepo poliglota do Pareto, com frontend Next.js/TypeScript, API FastAPI,
+API Rust (`backend-rust/`) e extratores nativos em Rust.
 
-## Reforma Pareto 3.0
-
-O [Centro de operações](PARETO_3_0_CENTRO_DE_OPERACOES.md) reúne o escopo,
-as decisões, os achados e o histórico da reforma. Antes de iniciar trabalho,
-leia também o [plano da primeira leva](docs/PARETO_3_0_LEVA_01.md) e as
-[instruções para agentes](AGENTS.md). A versão 3.0 está em planejamento;
-documentação de uma proposta não significa funcionalidade implementada.
+Antes de iniciar trabalho, leia as [instruções para agentes](AGENTS.md) e os
+limites descritos em [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Estrutura
 
-- `frontend/`: aplicação web Next.js e TypeScript.
-- `backend/`: API FastAPI, integrações e persistência.
-- `ads_agent/`: agente auxiliar de anúncios.
+- `frontend/`: aplicação web Next.js, React e TypeScript (testes com Vitest).
+- `backend/`: API FastAPI, integrações, migrações Alembic e persistência.
+- `backend-rust/`: API Rust para o corte gradual do backend.
+- `extratores_boleto/rust_extractor/`: extratores nativos em Rust usados pelo backend Python.
+- `desktop-tauri/`: aplicação desktop Tauri.
+- `technical_monitor/`: monitor técnico local, somente leitura.
 - `scripts/`: comandos compartilhados de desenvolvimento e validação.
-- `docker-compose.yml`: PostgreSQL e Evolution API para desenvolvimento local.
+- `forecast-lab/`: laboratório de previsão; artefatos locais não são versionados.
+- `docker-compose.yml`: PostgreSQL para desenvolvimento local, exposto apenas em `127.0.0.1:5432`.
 
 Dados locais, bancos, uploads, credenciais e estados de containers não fazem parte do código-fonte.
 
@@ -44,10 +44,9 @@ O CI também bloqueia vulnerabilidades npm de severidade crítica. Alertas moder
 ou altos permanecem visíveis para correção controlada, sem atualizações forçadas.
 
 As dependências Python são declaradas em `backend/pyproject.toml` e travadas em
-`backend/uv.lock`. Use UV para instalar ou atualizar o ambiente.
-
-Consulte `docs/ARCHITECTURE.md` para os limites do monorepo e
-`docs/SECURITY_CLEANUP.md` para as ações externas de rotação e limpeza histórica.
+`backend/uv.lock`. Use UV para instalar ou atualizar o ambiente. O backend Rust
+usa Cargo (`backend-rust/Cargo.toml`) e o extrator nativo fica em
+`extratores_boleto/rust_extractor/Cargo.toml`.
 
 ## CodeGraph
 

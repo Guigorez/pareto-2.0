@@ -59,6 +59,74 @@ export function isSingleMonSunWeek(startDate: string, endDate: string): boolean 
   return formatDate(expectedEnd) === formatDate(end)
 }
 
+export interface AdsRangeSummary {
+  /** Rótulo do intervalo selecionado no topo (dd/mm ou dd/mm – dd/mm). */
+  label: string
+  badgeLabel: string
+  isCurrentWeek: boolean
+  /** O filtro cobre exatamente uma semana de segunda a domingo. */
+  isWeek: boolean
+  isSingleDay: boolean
+  /** Semana em que o planejamento grava quando o filtro não é uma semana. */
+  weekStart: string
+  weekEnd: string
+  weekLabel: string
+}
+
+/**
+ * Traduz o filtro de data do topo em um resumo legível. O planejamento grava na
+ * semana de `weekStart`–`weekEnd`; por isso o intervalo e a semana de destino
+ * precisam aparecer juntos quando o filtro é de 1 dia ou de vários dias.
+ */
+export function summarizeAdsRange(
+  dateRange: { start?: string; end?: string } | undefined,
+  referenceDate: Date = new Date(),
+): AdsRangeSummary {
+  const todayMonday = getMonday(referenceDate)
+  const startStr = dateRange?.start ?? formatDate(todayMonday)
+  const fallbackEnd = new Date(`${startStr}T12:00:00`)
+  fallbackEnd.setDate(fallbackEnd.getDate() + 6)
+  const endStr = dateRange?.end ?? formatDate(fallbackEnd)
+
+  const startDt = new Date(`${startStr}T12:00:00`)
+  const endDt = new Date(`${endStr}T12:00:00`)
+  const isSingleDay = startStr === endStr
+  const label = isSingleDay
+    ? startDt.toLocaleDateString('pt-BR')
+    : `${startDt.toLocaleDateString('pt-BR')} – ${endDt.toLocaleDateString('pt-BR')}`
+
+  const isWeek = isSingleMonSunWeek(startStr, endStr)
+  const isCurrentWeek = isWeek && startStr === formatDate(todayMonday)
+  const diffDays = Math.max(
+    1,
+    Math.round((endDt.getTime() - startDt.getTime()) / (24 * 60 * 60 * 1000)) + 1,
+  )
+  const badgeLabel = isCurrentWeek
+    ? 'Semana atual'
+    : isWeek
+      ? 'Semana'
+      : isSingleDay
+        ? '1 dia'
+        : `${diffDays} dias`
+
+  const weekStartDate = getMonday(Number.isNaN(endDt.getTime()) ? todayMonday : endDt)
+  const weekEndDate = new Date(weekStartDate)
+  weekEndDate.setDate(weekEndDate.getDate() + 6)
+  const weekStart = formatDate(weekStartDate)
+  const weekEnd = formatDate(weekEndDate)
+
+  return {
+    label,
+    badgeLabel,
+    isCurrentWeek,
+    isWeek,
+    isSingleDay,
+    weekStart,
+    weekEnd,
+    weekLabel: `${formatDateLabel(weekStart)} – ${formatDateLabel(weekEnd)}`,
+  }
+}
+
 export const MARKETPLACE_OPTIONS = [
   { value: 'ML', label: 'Mercado Livre' },
   { value: 'AMAZON', label: 'Amazon' },

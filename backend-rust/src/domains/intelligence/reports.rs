@@ -12,7 +12,6 @@ use axum::{
     routing::get,
     Json, Router,
 };
-use chrono::Datelike;
 use rust_xlsxwriter::{Format, FormatBorder, Workbook, Worksheet};
 use serde_json::{json, Map, Value};
 use sqlx::Row;
@@ -141,12 +140,30 @@ async fn load_data(
         .bind(operation_id).bind(company_id).fetch_all(&state.db).await.map_err(|_| internal())?;
     let mut containers = Vec::new();
     for row in order_rows {
-        let mut container: Value = row.try_get("data").map_err(|_| internal())?;
+        let container: Value = row.try_get("data").map_err(|_| internal())?;
+        container
+            .get("id")
+            .and_then(Value::as_i64)
+            .ok_or_else(internal)?;
+        containers.push(container);
+    }
+    let order_ids: Vec<i64> = containers
+        .iter()
+        .map(|container| {
+            container
+                .get("id")
+                .and_then(Value::as_i64)
+                .ok_or_else(internal)
+        })
+        .collect::<Result<_, _>>()?;
+    let mut items_by_order =
+        load_items_for_operation(state, company_id, operation_id, &order_ids).await?;
+    for container in &mut containers {
         let order_id = container
             .get("id")
             .and_then(Value::as_i64)
             .ok_or_else(internal)?;
-        let items = load_items(state, company_id, operation_id, Some(order_id)).await?;
+        let items = items_by_order.remove(&Some(order_id)).unwrap_or_default();
         container["items"] = Value::Array(items);
         let supplier = container
             .get("supplier")
@@ -188,9 +205,8 @@ async fn load_data(
         {
             container["mold_factory_data"] = factory;
         }
-        containers.push(container);
     }
-    let direct = load_items(state, company_id, operation_id, None).await?;
+    let direct = items_by_order.remove(&None).unwrap_or_default();
     if containers.is_empty() {
         let name = string(&operation, "name", "Contêiner Principal");
         containers.push(json!({"id":-1,"name":name,"container_type":"40' HC","items":direct}));
@@ -325,33 +341,63 @@ fn extract_product_code(display_name: &str) -> Option<String> {
     None
 }
 
-async fn load_items(
+async fn load_items_for_operation(
     state: &crate::AppState,
     company_id: i64,
     operation_id: i64,
-    order_id: Option<i64>,
-) -> Result<Vec<Value>, crate::ApiError> {
-    let rows = if let Some(order_id) = order_id {
-        sqlx::query("SELECT to_jsonb(i) AS data FROM purchase_item i WHERE i.company_id=$1 AND i.order_id=$2 ORDER BY i.id")
-            .bind(company_id).bind(order_id).fetch_all(&state.db).await.map_err(|_| internal())?
-    } else {
-        sqlx::query("SELECT to_jsonb(i) AS data FROM purchase_item i WHERE i.company_id=$1 AND i.operation_id=$2 AND i.order_id IS NULL ORDER BY i.id")
-            .bind(company_id).bind(operation_id).fetch_all(&state.db).await.map_err(|_| internal())?
-    };
-    let mut items = Vec::new();
+    order_ids: &[i64],
+) -> Result<std::collections::HashMap<Option<i64>, Vec<Value>>, crate::ApiError> {
+    let rows = sqlx::query("SELECT to_jsonb(i) AS data FROM purchase_item i WHERE i.company_id=$1 AND (i.order_id = ANY($2::bigint[]) OR (i.operation_id=$3 AND i.order_id IS NULL)) ORDER BY i.id")
+        .bind(company_id)
+        .bind(order_ids)
+        .bind(operation_id)
+        .fetch_all(&state.db)
+        .await
+        .map_err(|_| internal())?;
+    let mut items = Vec::with_capacity(rows.len());
+    let mut item_ids = Vec::with_capacity(rows.len());
     for row in rows {
-        let mut item: Value = row.try_get("data").map_err(|_| internal())?;
+        let item: Value = row.try_get("data").map_err(|_| internal())?;
         let item_id = item
             .get("id")
             .and_then(Value::as_i64)
             .ok_or_else(internal)?;
-        let variants = sqlx::query("SELECT to_jsonb(v) AS data FROM purchase_item_variant v WHERE v.company_id=$1 AND v.item_id=$2 ORDER BY v.id")
-            .bind(company_id).bind(item_id).fetch_all(&state.db).await.map_err(|_| internal())?
-            .into_iter().map(|v| v.try_get::<Value, _>("data").map_err(|_| internal())).collect::<Result<Vec<_>,_>>()?;
-        item["variants"] = Value::Array(variants);
+        item_ids.push(item_id);
         items.push(item);
     }
-    Ok(items)
+    let variant_rows = if item_ids.is_empty() {
+        Vec::new()
+    } else {
+        sqlx::query("SELECT to_jsonb(v) AS data FROM purchase_item_variant v WHERE v.company_id=$1 AND v.item_id = ANY($2::bigint[]) ORDER BY v.id")
+            .bind(company_id)
+            .bind(&item_ids)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|_| internal())?
+    };
+    let mut variants_by_item: std::collections::HashMap<i64, Vec<Value>> =
+        std::collections::HashMap::new();
+    for row in variant_rows {
+        let variant: Value = row.try_get("data").map_err(|_| internal())?;
+        let item_id = variant
+            .get("item_id")
+            .and_then(Value::as_i64)
+            .ok_or_else(internal)?;
+        variants_by_item.entry(item_id).or_default().push(variant);
+    }
+    let mut by_order: std::collections::HashMap<Option<i64>, Vec<Value>> =
+        std::collections::HashMap::new();
+    for mut item in items {
+        let item_id = item
+            .get("id")
+            .and_then(Value::as_i64)
+            .ok_or_else(internal)?;
+        let variants = variants_by_item.remove(&item_id).unwrap_or_default();
+        item["variants"] = Value::Array(variants);
+        let order_id = item.get("order_id").and_then(Value::as_i64);
+        by_order.entry(order_id).or_default().push(item);
+    }
+    Ok(by_order)
 }
 
 async fn factory_for(
@@ -409,12 +455,6 @@ fn fmt_section() -> Format {
 }
 fn fmt_bold() -> Format {
     Format::new().set_bold().set_font_name("Calibri")
-}
-#[cfg(test)]
-fn fmt_border() -> Format {
-    Format::new()
-        .set_border(FormatBorder::Thin)
-        .set_font_name("Calibri")
 }
 fn write_str(
     ws: &mut Worksheet,
@@ -620,199 +660,6 @@ fn unit_cost_xlsx(containers: &[Value]) -> Result<Vec<u8>, crate::ApiError> {
     workbook_bytes(wb)
 }
 
-#[cfg(test)]
-fn spare_parts_xlsx(op: &Value, containers: &[Value]) -> Result<Vec<u8>, crate::ApiError> {
-    let mut wb = Workbook::new();
-    let ws = wb.add_worksheet();
-    ws.set_name("Spare Parts Details").map_err(|_| internal())?;
-    let head = fmt_header();
-    let border = fmt_border();
-    let headers = [
-        "生产单号",
-        "Voltage",
-        "型号（model）",
-        "Spare parts list",
-        "配件照片 (Photo)",
-        "QTY (pcs)",
-        "出货箱数(CARTON)",
-        "长(L)",
-        "宽(W)",
-        "高(H)",
-        "体积(CBM)",
-        "净重(N.W) KGS",
-        "毛重(G.W) KGS",
-        "总净重(TOTAI N.W) KGS",
-        "总毛重(TOTAL G.W.)",
-        "唛头 shipping Mark",
-    ];
-    for (c, h) in headers.iter().enumerate() {
-        write_str(ws, 0, c as u16, h).map_err(|_| internal())?;
-        ws.write_string_with_format(
-            1,
-            c as u16,
-            if (7..10).contains(&c) {
-                ["长(L)", "宽(W)", "高(H)"][c - 7]
-            } else {
-                ""
-            },
-            &head,
-        )
-        .map_err(|_| internal())?;
-    }
-    set_row_format(ws, 0, &head)?;
-    set_row_format(ws, 1, &head)?;
-    let mut r = 2u32;
-    let mut totals = [0.0; 5];
-    let mut count = 0;
-    for c in containers {
-        for it in items(c) {
-            let name = string(it, "product_name", "").to_lowercase();
-            if !field(it, "is_spare_part").as_bool().unwrap_or(false)
-                && !name.contains("peça")
-                && !name.contains("spare")
-                && !name.contains("reposição")
-            {
-                continue;
-            }
-            count += 1;
-            let qty = num(it, "quantity");
-            let per = num(it, "quantity_per_carton").max(1.0);
-            let cartons = if num(it, "carton_quantity") > 0.0 {
-                num(it, "carton_quantity")
-            } else {
-                (qty / per).ceil().max(1.0)
-            };
-            let l = num(it, "carton_length");
-            let w = num(it, "carton_width");
-            let h = num(it, "carton_height");
-            let cbm = if num(it, "total_cbm") > 0.0 {
-                num(it, "total_cbm")
-            } else {
-                ((l * w * h / 1_000_000.0) * cartons * 1_000_000.0).round() / 1_000_000.0
-            };
-            let nw = if num(it, "total_net_weight") > 0.0 {
-                num(it, "total_net_weight")
-            } else {
-                num(it, "carton_net_weight") * cartons
-            };
-            let gw = if num(it, "total_gross_weight") > 0.0 {
-                num(it, "total_gross_weight")
-            } else {
-                num(it, "carton_gross_weight") * cartons
-            };
-            let model = string(
-                it,
-                "product_code",
-                &name.replace("peças de reposição", "").trim().to_owned(),
-            );
-            let voltage = string(it, "voltage", "—");
-            let po = string(
-                it,
-                "product_sku",
-                &string(
-                    it,
-                    "product_code",
-                    &string(c, "name", &string(op, "name", "—")),
-                ),
-            );
-            let parts = field(it, "spare_parts_json")
-                .as_str()
-                .and_then(|s| serde_json::from_str::<Value>(s).ok())
-                .and_then(|v| v.as_array().cloned())
-                .map(|ps| {
-                    ps.iter()
-                        .filter_map(|p| {
-                            let n = string(p, "name", "");
-                            (!n.is_empty()).then(|| {
-                                format!("{}：{}pcs", n, field(p, "quantity").as_i64().unwrap_or(0))
-                            })
-                        })
-                        .collect::<Vec<_>>()
-                        .join("\n")
-                })
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| string(it, "description", &string(it, "product_name", "—")));
-            let shipping = format!(
-                "Spare parts\nModel {model} {}\n{parts}\n\nTotal：{}pcs",
-                if voltage == "—" { "" } else { &voltage },
-                qty as i64
-            );
-            let vals = [po, voltage, model, parts, "—".into()];
-            for (col, v) in vals.iter().enumerate() {
-                ws.write_string_with_format(r, col as u16, v, &border)
-                    .map_err(|_| internal())?;
-            }
-            for (col, v) in [
-                (5, qty),
-                (6, cartons),
-                (7, l),
-                (8, w),
-                (9, h),
-                (10, cbm),
-                (11, num(it, "carton_net_weight")),
-                (12, num(it, "carton_gross_weight")),
-                (13, nw),
-                (14, gw),
-            ] {
-                ws.write_number_with_format(r, col, v, &border)
-                    .map_err(|_| internal())?;
-            }
-            ws.write_string_with_format(r, 15, &shipping, &border)
-                .map_err(|_| internal())?;
-            totals[0] += qty;
-            totals[1] += cartons;
-            totals[2] += cbm;
-            totals[3] += nw;
-            totals[4] += gw;
-            r += 1;
-        }
-    }
-    if count == 0 {
-        let row = [
-            "—",
-            "—",
-            "Nenhuma peça de reposição cadastrada",
-            "—",
-            "—",
-            "0",
-            "0",
-            "0",
-            "0",
-            "0",
-            "0",
-            "0",
-            "0",
-            "0",
-            "0",
-            "—",
-        ];
-        for (c, v) in row.iter().enumerate() {
-            write_str(ws, 2, c as u16, v).map_err(|_| internal())?;
-        }
-    } else {
-        write_str(ws, r, 4, "合计  Total").map_err(|_| internal())?;
-        for (c, v) in [
-            (5, totals[0]),
-            (6, totals[1]),
-            (10, totals[2]),
-            (13, totals[3]),
-            (14, totals[4]),
-        ] {
-            ws.write_number_with_format(r, c, v, &bold_border())
-                .map_err(|_| internal())?;
-        }
-    }
-    for c in 0..16 {
-        ws.set_column_width(c, if c == 15 { 32 } else { 16 })
-            .map_err(|_| internal())?;
-    }
-    workbook_bytes(wb)
-}
-#[cfg(test)]
-fn bold_border() -> Format {
-    Format::new().set_bold().set_border(FormatBorder::Thin)
-}
-
 fn basic_invoice_xlsx(
     op: &Value,
     containers: &[Value],
@@ -825,164 +672,6 @@ fn basic_invoice_xlsx(
     } else {
         invoice::proforma_xlsx(op, containers, overrides, images)
     }
-}
-
-#[cfg(test)]
-fn simple_table_xlsx(containers: &[Value], kind: &str) -> Result<Vec<u8>, crate::ApiError> {
-    let mut wb = Workbook::new();
-    let ws = wb.add_worksheet();
-    let head = fmt_header();
-    if kind == "packing" {
-        ws.set_name("PL").map_err(|_| internal())?;
-        let hdr = [
-            "Container",
-            "Product Code",
-            "Goods Description",
-            "HS Code",
-            "Quantity",
-            "Unit",
-            "QTT/CTN",
-            "Cartons",
-            "L",
-            "W",
-            "H",
-            "CBM",
-            "TTL CBM",
-            "Unit NW",
-            "CTN NW",
-            "CTN GW",
-            "TTL NW",
-            "TTL GW",
-            "Unit Price",
-            "Amount",
-        ];
-        for (c, h) in hdr.iter().enumerate() {
-            write_str(ws, 0, c as u16, h).map_err(|_| internal())?;
-        }
-        set_row_format(ws, 0, &head)?;
-        let mut r = 1;
-        let mut tq = 0.0;
-        let mut tnw = 0.0;
-        let mut tgw = 0.0;
-        let mut tam = 0.0;
-        for con in containers {
-            for it in items(con) {
-                let qty = num(it, "quantity");
-                let price = num(it, "unit_fob");
-                let amount = num(it, "total_fob");
-                let qctn = num(it, "quantity_per_carton").max(1.0);
-                let cartons = if num(it, "carton_quantity") > 0.0 {
-                    num(it, "carton_quantity")
-                } else {
-                    (qty / qctn).ceil()
-                };
-                let nw = num(it, "total_net_weight");
-                let gw = num(it, "total_gross_weight");
-                let cbm = num(it, "total_cbm");
-                let vals = [
-                    string(con, "name", ""),
-                    string(it, "product_code", "—"),
-                    string(it, "product_name", ""),
-                    string(it, "ncm_code", ""),
-                    qty.to_string(),
-                    "pcs".into(),
-                    qctn.to_string(),
-                    cartons.to_string(),
-                    num(it, "carton_length").to_string(),
-                    num(it, "carton_width").to_string(),
-                    num(it, "carton_height").to_string(),
-                    num(it, "carton_cbm").to_string(),
-                    cbm.to_string(),
-                    num(it, "carton_net_weight").to_string(),
-                    nw.to_string(),
-                    num(it, "carton_gross_weight").to_string(),
-                    gw.to_string(),
-                    price.to_string(),
-                    "".into(),
-                ];
-                for (c, v) in vals.iter().take(18).enumerate() {
-                    write_str(ws, r, c as u16, v).map_err(|_| internal())?;
-                }
-                write_num(ws, r, 18, price).map_err(|_| internal())?;
-                write_num(ws, r, 19, amount).map_err(|_| internal())?;
-                tq += qty;
-                tnw += nw;
-                tgw += gw;
-                tam += amount;
-                r += 1;
-            }
-        }
-        write_str(ws, r, 2, "Consignment Total").map_err(|_| internal())?;
-        for (c, v) in [(4, tq), (14, tnw), (16, tgw), (19, tam)] {
-            write_num(ws, r, c, v).map_err(|_| internal())?;
-        }
-        for c in 0..20 {
-            ws.set_column_width(c, 15).map_err(|_| internal())?;
-        }
-    } else {
-        ws.set_name("CI").map_err(|_| internal())?;
-        merged(ws, 0, 1, 16, "COMMERCIAL INVOICE", &head).map_err(|_| internal())?;
-        let headers = [
-            "Product Code",
-            "Goods Description",
-            "HS Code",
-            "Quantity",
-            "Type",
-            "Unit NW",
-            "N.W.",
-            "G.W.",
-            "Price",
-            "Amount",
-        ];
-        for (c, h) in headers.iter().enumerate() {
-            write_str(ws, 23, c as u16, h).map_err(|_| internal())?;
-        }
-        set_row_format(ws, 23, &head)?;
-        let mut r = 24;
-        let mut qtysum = 0.0;
-        let mut amount = 0.0;
-        for con in containers {
-            for it in items(con) {
-                let q = num(it, "quantity");
-                let u = num(it, "unit_fob");
-                let a = num(it, "total_fob");
-                for (c, v) in [
-                    (0, string(it, "exporter", &string(it, "supplier", "—"))),
-                    (1, string(it, "product_name", "")),
-                    (2, string(it, "ncm_code", "")),
-                    (4, "pcs".into()),
-                ] {
-                    write_str(ws, r, c, &v).map_err(|_| internal())?;
-                }
-                for (c, v) in [
-                    (3, q),
-                    (
-                        5,
-                        num(it, "carton_net_weight") / num(it, "quantity_per_carton").max(1.0),
-                    ),
-                    (6, num(it, "total_net_weight")),
-                    (7, num(it, "total_gross_weight")),
-                    (8, u),
-                    (9, a),
-                ] {
-                    write_num(ws, r, c, v).map_err(|_| internal())?;
-                }
-                qtysum += q;
-                amount += a;
-                r += 1;
-            }
-        }
-        write_str(ws, r, 1, "Total This Page").map_err(|_| internal())?;
-        write_num(ws, r, 3, qtysum).map_err(|_| internal())?;
-        write_num(ws, r, 9, amount).map_err(|_| internal())?;
-        write_str(ws, r + 1, 1, "Consignment Total").map_err(|_| internal())?;
-        write_num(ws, r + 1, 3, qtysum).map_err(|_| internal())?;
-        write_num(ws, r + 1, 9, amount).map_err(|_| internal())?;
-        for c in 0..17 {
-            ws.set_column_width(c, 14).map_err(|_| internal())?;
-        }
-    }
-    workbook_bytes(wb)
 }
 
 fn response(bytes: Vec<u8>, filename: String) -> Result<Response, crate::ApiError> {
@@ -1191,8 +880,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn generated_reports_are_valid_xlsx_and_contain_core_fields() {
+    #[tokio::test]
+    async fn generated_reports_are_valid_xlsx_and_contain_core_fields() {
         let op = json!({"name":"IMP-42","status":"fabricacao","exchange_rate":5.1,"invoice_number":"PI-42"});
         let images = std::collections::HashMap::new();
         let containers = vec![
@@ -1201,11 +890,11 @@ mod tests {
         for bytes in [
             summary_xlsx(&op, &containers).unwrap(),
             unit_cost_xlsx(&containers).unwrap(),
-            spare_parts_xlsx(&op, &containers).unwrap(),
+            operation_sheets::spare_parts(&op, &containers).await.unwrap(),
             basic_invoice_xlsx(&op, &containers, &json!({}), false, &images).unwrap(),
             basic_invoice_xlsx(&op, &containers, &json!({}), true, &images).unwrap(),
-            simple_table_xlsx(&containers, "packing").unwrap(),
-            simple_table_xlsx(&containers, "commercial").unwrap(),
+            operation_sheets::packing_list(&op, &containers).await.unwrap(),
+            operation_sheets::commercial_invoice(&op, &containers).unwrap(),
         ] {
             let mut zip = ZipArchive::new(Cursor::new(bytes)).unwrap();
             assert!(zip.by_name("xl/workbook.xml").is_ok());

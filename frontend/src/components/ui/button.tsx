@@ -28,16 +28,16 @@ const buttonVariants = cva(
         unstyled: "bg-transparent p-0 text-inherit shadow-none hover:bg-transparent dark:hover:bg-transparent",
       },
       size: {
-        // Standard desktop action height is 36px (h-9 / min-h-9) and 44px touch on mobile.
-        default: "h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 gap-1.5 px-3 py-2 text-xs",
-        action: "h-9 min-h-9 max-sm:h-11 max-sm:min-h-11 gap-1.5 px-3 py-2 text-xs",
+        // Standard desktop action height is 36px (h-9 / min-h-9) and 40px touch on mobile.
+        default: "h-9 min-h-9 max-sm:h-10 max-sm:min-h-10 gap-1.5 px-3 py-2 text-xs",
+        action: "h-9 min-h-9 max-sm:h-10 max-sm:min-h-10 gap-1.5 px-3 py-2 text-xs",
         field: "h-9 px-3 py-2 text-xs",
         touch: "min-h-11 min-w-11 px-4 py-2.5 text-sm has-[>svg]:px-3.5",
         segmented: "h-8 min-h-8 rounded-md px-3 py-1 text-xs has-[>svg]:px-2.5",
         filter: "h-8 min-h-8 rounded-lg px-2.5 py-1 text-xs",
         menu: "h-9 min-h-9 w-full justify-between rounded-lg px-3 py-2 text-xs",
         xs: "h-6 gap-1 rounded-md px-2 text-xs has-[>svg]:px-1.5 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-8 min-h-8 rounded-lg gap-1.5 px-2.5 text-xs has-[>svg]:px-2",
+        sm: "h-8 min-h-8 max-sm:h-9 max-sm:min-h-9 rounded-lg gap-1.5 px-2.5 text-xs has-[>svg]:px-2",
         lg: "h-10 min-h-10 rounded-lg px-4 text-sm has-[>svg]:px-3.5",
         icon: "size-8 rounded-lg",
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",

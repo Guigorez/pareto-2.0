@@ -108,7 +108,7 @@ export function OnlineUsersPresence() {
       <PopoverContent
         align="end"
         sideOffset={8}
-        className="w-80 p-0 shadow-xl border border-black/[0.08] dark:border-white/[0.10] overflow-hidden rounded-xl bg-white dark:bg-[#18181b]"
+        className="w-[min(20rem,calc(100vw-1.5rem))] p-0 shadow-xl border border-black/[0.08] dark:border-white/[0.10] overflow-hidden rounded-xl bg-white dark:bg-[#18181b]"
       >
         {/* Header */}
         <div className="p-3 bg-zinc-50/70 dark:bg-zinc-900/40 border-b border-zinc-200/80 dark:border-zinc-800/80">

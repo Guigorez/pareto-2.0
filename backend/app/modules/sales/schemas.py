@@ -876,6 +876,7 @@ class TikTokUploadPreviewResponse(BaseModel):
     unmapped_products: List[TikTokUploadPreviewUnmappedItem] = []
     aggregate_rows: List[ShopeeUploadPreviewAggregateItem] = []
     replace_policy_options: List[str] = ["upsert"]
+    preview_token: Optional[str] = None
 
 
 class TikTokUploadConfirmResponse(BaseModel):
@@ -944,6 +945,7 @@ class MercadoLivreUploadPreviewResponse(BaseModel):
     unmapped_products: List[MercadoLivreUploadPreviewUnmappedItem] = []
     aggregate_rows: List[ShopeeUploadPreviewAggregateItem] = []
     replace_policy_options: List[str] = ["upsert"]
+    preview_token: Optional[str] = None
 
 
 class MercadoLivreUploadConfirmResponse(BaseModel):

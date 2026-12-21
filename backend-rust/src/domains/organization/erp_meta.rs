@@ -12,8 +12,8 @@ use serde_json::{json, Value};
 use sqlx::{PgPool, Row};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
-    sync::Arc,
-    time::Duration,
+    sync::{Arc, Mutex, OnceLock},
+    time::{Duration, Instant},
 };
 use tiberius::{AuthMethod, Client, Config};
 use tokio::net::TcpStream;
@@ -23,6 +23,56 @@ use crate::{authorized_company, ApiError, AppState};
 
 const ERP_LOGIN_TIMEOUT: Duration = Duration::from_secs(15);
 const ERP_QUERY_TIMEOUT: Duration = Duration::from_secs(60);
+const ERP_META_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
+const ERP_META_CACHE_MAX_ENTRIES: usize = 128;
+
+#[derive(Clone)]
+struct CachedErpSchema {
+    expires_at: Instant,
+    value: Value,
+}
+
+fn erp_meta_cache() -> &'static Mutex<HashMap<i64, CachedErpSchema>> {
+    static CACHE: OnceLock<Mutex<HashMap<i64, CachedErpSchema>>> = OnceLock::new();
+    CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn cached_erp_schema(company_id: i64) -> Option<Value> {
+    let now = Instant::now();
+    let mut cache = erp_meta_cache().lock().ok()?;
+    match cache.get(&company_id) {
+        Some(entry) if entry.expires_at > now => Some(entry.value.clone()),
+        Some(_) => {
+            cache.remove(&company_id);
+            None
+        }
+        None => None,
+    }
+}
+
+fn store_cached_erp_schema(company_id: i64, value: Value) {
+    let now = Instant::now();
+    let Ok(mut cache) = erp_meta_cache().lock() else {
+        return;
+    };
+    cache.retain(|_, entry| entry.expires_at > now);
+    if !cache.contains_key(&company_id) && cache.len() >= ERP_META_CACHE_MAX_ENTRIES {
+        if let Some(oldest_key) = cache
+            .iter()
+            .min_by_key(|(_, entry)| entry.expires_at)
+            .map(|(key, _)| *key)
+        {
+            cache.remove(&oldest_key);
+        }
+    }
+    cache.insert(
+        company_id,
+        CachedErpSchema {
+            expires_at: now + ERP_META_CACHE_TTL,
+            value,
+        },
+    );
+}
 
 const QUERY_COLUMNS: &str = r#"
 SELECT
@@ -542,13 +592,18 @@ async fn get_erp_metadata(
     headers: HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let company_id = authorized_company(&headers, &state).await?;
+    if let Some(cached) = cached_erp_schema(company_id) {
+        return Ok(Json(cached));
+    }
     let Some(credentials) = load_company_credentials(&state.db, company_id).await? else {
         return Ok(Json(error_schema_response(
             "ERP credentials are not configured",
         )));
     };
     let source = SqlServerMetaSource::new(credentials);
-    Ok(Json(build_schema_response(&source).await))
+    let response = build_schema_response(&source).await;
+    store_cached_erp_schema(company_id, response.clone());
+    Ok(Json(response))
 }
 
 #[cfg(test)]

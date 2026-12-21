@@ -28,6 +28,8 @@ import {
 import api from "@/services/api"
 import { cn } from "@/lib/utils"
 import { useRBAC } from "@/hooks/useRBAC"
+import { useMediaQuery } from "@/hooks/use-media-query"
+import { mobileWorkspaceLinks } from "@/config/mobile-navigation"
 import { useUserContext } from "@/context/UserContext"
 import { useCommandPalette } from "@/providers/CommandPaletteProvider"
 import { PERMISSIONS, type PermissionResource } from "@/config/permissions"
@@ -35,6 +37,7 @@ import {
     NAVIGATION_GROUPS,
     filterBetaNavigation,
     flattenNavigationItems,
+    type NavigationItem,
 } from "@/config/navigation"
 import {
     type CommandFilterScope,
@@ -101,9 +104,7 @@ const CANONICAL_NAVIGATION_GROUPS = IS_BETA
     ? filterBetaNavigation(NAVIGATION_GROUPS)
     : NAVIGATION_GROUPS
 
-const CANONICAL_NAVIGATION_PAGES: StaticPage[] = flattenNavigationItems(
-    CANONICAL_NAVIGATION_GROUPS,
-).map((item) => ({
+const navigationPage = (item: NavigationItem): StaticPage => ({
     id:
         item.id ??
         `nav_${item.href?.replace(/[^a-z0-9]+/gi, "_").replace(/^_|_$/g, "")}`,
@@ -113,7 +114,10 @@ const CANONICAL_NAVIGATION_PAGES: StaticPage[] = flattenNavigationItems(
     icon: item.icon ?? LayoutDashboard,
     synonyms: item.synonyms,
     permission: item.permission,
-}))
+})
+
+const CANONICAL_NAVIGATION_PAGES = flattenNavigationItems(CANONICAL_NAVIGATION_GROUPS).map(navigationPage)
+const MOBILE_WORKSPACES = mobileWorkspaceLinks(CANONICAL_NAVIGATION_GROUPS).map(navigationPage)
 
 const ADDITIONAL_STATIC_PAGES: StaticPage[] = [
     {
@@ -158,8 +162,19 @@ const STATIC_PAGES: StaticPage[] = [
     ...ADDITIONAL_STATIC_PAGES,
 ]
 
-const emptySubscribe = () => () => {}
+/**
+ * Routes that require a permission, longest prefix first. Every palette entry
+ * (navigation page, favorite, recent or backend record) is resolved through
+ * this list so nothing the effective RBAC denies can be offered or opened.
+ */
+const RESTRICTED_ROUTES: { base: string; permission: PermissionResource }[] =
+    CANONICAL_NAVIGATION_PAGES.flatMap((page) =>
+        page.permission
+            ? [{ base: page.url.split(/[?#]/)[0], permission: page.permission }]
+            : [],
+    ).sort((a, b) => b.base.length - a.base.length)
 
+const emptySubscribe = () => () => {}
 function useIsMounted(): boolean {
     return React.useSyncExternalStore(
         emptySubscribe,
@@ -194,7 +209,7 @@ function Kbd({
     return (
         <kbd
             className={cn(
-                "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-black/[0.08] dark:border-white/[0.12] bg-zinc-50/90 dark:bg-white/[0.06] font-sans text-[10.5px] font-medium text-zinc-500 dark:text-zinc-400 shadow-[0_1px_0_rgba(0,0,0,0.04)] select-none",
+                "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] border border-[#eae8ee] dark:border-[#3c384c] bg-[#f6f5fa] dark:bg-white/[0.06] font-sans text-[10.5px] font-medium text-[#736f7e] dark:text-[#b1abc0] shadow-[0_1px_0_rgba(0,0,0,0.04)] select-none",
                 square ? "w-5 px-0" : "px-1.5",
                 className,
             )}
@@ -219,7 +234,7 @@ function HighlightText({
         return (
             <span
                 className={cn(
-                    "text-[13px] font-medium text-zinc-900 dark:text-zinc-100 truncate",
+                    "text-[13px] font-medium text-[#24212e] dark:text-[#f1edf9] truncate",
                     mono && "font-mono text-[12.5px]",
                 )}
             >
@@ -232,7 +247,7 @@ function HighlightText({
     return (
         <span
             className={cn(
-                "text-[13px] text-zinc-700 dark:text-zinc-300 truncate",
+                "text-[13px] text-[#4b4757] dark:text-[#cfc9dd] truncate",
                 mono && "font-mono text-[12.5px]",
             )}
         >
@@ -241,7 +256,7 @@ function HighlightText({
                     key={index}
                     className={
                         segment.matched
-                            ? "font-semibold text-zinc-950 dark:text-zinc-50"
+                            ? "font-semibold text-[#24212e] dark:text-[#f1edf9]"
                             : "font-normal"
                     }
                 >
@@ -267,14 +282,14 @@ function CommandPaletteItem({
         <CommandItem
             value={value}
             onSelect={onSelect}
-            className="group flex items-center justify-between gap-3 px-2.5 py-2 rounded-lg cursor-pointer"
+            className="group flex items-center justify-between gap-3 px-2.5 py-2 rounded-[9px] cursor-pointer transition-colors duration-100 data-[selected=true]:bg-[#f4f0ff] dark:data-[selected=true]:bg-[#332c4a] data-[selected=true]:text-[#24212e] dark:data-[selected=true]:text-[#f1edf9]"
         >
-            <div className="flex items-center gap-2.5 min-w-0 flex-1 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.6] [&_svg]:text-zinc-400 dark:[&_svg]:text-zinc-500 group-data-[selected=true]:[&_svg]:text-zinc-700 dark:group-data-[selected=true]:[&_svg]:text-zinc-200 [&_svg]:transition-colors">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.6] [&_svg]:text-[#8a8696] dark:[&_svg]:text-[#a099b4] group-data-[selected=true]:[&_svg]:text-[#6842c2] dark:group-data-[selected=true]:[&_svg]:text-[#c3aafa] [&_svg]:transition-colors">
                 {children}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
                 {rightSlot}
-                <span className="hidden group-data-[selected=true]:inline-flex items-center gap-1.5 text-[11.5px] font-normal text-zinc-400 dark:text-zinc-500">
+                <span className="hidden group-data-[selected=true]:inline-flex items-center gap-1.5 text-[11.5px] font-normal text-[#8a8696] dark:text-[#a099b4]">
                     <span>Abrir</span>
                     <Kbd square className="bg-white dark:bg-white/[0.08]">
                         <CornerDownLeft className="size-2.5 stroke-[1.75] text-current" />
@@ -301,7 +316,7 @@ function FavoriteToggleButton({
                 "inline-flex size-6 items-center justify-center rounded-md transition-opacity cursor-pointer hover:bg-black/[0.05] dark:hover:bg-white/[0.08]",
                 isFavorite
                     ? "text-amber-500 dark:text-amber-400 opacity-100"
-                    : "text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-200 opacity-0 group-hover:opacity-100 group-data-[selected=true]:opacity-100 focus-visible:opacity-100",
+                    : "text-zinc-400 dark:text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-200 opacity-0 max-sm:opacity-100 [@media(hover:none)]:opacity-100 group-hover:opacity-100 group-data-[selected=true]:opacity-100 focus-visible:opacity-100",
             )}
             onClick={(e) => {
                 e.preventDefault()
@@ -333,6 +348,7 @@ function CommandPalettePanel({
     const { resolvedTheme, setTheme } = useTheme()
     const { currentUser, updateProfile } = useUserContext()
     const { hasPermission } = useRBAC()
+    const mobile = useMediaQuery("(max-width: 767px)")
 
     const [query, setQuery] = React.useState("")
     const [filterScope, setFilterScope] = React.useState<CommandFilterScope>("all")
@@ -395,6 +411,28 @@ function CommandPalettePanel({
         () => (shouldFetchRecords ? searchSnapshot.results : []),
         [shouldFetchRecords, searchSnapshot.results],
     )
+
+    /**
+     * RBAC guard for anything that opens a route: the canonical navigation tree
+     * decides which permission each path needs.
+     */
+    const permittedRoute = React.useCallback(
+        (rawUrl: string) => {
+            const [pathname] = normalizeSearchResultUrl(rawUrl).split(/[?#]/)
+            const match = RESTRICTED_ROUTES.find(
+                (route) =>
+                    pathname === route.base ||
+                    pathname.startsWith(`${route.base}/`),
+            )
+            return match ? hasPermission(match.permission) : true
+        },
+        [hasPermission],
+    )
+
+    const permittedResults = React.useMemo(
+        () => activeResults.filter((result) => permittedRoute(result.url)),
+        [activeResults, permittedRoute],
+    )
     const hasSearchError =
         shouldFetchRecords &&
         searchSnapshot.query === trimmedQuery &&
@@ -422,28 +460,28 @@ function CommandPalettePanel({
     )
 
     const operations = React.useMemo(
-        () => activeResults.filter((r) => r.type === "operation"),
-        [activeResults],
+        () => permittedResults.filter((r) => r.type === "operation"),
+        [permittedResults],
     )
     const containers = React.useMemo(
-        () => activeResults.filter((r) => r.type === "container"),
-        [activeResults],
+        () => permittedResults.filter((r) => r.type === "container"),
+        [permittedResults],
     )
     const products = React.useMemo(
-        () => activeResults.filter((r) => r.type === "product"),
-        [activeResults],
+        () => permittedResults.filter((r) => r.type === "product"),
+        [permittedResults],
     )
     const sales = React.useMemo(
-        () => activeResults.filter((r) => r.type === "sale"),
-        [activeResults],
+        () => permittedResults.filter((r) => r.type === "sale"),
+        [permittedResults],
     )
 
     const permittedPages = React.useMemo(
         () =>
-            STATIC_PAGES.filter(
+            (mobile ? [...MOBILE_WORKSPACES, ...STATIC_PAGES] : STATIC_PAGES).filter(
                 (page) => !page.permission || hasPermission(page.permission),
             ),
-        [hasPermission],
+        [hasPermission, mobile],
     )
 
     const favoriteIds = React.useMemo(
@@ -549,7 +587,7 @@ function CommandPalettePanel({
     const hasQueryItems =
         Boolean(trimmedQuery) &&
         ((showPages && filteredPages.length > 0) ||
-            (showRecords && activeResults.length > 0) ||
+            (showRecords && permittedResults.length > 0) ||
             (showActions && filteredActions.length > 0))
 
     const hasVisibleItems = hasZeroStateItems || hasQueryItems
@@ -575,14 +613,16 @@ function CommandPalettePanel({
             loop
             shouldFilter={false}
             onKeyDown={handleCommandKeyDown}
-            className="flex flex-col bg-transparent"
+            className="flex flex-col bg-transparent [&_[cmdk-group-heading]]:text-[#8a8696] dark:[&_[cmdk-group-heading]]:text-[#a099b4] [&_[cmdk-group-heading]]:tracking-[0.01em]"
         >
             <CommandInput
                 ref={inputRef}
-                placeholder={scopedPlaceholder}
+                placeholder={mobile ? (filterScope === "all" ? "Buscar no Pareto" : "Buscar…") : scopedPlaceholder}
                 value={query}
                 onValueChange={setQuery}
                 autoFocus
+                className="text-[#24212e] dark:text-[#f1edf9] caret-[#7753d9] dark:caret-[#b095ff] placeholder:text-[#8a8696] dark:placeholder:text-[#a099b4]"
+                wrapperClassName="border-[#eae8ee] dark:border-[#3c384c] [&>svg]:text-[#8a8696] dark:[&>svg]:text-[#a099b4]"
                 rightSlot={
                     <>
                         {filterScope !== "all" && (
@@ -594,7 +634,7 @@ function CommandPalettePanel({
                                 }}
                                 title="Limpar filtro (Tab alterna)"
                                 aria-label={`Filtro ativo: ${getCommandScopeLabel(filterScope)}. Clique para limpar`}
-                                className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-indigo-200/80 dark:border-indigo-400/25 bg-indigo-50/90 dark:bg-indigo-500/15 px-2 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/80 dark:hover:bg-indigo-500/25 transition-colors cursor-pointer"
+                                className="inline-flex h-6 items-center gap-1 rounded-[6px] border border-[#6842c2]/25 dark:border-[#b095ff]/30 bg-[#f0ebff] dark:bg-[#40355a] px-2 text-[11px] font-medium text-[#6842c2] dark:text-[#c3aafa] hover:bg-[#e7e0ff] dark:hover:bg-[#4a3e69] transition-colors duration-150 cursor-pointer"
                             >
                                 <span>{getCommandScopeLabel(filterScope)}</span>
                                 <X className="size-3 opacity-75" />
@@ -604,15 +644,20 @@ function CommandPalettePanel({
                             type="button"
                             onClick={onClose}
                             aria-label="Fechar busca"
-                            className="inline-flex h-6 items-center justify-center rounded-[6px] border border-black/[0.08] dark:border-white/[0.12] bg-zinc-50/90 dark:bg-white/[0.06] px-1.5 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 shadow-[0_1px_0_rgba(0,0,0,0.04)] hover:bg-zinc-100 dark:hover:bg-white/[0.10] hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+                            className="inline-flex size-9 sm:h-6 sm:w-auto items-center justify-center rounded-[6px] border border-[#eae8ee] dark:border-[#3c384c] bg-[#f6f5fa] dark:bg-white/[0.06] px-1.5 text-[11px] font-medium text-[#736f7e] dark:text-[#b1abc0] shadow-[0_1px_0_rgba(0,0,0,0.04)] hover:bg-[#efedf5] dark:hover:bg-white/[0.10] hover:text-[#24212e] dark:hover:text-[#f1edf9] transition-colors duration-150 cursor-pointer"
                         >
-                            Esc
+                            <X className="size-4 sm:hidden" /><span className="hidden sm:inline">Esc</span>
                         </BareButton>
                     </>
                 }
             />
 
-            <CommandList className="min-h-[260px] max-h-[min(456px,68vh)] px-2 py-1.5 overflow-y-auto custom-scrollbar">
+            <div className="flex gap-1 overflow-x-auto no-scrollbar px-3 py-2 sm:hidden" aria-label="Filtrar busca">
+                {([ ["all", "Tudo"], ["pages", "Módulos"], ["records", "Registros"], ["actions", "Ações"] ] as const).map(([id, label]) => (
+                    <BareButton key={id} type="button" aria-pressed={filterScope === id} onClick={() => setFilterScope(id)} className={cn("min-h-9 shrink-0 rounded-md px-3 text-xs", filterScope === id ? "bg-muted font-semibold text-foreground" : "text-muted-foreground")}>{label}</BareButton>
+                ))}
+            </div>
+            <CommandList className="min-h-0 max-h-[min(456px,calc(100dvh-9rem))] md:min-h-[260px] md:max-h-[min(456px,68vh)] px-2 py-1.5 overflow-y-auto custom-scrollbar">
                 {!hasVisibleItems && (
                     <CommandEmpty className="py-14 text-center">
                         {isSearchingRecords ? (
@@ -1029,7 +1074,7 @@ function CommandPalettePanel({
                 )}
             </CommandList>
 
-            <div className="flex items-center justify-between px-3.5 py-2.5 border-t border-black/[0.06] dark:border-white/[0.08] bg-zinc-50/80 dark:bg-white/[0.02] text-[11.5px] text-zinc-500 dark:text-zinc-400">
+            <div className="hidden sm:flex items-center justify-between px-3.5 py-2.5 border-t border-[#eae8ee] dark:border-[#3c384c] bg-[#fcfbfd] dark:bg-white/[0.02] text-[11.5px] text-[#736f7e] dark:text-[#b1abc0]">
                 <div className="flex items-center gap-3.5 sm:gap-4">
                     <span className="inline-flex items-center gap-1">
                         <Kbd square>
@@ -1123,7 +1168,7 @@ export function CommandPalette() {
                     inputRef.current?.focus()
                 }}
                 overlayClassName="bg-black/25 dark:bg-black/60 backdrop-blur-[1.5px]"
-                className="overflow-hidden p-0 sm:p-0 max-w-[calc(100%-1.5rem)] sm:max-w-[600px] border border-black/[0.08] dark:border-white/[0.10] shadow-[0_24px_64px_-16px_rgba(0,0,0,0.16)] dark:shadow-[0_24px_64px_-12px_rgba(0,0,0,0.65)] rounded-2xl bg-white dark:bg-[#1c1c1e] gap-0"
+                className="top-[max(0.75rem,env(safe-area-inset-top))] translate-y-0 md:top-[50%] md:translate-y-[-50%] max-h-[calc(100dvh-1.5rem)] overflow-hidden p-0 sm:p-0 max-w-[calc(100%-1.5rem)] sm:max-w-[600px] border border-[#eae8ee] dark:border-[#3c384c] shadow-[0_24px_64px_-16px_rgba(35,25,53,0.20)] dark:shadow-[0_28px_72px_-12px_rgba(0,0,0,0.70)] rounded-2xl bg-white dark:bg-[#242132] gap-0 transition-[opacity,transform] duration-150"
             >
                 <DialogHeader className="sr-only">
                     <DialogTitle>Paleta de Comandos</DialogTitle>

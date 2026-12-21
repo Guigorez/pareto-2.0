@@ -79,6 +79,7 @@ def build() -> None:
 
 def hygiene() -> None:
     run([sys.executable, str(ROOT / "scripts" / "check_repository_hygiene.py")], ROOT)
+    run([sys.executable, str(ROOT / "scripts" / "check_architecture_boundaries.py")], ROOT)
 
 
 def check() -> None:

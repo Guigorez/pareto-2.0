@@ -615,35 +615,40 @@ async fn financial_period(
         }
     }
     let sample = &rows[..rows.len().min(1000)];
-    for (i, r) in sample.iter().enumerate() {
-        let ty: String = r.try_get("type").unwrap_or_default();
-        let amount: rust_decimal::Decimal = r.try_get("amount").unwrap_or_default();
-        let due: Option<NaiveDate> = r.try_get("due_date").unwrap_or(None);
-        let peers: Vec<_> = sample
-            .iter()
-            .filter(|p| {
-                p.try_get::<String, _>("type").ok().as_deref() == Some(ty.as_str())
-                    && p.try_get::<rust_decimal::Decimal, _>("amount").ok() == Some(amount)
-                    && p.try_get::<Option<NaiveDate>, _>("due_date").ok() == Some(due)
-            })
-            .collect();
-        if peers.len() > 1 {
+    let mut peer_counts: HashMap<(String, rust_decimal::Decimal, Option<NaiveDate>), usize> =
+        HashMap::new();
+    let sample_keys: Vec<(String, rust_decimal::Decimal, Option<NaiveDate>)> = sample
+        .iter()
+        .map(|r| {
+            let ty: String = r.try_get("type").unwrap_or_default();
+            let amount: rust_decimal::Decimal = r.try_get("amount").unwrap_or_default();
+            let due: Option<NaiveDate> = r.try_get("due_date").unwrap_or(None);
+            (ty, amount, due)
+        })
+        .collect();
+    for key in &sample_keys {
+        *peer_counts.entry(key.clone()).or_insert(0) += 1;
+    }
+    for (r, key) in sample.iter().zip(sample_keys.iter()) {
+        let peers = peer_counts.get(key).copied().unwrap_or(0);
+        if peers > 1 {
             let id: i32 = r.try_get("id").unwrap_or_default();
             let title: String = r.try_get("title").unwrap_or_default();
-            let pdate = due
+            let ty = &key.0;
+            let amount = key.1;
+            let pdate = key
+                .2
                 .map(|d| d.format("%d/%m/%Y").to_string())
                 .unwrap_or_else(|| "s/d".into());
-            fs.push(finding("SUSPECTED_DUPLICATE","warning","suspect",format!("Candidato a duplicidade: {title}"),format!("Lançamento #{id} possui mesmo valor (R$ {amount:.2}), tipo ('{ty}') e vencimento ({pdate}) que outros {} registro(s) no mesmo período. Candidato a duplicidade requer verificação manual; nunca exclua sem conferência.",peers.len()-1),"financial_posting",Some(id.to_string()),format!("/financeiro/lancamentos?start_date={start}&end_date={end}&date_basis={basis}&posting_id={id}&from_task_id={task}"),"Conferir comprovantes e confirmar se representam despesas distintas."));
+            fs.push(finding("SUSPECTED_DUPLICATE","warning","suspect",format!("Candidato a duplicidade: {title}"),format!("Lançamento #{id} possui mesmo valor (R$ {amount:.2}), tipo ('{ty}') e vencimento ({pdate}) que outros {} registro(s) no mesmo período. Candidato a duplicidade requer verificação manual; nunca exclua sem conferência.",peers-1),"financial_posting",Some(id.to_string()),format!("/financeiro/lancamentos?start_date={start}&end_date={end}&date_basis={basis}&posting_id={id}&from_task_id={task}"),"Conferir comprovantes e confirmar se representam despesas distintas."));
         }
-        let _ = i;
     }
     let fp = hash(&raw);
-    let (label, basis_pt) = match basis {
-        "payment_date" => ("pagamento", "pagamento"),
-        "competence_date" => ("competence_date", "competência"),
-        _ => ("vencimento", "vencimento"),
+    let basis_pt = match basis {
+        "payment_date" => "pagamento",
+        "competence_date" => "competência",
+        _ => "vencimento",
     };
-    let _ = label;
     let partial = total > 1000;
     let summary=format!("{total} lançamentos encontrados no período de {} a {} (base: {basis_pt}). A pagar: R$ {payable:.2} | A receber: R$ {receivable:.2}.{}",start.format("%d/%m/%Y"),end.format("%d/%m/%Y"),if partial{" [AVISO: conferência parcial >1.000 lançamentos]"}else{""});
     if partial {

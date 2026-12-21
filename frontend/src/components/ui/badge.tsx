@@ -98,7 +98,7 @@ function Badge({
       data-slot="badge"
       data-variant={currentVariant}
       data-size={size}
-      className={cn(className, badgeVariants({ variant, size }))}
+      className={cn(badgeVariants({ variant, size }), className)}
       {...props}
     >
       {dot && (

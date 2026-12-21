@@ -3,8 +3,28 @@
 
 use crate::common::remove_diacritics;
 use chrono::{Datelike, Duration, NaiveDate};
-use regex::Regex;
 use serde::{Deserialize, Serialize};
+
+crate::static_regex! {
+    re_cep => r"\b\d{2}\.?\d{3}[-\s]?\d{3}\b|\b\d{5}[-\s]\d{3}\b";
+    re_logr => r"^\s*(RUA|R\.|AVENIDA|AV\.?|ALAMEDA|AL\.|RODOVIA|ROD\.?|TRAVESSA|TV\.?|PRACA|PCA\.|ESTRADA|EST\.|LARGO|QUADRA|QD\.|LOTE|LT\.|CONJUNTO|CJ\.|SETOR|ST\.)\b";
+    re_street => r"\b(RUA|AVENIDA|AV|RODOVIA|ROD|TRAVESSA|ESTRADA|ALAMEDA|PRACA|LARGO)\b";
+    re_uf => r"[-/,]\s*(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b";
+    re_num => r",\s*\d+|\bN[ºO°]?\s*\d+";
+    re_words => r"\b(ANDAR|SALA|CJ|CONJUNTO|BLOCO|LOTE|QUADRA|BAIRRO|CENTRO|CEP|KM|DISTRITO|ZONA)\b";
+    re_cnpj => r"\b(\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2})\b";
+    re_cpf => r"\b(\d{3}\.\d{3}\.\d{3}-\d{2})\b";
+    re_date => r"^\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}$";
+    re_only_digits => r"^[\d\s.,\-/()]+$";
+    re_strip => r"(?i)\s*-\s*CNPJ.*|\s*-\s*CPF.*|\s*CNPJ/CPF:?.*|\s*CNPJ:?.*|\s*CPF:?.*|\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}.*|\b\d{3}\.\d{3}\.\d{3}-\d{2}.*";
+    re_beneficiario_kw => r"(?i)^(BENEFICI[AÁ]RIO(\s+FINAL)?|CEDENTE|RAZ[AÃ]O\s+SOCIAL|FAVORECIDO|NOME\s+DO\s+BENEFICI[AÁ]RIO|NOME\s+DO\s+CEDENTE)\b";
+    re_pagador_kw => r"(?i)^(PAGADOR|SACADO|NOME\s+DO\s+PAGADOR|NOME\s+DO\s+SACADO|CLIENTE)\b";
+    re_split_cols => r"\s{2,}";
+    re_all_cnpj => r"\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b";
+    re_bancario => r"(\d{5}[\.\s]?\d{5}\s*[\.\s]?\s*\d{5}[\.\s]?\d{6}\s*[\.\s]?\s*\d{5}[\.\s]?\d{6}\s*[\.\s]?\s*\d\s*[\.\s]?\s*\d{14})";
+    re_concess => r"(8\d{10,11}[-\s\.]?\d{11,12}[-\s\.]?\d{11,12}[-\s\.]?\d{11,12})";
+    re_continuo => r"\b(\d{44}|\d{47}|8\d{47})\b";
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BoletoResultado {
@@ -93,25 +113,6 @@ pub fn modulo10(num: &str) -> u32 {
         0
     } else {
         10 - resto
-    }
-}
-
-/// Módulo 11 FEBRABAN para código de barras de título bancário (pesos 2 a 9)
-pub fn modulo11_banco(num: &str) -> u32 {
-    let mut soma = 0;
-    let mut peso = 2;
-    for c in num.chars().rev() {
-        if let Some(d) = c.to_digit(10) {
-            soma += d * peso;
-            peso = if peso == 9 { 2 } else { peso + 1 };
-        }
-    }
-    let resto = soma % 11;
-    let dac = 11 - resto;
-    if dac == 0 || dac == 10 || dac == 11 {
-        1
-    } else {
-        dac
     }
 }
 
@@ -239,25 +240,18 @@ pub fn is_address(s: &str) -> bool {
     }
     let upper = s.to_uppercase();
 
-    let re_cep = Regex::new(r"\b\d{2}\.?\d{3}[-\s]?\d{3}\b|\b\d{5}[-\s]\d{3}\b").unwrap();
-    if re_cep.is_match(s) {
+    if re_cep().is_match(s) {
         return true;
     }
 
-    let re_logr = Regex::new(r"^\s*(RUA|R\.|AVENIDA|AV\.?|ALAMEDA|AL\.|RODOVIA|ROD\.?|TRAVESSA|TV\.?|PRACA|PCA\.|ESTRADA|EST\.|LARGO|QUADRA|QD\.|LOTE|LT\.|CONJUNTO|CJ\.|SETOR|ST\.)\b").unwrap();
-    if re_logr.is_match(&upper) {
+    if re_logr().is_match(&upper) {
         return true;
     }
 
-    let re_street =
-        Regex::new(r"\b(RUA|AVENIDA|AV|RODOVIA|ROD|TRAVESSA|ESTRADA|ALAMEDA|PRACA|LARGO)\b")
-            .unwrap();
-    let re_uf = Regex::new(r"[-/,]\s*(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\b").unwrap();
-    let re_num = Regex::new(r",\s*\d+|\bN[ºO°]?\s*\d+").unwrap();
-    let re_words = Regex::new(
-        r"\b(ANDAR|SALA|CJ|CONJUNTO|BLOCO|LOTE|QUADRA|BAIRRO|CENTRO|CEP|KM|DISTRITO|ZONA)\b",
-    )
-    .unwrap();
+    let re_street = re_street();
+    let re_uf = re_uf();
+    let re_num = re_num();
+    let re_words = re_words();
 
     let has_street = re_street.is_match(&upper);
     let has_uf = re_uf.is_match(&upper);
@@ -341,12 +335,10 @@ pub fn is_label(s: &str) -> bool {
 }
 
 pub fn extract_cnpj_cpf_from_str(s: &str) -> Option<String> {
-    let re_cnpj = Regex::new(r"\b(\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2})\b").unwrap();
-    if let Some(m) = re_cnpj.find(s) {
+    if let Some(m) = re_cnpj().find(s) {
         return Some(m.as_str().to_string());
     }
-    let re_cpf = Regex::new(r"\b(\d{3}\.\d{3}\.\d{3}-\d{2})\b").unwrap();
-    if let Some(m) = re_cpf.find(s) {
+    if let Some(m) = re_cpf().find(s) {
         return Some(m.as_str().to_string());
     }
     None
@@ -357,17 +349,14 @@ pub fn clean_company_name(name: &str) -> Option<String> {
     if trimmed.len() < 3 {
         return None;
     }
-    let re_date = Regex::new(r"^\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}$").unwrap();
-    if re_date.is_match(trimmed) {
+    if re_date().is_match(trimmed) {
         return None;
     }
-    let re_only_digits = Regex::new(r"^[\d\s.,\-/()]+$").unwrap();
-    if re_only_digits.is_match(trimmed) {
+    if re_only_digits().is_match(trimmed) {
         return None;
     }
 
-    let re_strip = Regex::new(r"(?i)\s*-\s*CNPJ.*|\s*-\s*CPF.*|\s*CNPJ/CPF:?.*|\s*CNPJ:?.*|\s*CPF:?.*|\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}.*|\b\d{3}\.\d{3}\.\d{3}-\d{2}.*").unwrap();
-    let cleaned = re_strip.replace(trimmed, "").trim().to_string();
+    let cleaned = re_strip().replace(trimmed, "").trim().to_string();
     let trimmed_punct = cleaned
         .trim_matches(|c: char| c.is_ascii_punctuation() || c.is_whitespace())
         .to_string();
@@ -387,11 +376,9 @@ pub fn extrair_entidades(text: &str) -> EntidadesBoleto {
         .collect();
     let mut entidades = EntidadesBoleto::default();
 
-    let re_beneficiario_kw = Regex::new(r"(?i)^(BENEFICI[AÁ]RIO(\s+FINAL)?|CEDENTE|RAZ[AÃ]O\s+SOCIAL|FAVORECIDO|NOME\s+DO\s+BENEFICI[AÁ]RIO|NOME\s+DO\s+CEDENTE)\b").unwrap();
-    let re_pagador_kw =
-        Regex::new(r"(?i)^(PAGADOR|SACADO|NOME\s+DO\s+PAGADOR|NOME\s+DO\s+SACADO|CLIENTE)\b")
-            .unwrap();
-    let re_split_cols = Regex::new(r"\s{2,}").unwrap();
+    let re_beneficiario_kw = re_beneficiario_kw();
+    let re_pagador_kw = re_pagador_kw();
+    let re_split_cols = re_split_cols();
 
     // 1. Pagador
     for (i, line) in linhas.iter().enumerate() {
@@ -513,8 +500,7 @@ pub fn extrair_entidades(text: &str) -> EntidadesBoleto {
 
     // Fallback CNPJs
     if entidades.beneficiario.is_some() && entidades.beneficiario_cnpj.is_none() {
-        let re_all_cnpj = Regex::new(r"\b\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2}\b").unwrap();
-        for m in re_all_cnpj.find_iter(text) {
+        for m in re_all_cnpj().find_iter(text) {
             let s = m.as_str().to_string();
             if Some(&s) != entidades.pagador_cnpj.as_ref() {
                 entidades.beneficiario_cnpj = Some(s);
@@ -640,14 +626,9 @@ pub fn validar_linha(linha_str: &str) -> BoletoResultado {
 pub fn extrair_de_pdf_bytes(bytes: &[u8]) -> BoletoResultado {
     let inicio = std::time::Instant::now();
 
-    let re_bancario = Regex::new(
-        r"(\d{5}[\.\s]?\d{5}\s*[\.\s]?\s*\d{5}[\.\s]?\d{6}\s*[\.\s]?\s*\d{5}[\.\s]?\d{6}\s*[\.\s]?\s*\d\s*[\.\s]?\s*\d{14})"
-    ).unwrap();
-
-    let re_concess =
-        Regex::new(r"(8\d{10,11}[-\s\.]?\d{11,12}[-\s\.]?\d{11,12}[-\s\.]?\d{11,12})").unwrap();
-
-    let re_continuo = Regex::new(r"\b(\d{44}|\d{47}|8\d{47})\b").unwrap();
+    let re_bancario = re_bancario();
+    let re_concess = re_concess();
+    let re_continuo = re_continuo();
 
     if let Ok(texto_pdf) = pdf_extract::extract_text_from_mem(bytes) {
         let entidades = extrair_entidades(&texto_pdf);

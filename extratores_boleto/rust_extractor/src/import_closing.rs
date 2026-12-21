@@ -2,8 +2,34 @@
 //! Varredura semântica multipágina com detecção heurística e cálculo de tributos aduaneiros em < 2ms.
 
 use crate::common::parse_brl_value;
-use regex::Regex;
 use serde::{Deserialize, Serialize};
+
+crate::static_regex! {
+    re_cambio => r"(?i)Taxas:?\s*R?\$?\s*([\d,.]+)";
+    re_frete => r"(?i)Frete\s+\$\s*([\d.,]+)";
+    re_frete_gen => r"(?i)Frete\s+(?:Internacional)?\s*[:$R\s]+([\d.,]+)";
+    re_seguro_brl => r"(?i)Seguro\s+(?:\$\s*[\d.,]+\s+)?R\$\s*([\d.,]+)";
+    re_seguro_gen => r"(?i)Seguro\s*[:$R\s]+([\d.,]+)";
+    re_armaz => r"(?i)Armazenagem\s*[:$R\s]+([\d.,]+)";
+    re_agente => r"(?i)Agente\s+[Dd]e\s+Cargas\s*[:$R\s]+([\d.,]+)";
+    re_despacho => r"(?i)Despacho\s+Aduaneiro\s*[:$R\s]+([\d.,]+)";
+    re_marinha => r"(?i)(?:Marinha\s+Mercante|AFRMM)\s*[:$R\s]+([\d.,]+)";
+    re_siscomex => r"(?i)(?:Taxa\s+)?Siscomex\s*[:$R\s]+([\d.,]+)";
+    re_li => r"(?i)(?:Anu[êe]ncia\s+(?:L\.?I\.?|\d+)|Licen[çc]a\s+de\s+Importa[çc][ãa]o)\s*[:$R\s]+([\d.,]+)";
+    re_thc => r"(?i)\bTHC\s*[:$R\s]+([\d.,]+)";
+    re_ii => r"(?i)(?:\bII|Imposto\s+de\s+Importa[çc][ãa]o)\s*[:$R\s]+([\d.,]+)";
+    re_ipi => r"(?i)\bIPI\s*[:$R\s]+([\d.,]+)";
+    re_pis => r"(?i)\bPIS\s*[:$R\s]+([\d.,]+)";
+    re_cofins => r"(?i)\bCOFINS\s*[:$R\s]+([\d.,]+)";
+    re_icms_val => r"(?i)\bICMS\s*(?:R\$\s*)?[:\s]*([\d.,]+)";
+    re_val_only => r"([\d.,]+)";
+    re_ref => r"(?i)\bREF:?\s*([A-Za-z0-9\-]+)";
+    re_di => r"(?i)\bD\.?I:?\s*([A-Za-z0-9\-]+)";
+    re_inv => r"(?i)\bInvoice:?\s*([A-Za-z0-9\-]+)";
+    re_nav => r"(?i)\bNavio:?\s*([^\n\r]+)";
+    re_data => r"(?i)\bData:?\s*(\d{2}[-/\.]\d{2}[-/\.]\d{4})";
+    re_imp => r"(?i)\bImportador:?\s*([^\n\r]+)";
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FechamentoImportacaoResultado {
@@ -142,8 +168,7 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
     resultado.page_found = melhor_pagina;
 
     // Regex de Câmbio
-    let re_cambio = Regex::new(r"(?i)Taxas:?\s*R?\$?\s*([\d,.]+)").unwrap();
-    if let Some(cap) = re_cambio.captures(&melhor_texto) {
+    if let Some(cap) = re_cambio().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             let val = parse_brl_value(m.as_str());
             if val > 0.0 {
@@ -153,11 +178,9 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
     }
 
     // Regex de Frete (USD)
-    let re_frete = Regex::new(r"(?i)Frete\s+\$\s*([\d.,]+)").unwrap();
-    let re_frete_gen = Regex::new(r"(?i)Frete\s+(?:Internacional)?\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_frete
+    if let Some(cap) = re_frete()
         .captures(&melhor_texto)
-        .or_else(|| re_frete_gen.captures(&melhor_texto))
+        .or_else(|| re_frete_gen().captures(&melhor_texto))
     {
         if let Some(m) = cap.get(1) {
             resultado.freight_value = parse_brl_value(m.as_str());
@@ -165,11 +188,9 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
     }
 
     // Regex de Seguro
-    let re_seguro_brl = Regex::new(r"(?i)Seguro\s+(?:\$\s*[\d.,]+\s+)?R\$\s*([\d.,]+)").unwrap();
-    let re_seguro_gen = Regex::new(r"(?i)Seguro\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_seguro_brl
+    if let Some(cap) = re_seguro_brl()
         .captures(&melhor_texto)
-        .or_else(|| re_seguro_gen.captures(&melhor_texto))
+        .or_else(|| re_seguro_gen().captures(&melhor_texto))
     {
         if let Some(m) = cap.get(1) {
             resultado.insurance_value = parse_brl_value(m.as_str());
@@ -177,80 +198,68 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
     }
 
     // Despesas Aduaneiras
-    let re_armaz = Regex::new(r"(?i)Armazenagem\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_armaz.captures(&melhor_texto) {
+    if let Some(cap) = re_armaz().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.storage_fee = parse_brl_value(m.as_str());
         }
     }
 
-    let re_agente = Regex::new(r"(?i)Agente\s+[Dd]e\s+Cargas\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_agente.captures(&melhor_texto) {
+    if let Some(cap) = re_agente().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.freight_agent_fee = parse_brl_value(m.as_str());
         }
     }
 
-    let re_despacho = Regex::new(r"(?i)Despacho\s+Aduaneiro\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_despacho.captures(&melhor_texto) {
+    if let Some(cap) = re_despacho().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.customs_broker_fee = parse_brl_value(m.as_str());
         }
     }
 
-    let re_marinha = Regex::new(r"(?i)(?:Marinha\s+Mercante|AFRMM)\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_marinha.captures(&melhor_texto) {
+    if let Some(cap) = re_marinha().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.merchant_marine_tax = parse_brl_value(m.as_str());
         }
     }
 
-    let re_siscomex = Regex::new(r"(?i)(?:Taxa\s+)?Siscomex\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_siscomex.captures(&melhor_texto) {
+    if let Some(cap) = re_siscomex().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.siscomex_value = parse_brl_value(m.as_str());
         }
     }
 
-    let re_li = Regex::new(r"(?i)(?:Anu[êe]ncia\s+(?:L\.?I\.?|\d+)|Licen[çc]a\s+de\s+Importa[çc][ãa]o)\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_li.captures(&melhor_texto) {
+    if let Some(cap) = re_li().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.li_licensing_fee = parse_brl_value(m.as_str());
         }
     }
 
-    let re_thc = Regex::new(r"(?i)\bTHC\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_thc.captures(&melhor_texto) {
+    if let Some(cap) = re_thc().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.thc_value = parse_brl_value(m.as_str());
         }
     }
 
     // Tributos
-    let re_ii =
-        Regex::new(r"(?i)(?:\bII|Imposto\s+de\s+Importa[çc][ãa]o)\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_ii.captures(&melhor_texto) {
+    if let Some(cap) = re_ii().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.ii_value = parse_brl_value(m.as_str());
         }
     }
 
-    let re_ipi = Regex::new(r"(?i)\bIPI\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_ipi.captures(&melhor_texto) {
+    if let Some(cap) = re_ipi().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.ipi_value = parse_brl_value(m.as_str());
         }
     }
 
-    let re_pis = Regex::new(r"(?i)\bPIS\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_pis.captures(&melhor_texto) {
+    if let Some(cap) = re_pis().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.pis_value = parse_brl_value(m.as_str());
         }
     }
 
-    let re_cofins = Regex::new(r"(?i)\bCOFINS\s*[:$R\s]+([\d.,]+)").unwrap();
-    if let Some(cap) = re_cofins.captures(&melhor_texto) {
+    if let Some(cap) = re_cofins().captures(&melhor_texto) {
         if let Some(m) = cap.get(1) {
             resultado.cofins_value = parse_brl_value(m.as_str());
         }
@@ -258,8 +267,8 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
 
     // ICMS: pode estar na mesma linha ou em tokens subsequentes no stream do PDF (ex: "ICMS", "R$", "3.389,23")
     let lines_vec: Vec<&str> = melhor_texto.lines().collect();
-    let re_icms_val = Regex::new(r"(?i)\bICMS\s*(?:R\$\s*)?[:\s]*([\d.,]+)").unwrap();
-    let re_val_only = Regex::new(r"([\d.,]+)").unwrap();
+    let re_icms_val = re_icms_val();
+    let re_val_only = re_val_only();
     for (i, line) in lines_vec.iter().enumerate() {
         let upper = line.to_uppercase();
         let trimmed = upper.trim();
@@ -300,33 +309,27 @@ pub fn extrair_fechamento_pdf(bytes: &[u8]) -> FechamentoImportacaoResultado {
     }
 
     // Metadados do Processo
-    let re_ref = Regex::new(r"(?i)\bREF:?\s*([A-Za-z0-9\-]+)").unwrap();
-    if let Some(cap) = re_ref.captures(&melhor_texto) {
+    if let Some(cap) = re_ref().captures(&melhor_texto) {
         resultado.process_number = cap.get(1).map(|m| m.as_str().trim().to_string());
     }
 
-    let re_di = Regex::new(r"(?i)\bD\.?I:?\s*([A-Za-z0-9\-]+)").unwrap();
-    if let Some(cap) = re_di.captures(&melhor_texto) {
+    if let Some(cap) = re_di().captures(&melhor_texto) {
         resultado.di_number = cap.get(1).map(|m| m.as_str().trim().to_string());
     }
 
-    let re_inv = Regex::new(r"(?i)\bInvoice:?\s*([A-Za-z0-9\-]+)").unwrap();
-    if let Some(cap) = re_inv.captures(&melhor_texto) {
+    if let Some(cap) = re_inv().captures(&melhor_texto) {
         resultado.invoice_number = cap.get(1).map(|m| m.as_str().trim().to_string());
     }
 
-    let re_nav = Regex::new(r"(?i)\bNavio:?\s*([^\n\r]+)").unwrap();
-    if let Some(cap) = re_nav.captures(&melhor_texto) {
+    if let Some(cap) = re_nav().captures(&melhor_texto) {
         resultado.ship_name = cap.get(1).map(|m| m.as_str().trim().to_string());
     }
 
-    let re_data = Regex::new(r"(?i)\bData:?\s*(\d{2}[-/\.]\d{2}[-/\.]\d{4})").unwrap();
-    if let Some(cap) = re_data.captures(&melhor_texto) {
+    if let Some(cap) = re_data().captures(&melhor_texto) {
         resultado.closing_date = cap.get(1).map(|m| m.as_str().trim().to_string());
     }
 
-    let re_imp = Regex::new(r"(?i)\bImportador:?\s*([^\n\r]+)").unwrap();
-    if let Some(cap) = re_imp.captures(&melhor_texto) {
+    if let Some(cap) = re_imp().captures(&melhor_texto) {
         resultado.importer = cap.get(1).map(|m| m.as_str().trim().to_string());
     }
 

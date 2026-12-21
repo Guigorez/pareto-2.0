@@ -38,12 +38,17 @@ class UserPresence:
     avatar_base64: str | None
     sessions: dict[str, PresenceSession] = field(default_factory=dict)
 
-    def effective_status(self, now: datetime) -> str:
+    def effective_status(
+        self,
+        now: datetime,
+        sessions: list[PresenceSession] | None = None,
+    ) -> str:
         """User is 'online' if any session was seen recently and status is 'online'.
 
         If all sessions are older than AWAY_TIMEOUT or marked 'away', user is 'away'.
         """
-        for session in self.sessions.values():
+        candidates = sessions if sessions is not None else list(self.sessions.values())
+        for session in candidates:
             time_diff = (now - session.last_seen).total_seconds()
             if session.status == "online" and time_diff <= DEFAULT_AWAY_TIMEOUT_SECONDS:
                 return "online"
@@ -60,18 +65,33 @@ class UserPresence:
         latest = max(self.sessions.values(), key=lambda s: s.last_seen)
         return latest.company_id, latest.company_slug
 
-    def to_dict(self, now: datetime | None = None) -> dict[str, Any]:
+    def to_dict(
+        self,
+        now: datetime | None = None,
+        *,
+        company_id: int | None = None,
+    ) -> dict[str, Any]:
         if now is None:
             now = utcnow()
-        last_seen = self.most_recent_seen()
-        comp_id, comp_slug = self.most_recent_company()
+        sessions = list(self.sessions.values())
+        if company_id is not None:
+            sessions = [session for session in sessions if session.company_id == company_id]
+
+        if sessions:
+            last_seen = max(session.last_seen for session in sessions)
+            latest = max(sessions, key=lambda session: session.last_seen)
+            comp_id, comp_slug = latest.company_id, latest.company_slug
+        else:
+            last_seen = utcnow()
+            comp_id, comp_slug = None, None
+
         return {
             "id": self.user_id,
             "name": self.name,
             "nickname": self.nickname,
             "email": self.email,
             "avatar_base64": self.avatar_base64,
-            "status": self.effective_status(now),
+            "status": self.effective_status(now, sessions),
             "company_id": comp_id,
             "company_slug": comp_slug,
             "last_seen": last_seen.isoformat(),
@@ -153,10 +173,9 @@ class PresenceManager:
                 status=clean_status,
             )
 
-            # Return list of active users sorted by status (online first) and name
-            active = [u.to_dict(now) for u in self._users.values()]
-            active.sort(key=lambda x: (x["status"] != "online", (x["name"] or "").lower()))
-            return active
+            # Return only users present in the requesting company, sorted by
+            # status (online first) and name.
+            return self._active_users_for_company(now, company_id)
 
     async def leave(
         self,
@@ -177,18 +196,32 @@ class PresenceManager:
             else:
                 self._users.pop(user_id, None)
 
+    def _active_users_for_company(
+        self,
+        now: datetime,
+        company_id: int | None,
+    ) -> list[dict[str, Any]]:
+        active: list[dict[str, Any]] = []
+        for user_pres in self._users.values():
+            if company_id is not None and not any(
+                session.company_id == company_id
+                for session in user_pres.sessions.values()
+            ):
+                continue
+            active.append(user_pres.to_dict(now, company_id=company_id))
+        active.sort(key=lambda x: (x["status"] != "online", (x["name"] or "").lower()))
+        return active
+
     async def get_active_users(
         self,
         *,
         company_id: int | None = None,
     ) -> list[dict[str, Any]]:
-        """Return list of all active users across the workspace."""
+        """Return list of active users, scoped to company when provided."""
         now = utcnow()
         async with self._lock:
             self._prune_expired(now)
-            active = [u.to_dict(now) for u in self._users.values()]
-            active.sort(key=lambda x: (x["status"] != "online", (x["name"] or "").lower()))
-            return active
+            return self._active_users_for_company(now, company_id)
 
     async def reset(self) -> None:
         """Reset all presence states (for testing)."""

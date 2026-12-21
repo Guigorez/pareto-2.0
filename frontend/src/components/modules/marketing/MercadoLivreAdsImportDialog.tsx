@@ -49,6 +49,7 @@ import {
   evaluateImportSafety,
   extractBeforeAfterUpdates,
   formatPeriodDisplay,
+  summarizeImportCounts,
   type ShopeeAdsBeforeAfterItem,
   type ShopeeAdsMetricSet,
   type ShopeeUploadSummary,
@@ -103,6 +104,7 @@ export interface MercadoLivreUploadPreviewResponse {
   matches: MercadoLivreUploadPreviewMatchItem[];
   unmapped_products: MercadoLivreUploadPreviewUnmappedItem[];
   before_after_preview?: ShopeeAdsBeforeAfterItem[];
+  preview_token?: string | null;
 }
 
 export interface MercadoLivreUploadConfirmResponse {
@@ -154,6 +156,7 @@ export function MercadoLivreAdsImportDialog({
   const [uploadResult, setUploadResult] = useState<MercadoLivreUploadConfirmResponse | null>(null);
   const [selectedSkuByMlId, setSelectedSkuByMlId] = useState<Record<string, string>>({});
   const [linkingId, setLinkingId] = useState<string | null>(null);
+  const [savedLinks, setSavedLinks] = useState<Array<{ id: string; target: string }>>([]);
 
   const { data: catalog = [] } = useProductProfileCatalog(undefined, true, 2000);
   const { data: productGroups = [] } = useProductGroups();
@@ -189,6 +192,7 @@ export function MercadoLivreAdsImportDialog({
     setUploadResult(null);
     setSelectedSkuByMlId({});
     setLinkingId(null);
+    setSavedLinks([]);
     setIsPreviewLoading(false);
     setIsUploading(false);
     if (fileInputRef.current) {
@@ -282,15 +286,19 @@ export function MercadoLivreAdsImportDialog({
           groupId: group.id,
           payload: { ml_product_id: mergedIds },
         });
-        toast.success(`Código ${mlProductId} vinculado ao grupo "${group.name}"!`);
+        toast.success(`Código ${mlProductId} gravado no grupo "${group.name}" do catálogo.`);
       } else {
         const mergedIds = mergeMlProductIds(catalogItem?.ml_product_id, mlProductId);
         await upsertProfileMutation.mutateAsync({
           productSku,
           payload: { ml_product_id: mergedIds },
         });
-        toast.success(`Código ${mlProductId} vinculado ao SKU ${productSku}!`);
+        toast.success(`Código ${mlProductId} gravado no SKU ${productSku} do catálogo.`);
       }
+      setSavedLinks((prev) => [
+        ...prev.filter((item) => item.id !== mlProductId),
+        { id: mlProductId, target: group ? `grupo ${group.name}` : `SKU ${productSku}` },
+      ]);
       if (selectedFile) {
         await runPreview(selectedFile, manualDate);
       }
@@ -303,12 +311,19 @@ export function MercadoLivreAdsImportDialog({
 
   const handleConfirmUpload = async () => {
     if (!selectedFile || !safety.isSafe) return;
+    const previewToken = preview?.preview_token ?? "";
+    if (!previewToken) {
+      setParseError(
+        "A prévia não devolveu o token de integridade. Gere uma nova prévia antes de confirmar a gravação.",
+      );
+      return;
+    }
     setIsUploading(true);
 
     const formData = new FormData();
     formData.append("file", selectedFile);
 
-    const params = new URLSearchParams({ replace_policy: "upsert" });
+    const params = new URLSearchParams({ replace_policy: "upsert", preview_token: previewToken });
     if (manualDate && summary?.date_source === "manual") {
       params.set("spend_date", manualDate);
     } else if (manualDate && manualDate !== summary?.period_start) {
@@ -330,12 +345,15 @@ export function MercadoLivreAdsImportDialog({
       queryClient.invalidateQueries({ queryKey: ["ads-sales-summary"] });
       onSuccess?.();
     } catch (err: unknown) {
-      const axiosErr = err as { response?: { data?: { detail?: string } } };
+      const axiosErr = err as { response?: { status?: number; data?: { detail?: string } } };
       const msg =
         axiosErr?.response?.data?.detail ||
         "Erro ao confirmar gravação dos anúncios Mercado Livre no servidor.";
       toast.error(msg);
       setParseError(`Erro do servidor: ${msg}`);
+      if (axiosErr?.response?.status === 409 && selectedFile) {
+        await runPreview(selectedFile, manualDate);
+      }
     } finally {
       setIsUploading(false);
     }
@@ -355,6 +373,8 @@ export function MercadoLivreAdsImportDialog({
     summary,
     preview?.before_after_preview,
   );
+  const importCounts = summarizeImportCounts(summary, uploadResult);
+  const hasPreviewToken = Boolean(preview?.preview_token);
 
   const estimatedAcos =
     summary && (summary.total_gmv || 0) > 0
@@ -400,7 +420,9 @@ export function MercadoLivreAdsImportDialog({
               </div>
               <div className="space-y-1">
                 <h3 className="text-base font-semibold text-foreground">
-                  Importação Mercado Livre Concluída!
+                  {uploadResult.no_changes
+                    ? "Arquivo conferido — nada foi gravado"
+                    : "Importação Mercado Livre Concluída!"}
                 </h3>
                 <p className="text-sm text-muted-foreground">
                   Dados consolidados para o dia{" "}
@@ -411,24 +433,55 @@ export function MercadoLivreAdsImportDialog({
               </div>
               <div className="grid grid-cols-3 gap-3 w-full max-w-md pt-2">
                 <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/50 text-center">
-                  <div className="text-[11px] text-muted-foreground">SKUs Gravados</div>
+                  <div className="text-[11px] text-muted-foreground">Novos SKUs</div>
                   <div className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400">
                     {uploadResult.inserted_count}
                   </div>
                 </div>
                 <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/50 text-center">
-                  <div className="text-[11px] text-muted-foreground">Investimento Total</div>
+                  <div className="text-[11px] text-muted-foreground">Investimento no arquivo</div>
                   <div className="text-base font-bold font-mono text-foreground">
                     {formatCurrency(uploadResult.total_spent)}
                   </div>
                 </div>
                 <div className="card-surface-elevated p-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/50 text-center">
-                  <div className="text-[11px] text-muted-foreground">Receita Ads</div>
+                  <div className="text-[11px] text-muted-foreground">Receita no arquivo</div>
                   <div className="text-base font-bold font-mono text-foreground">
                     {formatCurrency(uploadResult.total_gmv)}
                   </div>
                 </div>
               </div>
+              <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full max-w-xl">
+                <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 p-2">
+                  <dt className="text-[10px] uppercase text-muted-foreground">Linhas lidas</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-foreground">
+                    {importCounts.readRows ?? "—"}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 p-2">
+                  <dt className="text-[10px] uppercase text-muted-foreground">Aplicadas</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-foreground">
+                    {importCounts.appliedRows}
+                  </dd>
+                  <dd className="text-[10px] text-muted-foreground">
+                    {importCounts.insertedRows} nova(s) · {importCounts.updatedRows} atualizada(s)
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 p-2">
+                  <dt className="text-[10px] uppercase text-muted-foreground">Ignoradas</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-foreground">
+                    {importCounts.skippedRows}
+                  </dd>
+                  <dd className="text-[10px] text-muted-foreground">sem alteração ou pausadas</dd>
+                </div>
+                <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 p-2">
+                  <dt className="text-[10px] uppercase text-muted-foreground">Sem vínculo</dt>
+                  <dd className="text-sm font-semibold tabular-nums text-foreground">
+                    {importCounts.rejectedRows}
+                  </dd>
+                  <dd className="text-[10px] text-muted-foreground">não gravadas</dd>
+                </div>
+              </dl>
             </div>
           ) : (
             <>
@@ -559,6 +612,18 @@ export function MercadoLivreAdsImportDialog({
                         </strong>
                         . {preview.matches.length} anúncio(s) vinculado(s) pronto(s) para gravação.
                       </span>
+                    </div>
+                  )}
+
+                  {preview && !hasPreviewToken && (
+                    <div
+                      role="alert"
+                      className="p-3.5 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-800 dark:text-rose-200"
+                    >
+                      <strong className="font-semibold">Prévia sem token de integridade.</strong>{" "}
+                      Gere novamente a prévia antes de confirmar; sem o token não é possível garantir
+                      que o estado do catálogo e dos anúncios não mudou desde a conferência. Se o
+                      aviso persistir, a API conectada não oferece essa verificação.
                     </div>
                   )}
 
@@ -734,6 +799,9 @@ export function MercadoLivreAdsImportDialog({
                           <p className="text-[11px] text-amber-800/80 dark:text-amber-300/80">
                             Vincule cada código MLB a um SKU do catálogo para incluí-lo automaticamente na importação.
                           </p>
+                          <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200">
+                            Salvar o vínculo grava imediatamente no cadastro (grupo do produto ou perfil do SKU), antes de confirmar a importação. Fechar este diálogo não desfaz um vínculo salvo.
+                          </p>
                         </div>
                         <Button
                           type="button"
@@ -809,13 +877,34 @@ export function MercadoLivreAdsImportDialog({
                                   ) : (
                                     <Link2 className="w-3.5 h-3.5" />
                                   )}
-                                  Vincular
+                                  Salvar vínculo
                                 </Button>
                               </div>
                             </div>
                           );
                         })}
                       </div>
+                    </div>
+                  )}
+
+                  {savedLinks.length > 0 && (
+                    <div
+                      role="status"
+                      className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-500/10 p-3 text-[11px] text-emerald-900 dark:text-emerald-200"
+                    >
+                      <p className="font-semibold">
+                        Vínculos já gravados no catálogo nesta sessão ({savedLinks.length})
+                      </p>
+                      <ul className="mt-1 space-y-0.5 font-mono">
+                        {savedLinks.map((link) => (
+                          <li key={link.id}>
+                            {link.id} → {link.target}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-1 text-emerald-800/80 dark:text-emerald-300/80">
+                        Essas gravações foram imediatas e não dependem da confirmação da planilha.
+                      </p>
                     </div>
                   )}
 
@@ -873,7 +962,8 @@ export function MercadoLivreAdsImportDialog({
               <Button
                 size="sm"
                 variant={safety.isSafe ? "default" : "secondary"}
-                disabled={!preview || isUploading || isPreviewLoading || !safety.isSafe}
+                disabled={!preview || isUploading || isPreviewLoading || !safety.isSafe || !hasPreviewToken}
+                title={!hasPreviewToken ? "Gere novamente a prévia para obter o token de integridade." : undefined}
                 onClick={handleConfirmUpload}
                 className="text-xs gap-1.5"
               >

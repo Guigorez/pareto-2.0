@@ -1,20 +1,29 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import React, { useState, useEffect, useId } from 'react';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { Trash2, Plus } from 'lucide-react';
+import { ChevronDown, Info, Loader2, Plus, Save, Trash2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from 'sonner';
 import { getDefinitiveCosts, upsertDefinitiveCosts, DefinitiveCost, ImportOperation } from '@/api/purchase';
-import { PdfUploader } from '@/app/compras/pesquisa-importacao/components/PdfUploader';
+import { PdfUploader } from '@/components/modules/purchases/PdfUploader';
+import { ClosingEmptyIllustration } from '@/features/compras/aurora/ClosingEmptyIllustration';
+import { ClosingReceiptCard } from '@/features/compras/aurora/ClosingReceiptCard';
+import styles from '@/features/compras/aurora/planning-tabs.module.css';
+import { cn } from '@/lib/utils';
 
 interface Props {
     operationId: number;
     operation?: ImportOperation;
+    containerLabel?: string;
+    forecastBrl?: number;
+    totalUnits?: number;
+    totalCbm?: number;
+    onSaveDefinitive?: () => void;
+    savingDefinitive?: boolean;
+    onOpenPremissas?: () => void;
+    onOpenFinanceiro?: () => void;
 }
 
 const fmt = (v: number) => {
@@ -22,9 +31,13 @@ const fmt = (v: number) => {
     return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
 };
 
+const INPUT_CLASS =
+    'border-[#eae8ee] bg-white focus-visible:border-[#7753d9] focus-visible:ring-[#7753d9]/20 dark:border-[#2a2736] dark:bg-[#131316]';
+
 function CostInput({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
     const [local, setLocal] = useState(fmt(value));
     const [isFocused, setIsFocused] = useState(false);
+    const inputId = useId();
 
     useEffect(() => {
         if (!isFocused) {
@@ -59,27 +72,42 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
 
     return (
         <div className="flex items-center justify-between gap-4 py-1.5">
-            <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400 whitespace-nowrap">{label}</Label>
+            <Label htmlFor={inputId} className="text-xs font-medium text-zinc-600 dark:text-zinc-400 whitespace-nowrap">{label}</Label>
             <div className="flex items-center gap-1.5">
                 <span className="text-[11px] text-zinc-400 dark:text-zinc-500 font-mono">R$</span>
                 <Input
+                    id={inputId}
                     type="text"
+                    inputMode="decimal"
                     value={local}
                     placeholder="0,00"
                     onChange={handleChange}
                     onFocus={() => setIsFocused(true)}
                     onBlur={handleBlur}
-                    className="w-32 h-8 text-right font-mono tabular-nums text-xs"
+                    className={cn('w-28 h-8 text-right font-mono tabular-nums text-xs', INPUT_CLASS)}
                 />
             </div>
         </div>
     );
 }
 
-export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
+export function OperationPrecoDefinitivo({
+    operationId,
+    containerLabel,
+    forecastBrl,
+    totalUnits,
+    totalCbm,
+    onSaveDefinitive,
+    savingDefinitive,
+    onOpenPremissas,
+    onOpenFinanceiro,
+}: Props) {
     const [data, setData] = useState<DefinitiveCost | null>(null);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
+    const [extrasOpen, setExtrasOpen] = useState<boolean | null>(null);
+    const [fieldsOpened, setFieldsOpened] = useState(false);
+    const inmetroNameId = useId();
 
     useEffect(() => {
         loadData();
@@ -98,12 +126,11 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
         saveRef.current = handleSave;
     });
 
-    
     const handleExtractionSuccess = (extracted: any) => {
         if (!data) return;
-        
+
         const currentDynamic = { ...(data.dynamic_costs || {}) };
-        
+
         const addIfVal = (name: string, val: number) => {
             if (val > 0) {
                 currentDynamic[name] = val;
@@ -126,6 +153,7 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
             ...data,
             dynamic_costs: currentDynamic,
         });
+        setFieldsOpened(true);
         toast.success('Valores extraídos e adicionados aos custos dinâmicos!');
     };
 
@@ -162,17 +190,30 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
         setData(prev => prev ? { ...prev, [field]: value } : prev);
     }
 
+    function handleAddCost() {
+        setData(prev => {
+            if (!prev) return prev;
+            const current = prev.dynamic_costs || {};
+            let index = Object.keys(current).length + 1;
+            let key = `Novo Custo ${index}`;
+            while (key in current) {
+                index += 1;
+                key = `Novo Custo ${index}`;
+            }
+            return { ...prev, dynamic_costs: { ...current, [key]: 0 } };
+        });
+        setFieldsOpened(true);
+    }
+
     if (loading) {
         return (
-            <div className="space-y-6 pt-4 animate-in fade-in">
-                <Skeleton className="h-20 w-full rounded-xl" />
-                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                    <Skeleton className="h-[300px] w-full rounded-xl" />
-                    <Skeleton className="h-[300px] w-full rounded-xl" />
-                    <div className="space-y-6">
-                        <Skeleton className="h-[140px] w-full rounded-xl" />
-                        <Skeleton className="h-[140px] w-full rounded-xl" />
+            <div className="mx-auto w-full max-w-[1480px] space-y-5 pt-4 animate-in fade-in">
+                <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+                    <div className="space-y-4">
+                        <Skeleton className="h-8 w-52 rounded-lg" />
+                        <Skeleton className="h-[260px] w-full rounded-2xl" />
                     </div>
+                    <Skeleton className="h-[420px] w-full rounded-2xl" />
                 </div>
             </div>
         );
@@ -181,154 +222,255 @@ export function OperationPrecoDefinitivo({ operationId, operation }: Props) {
     if (!data) return null;
 
     // Calculate section totals
-        const dynamicTotal = Object.values(data?.dynamic_costs || {}).reduce((acc, val) => acc + (Number(val) || 0), 0);
+    const dynamicEntries = Object.entries(data.dynamic_costs || {});
+    const dynamicTotal = Object.values(data.dynamic_costs || {}).reduce((acc, val) => acc + (Number(val) || 0), 0);
     const inmetroTotal = (data?.inmetro_value || 0);
     const taxasTotal = (data?.recebimento_lisa || 0) + (data?.inspecao_qima || 0);
     const produtosTotal = (data?.produtos_pi || 0) + (data?.produtos_mold || 0);
+    const extrasTotal = inmetroTotal + taxasTotal + produtosTotal;
     const grandTotal = dynamicTotal + inmetroTotal + taxasTotal + produtosTotal;
 
-    return (
-        <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300">
-            {/* Grand Total */}
-            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
-                <CardContent className="p-5 flex flex-wrap items-center justify-between gap-4">
-                    <div className="space-y-1">
-                        <div className="flex items-center gap-2">
-                            <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Total do Container</p>
-                            <Badge variant="emerald" size="xs" dot>Consolidado</Badge>
-                        </div>
-                        <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Soma de todos os custos definitivos</p>
-                    </div>
-                    <div className="flex items-center gap-4">
-                        <PdfUploader onExtractionSuccess={handleExtractionSuccess} />
-                        <p className="text-2xl font-semibold text-emerald-700 dark:text-emerald-400 font-mono tracking-tight tabular-nums">
-                            R$ {fmt(grandTotal)}
-                        </p>
-                    </div>
-                </CardContent>
-            </Card>
+    const hasFixedCosts = extrasTotal > 0;
+    const extrasExpanded = extrasOpen ?? hasFixedCosts;
+    const showWorkspace = dynamicEntries.length > 0 || hasFixedCosts || extrasExpanded || fieldsOpened;
+    const hasActualCosts = grandTotal > 0 || dynamicEntries.length > 0;
+    const isSaving = saving || Boolean(savingDefinitive);
 
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {/* Custos Dinâmicos */}
-                <div className="md:col-span-2 space-y-4">
-                    <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden h-full">
-                        <CardHeader className="px-5 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/70">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Custos do Fechamento</CardTitle>
-                                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 font-mono tabular-nums">R$ {fmt(dynamicTotal)}</span>
+    return (
+        <div className="mx-auto w-full max-w-[1480px] animate-in fade-in slide-in-from-bottom-2 duration-300">
+            <div className={styles.closingLayout}>
+                {/* Coluna esquerda: custos do fechamento */}
+                <section className="min-w-0">
+                    <div className={styles.sectionTop}>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                            <h3 className={styles.sectionHeading}>Custos do fechamento</h3>
+                            <span className={styles.countPill}>{dynamicEntries.length}</span>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2">
+                            <PdfUploader onExtractionSuccess={handleExtractionSuccess} />
+                            <button
+                                type="button"
+                                onClick={handleAddCost}
+                                className={styles.ghostAction}
+                            >
+                                <Plus className="size-3.5" aria-hidden="true" />
+                                <span>Adicionar</span>
+                            </button>
+                            {onSaveDefinitive ? (
+                                <button
+                                    type="button"
+                                    onClick={onSaveDefinitive}
+                                    disabled={isSaving}
+                                    className={styles.primaryBtn}
+                                >
+                                    {isSaving ? (
+                                        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                        <Save className="size-3.5" aria-hidden="true" />
+                                    )}
+                                    <span>{isSaving ? 'Salvando...' : 'Salvar custos reais'}</span>
+                                </button>
+                            ) : null}
+                        </div>
+                    </div>
+
+                    {!showWorkspace ? (
+                        <div className={styles.closingEmpty}>
+                            <ClosingEmptyIllustration />
+                            <b>Como deseja começar?</b>
+                            <p>Adicione custos individualmente ou importe o extrato em PDF do despachante.</p>
+                            <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                                <button
+                                    type="button"
+                                    onClick={handleAddCost}
+                                    className={styles.primaryBtn}
+                                >
+                                    <Plus className="size-3.5" aria-hidden="true" />
+                                    <span>Adicionar custo</span>
+                                </button>
+                                <PdfUploader onExtractionSuccess={handleExtractionSuccess} />
                             </div>
-                        </CardHeader>
-                        <CardContent className="p-5 space-y-3.5">
-                            {Object.entries(data.dynamic_costs || {}).map(([key, value], idx) => (
-                                <div key={idx} className="flex flex-col sm:flex-row items-center gap-3">
+                        </div>
+                    ) : (
+                        <div className={styles.closingList}>
+                            {dynamicEntries.map(([key, value], idx) => (
+                                <div key={idx} className={styles.closingRow}>
                                     <Input
                                         value={key}
+                                        aria-label="Nome do custo"
                                         onChange={(e) => {
                                             const newKey = e.target.value;
-                                            const newDict = { ...data.dynamic_costs };
-                                            delete newDict[key];
-                                            newDict[newKey] = value;
-                                            setData({ ...data, dynamic_costs: newDict });
+                                            setData(prev => {
+                                                if (!prev) return prev;
+                                                const newDict = { ...(prev.dynamic_costs || {}) };
+                                                delete newDict[key];
+                                                newDict[newKey] = value;
+                                                return { ...prev, dynamic_costs: newDict };
+                                            });
                                         }}
                                         placeholder="Nome do Custo"
-                                        className="w-full sm:w-1/2 h-8 text-xs"
+                                        className="!border-transparent !bg-transparent !px-1 !text-left !shadow-none focus-visible:!border-[#7753d9]"
                                     />
-                                    <div className="relative w-full sm:w-1/3">
-                                        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 text-[11px] font-mono">R$</span>
+                                    <div className="relative w-full">
+                                        <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-zinc-400 dark:text-zinc-500">
+                                            R$
+                                        </span>
                                         <Input
                                             type="number"
+                                            aria-label={`Valor de ${key}`}
                                             value={value === 0 ? '' : value}
                                             onChange={(e) => {
-                                                const newDict = { ...data.dynamic_costs, [key]: Number(e.target.value) };
-                                                setData({ ...data, dynamic_costs: newDict });
+                                                const nextValue = Number(e.target.value);
+                                                setData(prev => {
+                                                    if (!prev) return prev;
+                                                    return {
+                                                        ...prev,
+                                                        dynamic_costs: { ...(prev.dynamic_costs || {}), [key]: nextValue },
+                                                    };
+                                                });
                                             }}
                                             onFocus={(e) => e.target.select()}
-                                            className="w-full h-8 pl-8 pr-3 text-xs text-right font-mono tabular-nums"
+                                            className="!pl-8 font-mono text-xs tabular-nums"
                                             step="0.01"
-                                            placeholder="0.00"
+                                            placeholder="0,00"
                                         />
                                     </div>
-                                    <Button 
-                                        variant="ghost" 
-                                        size="icon"
-                                        className="h-8 w-8 text-zinc-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10"
+                                    <button
+                                        type="button"
+                                        aria-label={`Remover ${key}`}
+                                        className="hover:!text-rose-600 dark:hover:!text-rose-400"
                                         onClick={() => {
-                                            const newDict = { ...data.dynamic_costs };
-                                            delete newDict[key];
-                                            setData({ ...data, dynamic_costs: newDict });
+                                            setData(prev => {
+                                                if (!prev) return prev;
+                                                const newDict = { ...(prev.dynamic_costs || {}) };
+                                                delete newDict[key];
+                                                return { ...prev, dynamic_costs: newDict };
+                                            });
                                         }}
                                     >
-                                        <Trash2 className="w-4 h-4" />
-                                    </Button>
+                                        <Trash2 className="size-4" aria-hidden="true" />
+                                    </button>
                                 </div>
                             ))}
-                            <Button 
-                                variant="outline" 
-                                size="sm"
-                                className="w-full h-8 border-dashed text-xs text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
-                                onClick={() => {
-                                    const newDict = { ...data.dynamic_costs, [`Novo Custo ${Object.keys(data.dynamic_costs || {}).length + 1}`]: 0 };
-                                    setData({ ...data, dynamic_costs: newDict });
-                                }}
-                            >
-                                <Plus className="w-3.5 h-3.5 mr-1.5" />
-                                Adicionar Custo
-                            </Button>
-                        </CardContent>
-                    </Card>
-                </div>
+                        </div>
+                    )}
 
-                {/* Right Column: INMETRO + Taxas + Produtos */}
-                <div className="space-y-6">
-                    <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
-                        <CardHeader className="px-5 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/70">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">INMETRO</CardTitle>
-                                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 font-mono tabular-nums">R$ {fmt(inmetroTotal)}</span>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="p-5 space-y-2">
-                            <div className="flex items-center justify-between gap-4 py-1.5">
-                                <Label className="text-xs font-medium text-zinc-600 dark:text-zinc-400">Entidade</Label>
-                                <Input
-                                    type="text"
-                                    value={data.inmetro_name || ''}
-                                    onChange={(e) => update('inmetro_name', e.target.value)}
-                                    placeholder="Nome..."
-                                    className="w-32 h-8 text-xs"
+                    {/* Bloco expansível dos campos reais: INMETRO, Taxas e Produtos */}
+                    <div className="overflow-hidden rounded-2xl border border-[#eae8ee] bg-white dark:border-[#2a2736] dark:bg-[#131316]">
+                        <button
+                            type="button"
+                            onClick={() => setExtrasOpen(!extrasExpanded)}
+                            aria-expanded={extrasExpanded}
+                            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-zinc-50/80 dark:hover:bg-white/[0.03]"
+                        >
+                            <span className="flex min-w-0 items-center gap-2">
+                                <ChevronDown
+                                    className={cn('size-4 shrink-0 text-zinc-400 transition-transform', extrasExpanded && 'rotate-180')}
+                                    aria-hidden="true"
                                 />
-                            </div>
-                            <CostInput label="Valor" value={data.inmetro_value || 0} onChange={(v) => update('inmetro_value', v)} />
-                        </CardContent>
-                    </Card>
+                                <span className="truncate text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+                                    INMETRO, taxas e produtos
+                                </span>
+                            </span>
+                            <span className="shrink-0 font-mono text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
+                                R$ {fmt(extrasTotal)}
+                            </span>
+                        </button>
 
-                    <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
-                        <CardHeader className="px-5 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/70">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Taxas</CardTitle>
-                                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 font-mono tabular-nums">R$ {fmt(taxasTotal)}</span>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="p-5 space-y-0.5">
-                            <CostInput label="Recebimento Lisa" value={data.recebimento_lisa || 0} onChange={(v) => update('recebimento_lisa', v)} />
-                            <CostInput label="Inspeção QIMA" value={data.inspecao_qima || 0} onChange={(v) => update('inspecao_qima', v)} />
-                        </CardContent>
-                    </Card>
+                        {extrasExpanded ? (
+                            <div className="grid gap-4 border-t border-[#eae8ee] p-4 dark:border-[#2a2736] md:grid-cols-3">
+                                <div className="min-w-0 space-y-1">
+                                    <div className="flex items-center justify-between gap-2 pb-1">
+                                        <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">INMETRO</h4>
+                                        <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                            R$ {fmt(inmetroTotal)}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between gap-4 py-1.5">
+                                        <Label htmlFor={inmetroNameId} className="whitespace-nowrap text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                                            Entidade
+                                        </Label>
+                                        <Input
+                                            id={inmetroNameId}
+                                            type="text"
+                                            value={data.inmetro_name || ''}
+                                            onChange={(e) => update('inmetro_name', e.target.value)}
+                                            placeholder="Nome..."
+                                            className={cn('h-8 w-28 text-xs', INPUT_CLASS)}
+                                        />
+                                    </div>
+                                    <CostInput label="Valor" value={data.inmetro_value || 0} onChange={(v) => update('inmetro_value', v)} />
+                                </div>
 
-                    <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
-                        <CardHeader className="px-5 py-3.5 border-b border-zinc-200/70 dark:border-zinc-800/70">
-                            <div className="flex items-center justify-between">
-                                <CardTitle className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Produtos</CardTitle>
-                                <span className="text-xs font-medium text-zinc-600 dark:text-zinc-400 font-mono tabular-nums">R$ {fmt(produtosTotal)}</span>
-                            </div>
-                        </CardHeader>
-                        <CardContent className="p-5 space-y-0.5">
-                            <CostInput label="PI" value={data.produtos_pi || 0} onChange={(v) => update('produtos_pi', v)} />
-                            <CostInput label="Mold" value={data.produtos_mold || 0} onChange={(v) => update('produtos_mold', v)} />
-                        </CardContent>
-                    </Card>
+                                <div className="min-w-0 space-y-1">
+                                    <div className="flex items-center justify-between gap-2 pb-1">
+                                        <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Taxas</h4>
+                                        <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                            R$ {fmt(taxasTotal)}
+                                        </span>
+                                    </div>
+                                    <CostInput label="Recebimento Lisa" value={data.recebimento_lisa || 0} onChange={(v) => update('recebimento_lisa', v)} />
+                                    <CostInput label="Inspeção QIMA" value={data.inspecao_qima || 0} onChange={(v) => update('inspecao_qima', v)} />
+                                </div>
 
-                </div>
+                                <div className="min-w-0 space-y-1">
+                                    <div className="flex items-center justify-between gap-2 pb-1">
+                                        <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Produtos (DI/impostos)</h4>
+                                        <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                            R$ {fmt(produtosTotal)}
+                                        </span>
+                                    </div>
+                                    <CostInput label="PI" value={data.produtos_pi || 0} onChange={(v) => update('produtos_pi', v)} />
+                                    <CostInput label="Mold" value={data.produtos_mold || 0} onChange={(v) => update('produtos_mold', v)} />
+                                </div>
+                            </div>
+                        ) : null}
+                    </div>
+
+                    <div>
+                        {(onOpenPremissas || onOpenFinanceiro) ? (
+                            <div className={styles.closingLinks}>
+                                {onOpenPremissas ? (
+                                    <button
+                                        type="button"
+                                        onClick={onOpenPremissas}
+                                        className={styles.inlineLink}
+                                    >
+                                        <span>Revisar premissas</span>
+                                        <span aria-hidden="true">↗</span>
+                                    </button>
+                                ) : null}
+                                {onOpenFinanceiro ? (
+                                    <button
+                                        type="button"
+                                        onClick={onOpenFinanceiro}
+                                        className={styles.inlineLink}
+                                    >
+                                        <span>Conferir parcelas</span>
+                                        <span aria-hidden="true">↗</span>
+                                    </button>
+                                ) : null}
+                            </div>
+                        ) : null}
+                        <p className={styles.infoNote}>
+                            <Info className="size-3.5" aria-hidden="true" />
+                            <span>Os custos informados compõem o preço definitivo da operação e alimentam o comparativo do fechamento.</span>
+                        </p>
+                    </div>
+                </section>
+
+                {/* Coluna direita: recibo de fechamento */}
+                <aside className="min-w-0">
+                    <ClosingReceiptCard
+                        containerLabel={containerLabel || 'Operação'}
+                        forecastBrl={forecastBrl ?? 0}
+                        actualBrl={grandTotal}
+                        hasActualCosts={hasActualCosts}
+                        totalUnits={totalUnits ?? 0}
+                        totalCbm={totalCbm ?? 0}
+                    />
+                </aside>
             </div>
         </div>
     );

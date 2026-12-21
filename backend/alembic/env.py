@@ -17,7 +17,9 @@ if config.config_file_name is not None:
 import sys
 import os
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from aurora_schema import is_rust_owned_object
 from sqlmodel import SQLModel
 
 from app.core.database import register_sqlmodel_metadata
@@ -48,6 +50,12 @@ def get_sync_url():
 
 def include_object(object, name, type_, reflected, compare_to):
     if type_ == "table" and name in ("user", "account"):
+        return False
+    # The nine Aurora tables are owned by the Rust backend and provisioned by
+    # revision 20261214120000. They are intentionally absent from
+    # SQLModel.metadata, so autogenerate must never propose dropping them.
+    table_name = getattr(getattr(object, "table", None), "name", None)
+    if is_rust_owned_object(name, type_, table_name):
         return False
     return True
 

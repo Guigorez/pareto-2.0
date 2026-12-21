@@ -1,0 +1,201 @@
+/*
+ * Pareto Aurora — Sonner toaster.
+ * As seletores incluem o atributo data-sonner-toast para vencer o CSS
+ * injetado em runtime pelo Sonner sem depender de !important.
+ */
+
+.toaster[data-sonner-toaster] {
+  --sonner-error: #ca4d43;
+  --sonner-error-bg: rgba(202, 77, 67, 0.11);
+  --sonner-warning: #b4690e;
+  --sonner-warning-bg: rgba(180, 105, 14, 0.11);
+  --sonner-action-fg: #fff;
+
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+}
+
+:global(.dark) .toaster[data-sonner-toaster],
+:global([data-theme="dark"]) .toaster[data-sonner-toaster] {
+  --sonner-error: #ff9e91;
+  --sonner-error-bg: rgba(255, 158, 145, 0.14);
+  --sonner-warning: #f5b864;
+  --sonner-warning-bg: rgba(245, 184, 100, 0.14);
+  --sonner-action-fg: #221a3a;
+}
+
+/* Superfície do toast */
+
+.toaster .toast[data-sonner-toast][data-styled="true"] {
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--aurora-line);
+  border-radius: 14px;
+  background: var(--aurora-canvas);
+  color: var(--aurora-ink);
+  font-family: inherit;
+  font-size: 13px;
+  box-shadow:
+    0 1px 2px rgba(24, 20, 38, 0.04),
+    0 2px 6px -2px rgba(24, 20, 38, 0.05),
+    0 10px 28px -12px rgba(24, 20, 38, 0.16);
+}
+
+:global(.dark) .toaster .toast[data-sonner-toast][data-styled="true"],
+:global([data-theme="dark"]) .toaster .toast[data-sonner-toast][data-styled="true"] {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.22),
+    0 2px 8px -2px rgba(0, 0, 0, 0.3),
+    0 14px 34px -14px rgba(0, 0, 0, 0.55);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"]:focus-visible {
+  outline: 2px solid var(--aurora-purple);
+  outline-offset: 2px;
+}
+
+/* Conteúdo e tipografia */
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-content] {
+  gap: 3px;
+  min-width: 0;
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-title] {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--aurora-ink);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-description] {
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--aurora-muted);
+}
+
+/* Ícones em cápsula, alinhados à esquerda */
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-icon] {
+  width: 26px;
+  height: 26px;
+  justify-content: center;
+  align-items: center;
+  margin: 0;
+  border-radius: 999px;
+  background: var(--aurora-neutral);
+  color: var(--aurora-muted);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-icon] svg {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"][data-type="success"] [data-icon] {
+  background: var(--aurora-mint);
+  color: var(--aurora-green);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"][data-type="error"] [data-icon] {
+  background: var(--sonner-error-bg);
+  color: var(--sonner-error);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"][data-type="warning"] [data-icon] {
+  background: var(--sonner-warning-bg);
+  color: var(--sonner-warning);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"][data-type="info"] [data-icon],
+.toaster .toast[data-sonner-toast][data-styled="true"][data-type="loading"] [data-icon] {
+  background: var(--aurora-tint);
+  color: var(--aurora-purple);
+}
+
+/* Botões de ação */
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-button] {
+  height: 28px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease,
+    opacity 150ms ease;
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-button][data-action] {
+  background: var(--aurora-purple);
+  color: var(--sonner-action-fg);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-button][data-action]:hover {
+  background: var(--aurora-deep);
+  color: var(--sonner-action-fg);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-button][data-cancel] {
+  background: var(--aurora-neutral);
+  color: var(--aurora-muted);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-button][data-cancel]:hover {
+  background: var(--aurora-hover);
+  color: var(--aurora-muted);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-button]:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--aurora-canvas),
+    0 0 0 4px var(--aurora-purple);
+}
+
+/* Botão fechar */
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-close-button] {
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--aurora-line);
+  background: var(--aurora-canvas);
+  color: var(--aurora-muted);
+  box-shadow: 0 1px 2px rgba(24, 20, 38, 0.06);
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-close-button] svg {
+  width: 11px;
+  height: 11px;
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-close-button]:hover {
+  border-color: var(--aurora-line);
+  background: var(--aurora-hover);
+  color: var(--aurora-ink);
+}
+
+.toaster .toast[data-sonner-toast][data-styled="true"] [data-close-button]:focus-visible {
+  outline: none;
+  box-shadow:
+    0 0 0 2px var(--aurora-canvas),
+    0 0 0 4px var(--aurora-purple);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toaster .toast[data-sonner-toast][data-styled="true"] [data-button],
+  .toaster .toast[data-sonner-toast][data-styled="true"] [data-close-button] {
+    transition: none;
+  }
+}

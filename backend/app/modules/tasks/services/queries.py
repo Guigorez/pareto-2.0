@@ -45,13 +45,10 @@ async def get_supervisors(
               u.image AS avatar,
               'supervisor' AS role
             FROM "user" AS u
-            LEFT JOIN roles AS r ON r.id = u.role_id
             LEFT JOIN user_companies AS uc
               ON uc.user_id = u.id AND uc.company_id = :company_id
             WHERE (
-              lower(COALESCE(r.name, '')) LIKE '%supervisor%'
-              OR lower(COALESCE(r.name, '')) LIKE '%gerente%'
-              OR lower(COALESCE(uc.role, '')) LIKE '%supervisor%'
+              lower(COALESCE(uc.role, '')) LIKE '%supervisor%'
               OR lower(COALESCE(uc.role, '')) LIKE '%gerente%'
               OR EXISTS (
                 SELECT 1

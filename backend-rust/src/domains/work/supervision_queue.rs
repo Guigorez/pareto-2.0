@@ -229,6 +229,7 @@ async fn list_supervision_queue(
         r#"SELECT *
            FROM tasks
            WHERE company_id = $1
+             AND archived_at IS NULL
              AND visibility_scope IN ('general', 'team')
            ORDER BY due_date ASC NULLS LAST, created_at DESC"#,
     )

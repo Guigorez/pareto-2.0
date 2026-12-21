@@ -224,22 +224,40 @@ async fn sync_to_sop(
 
     let overwrite = input.mode == "overwrite";
     let mut synced = Vec::<Value>::with_capacity(aggregates.len());
-    for item in aggregates {
+    let mut material_ids = Vec::with_capacity(aggregates.len());
+    let mut years = Vec::with_capacity(aggregates.len());
+    let mut months = Vec::with_capacity(aggregates.len());
+    let mut quantities = Vec::with_capacity(aggregates.len());
+    for item in &aggregates {
         let Ok(qty) = i32::try_from(item.qty) else {
             return internal();
         };
+        material_ids.push(item.material_id);
+        years.push(item.year);
+        months.push(item.month);
+        quantities.push(qty);
+        synced.push(json!({
+            "material_id":item.material_id,
+            "sku":&item.sku,
+            "qty":item.qty,
+            "year":item.year,
+            "month":item.month
+        }));
+    }
+    if !material_ids.is_empty() {
         let write = sqlx::query(
             "INSERT INTO sop_targets(company_id,material_id,year,month,target_qty,target_price,planned_purchase_qty,created_at,updated_at) \
-             VALUES($1,$2,$3,$4,0,0,$5,now(),now()) \
+             SELECT $1,t.material_id,t.year,t.month,0,0,t.qty,now(),now() \
+             FROM unnest($2::integer[],$3::integer[],$4::integer[],$5::integer[]) AS t(material_id,year,month,qty) \
              ON CONFLICT(company_id,material_id,year,month) DO UPDATE \
              SET planned_purchase_qty=CASE WHEN $6 THEN EXCLUDED.planned_purchase_qty \
                  ELSE sop_targets.planned_purchase_qty+EXCLUDED.planned_purchase_qty END, updated_at=now()",
         )
         .bind(company_id)
-        .bind(item.material_id)
-        .bind(item.year)
-        .bind(item.month)
-        .bind(qty)
+        .bind(&material_ids)
+        .bind(&years)
+        .bind(&months)
+        .bind(&quantities)
         .bind(overwrite)
         .execute(&mut *tx)
         .await;
@@ -247,13 +265,6 @@ async fn sync_to_sop(
             tracing::error!(error = %error, "S&OP sync target write failed");
             return internal();
         }
-        synced.push(json!({
-            "material_id":item.material_id,
-            "sku":item.sku,
-            "qty":item.qty,
-            "year":item.year,
-            "month":item.month
-        }));
     }
 
     if let Err(error) = tx.commit().await {

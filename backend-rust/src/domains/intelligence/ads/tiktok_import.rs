@@ -253,25 +253,35 @@ async fn confirm(
         .sum::<i64>() as f64
         / 100.;
 
+    let group_ids: Vec<i64> = writer
+        .iter()
+        .filter_map(|item| item["group_id"].as_i64())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let mut group_members: HashMap<i64, Vec<String>> = HashMap::new();
+    if !group_ids.is_empty() {
+        for row in db(sqlx::query(
+            "SELECT group_id::bigint AS group_id, btrim(product_sku) AS sku FROM ads_product_group_items WHERE company_id=$1 AND group_id=ANY($2) AND btrim(product_sku)<>'' ORDER BY group_id, is_primary DESC, id",
+        )
+        .bind(company)
+        .bind(&group_ids)
+        .fetch_all(&mut *tx)
+        .await)?
+        {
+            let group_id: i64 = db(row.try_get("group_id"))?;
+            let member: String = db(row.try_get("sku"))?;
+            group_members.entry(group_id).or_default().push(member);
+        }
+    }
+    let mut retired_ids: Vec<i64> = Vec::new();
+    let mut pending_contributions: Vec<PendingContribution> = Vec::new();
+    let mut contribution_index: HashMap<(String, String), usize> = HashMap::new();
     for item in writer {
         let sku = item["sku"].as_str().unwrap_or("");
         let after = &item["after"];
-        let retired = item["retired"]
-            .as_array()
-            .ok_or_else(internal)?
-            .iter()
-            .filter_map(Value::as_i64)
-            .collect::<Vec<_>>();
-        if !retired.is_empty() {
-            db(sqlx::query(
-                "DELETE FROM ads_import_contributions WHERE company_id=$1 AND channel='TIKTOK' AND spend_date=$2 AND id::bigint=ANY($3)",
-            )
-            .bind(company)
-            .bind(day)
-            .bind(retired)
-            .execute(&mut *tx)
-            .await)?;
-        }
+        let retired = item["retired"].as_array().ok_or_else(internal)?;
+        retired_ids.extend(retired.iter().filter_map(Value::as_i64));
         let category = item["category"].as_str().ok_or_else(internal)?;
         let existing: Option<i64> = db(sqlx::query_scalar(
             "SELECT id::bigint FROM ad_spend WHERE company_id=$1 AND btrim(product_sku)=$2 AND channel='TIKTOK' AND spend_date=$3 ORDER BY id LIMIT 1 FOR UPDATE",
@@ -321,17 +331,10 @@ async fn confirm(
             .await)?
         };
 
-        let mut members = if let Some(group) = item["group_id"].as_i64() {
-            db(sqlx::query_scalar::<_, String>(
-                "SELECT btrim(product_sku) FROM ads_product_group_items WHERE company_id=$1 AND group_id=$2 AND btrim(product_sku)<>'' ORDER BY is_primary DESC,id",
-            )
-            .bind(company)
-            .bind(group)
-            .fetch_all(&mut *tx)
-            .await)?
-        } else {
-            Vec::new()
-        };
+        let mut members = item["group_id"]
+            .as_i64()
+            .and_then(|group| group_members.get(&group).cloned())
+            .unwrap_or_default();
         if members.is_empty() {
             members.push(sku.to_owned());
         }
@@ -352,24 +355,93 @@ async fn confirm(
         }
         for source in item["writes"].as_array().ok_or_else(internal)? {
             let metrics = source["data"].to_string();
-            db(sqlx::query(
-                "INSERT INTO ads_import_contributions(company_id,channel,spend_date,source_key,external_id,product_sku,ad_spend_id,batch_id,report_type,revision,metrics_json)
-                 VALUES($1,'TIKTOK',$2,$3,$4,$5,$6,$7,$8,1,$9)
-                 ON CONFLICT(company_id,channel,spend_date,source_key,external_id)
-                 DO UPDATE SET product_sku=excluded.product_sku,ad_spend_id=excluded.ad_spend_id,batch_id=excluded.batch_id,report_type=excluded.report_type,revision=ads_import_contributions.revision+1,metrics_json=excluded.metrics_json",
-            )
-            .bind(company)
-            .bind(day)
-            .bind(source["source_key"].as_str().unwrap_or(""))
-            .bind(source["external_id"].as_str().unwrap_or(""))
-            .bind(sku)
-            .bind(id)
-            .bind(batch)
-            .bind(source["kind"].as_str().unwrap_or("TIKTOK_PRODUCT"))
-            .bind(metrics)
-            .execute(&mut *tx)
-            .await)?;
+            let source_key = source["source_key"].as_str().unwrap_or("").to_owned();
+            let external_id = source["external_id"].as_str().unwrap_or("").to_owned();
+            let report_type = source["kind"]
+                .as_str()
+                .unwrap_or("TIKTOK_PRODUCT")
+                .to_owned();
+            let key = (source_key.clone(), external_id.clone());
+            if let Some(&index) = contribution_index.get(&key) {
+                let pending = &mut pending_contributions[index];
+                pending.sku = sku.to_owned();
+                pending.ad_spend_id = id;
+                pending.report_type = report_type;
+                pending.metrics_json = metrics;
+                pending.writes += 1;
+            } else {
+                contribution_index.insert(key, pending_contributions.len());
+                pending_contributions.push(PendingContribution {
+                    source_key,
+                    external_id,
+                    sku: sku.to_owned(),
+                    ad_spend_id: id,
+                    report_type,
+                    metrics_json: metrics,
+                    writes: 1,
+                });
+            }
         }
+    }
+    if !retired_ids.is_empty() {
+        db(sqlx::query(
+            "DELETE FROM ads_import_contributions WHERE company_id=$1 AND channel='TIKTOK' AND spend_date=$2 AND id::bigint=ANY($3)",
+        )
+        .bind(company)
+        .bind(day)
+        .bind(&retired_ids)
+        .execute(&mut *tx)
+        .await)?;
+    }
+    if !pending_contributions.is_empty() {
+        let source_keys: Vec<String> = pending_contributions
+            .iter()
+            .map(|item| item.source_key.clone())
+            .collect();
+        let external_ids: Vec<String> = pending_contributions
+            .iter()
+            .map(|item| item.external_id.clone())
+            .collect();
+        let skus: Vec<String> = pending_contributions
+            .iter()
+            .map(|item| item.sku.clone())
+            .collect();
+        let ad_spend_ids: Vec<i64> = pending_contributions
+            .iter()
+            .map(|item| item.ad_spend_id)
+            .collect();
+        let report_types: Vec<String> = pending_contributions
+            .iter()
+            .map(|item| item.report_type.clone())
+            .collect();
+        let writes: Vec<i64> = pending_contributions
+            .iter()
+            .map(|item| item.writes)
+            .collect();
+        let metrics_jsons: Vec<String> = pending_contributions
+            .iter()
+            .map(|item| item.metrics_json.clone())
+            .collect();
+        db(sqlx::query(
+            r#"INSERT INTO ads_import_contributions(company_id,channel,spend_date,source_key,external_id,product_sku,ad_spend_id,batch_id,report_type,revision,metrics_json)
+               SELECT $1,'TIKTOK',$2,t.source_key,t.external_id,t.product_sku,t.ad_spend_id,$3,t.report_type,t.revision_inc::integer,t.metrics_json
+               FROM UNNEST($4::text[],$5::text[],$6::text[],$7::bigint[],$8::text[],$9::bigint[],$10::text[])
+               AS t(source_key,external_id,product_sku,ad_spend_id,report_type,revision_inc,metrics_json)
+               ON CONFLICT(company_id,channel,spend_date,source_key,external_id)
+               DO UPDATE SET product_sku=EXCLUDED.product_sku,ad_spend_id=EXCLUDED.ad_spend_id,batch_id=EXCLUDED.batch_id,report_type=EXCLUDED.report_type,revision=ads_import_contributions.revision+EXCLUDED.revision,metrics_json=EXCLUDED.metrics_json"#,
+        )
+        .bind(company)
+        .bind(day)
+        .bind(batch)
+        .bind(&source_keys)
+        .bind(&external_ids)
+        .bind(&skus)
+        .bind(&ad_spend_ids)
+        .bind(&report_types)
+        .bind(&writes)
+        .bind(&metrics_jsons)
+        .execute(&mut *tx)
+        .await)?;
     }
 
     db(sqlx::query(
@@ -1220,6 +1292,16 @@ struct Contribution {
     revision: i64,
     kind: String,
     metrics_json: String,
+}
+
+struct PendingContribution {
+    source_key: String,
+    external_id: String,
+    sku: String,
+    ad_spend_id: i64,
+    report_type: String,
+    metrics_json: String,
+    writes: i64,
 }
 
 type Incoming = (String, String, String, Metrics, String, Option<i64>, String);

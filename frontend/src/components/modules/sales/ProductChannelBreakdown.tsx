@@ -2,7 +2,7 @@
 import { BareButton } from "@/components/ui/button"
 
 import { TableCell, TableRow } from "@/components/ui/table"
-import React, { useState, Fragment } from "react"
+import React, { useState, Fragment, useMemo } from "react"
 import { ProductChannelStats } from "@/types/dashboard"
 import Link from "next/link"
 import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react"
@@ -15,12 +15,10 @@ import {
     type MarketplaceConfig,
 } from "@/lib/marketplace-rules"
 import { useProductChannelStats } from "@/hooks/use-sales"
-import { Badge } from "@/components/ui/badge"
-import { MarginBadge } from "@/components/ui/margin-badge"
 import { CollapsibleRow } from "@/components/ui/collapsible-row"
 import { Spinner } from "@/components/ui/spinner"
 import styles from "@/features/sales-dashboard/sales-dashboard.module.css"
-import { calculateAverageTicket } from "@/lib/sales-metrics"
+import { calculateAveragePricePerItem, calculateAverageTicket } from "@/lib/sales-metrics"
 
 interface ProductChannelBreakdownProps {
     sku: string
@@ -29,6 +27,8 @@ interface ProductChannelBreakdownProps {
     endDate?: Date
     renderMode?: 'table' | 'cards'
     selectedChannels?: string[]
+    /** Número de colunas da tabela pai (8 na tabela editorial de produtos). */
+    colSpan?: number
 }
 
 interface ChannelV1Props {
@@ -48,6 +48,98 @@ interface ChannelV1Props {
         isLoading: boolean
     }
     renderMode?: 'table' | 'cards'
+    colSpan: number
+}
+
+const currencyTwoFormatter = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+})
+
+const pct1Formatter = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+})
+
+const pct2Formatter = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+})
+
+/** Percentual no padrão brasileiro: "59,3%" / "8,52%". */
+function formatPct(value: number, digits = 1) {
+    const formatter = digits === 2 ? pct2Formatter : pct1Formatter
+    return `${formatter.format(value)}%`
+}
+
+function formatCurrencyRaw(value: number) {
+    return currencyTwoFormatter.format(value)
+}
+
+/** Limita a largura de uma barra de composição ao intervalo 0–100. */
+function barWidth(percent: number) {
+    return Math.min(100, Math.max(0, percent))
+}
+
+/** Mesma faixa visual do chip de margem da tabela editorial de produtos. */
+function marginChipTone(value: number) {
+    if (value >= 15) return styles.channelMarginHigh
+    if (value > 0) return styles.channelMarginMid
+    return styles.channelMarginLow
+}
+
+function LedgerLine({
+    label,
+    rate,
+    value,
+    credit = false,
+}: {
+    label: string
+    rate?: string
+    value: string
+    credit?: boolean
+}) {
+    return (
+        <div className={styles.ledgerLine}>
+            <span className={styles.ledgerLabel}>
+                {label}
+                {rate ? <span className={styles.ledgerRate}>{rate}</span> : null}
+            </span>
+            <span className={cn(styles.ledgerValue, credit && styles.ledgerCredit)}>{value}</span>
+        </div>
+    )
+}
+
+function DistributionRow({
+    name,
+    value,
+    percent,
+    width,
+    tone,
+    emphasis = false,
+}: {
+    name: string
+    value: string
+    percent: string
+    width: number
+    tone: string
+    emphasis?: boolean
+}) {
+    return (
+        <div className={cn(styles.distRow, tone, emphasis && styles.distEmphasis)}>
+            <div className={styles.distTop}>
+                <span className={styles.distName}>
+                    <i className={styles.distDot} aria-hidden="true" />
+                    {name}
+                </span>
+                <span className={styles.distValue}>{value}</span>
+                <span className={styles.distShare}>{percent}</span>
+            </div>
+            <div className={styles.distTrack}>
+                <span className={styles.distFill} style={{ width: `${barWidth(width)}%` }} />
+            </div>
+        </div>
+    )
 }
 
 function getChannelBadgeStyle(channelName: string) {
@@ -79,12 +171,15 @@ function ChannelV1({
     marketplaceConfigs,
     globalConfigs,
     renderMode = 'table',
+    colSpan,
 }: ChannelV1Props) {
     const [showDRE, setShowDRE] = useState(false)
     const rawName = normalizeMarketplaceKey(channel.channel)
     const mkpConfig = marketplaceConfigs[rawName] || {}
 
     const avgPrice = channel.items_sold > 0 ? channel.total_revenue / channel.items_sold : 0
+    const averageTicket = calculateAverageTicket(channel.total_revenue, channel.orders_count)
+    const averagePricePerItem = calculateAveragePricePerItem(channel.total_revenue, channel.items_sold)
     const resolvedComm = resolveMarketplaceCommission(avgPrice, mkpConfig, globalConfigs.commission_percent)
     const pixSubsidyPct = resolvedComm.pixSubsidyPercent
     const pixSubsidyAmount = channel.total_revenue * (pixSubsidyPct / 100)
@@ -120,167 +215,152 @@ function ChannelV1({
         (channel.ads_spend || 0) +
         taxCreditValue
 
-    const revenue = channel.total_revenue || 1
+    const revenue = channel.total_revenue > 0 ? channel.total_revenue : 0
+    const pctOfRevenue = (value: number) => (revenue > 0 ? (value / revenue) * 100 : 0)
     const mktplaceCosts = Math.max(0, (channel.commission_amount || 0) + (channel.freight_amount || 0) - erpSubsidyValue)
     const opTaxesCosts = (channel.tax_amount || 0) + (channel.logistics_amount || 0) + (channel.ads_spend || 0)
     const ads = channel.ads_spend || 0
     const cost = channel.cost || 0
 
-    const mktplacePct = Math.max(0, (mktplaceCosts / revenue) * 100)
-    const opTaxesPct = Math.max(0, (opTaxesCosts / revenue) * 100)
-    const costPct = Math.max(0, (cost / revenue) * 100)
-    const marginPct = Math.max(0, (profit / revenue) * 100)
-    const realMarginPct = (profit / revenue) * 100
+    const mktplacePct = Math.max(0, pctOfRevenue(mktplaceCosts))
+    const opTaxesPct = Math.max(0, pctOfRevenue(opTaxesCosts))
+    const costPct = Math.max(0, pctOfRevenue(cost))
+    const realMarginPct = pctOfRevenue(profit)
 
     const share = grandTotal > 0 ? (channel.total_revenue / grandTotal) * 100 : 0
     const acos = channel.total_revenue > 0 ? (ads / channel.total_revenue) * 100 : 0
     const tacos = grandTotal > 0 ? (ads / grandTotal) * 100 : 0
 
-    const formatCurrencyRaw = (value: number) =>
-        new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value)
-
     if (renderMode === 'cards') {
+        const profitTone = profit >= 0 ? styles.channelCardPositive : styles.channelCardNegative
         return (
-            <article className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4">
-                <div className="flex items-start justify-between gap-3">
+            <article className={styles.channelCard}>
+                <div className={styles.channelCardHead}>
                     <div className="min-w-0">
-                        <span className={cn(
-                            "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border",
-                            getChannelBadgeStyle(rawName)
-                        )}>
-                            {rawName}
-                        </span>
-                        {productName && <p className="mt-1 truncate text-xs text-muted-foreground">{productName}</p>}
+                        <span className={styles.channelCardBadge}>{rawName}</span>
+                        {productName && <p className={styles.channelCardProduct}>{productName}</p>}
                     </div>
-                    <Badge variant="zinc" size="xs" className="font-mono tabular-nums shrink-0">
-                        {share.toFixed(1)}% do produto
-                    </Badge>
+                    <span className={styles.channelCardShare}>{share.toFixed(1)}% do produto</span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-2 gap-2 text-xs bg-zinc-50/70 dark:bg-zinc-900/40 p-3 rounded-lg border border-zinc-200/60 dark:border-zinc-800/60">
+                <dl className={styles.channelCardMetrics}>
                     <div>
-                        <span className="block text-[11px] text-muted-foreground">Faturamento</span>
-                        <span className="font-semibold tabular-nums text-foreground">R$ {formatCurrencyRaw(channel.total_revenue)}</span>
+                        <dt>Faturamento</dt>
+                        <dd>R$ {formatCurrencyRaw(channel.total_revenue)}</dd>
                     </div>
                     <div>
-                        <span className="block text-[11px] text-muted-foreground">Itens</span>
-                        <span className="font-semibold tabular-nums text-foreground">{channel.items_sold}</span>
-                        <span className="ml-1 text-[11px] text-muted-foreground">({channel.orders_count} ped.)</span>
+                        <dt>Ticket médio</dt>
+                        <dd>R$ {formatCurrencyRaw(averageTicket)}</dd>
                     </div>
                     <div>
-                        <span className="block text-[11px] text-muted-foreground">Ticket médio</span>
-                        <span className="font-semibold tabular-nums text-foreground">R$ {formatCurrencyRaw(calculateAverageTicket(channel.total_revenue, channel.orders_count))}</span>
+                        <dt>Itens</dt>
+                        <dd>
+                            {formatNumber(channel.items_sold)}
+                            <span> ({formatNumber(channel.orders_count)} ped.)</span>
+                        </dd>
                     </div>
                     <div>
-                        <span className="block text-[11px] text-muted-foreground">ACOS / TACOS</span>
-                        <span className="font-medium tabular-nums text-foreground">
-                            {acos > 0 ? `${acos.toFixed(1)}%` : '0,0%'} / {tacos > 0 ? `${tacos.toFixed(1)}%` : '0,0%'}
-                        </span>
+                        <dt>ACOS / TACOS</dt>
+                        <dd>{formatPct(acos)} / {formatPct(tacos)}</dd>
                     </div>
-                    <div>
-                        <span className="block text-[11px] text-muted-foreground">Margem líquida</span>
-                        <span className={cn("font-semibold tabular-nums", profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
-                            {realMarginPct.toFixed(1)}%
-                        </span>
+                    <div className={styles.channelCardMetricWide}>
+                        <dt>Margem líquida</dt>
+                        <dd className={profitTone}>{formatPct(realMarginPct)}</dd>
                     </div>
-                </div>
+                </dl>
 
-                <div className="mt-3 space-y-2 border-t border-border pt-3 text-xs">
-                    <div className="flex items-center justify-between gap-3 text-muted-foreground">
+                <div className={styles.channelCardCosts}>
+                    <div>
                         <span>Custos de marketplace</span>
-                        <span className="tabular-nums font-mono">R$ {formatCurrencyRaw(mktplaceCosts)}</span>
+                        <span>R$ {formatCurrencyRaw(mktplaceCosts)}</span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 text-muted-foreground">
+                    <div>
                         <span>Operação e impostos</span>
-                        <span className="tabular-nums font-mono">R$ {formatCurrencyRaw(opTaxesCosts)}</span>
+                        <span>R$ {formatCurrencyRaw(opTaxesCosts)}</span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 text-muted-foreground">
+                    <div>
                         <span>Custo do produto</span>
-                        <span className="tabular-nums font-mono">R$ {formatCurrencyRaw(cost)}</span>
+                        <span>R$ {formatCurrencyRaw(cost)}</span>
                     </div>
-                    <div className="flex items-center justify-between gap-3 border-t border-border pt-2 font-semibold text-foreground">
+                    <div className={styles.channelCardResultRow}>
                         <span>Resultado líquido</span>
-                        <span className={cn("tabular-nums font-mono", profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
-                            R$ {formatCurrencyRaw(profit)}
-                        </span>
+                        <span className={profitTone}>R$ {formatCurrencyRaw(profit)}</span>
                     </div>
                 </div>
 
                 <BareButton
                     type="button"
+                    aria-expanded={showDRE}
                     onClick={() => setShowDRE((prev) => !prev)}
-                    className="mt-3 w-full py-1.5 px-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800 text-xs font-medium bg-zinc-50 dark:bg-zinc-900/60 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center justify-between text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
+                    className={styles.channelCardDreToggle}
                 >
                     <span>{showDRE ? "Ocultar DRE detalhado" : "Ver DRE detalhado deste canal"}</span>
-                    {showDRE ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+                    {showDRE ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
                 </BareButton>
 
                 {showDRE && (
-                    <div className="mt-3 p-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/40 dark:bg-zinc-900/30 text-xs space-y-1.5 font-mono tabular-nums animate-in fade-in-50 duration-200">
-                        <div className="flex justify-between py-1 text-foreground font-semibold border-b border-border/70 pb-1.5">
+                    <div className={styles.channelCardDre}>
+                        <div className={styles.channelCardDreHead}>
                             <span>+ Receita Bruta</span>
                             <span>R$ {formatCurrencyRaw(channel.total_revenue)}</span>
                         </div>
-                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                        <div>
                             <span>- Comissão ({commRate.toFixed(1)}%)</span>
                             <span>R$ {formatCurrencyRaw(displayCommission)}</span>
                         </div>
                         {fixedFeeAmount > 0 && (
-                            <div className="flex justify-between py-0.5 text-muted-foreground">
+                            <div>
                                 <span>- Taxa Fixa Canal</span>
                                 <span>R$ {formatCurrencyRaw(fixedFeeAmount)}</span>
                             </div>
                         )}
                         {pixSubsidyAmount > 0 && (
-                            <div className="flex justify-between py-0.5 text-muted-foreground">
+                            <div>
                                 <span>- Afiliados ({pixSubsidyPct.toFixed(1)}%)</span>
                                 <span>R$ {formatCurrencyRaw(pixSubsidyAmount)}</span>
                             </div>
                         )}
                         {erpSubsidyValue > 0 && (
-                            <div className="flex justify-between py-0.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                            <div>
                                 <span>+ Ajuste Subsídio ERP</span>
-                                <span>R$ {formatCurrencyRaw(erpSubsidyValue)}</span>
+                                <span className={styles.channelCardDreCredit}>R$ {formatCurrencyRaw(erpSubsidyValue)}</span>
                             </div>
                         )}
-                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                        <div>
                             <span>- Frete</span>
                             <span>R$ {formatCurrencyRaw(channel.freight_amount || 0)}</span>
                         </div>
-                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                        <div>
                             <span>- Custo Ads</span>
                             <span>R$ {formatCurrencyRaw(channel.ads_spend || 0)}</span>
                         </div>
-                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                        <div>
                             <span>- Custo Produto ({costPct.toFixed(1)}%)</span>
                             <span>R$ {formatCurrencyRaw(channel.cost || 0)}</span>
                         </div>
-                        <div className="flex justify-between py-0.5 text-muted-foreground">
+                        <div>
                             <span>- Impostos ({taxRate.toFixed(2)}%)</span>
                             <span>R$ {formatCurrencyRaw(channel.tax_amount || 0)}</span>
                         </div>
                         {taxCreditValue > 0 && (
-                            <div className="flex justify-between py-0.5 text-indigo-600 dark:text-indigo-400 font-medium">
+                            <div>
                                 <span>+ Crédito ICMS</span>
-                                <span>R$ {formatCurrencyRaw(taxCreditValue)}</span>
+                                <span className={styles.channelCardDreCredit}>R$ {formatCurrencyRaw(taxCreditValue)}</span>
                             </div>
                         )}
-                        <div className="flex justify-between items-center pt-2 border-t border-border mt-2 font-semibold">
-                            <span className="text-foreground">= Resultado</span>
-                            <span className={cn(profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
-                                {realMarginPct.toFixed(1)}% (R$ {formatCurrencyRaw(profit)})
+                        <div className={styles.channelCardDreTotal}>
+                            <span>= Resultado</span>
+                            <span className={profitTone}>
+                                {formatPct(realMarginPct)} (R$ {formatCurrencyRaw(profit)})
                             </span>
                         </div>
                     </div>
                 )}
 
-                <div className="mt-3 pt-2.5 border-t border-border/70 flex items-center justify-between">
-                    <Link
-                        href="/marketing"
-                        className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-medium"
-                    >
+                <div className={styles.channelCardFoot}>
+                    <Link href="/marketing" className={styles.channelCardLink}>
                         <span>Campanhas deste canal em Marketing</span>
-                        <ExternalLink className="size-3" />
+                        <ExternalLink className="size-3" aria-hidden="true" />
                     </Link>
                 </div>
             </article>
@@ -291,27 +371,21 @@ function ChannelV1({
         <Fragment>
             <TableRow
                 onClick={toggleExpand}
-                className={cn(
-                    "border-b border-border hover:bg-muted/30 transition-colors cursor-pointer group/channel bg-muted/10 animate-in fade-in-50 duration-200",
-                    isExpanded && "bg-muted/20"
-                )}
+                aria-expanded={isExpanded}
+                className={styles.channelRow}
             >
                 {/* Canal */}
-                <TableCell className="px-6 py-2.5 text-left">
-                    <div className="flex items-center gap-3">
+                <TableCell>
+                    <div className={styles.channelIdentity}>
                         <BareButton
                             type="button"
                             aria-expanded={isExpanded}
+                            aria-label={`${isExpanded ? "Recolher" : "Expandir"} detalhes de ${rawName}`}
                             onClick={(e) => {
                                 e.stopPropagation()
                                 toggleExpand()
                             }}
-                            className={cn(
-                                "w-6 h-6 rounded-md border border-border flex items-center justify-center shrink-0 transition-colors cursor-pointer",
-                                isExpanded
-                                    ? "bg-muted text-foreground"
-                                    : "bg-muted/30 text-muted-foreground hover:bg-muted hover:text-foreground"
-                            )}
+                            className={styles.channelToggle}
                             title={isExpanded ? "Recolher detalhes" : "Expandir detalhes"}
                         >
                             {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -322,190 +396,217 @@ function ChannelV1({
                         )}>
                             {rawName}
                         </span>
-                        <span className="text-[11px] font-mono text-muted-foreground tabular-nums">
-                            {share.toFixed(1)}% share
+                        <span className={styles.channelShare}>
+                            {formatPct(share)} share
                         </span>
                     </div>
                 </TableCell>
 
                 {/* Faturamento */}
-                <TableCell className="px-4 py-2.5 text-right font-bold text-xs text-foreground font-mono tabular-nums">
+                <TableCell className={styles.channelRevenue}>
                     R$ {formatCurrencyRaw(channel.total_revenue)}
                 </TableCell>
 
-                {/* Ticket médio */}
-                <TableCell className="px-4 py-2.5 text-right text-xs font-mono text-foreground tabular-nums">
-                    R$ {formatCurrencyRaw(calculateAverageTicket(channel.total_revenue, channel.orders_count))}
+                {/* Preço médio por item (mesma métrica da tabela pai) */}
+                <TableCell className={styles.channelAmount}>
+                    R$ {formatCurrencyRaw(averagePricePerItem)}
                 </TableCell>
 
                 {/* Itens */}
-                <TableCell className="px-4 py-2.5 text-left">
-                    <p className="text-xs font-mono font-medium text-foreground tabular-nums">{formatNumber(channel.items_sold)}</p>
-                    <p className="text-[10px] font-mono text-muted-foreground tabular-nums">{formatNumber(channel.orders_count)} ped.</p>
+                <TableCell className={styles.channelNumber}>
+                    <p className={styles.channelValue}>{formatNumber(channel.items_sold)}</p>
+                    <p className={styles.channelSub}>{formatNumber(channel.orders_count)} ped.</p>
                 </TableCell>
 
                 {/* ACOS */}
-                <TableCell className="px-4 py-2.5 text-left text-xs font-mono text-muted-foreground tabular-nums">
-                    {acos > 0 ? `${acos.toFixed(1)}%` : '—'}
+                <TableCell className={styles.channelMetric}>
+                    {acos > 0 ? formatPct(acos) : '—'}
                 </TableCell>
 
                 {/* TACOS */}
-                <TableCell className="px-4 py-2.5 text-left text-xs font-mono text-muted-foreground tabular-nums">
-                    {tacos > 0 ? `${tacos.toFixed(1)}%` : '—'}
+                <TableCell className={styles.channelMetric}>
+                    {tacos > 0 ? formatPct(tacos) : '—'}
                 </TableCell>
 
                 {/* Margem Líquida */}
-                <TableCell className="px-3 py-2.5 text-left">
-                    <MarginBadge value={realMarginPct} />
+                <TableCell>
+                    <div className={styles.channelMarginWrap}>
+                        <span className={cn(styles.channelMargin, marginChipTone(realMarginPct))}>
+                            {formatPct(realMarginPct)}
+                        </span>
+                    </div>
                 </TableCell>
+
+                {/* Coluna do chevron (alinhamento com a tabela pai) */}
+                <TableCell aria-hidden="true" />
             </TableRow>
 
-            {/* DRE Ledger - Expanded with smooth CollapsibleRow */}
+            {/* Painel do canal — DRE por grupos de custo, composição e resultado. */}
             <CollapsibleRow
                 isExpanded={isExpanded}
-                colSpan={7}
-                className={cn(styles.breakdownRow, "border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]")}
+                colSpan={colSpan}
+                className={styles.breakdownRow}
             >
-                <div className="flex flex-col xl:flex-row gap-0 xl:gap-4 p-4 md:p-6 bg-zinc-50/30 dark:bg-zinc-900/10">
-                        {/* Receipt Ledger */}
-                                <div className="card-surface-elevated flex-[2] p-4 md:p-6 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 min-w-0 bg-white dark:bg-[#131316]">
-                                    <div className="space-y-3">
-                                        <div className="flex justify-between text-zinc-500 dark:text-zinc-400 text-[11px] font-medium pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
-                                            <span>Lançamento</span>
-                                            <span>Valor</span>
-                                        </div>
-                                        <div className="space-y-1.5 font-mono tabular-nums text-xs">
-                                            <div className="flex justify-between py-1 text-foreground font-medium">
-                                                <span>+ Receita Bruta</span>
-                                                <span>R$ {formatCurrencyRaw(channel.total_revenue)}</span>
-                                            </div>
-                                            <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                <span>- Comissão <span className="text-[10px] opacity-75 ml-1">{commRate.toFixed(1)}%</span></span>
-                                                <span>R$ {formatCurrencyRaw(displayCommission)}</span>
-                                            </div>
-                                            {fixedFeeAmount > 0 && (
-                                                <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                    <span>- Taxa Fixa Canal</span>
-                                                    <span>R$ {formatCurrencyRaw(fixedFeeAmount)}</span>
-                                                </div>
-                                            )}
-                                            {pixSubsidyAmount > 0 && (
-                                                <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                    <span>- Afiliados <span className="text-[10px] opacity-75 ml-1">{pixSubsidyPct.toFixed(1)}%</span></span>
-                                                    <span>R$ {formatCurrencyRaw(pixSubsidyAmount)}</span>
-                                                </div>
-                                            )}
-                                            {erpSubsidyValue > 0 && (
-                                                <div className="flex justify-between py-0.5 text-emerald-600 dark:text-emerald-400 font-medium hover:opacity-90 transition-opacity">
-                                                    <span>+ Ajuste Subsídio ERP</span>
-                                                    <span>R$ {formatCurrencyRaw(erpSubsidyValue)}</span>
-                                                </div>
-                                            )}
-                                            <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                <span>- Frete</span>
-                                                <span>R$ {formatCurrencyRaw(channel.freight_amount || 0)}</span>
-                                            </div>
-                                            <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                <span>- Custo Ads</span>
-                                                <span>R$ {formatCurrencyRaw(channel.ads_spend || 0)}</span>
-                                            </div>
-                                            <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                <span>- Logística <span className="text-[10px] opacity-75 ml-1">(R$)</span></span>
-                                                <span>R$ {formatCurrencyRaw(channel.logistics_amount || 0)}</span>
-                                            </div>
-                                            <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                <span>- Custo Produto <span className="text-[10px] opacity-75 ml-1">{costPct.toFixed(1)}%</span></span>
-                                                <span>R$ {formatCurrencyRaw(channel.cost || 0)}</span>
-                                            </div>
-                                            <div className="flex justify-between py-0.5 text-muted-foreground hover:text-foreground transition-colors">
-                                                <span>- Impostos <span className="text-[10px] opacity-75 ml-1">{taxRate.toFixed(2)}%</span></span>
-                                                <span>R$ {formatCurrencyRaw(channel.tax_amount || 0)}</span>
-                                            </div>
-                                            <div className="flex justify-between py-0.5 text-indigo-600 dark:text-indigo-400 font-medium hover:opacity-90 transition-opacity">
-                                                <span>+ Crédito ICMS</span>
-                                                <span>R$ {formatCurrencyRaw(taxCreditValue)}</span>
-                                            </div>
-                                        </div>
-                                        <div className="flex justify-between items-center pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 mt-3">
-                                            <span className="font-semibold text-xs text-foreground">= Resultado</span>
-                                            <div className="flex items-center gap-3">
-                                                <span className="font-mono tabular-nums text-xs text-muted-foreground">{realMarginPct.toFixed(1)}%</span>
-                                                <span className={cn(
-                                                    "font-mono tabular-nums text-base font-semibold tracking-tight",
-                                                    profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-                                                )}>
-                                                    R$ {formatCurrencyRaw(profit)}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <div className="mt-4 pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between">
-                                            <Link
-                                                href="/marketing"
-                                                className="inline-flex items-center gap-1.5 text-xs text-primary hover:underline font-medium"
-                                            >
-                                                <span>Analisar campanhas de Ads deste canal em Marketing</span>
-                                                <ExternalLink className="size-3" />
-                                            </Link>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                {/* Right Sidebar */}
-                                <div className="card-surface-elevated flex-1 mt-4 xl:mt-0 bg-zinc-50/50 dark:bg-[#18181b] min-h-[220px] p-4 md:p-6 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 flex flex-col justify-between min-w-0">
-                                    <div className="relative z-10">
-                                        <p className="text-xs font-medium text-muted-foreground mb-1">Ticket Médio</p>
-                                        <p className="font-mono tabular-nums text-xl font-semibold tracking-tight text-foreground">
-                                            R$ {formatCurrencyRaw(calculateAverageTicket(channel.total_revenue, channel.orders_count))}
-                                        </p>
-                                    </div>
-
-                                    <div className="relative z-10 space-y-3 mt-4">
-                                        <p className="text-xs font-medium text-muted-foreground">Distribuição da Receita</p>
-
-                                        <div className="space-y-2 text-xs font-mono">
-                                            <div>
-                                                <div className="flex justify-between text-[11px] mb-1">
-                                                    <span className="text-muted-foreground">Custo Produto</span>
-                                                    <span className="text-foreground font-medium">{costPct.toFixed(1)}%</span>
-                                                </div>
-                                                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                                                    <div className="h-full bg-muted-foreground/60 transition-all duration-500" style={{ width: `${costPct}%` }} />
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <div className="flex justify-between text-[11px] mb-1">
-                                                    <span className="text-muted-foreground">Custo Marketplace</span>
-                                                    <span className="text-foreground font-medium">{mktplacePct.toFixed(1)}%</span>
-                                                </div>
-                                                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                                                    <div className="h-full bg-muted-foreground/60 transition-all duration-500" style={{ width: `${mktplacePct}%` }} />
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <div className="flex justify-between text-[11px] mb-1">
-                                                    <span className="text-muted-foreground">Operação / Imposto</span>
-                                                    <span className="text-foreground font-medium">{opTaxesPct.toFixed(1)}%</span>
-                                                </div>
-                                                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                                                    <div className="h-full bg-muted-foreground/60 transition-all duration-500" style={{ width: `${opTaxesPct}%` }} />
-                                                </div>
-                                            </div>
-                                            <div>
-                                                <div className="flex justify-between text-[11px] mb-1 font-semibold">
-                                                    <span className={profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>Margem Líquida</span>
-                                                    <span className={profit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"}>{realMarginPct.toFixed(1)}%</span>
-                                                </div>
-                                                <div className="w-full h-1.5 bg-muted rounded-full overflow-hidden">
-                                                    <div className={cn(
-                                                        "h-full transition-all duration-500",
-                                                        profit >= 0 ? "bg-emerald-500" : "bg-rose-500"
-                                                    )} style={{ width: `${Math.min(100, Math.max(0, Math.abs(realMarginPct)))}%` }} />
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+                <div className={styles.channelPanel}>
+                    <div className={styles.channelGrid}>
+                        <div className={styles.channelLedger}>
+                            <div className={styles.ledgerHead}>
+                                <span>Lançamento</span>
+                                <span>Valor</span>
                             </div>
+
+                            <div className={styles.ledgerRevenue}>
+                                <span>+ Receita bruta</span>
+                                <span>R$ {formatCurrencyRaw(channel.total_revenue)}</span>
+                            </div>
+
+                            <p className={cn(styles.ledgerGroup, styles.toneMarket)}>
+                                <i className={styles.ledgerDot} aria-hidden="true" />
+                                Marketplace
+                            </p>
+                            <LedgerLine
+                                label="− Comissão"
+                                rate={formatPct(commRate)}
+                                value={`R$ ${formatCurrencyRaw(displayCommission)}`}
+                            />
+                            {fixedFeeAmount > 0 && (
+                                <LedgerLine
+                                    label="− Taxa fixa do canal"
+                                    value={`R$ ${formatCurrencyRaw(fixedFeeAmount)}`}
+                                />
+                            )}
+                            {pixSubsidyAmount > 0 && (
+                                <LedgerLine
+                                    label="− Afiliados"
+                                    rate={formatPct(pixSubsidyPct)}
+                                    value={`R$ ${formatCurrencyRaw(pixSubsidyAmount)}`}
+                                />
+                            )}
+                            {erpSubsidyValue > 0 && (
+                                <LedgerLine
+                                    label="+ Ajuste subsídio ERP"
+                                    value={`R$ ${formatCurrencyRaw(erpSubsidyValue)}`}
+                                    credit
+                                />
+                            )}
+                            <LedgerLine
+                                label="− Frete"
+                                value={`R$ ${formatCurrencyRaw(channel.freight_amount || 0)}`}
+                            />
+
+                            <p className={cn(styles.ledgerGroup, styles.toneOps)}>
+                                <i className={styles.ledgerDot} aria-hidden="true" />
+                                Operação e impostos
+                            </p>
+                            <LedgerLine
+                                label="− Custo Ads"
+                                value={`R$ ${formatCurrencyRaw(channel.ads_spend || 0)}`}
+                            />
+                            <LedgerLine
+                                label="− Logística (R$)"
+                                value={`R$ ${formatCurrencyRaw(channel.logistics_amount || 0)}`}
+                            />
+                            <LedgerLine
+                                label="− Impostos"
+                                rate={formatPct(taxRate, 2)}
+                                value={`R$ ${formatCurrencyRaw(channel.tax_amount || 0)}`}
+                            />
+
+                            <p className={cn(styles.ledgerGroup, styles.toneProduct)}>
+                                <i className={styles.ledgerDot} aria-hidden="true" />
+                                Custo do produto
+                            </p>
+                            <LedgerLine
+                                label="− Custo do produto"
+                                rate={formatPct(costPct)}
+                                value={`R$ ${formatCurrencyRaw(channel.cost || 0)}`}
+                            />
+
+                            {taxCreditValue > 0 && (
+                                <div className={styles.ledgerCredits}>
+                                    <LedgerLine
+                                        label="+ Crédito ICMS"
+                                        value={`R$ ${formatCurrencyRaw(taxCreditValue)}`}
+                                        credit
+                                    />
+                                </div>
+                            )}
+                        </div>
+
+                        <aside className={styles.channelAside} aria-label="Composição do canal">
+                            <div className={styles.asideTicket}>
+                                <span className={styles.asideLabel}>Ticket médio</span>
+                                <strong className={styles.asideTicketValue}>
+                                    R$ {formatCurrencyRaw(averageTicket)}
+                                </strong>
+                                <span className={styles.asideMeta}>
+                                    {formatNumber(channel.orders_count)} pedidos · {formatNumber(channel.items_sold)} itens
+                                </span>
+                            </div>
+
+                            <div className={styles.asideDistribution}>
+                                <div className={styles.asideCaption}>
+                                    <span>Distribuição da receita</span>
+                                    <span className={styles.asideCaptionUnit}>% da receita</span>
+                                </div>
+
+                                <div className={styles.distList}>
+                                    <DistributionRow
+                                        name="Custo do produto"
+                                        value={`R$ ${formatCurrencyRaw(cost)}`}
+                                        percent={formatPct(costPct)}
+                                        width={costPct}
+                                        tone={styles.toneProduct}
+                                    />
+                                    <DistributionRow
+                                        name="Custos de marketplace"
+                                        value={`R$ ${formatCurrencyRaw(mktplaceCosts)}`}
+                                        percent={formatPct(mktplacePct)}
+                                        width={mktplacePct}
+                                        tone={styles.toneMarket}
+                                    />
+                                    <DistributionRow
+                                        name="Operação e impostos"
+                                        value={`R$ ${formatCurrencyRaw(opTaxesCosts)}`}
+                                        percent={formatPct(opTaxesPct)}
+                                        width={opTaxesPct}
+                                        tone={styles.toneOps}
+                                    />
+                                    <DistributionRow
+                                        name="Margem líquida"
+                                        value={`R$ ${formatCurrencyRaw(profit)}`}
+                                        percent={formatPct(realMarginPct)}
+                                        width={Math.abs(realMarginPct)}
+                                        tone={profit >= 0 ? styles.toneResult : styles.toneNegative}
+                                        emphasis
+                                    />
+                                </div>
+
+                                <p className={styles.asideNote}>
+                                    Percentuais calculados sobre a receita bruta do canal.
+                                </p>
+                            </div>
+
+                            <Link href="/marketing" className={styles.asideLink}>
+                                <span>Analisar campanhas de Ads deste canal em Marketing</span>
+                                <ExternalLink className="size-3" aria-hidden="true" />
+                            </Link>
+                        </aside>
+                    </div>
+
+                    <div className={styles.channelResult}>
+                        <div className={styles.resultLabel}>
+                            <span className={styles.resultTitle}>= Resultado</span>
+                            <span className={cn(styles.resultChip, profit < 0 && styles.resultChipNegative)}>
+                                {formatPct(realMarginPct)}
+                            </span>
+                            <span className={styles.resultCaption}>margem líquida</span>
+                        </div>
+                        <span className={cn(styles.resultValue, profit < 0 && styles.resultNegative)}>
+                            R$ {formatCurrencyRaw(profit)}
+                        </span>
+                    </div>
+                </div>
             </CollapsibleRow>
         </Fragment>
     )
@@ -518,6 +619,7 @@ export function ProductChannelBreakdown({
     endDate,
     renderMode = 'table',
     selectedChannels,
+    colSpan = 7,
 }: ProductChannelBreakdownProps) {
     const [expandedChannel, setExpandedChannel] = useState<string | null>(null)
     const [showAllChannels, setShowAllChannels] = useState(false)
@@ -526,14 +628,23 @@ export function ProductChannelBreakdown({
     const globalConfigs = useFinancialConfigs()
     const { data = [], isLoading, isError } = useProductChannelStats(sku, startDate, endDate)
 
-    const renderMessage = (message: string, tone = 'text-muted-foreground') =>
+    const normalizedSelected = useMemo(
+        () => (selectedChannels || []).map((ch) => ch.trim().toUpperCase()).filter(Boolean),
+        [selectedChannels],
+    )
+    const normalizedChannels = useMemo(
+        () => data.map((channel) => ({ channel, upper: channel.channel.trim().toUpperCase() })),
+        [data],
+    )
+
+    const renderMessage = (message: string, isError = false) =>
         renderMode === 'cards' ? (
-            <div className={`rounded-xl border border-border bg-card px-4 py-8 text-center text-sm font-medium ${tone} card-surface-elevated`}>
+            <div className={cn(styles.channelCardsState, isError && styles.channelCardsStateError)}>
                 {message}
             </div>
         ) : (
-            <TableRow className="border-b border-border bg-muted/10">
-                <TableCell colSpan={7} className={`py-6 text-center text-xs font-medium ${tone}`}>
+            <TableRow className={styles.channelStateRow}>
+                <TableCell colSpan={colSpan} className={cn(styles.channelStateCell, isError && styles.channelStateError)}>
                     {message}
                 </TableCell>
             </TableRow>
@@ -543,35 +654,36 @@ export function ProductChannelBreakdown({
 
     if (isLoading) {
         return renderMode === 'cards' ? (
-            <div className="card-surface-elevated flex flex-col items-center justify-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] py-10 text-sm text-muted-foreground">
-                <Spinner size="md" variant="primary" />
-                <p>Carregando canais...</p>
+            <div className={cn(styles.channelCardsState, styles.channelCardsLoading)}>
+                <Spinner size="sm" variant="primary" />
+                <span>Carregando canais...</span>
             </div>
         ) : (
-            <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/40 dark:bg-zinc-900/20">
-                <TableCell colSpan={7} className="py-6">
-                    <div className="flex items-center justify-center gap-2">
+            <TableRow className={styles.channelStateRow}>
+                <TableCell colSpan={colSpan} className={styles.channelStateCell}>
+                    <div className={styles.channelStateLoading}>
                         <Spinner size="sm" variant="primary" />
-                        <span className="text-xs text-muted-foreground">Carregando canais...</span>
+                        <span>Carregando canais...</span>
                     </div>
                 </TableCell>
             </TableRow>
         )
     }
 
-    if (isError) return renderMessage('Erro ao carregar dados dos canais.', 'text-rose-500')
+    if (isError) return renderMessage('Erro ao carregar dados dos canais.', true)
 
     if (!data.length) return renderMessage('Nenhum canal com vendas no período.')
 
     const grandTotal = data.reduce((acc, curr) => acc + curr.total_revenue, 0)
 
-    const normalizedSelected = (selectedChannels || []).map((ch) => ch.trim().toUpperCase()).filter(Boolean)
     const hasChannelFilter = normalizedSelected.length > 0
     const filteredChannels = hasChannelFilter && !showAllChannels
         ? (() => {
-            const matches = data.filter((c) =>
-                normalizedSelected.some((sel) => c.channel.trim().toUpperCase().includes(sel) || sel.includes(c.channel.trim().toUpperCase()))
-            )
+            const matches = normalizedChannels
+                .filter(({ upper }) =>
+                    normalizedSelected.some((sel) => upper.includes(sel) || sel.includes(upper))
+                )
+                .map(({ channel }) => channel)
             return matches.length > 0 ? matches : data
         })()
         : data
@@ -579,17 +691,17 @@ export function ProductChannelBreakdown({
 
     if (renderMode === 'cards') {
         return (
-            <div className="space-y-3">
+            <div className={styles.channelCards}>
                 {hasChannelFilter && (
-                    <div className="flex items-center justify-between px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800/60 border border-zinc-200 dark:border-zinc-700 text-xs">
-                        <span className="text-muted-foreground">
-                            Canal filtrado: <strong className="text-foreground">{selectedChannels?.join(", ")}</strong>
+                    <div className={styles.channelCardsNotice}>
+                        <span>
+                            Canal filtrado: <strong>{selectedChannels?.join(", ")}</strong>
                             {isDisplayingFiltered && ` (${filteredChannels.length} de ${data.length})`}
                         </span>
                         <BareButton
                             type="button"
                             onClick={() => setShowAllChannels((prev) => !prev)}
-                            className="font-medium text-primary hover:underline cursor-pointer"
+                            className={styles.channelCardsNoticeAction}
                         >
                             {showAllChannels ? "Restringir ao canal ativo" : "Ver todos os canais"}
                         </BareButton>
@@ -608,6 +720,7 @@ export function ProductChannelBreakdown({
                         marketplaceConfigs={marketplaceConfigs}
                         globalConfigs={globalConfigs}
                         renderMode="cards"
+                        colSpan={colSpan}
                     />
                 ))}
             </div>
@@ -617,17 +730,17 @@ export function ProductChannelBreakdown({
     return (
         <Fragment>
             {hasChannelFilter && (
-                <TableRow className="border-b border-border bg-muted/20">
-                    <TableCell colSpan={7} className="py-2 px-4 text-xs">
-                        <div className="flex items-center justify-between">
-                            <span className="text-muted-foreground">
-                                Canal filtrado: <strong className="text-foreground">{selectedChannels?.join(", ")}</strong>
+                <TableRow className={styles.channelNoticeRow}>
+                    <TableCell colSpan={colSpan} className={styles.channelNoticeCell}>
+                        <div className={styles.channelNotice}>
+                            <span>
+                                Canal filtrado: <strong>{selectedChannels?.join(", ")}</strong>
                                 {isDisplayingFiltered && ` (${filteredChannels.length} de ${data.length})`}
                             </span>
                             <BareButton
                                 type="button"
                                 onClick={() => setShowAllChannels((prev) => !prev)}
-                                className="font-medium text-primary hover:underline cursor-pointer"
+                                className={styles.channelNoticeAction}
                             >
                                 {showAllChannels ? "Restringir ao canal ativo" : "Ver todos os canais"}
                             </BareButton>
@@ -648,6 +761,7 @@ export function ProductChannelBreakdown({
                     marketplaceConfigs={marketplaceConfigs}
                     globalConfigs={globalConfigs}
                     renderMode="table"
+                    colSpan={colSpan}
                 />
             ))}
         </Fragment>

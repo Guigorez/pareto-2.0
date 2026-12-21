@@ -5,9 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.modules.purchase.models import ImportOperation, PurchaseOrder, PurchaseItem
 from app.modules.inventory.models import Inventory
 from app.modules.sales.models import SOPTarget
-import logging
 
-logger = logging.getLogger(__name__)
 
 async def sync_operations_to_sop(
     session: AsyncSession,
@@ -26,8 +24,7 @@ async def sync_operations_to_sop(
         .where(
             ImportOperation.company_id == company_id,
             ImportOperation.id.in_(operation_ids),
-            ImportOperation.date_entregue != None,
-            ImportOperation.date_entregue != ""
+            ImportOperation.date_entregue.is_not(None),
         )
     )
     operations = result.scalars().all()
@@ -40,17 +37,12 @@ async def sync_operations_to_sop(
 
     valid_operations = []
     for op in operations:
-        try:
-            date_str = op.date_entregue.split("T")[0]
-            dt = datetime.strptime(date_str, "%Y-%m-%d")
-            year = dt.year
-            month = dt.month
-        except Exception as e:
-            logger.error(f"Erro ao parsear date_entregue {op.date_entregue}: {e}")
+        delivery_date = op.date_entregue
+        if not isinstance(delivery_date, datetime):
             skipped_items.append({"sku": "N/A", "reason": f"Operação {op.name} com formato de data inválido"})
             continue
 
-        valid_operations.append((op, year, month))
+        valid_operations.append((op, delivery_date.year, delivery_date.month))
 
     # Load the complete operation tree in bulk instead of querying orders and
     # items once per parent.
@@ -110,16 +102,21 @@ async def sync_operations_to_sop(
                     skipped_items.append({"sku": "N/A", "reason": f"Item '{item.product_name}' sem SKU"})
                     continue
 
-                inventory_item = inventory_by_sku.get(item.product_sku.strip())
+                sku = item.product_sku.strip()
+                if not sku:
+                    skipped_items.append({"sku": "N/A", "reason": f"Item '{item.product_name}' sem SKU"})
+                    continue
+
+                inventory_item = inventory_by_sku.get(sku)
                 if not inventory_item:
-                    skipped_items.append({"sku": item.product_sku, "reason": f"SKU {item.product_sku} não encontrado no Inventário"})
+                    skipped_items.append({"sku": sku, "reason": f"SKU {sku} não encontrado no Inventário"})
                     continue
 
                 mat_id = inventory_item.material_id
                 key = (mat_id, year, month)
                 if key not in quantities_to_sync:
                     quantities_to_sync[key] = {
-                        "sku": item.product_sku,
+                        "sku": sku,
                         "qty": 0,
                     }
                 quantities_to_sync[key]["qty"] += item.quantity
@@ -135,8 +132,10 @@ async def sync_operations_to_sop(
                 (target.material_id, target.year, target.month), target
             )
 
-    # Aplica as quantidades no SOPTarget
-    for key, data in quantities_to_sync.items():
+    # Aplica as quantidades no SOPTarget em ordem determinística, sem depender
+    # da ordem de retorno do banco para os itens ou do dicionário.
+    for key in sorted(quantities_to_sync, key=lambda value: (str(value[0]), value[1], value[2])):
+        data = quantities_to_sync[key]
         mat_id, year, month = key
         qty = data["qty"]
         sku = data["sku"]

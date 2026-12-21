@@ -11,8 +11,9 @@ use quick_xml::{events::Event, Reader as XmlReader};
 use rust_decimal::prelude::ToPrimitive;
 use rust_decimal::Decimal;
 use serde_json::{json, Value};
+use sqlx::Row;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, HashSet},
     io::{Cursor, Read},
     path::Path as FsPath,
     sync::Arc,
@@ -68,6 +69,90 @@ struct Record {
     company_tag: String,
 }
 
+type RecordDedupKey = (
+    String,
+    Option<String>,
+    Option<i32>,
+    Option<String>,
+    Option<i32>,
+    Decimal,
+    Decimal,
+    Decimal,
+    Decimal,
+);
+
+fn dedup_order_id(order_id: Option<&str>) -> Option<&str> {
+    let value = order_id?.trim();
+    if value.is_empty() || matches!(value, "0" | "0.0") {
+        None
+    } else {
+        Some(value)
+    }
+}
+
+fn record_dedup_key(record: &Record) -> Option<RecordDedupKey> {
+    let order_id = dedup_order_id(record.order_id.as_deref())?;
+    Some((
+        order_id.to_owned(),
+        record.sku.clone(),
+        record.day,
+        record.month.clone(),
+        record.year,
+        record.faturamento,
+        record.frete,
+        record.comissoes,
+        record.lucro_liquido,
+    ))
+}
+
+async fn load_existing_record_keys(
+    db: &sqlx::PgPool,
+    company_id: i64,
+    marketplace: &str,
+    order_ids: &[String],
+) -> Result<HashSet<RecordDedupKey>, sqlx::Error> {
+    if order_ids.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let rows = sqlx::query(
+        "SELECT DISTINCT order_id,sku,dia,mes,ano,faturamento,frete,comissoes,lucro_liquido \
+         FROM marketplace_sales_records \
+         WHERE company_id=$1 AND marketplace=$2 AND order_id = ANY($3::text[])",
+    )
+    .bind(company_id)
+    .bind(marketplace)
+    .bind(order_ids)
+    .fetch_all(db)
+    .await?;
+    let mut keys = HashSet::new();
+    for row in rows {
+        let order_id: Option<String> = row.try_get("order_id")?;
+        let Some(order_id) = dedup_order_id(order_id.as_deref()) else {
+            continue;
+        };
+        let sku: Option<String> = row.try_get("sku")?;
+        let dia: Option<i32> = row.try_get("dia")?;
+        let mes: Option<String> = row.try_get("mes")?;
+        let ano: Option<i32> = row.try_get("ano")?;
+        let faturamento: Decimal = row.try_get("faturamento")?;
+        let frete: Decimal = row.try_get("frete")?;
+        let comissoes: Decimal = row.try_get("comissoes")?;
+        let lucro_liquido: Decimal = row.try_get("lucro_liquido")?;
+        keys.insert((
+            order_id.to_owned(),
+            sku,
+            dia,
+            mes,
+            ano,
+            faturamento,
+            frete,
+            comissoes,
+            lucro_liquido,
+        ));
+    }
+    Ok(keys)
+}
+
 pub(super) fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route(
@@ -120,9 +205,10 @@ async fn upload(
     .await
     .map_err(|_| FinanceError::Internal)?
     .ok_or(FinanceError::Forbidden)?;
-    let records = parsed
+    let is_animo = is_animo_company(&slug);
+    let mut records = parsed
         .into_iter()
-        .map(|raw| make_record(raw, &slug, &company_name))
+        .map(|raw| make_record(raw, &company_name, is_animo))
         .collect::<Vec<_>>();
     if records.is_empty() {
         return Err(FinanceError::BadRequest(
@@ -130,8 +216,59 @@ async fn upload(
         ));
     }
 
-    let totals = totals(&records);
+    let mut candidate_order_ids = records
+        .iter()
+        .filter_map(|record| dedup_order_id(record.order_id.as_deref()).map(str::to_owned))
+        .collect::<Vec<_>>();
+    candidate_order_ids.sort();
+    candidate_order_ids.dedup();
+    let existing_keys = load_existing_record_keys(
+        &state.db,
+        company_id,
+        &parsed_marketplace,
+        &candidate_order_ids,
+    )
+    .await
+    .map_err(|_| FinanceError::Internal)?;
+    let mut seen_keys = existing_keys;
+    records.retain(|record| match record_dedup_key(record) {
+        Some(key) => seen_keys.insert(key),
+        None => true,
+    });
+
+    let totals = {
+        let record_refs = records.iter().collect::<Vec<_>>();
+        totals(&record_refs)
+    };
     let segregation = segregation(&records);
+    let total_records = records.len();
+    let response_records = records.iter().map(record_json).collect::<Vec<_>>();
+    let mut order_ids = Vec::with_capacity(total_records);
+    let mut product_names = Vec::with_capacity(total_records);
+    let mut skus = Vec::with_capacity(total_records);
+    let mut faturamentos = Vec::with_capacity(total_records);
+    let mut fretes = Vec::with_capacity(total_records);
+    let mut comissoes = Vec::with_capacity(total_records);
+    let mut lucros = Vec::with_capacity(total_records);
+    let mut counts = Vec::with_capacity(total_records);
+    let mut days = Vec::with_capacity(total_records);
+    let mut months = Vec::with_capacity(total_records);
+    let mut years = Vec::with_capacity(total_records);
+    let mut tags = Vec::with_capacity(total_records);
+    for record in records {
+        order_ids.push(record.order_id);
+        product_names.push(record.product_name);
+        skus.push(record.sku);
+        faturamentos.push(record.faturamento);
+        fretes.push(record.frete);
+        comissoes.push(record.comissoes);
+        lucros.push(record.lucro_liquido);
+        counts.push(record.count);
+        days.push(record.day);
+        months.push(record.month);
+        years.push(record.year);
+        tags.push(record.company_tag);
+    }
     let mut tx = state.db.begin().await.map_err(|_| FinanceError::Internal)?;
     let (upload_id, created_at): (i32, chrono::NaiveDateTime) = sqlx::query_as(
         "INSERT INTO marketplace_sales_uploads(company_id,marketplace,original_filename,total_records,total_faturamento,total_frete,total_comissoes,total_lucro_liquido,segregation_summary,status,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'processed',timezone('UTC',now())) RETURNING id,created_at",
@@ -139,7 +276,7 @@ async fn upload(
     .bind(company_id)
     .bind(&parsed_marketplace)
     .bind(&filename)
-    .bind(records.len() as i32)
+    .bind(total_records as i32)
     .bind(totals.0)
     .bind(totals.1)
     .bind(totals.2)
@@ -149,32 +286,48 @@ async fn upload(
     .await
     .map_err(|_| FinanceError::Internal)?;
 
-    for record in &records {
+    const INSERT_CHUNK_SIZE: usize = 500;
+    for start in (0..total_records).step_by(INSERT_CHUNK_SIZE) {
+        let end = (start + INSERT_CHUNK_SIZE).min(total_records);
         sqlx::query(
-            "INSERT INTO marketplace_sales_records(upload_id,company_id,marketplace,order_id,product_name,sku,faturamento,frete,comissoes,lucro_liquido,contagem_pedidos,dia,mes,ano,empresa_tag,created_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,timezone('UTC',now()))",
+            "INSERT INTO marketplace_sales_records(upload_id,company_id,marketplace,order_id,product_name,sku,faturamento,frete,comissoes,lucro_liquido,contagem_pedidos,dia,mes,ano,empresa_tag,created_at) \
+             SELECT $1,$2,$3,t.order_id,t.product_name,t.sku,t.faturamento,t.frete,t.comissoes,t.lucro_liquido,t.contagem_pedidos,t.dia,t.mes,t.ano,t.empresa_tag,timezone('UTC',now()) \
+             FROM UNNEST($4::text[],$5::text[],$6::text[],$7::numeric[],$8::numeric[],$9::numeric[],$10::numeric[],$11::int[],$12::int[],$13::text[],$14::int[],$15::text[]) AS t(order_id,product_name,sku,faturamento,frete,comissoes,lucro_liquido,contagem_pedidos,dia,mes,ano,empresa_tag) \
+             WHERE t.order_id IS NULL OR btrim(t.order_id) IN ('','0','0.0') OR NOT EXISTS ( \
+                 SELECT 1 FROM marketplace_sales_records r \
+                 WHERE r.company_id=$2 AND r.marketplace=$3 \
+                   AND btrim(r.order_id)=btrim(t.order_id) \
+                   AND r.sku IS NOT DISTINCT FROM t.sku \
+                   AND r.dia IS NOT DISTINCT FROM t.dia \
+                   AND r.mes IS NOT DISTINCT FROM t.mes \
+                   AND r.ano IS NOT DISTINCT FROM t.ano \
+                   AND r.faturamento IS NOT DISTINCT FROM t.faturamento \
+                   AND r.frete IS NOT DISTINCT FROM t.frete \
+                   AND r.comissoes IS NOT DISTINCT FROM t.comissoes \
+                   AND r.lucro_liquido IS NOT DISTINCT FROM t.lucro_liquido \
+             )",
         )
         .bind(upload_id)
         .bind(company_id)
         .bind(&parsed_marketplace)
-        .bind(&record.order_id)
-        .bind(&record.product_name)
-        .bind(&record.sku)
-        .bind(record.faturamento)
-        .bind(record.frete)
-        .bind(record.comissoes)
-        .bind(record.lucro_liquido)
-        .bind(record.count)
-        .bind(record.day)
-        .bind(&record.month)
-        .bind(record.year)
-        .bind(&record.company_tag)
+        .bind(&order_ids[start..end])
+        .bind(&product_names[start..end])
+        .bind(&skus[start..end])
+        .bind(&faturamentos[start..end])
+        .bind(&fretes[start..end])
+        .bind(&comissoes[start..end])
+        .bind(&lucros[start..end])
+        .bind(&counts[start..end])
+        .bind(&days[start..end])
+        .bind(&months[start..end])
+        .bind(&years[start..end])
+        .bind(&tags[start..end])
         .execute(&mut *tx)
         .await
         .map_err(|_| FinanceError::Internal)?;
     }
     tx.commit().await.map_err(|_| FinanceError::Internal)?;
 
-    let response_records = records.iter().map(record_json).collect::<Vec<_>>();
     let created_at = created_at.format("%Y-%m-%dT%H:%M:%S%.f").to_string();
     let marketplace_label = marketplace_label(&parsed_marketplace);
     Ok(Json(json!({
@@ -182,7 +335,7 @@ async fn upload(
         "marketplace": parsed_marketplace,
         "marketplace_label": marketplace_label,
         "original_filename": filename,
-        "total_records": records.len(),
+        "total_records": total_records,
         "total_faturamento": totals.0,
         "total_frete": totals.1,
         "total_comissoes": totals.2,
@@ -201,15 +354,17 @@ async fn delete_upload(
     let company_id = company(&headers, &state).await?;
     require_capability(&headers, &state, company_id, "finance.marketplace_manage").await?;
     let mut tx = state.db.begin().await.map_err(|_| FinanceError::Internal)?;
-    let filename: Option<String> = sqlx::query_scalar(
-        "SELECT original_filename FROM marketplace_sales_uploads WHERE id=$1 AND company_id=$2 FOR UPDATE",
+    let locked = sqlx::query_scalar::<_, i32>(
+        "SELECT 1 FROM marketplace_sales_uploads WHERE id=$1 AND company_id=$2 FOR UPDATE",
     )
     .bind(upload_id)
     .bind(company_id)
     .fetch_optional(&mut *tx)
     .await
     .map_err(|_| FinanceError::Internal)?;
-    let _filename = filename.ok_or(FinanceError::NotFound)?;
+    if locked.is_none() {
+        return Err(FinanceError::NotFound);
+    }
     sqlx::query("DELETE FROM marketplace_sales_records WHERE upload_id=$1 AND company_id=$2")
         .bind(upload_id)
         .bind(company_id)
@@ -311,7 +466,7 @@ pub(crate) fn read_tabular_rows(filename: &str, bytes: &[u8]) -> Result<Vec<Vec<
         return Err("Arquivo muito grande. Máximo: 20 MB".into());
     }
     let xlsx = filename.to_ascii_lowercase().ends_with(".xlsx") || bytes.starts_with(b"PK\x03\x04");
-    let rows = if xlsx {
+    let mut rows = if xlsx {
         read_xlsx_rows(bytes).map_err(|e| match e {
             FinanceError::BadRequest(s) => s,
             _ => "Falha ao ler arquivo XLSX.".into(),
@@ -344,15 +499,27 @@ pub(crate) fn read_tabular_rows(filename: &str, bytes: &[u8]) -> Result<Vec<Vec<
     {
         return Err("Arquivo excede o limite de linhas ou células.".into());
     }
-    Ok(rows
-        .into_iter()
-        .map(|row| {
-            row.into_iter()
-                .map(|cell| cell.trim().to_owned())
-                .collect::<Vec<_>>()
-        })
-        .filter(|row| row.iter().any(|v| !v.is_empty()))
-        .collect())
+    for row in &mut rows {
+        for cell in row {
+            trim_in_place(cell);
+        }
+    }
+    rows.retain(|row| row.iter().any(|v| !v.is_empty()));
+    Ok(rows)
+}
+
+fn trim_in_place(value: &mut String) {
+    let mut owned = std::mem::take(value);
+    let trimmed = owned.trim();
+    let start = trimmed.as_ptr() as usize - owned.as_ptr() as usize;
+    let end = start + trimmed.len();
+    if end < owned.len() {
+        owned.truncate(end);
+    }
+    if start > 0 {
+        owned.drain(..start);
+    }
+    *value = owned;
 }
 
 fn parse_marketplace_xlsx(bytes: &[u8], requested: &str) -> ApiResult<(String, Vec<RawRecord>)> {
@@ -806,38 +973,64 @@ fn parse_shopee_rows(rows: &[Vec<String>]) -> ApiResult<Vec<RawRecord>> {
             "Cabeçalho não corresponde ao formato Shopee interpretado.".into(),
         ));
     }
-    let date_header = shopee_date_column(&headers).map(|index| headers[index].as_str());
+    let order_id_idx = header_index(&headers, &["ID do pedido", "Order ID"]);
+    let product_idx = header_index(&headers, &["Nome do Produto", "Product Name", "Product"]);
+    let sku_idx = header_index(
+        &headers,
+        &[
+            "Número de referência SKU",
+            "SKU Reference No.",
+            "Reference No.",
+        ],
+    );
+    let status_idx = header_index(&headers, &["Status do pedido", "Order Status"]);
+    let refund_idx = header_index(
+        &headers,
+        &[
+            "Status da Devolução / Reembolso",
+            "Return / Refund Status",
+            "Return/Refund Status",
+        ],
+    );
+    let total_global_idx = header_index(&headers, &["Total global"]);
+    let subtotal_idx = header_index(&headers, &["Subtotal do produto"]);
+    let total_idx = header_index(&headers, &["Valor Total"]);
+    let buyer_shipping_idx = header_index(&headers, &["Taxa de envio pagas pelo comprador"]);
+    let shipping_discount_idx = header_index(&headers, &["Desconto de Frete Aproximado"]);
+    let shipping_estimate_idx = header_index(&headers, &["Valor estimado do frete"]);
+    let commission_idx = header_index(
+        &headers,
+        &["Taxa de comissão líquida", "Taxa de comissÃ£o lÃ­quida"],
+    );
+    let service_fee_idx = header_index(
+        &headers,
+        &["Taxa de serviço líquida", "Taxa de serviÃ§o lÃ­quida"],
+    );
+    let quantity_idx = header_index(&headers, &["Número de produtos pedidos", "Quantity"]);
+    let date_idx = shopee_date_column(&headers);
     let mut records = Vec::new();
     for values in rows.iter().skip(1) {
         if values.iter().all(|v| v.trim().is_empty()) {
             continue;
         }
-        let get = |aliases: &[&str]| value_for(&headers, values, aliases);
+        let get = |index: Option<usize>| cell_value(values, index);
         let raw = RawRecord {
             marketplace: "shopee".to_owned(),
-            order_id: get(&["ID do pedido", "Order ID"]),
-            product: get(&["Nome do Produto", "Product Name", "Product"]),
-            sku: get(&[
-                "Número de referência SKU",
-                "SKU Reference No.",
-                "Reference No.",
-            ]),
-            status: get(&["Status do pedido", "Order Status"]),
-            refund: get(&[
-                "Status da Devolução / Reembolso",
-                "Return / Refund Status",
-                "Return/Refund Status",
-            ]),
-            total_global: get(&["Total global"]),
-            subtotal: get(&["Subtotal do produto"]),
-            total: get(&["Valor Total"]),
-            buyer_shipping: get(&["Taxa de envio pagas pelo comprador"]),
-            shipping_discount: get(&["Desconto de Frete Aproximado"]),
-            shipping_estimate: get(&["Valor estimado do frete"]),
-            commission: get(&["Taxa de comissão líquida", "Taxa de comissÃ£o lÃ­quida"]),
-            service_fee: get(&["Taxa de serviço líquida", "Taxa de serviÃ§o lÃ­quida"]),
-            quantity: get(&["Número de produtos pedidos", "Quantity"]),
-            date: date_header.and_then(|header| get(&[header])),
+            order_id: get(order_id_idx),
+            product: get(product_idx),
+            sku: get(sku_idx),
+            status: get(status_idx),
+            refund: get(refund_idx),
+            total_global: get(total_global_idx),
+            subtotal: get(subtotal_idx),
+            total: get(total_idx),
+            buyer_shipping: get(buyer_shipping_idx),
+            shipping_discount: get(shipping_discount_idx),
+            shipping_estimate: get(shipping_estimate_idx),
+            commission: get(commission_idx),
+            service_fee: get(service_fee_idx),
+            quantity: get(quantity_idx),
+            date: get(date_idx),
             cancellation: None,
         };
         if cancelled(raw.status.as_deref()) || refunded(raw.refund.as_deref()) {
@@ -869,18 +1062,37 @@ fn parse_mercado_livre_rows(rows: Vec<Vec<String>>) -> ApiResult<Vec<RawRecord>>
             "Cabeçalho CSV não corresponde ao formato Mercado Livre interpretado.".into(),
         ));
     }
+    let order_id_idx = header_index(&headers, &order_ids);
+    let product_idx = header_index(
+        &headers,
+        &[
+            "Título del anuncio",
+            "Título do anúncio",
+            "Título do produto",
+            "Produto",
+        ],
+    );
+    let sku_idx = header_index(&headers, &["SKU", "Código SKU"]);
+    let status_idx = header_index(&headers, &["Estado"]);
+    let revenue_idx = header_index(&headers, &["Receita por produtos (BRL)"]);
+    let fee_idx = header_index(&headers, &["Tarifa de venda e impostos (BRL)"]);
+    let shipping_revenue_idx = header_index(&headers, &["Receita por envio (BRL)"]);
+    let shipping_fee_idx = header_index(&headers, &["Tarifas de envio (BRL)"]);
+    let cancellation_idx = header_index(&headers, &["Cancelamentos e reembolsos (BRL)"]);
+    let quantity_idx = header_index(&headers, &["Unidades"]);
+    let date_idx = header_index(&headers, &["Data de venda", "Data da venda"]);
     let mut records = Vec::new();
     for values in rows.iter().skip(header_row + 1) {
         if values.iter().all(|v| v.trim().is_empty()) {
             continue;
         }
-        let get = |aliases: &[&str]| value_for(&headers, values, aliases);
-        let status = get(&["Estado"]);
-        let revenue = get(&["Receita por produtos (BRL)"]);
-        let fee = get(&["Tarifa de venda e impostos (BRL)"]);
-        let shipping_revenue = get(&["Receita por envio (BRL)"]);
-        let shipping_fee = get(&["Tarifas de envio (BRL)"]);
-        let cancellation = get(&["Cancelamentos e reembolsos (BRL)"]);
+        let get = |index: Option<usize>| cell_value(values, index);
+        let status = get(status_idx);
+        let revenue = get(revenue_idx);
+        let fee = get(fee_idx);
+        let shipping_revenue = get(shipping_revenue_idx);
+        let shipping_fee = get(shipping_fee_idx);
+        let cancellation = get(cancellation_idx);
         let has_financial_data = [
             revenue.as_deref(),
             fee.as_deref(),
@@ -895,14 +1107,9 @@ fn parse_mercado_livre_rows(rows: Vec<Vec<String>>) -> ApiResult<Vec<RawRecord>>
         }
         records.push(RawRecord {
             marketplace: "mercado_livre".to_owned(),
-            order_id: get(&order_ids),
-            product: get(&[
-                "Título del anuncio",
-                "Título do anúncio",
-                "Título do produto",
-                "Produto",
-            ]),
-            sku: get(&["SKU", "Código SKU"]),
+            order_id: get(order_id_idx),
+            product: get(product_idx),
+            sku: get(sku_idx),
             status,
             refund: None,
             total_global: None,
@@ -913,8 +1120,8 @@ fn parse_mercado_livre_rows(rows: Vec<Vec<String>>) -> ApiResult<Vec<RawRecord>>
             shipping_estimate: shipping_fee,
             commission: fee,
             service_fee: None,
-            quantity: get(&["Unidades"]).or_else(|| Some("1".to_owned())),
-            date: get(&["Data de venda", "Data da venda"]),
+            quantity: get(quantity_idx).or_else(|| Some("1".to_owned())),
+            date: get(date_idx),
             cancellation,
         });
     }
@@ -978,10 +1185,14 @@ fn has_any(headers: &[String], names: &[&str]) -> bool {
         .any(|header| names.iter().any(|n| header.eq_ignore_ascii_case(n)))
 }
 
-fn value_for(headers: &[String], values: &[String], aliases: &[&str]) -> Option<String> {
+fn header_index(headers: &[String], aliases: &[&str]) -> Option<usize> {
     headers
         .iter()
         .position(|header| aliases.iter().any(|n| header.eq_ignore_ascii_case(n)))
+}
+
+fn cell_value(values: &[String], index: Option<usize>) -> Option<String> {
+    index
         .and_then(|i| values.get(i))
         .map(|v| v.trim().to_owned())
         .filter(|v| {
@@ -1020,7 +1231,11 @@ fn number(value: Option<&str>) -> Decimal {
     raw.parse::<Decimal>().unwrap_or(Decimal::ZERO)
 }
 
-fn make_record(raw: RawRecord, company_slug: &str, company_name: &str) -> Record {
+fn is_animo_company(company_slug: &str) -> bool {
+    company_slug.to_lowercase().replace(['-', '_'], "") == "animoshop"
+}
+
+fn make_record(raw: RawRecord, company_name: &str, is_animo: bool) -> Record {
     let is_ml = raw.marketplace == "mercado_livre";
     let shipping_paid = number(raw.buyer_shipping.as_deref());
     let (freight, commissions, revenue, net) = if is_ml {
@@ -1047,7 +1262,6 @@ fn make_record(raw: RawRecord, company_slug: &str, company_name: &str) -> Record
         (freight, commissions, revenue, net)
     };
     let parsed_date = raw.date.as_deref().and_then(parse_date);
-    let is_animo = company_slug.to_lowercase().replace(['-', '_'], "") == "animoshop";
     let product = raw.product.as_deref().unwrap_or_default();
     let lower_product = product.to_lowercase();
     let is_novoon_product = lower_product.contains("airfryer")
@@ -1099,7 +1313,7 @@ fn parse_date(raw: &str) -> Option<NaiveDate> {
     None
 }
 
-fn totals(records: &[Record]) -> (Decimal, Decimal, Decimal, Decimal) {
+fn totals(records: &[&Record]) -> (Decimal, Decimal, Decimal, Decimal) {
     records.iter().fold(
         (Decimal::ZERO, Decimal::ZERO, Decimal::ZERO, Decimal::ZERO),
         |a, r| {
@@ -1114,17 +1328,20 @@ fn totals(records: &[Record]) -> (Decimal, Decimal, Decimal, Decimal) {
 }
 
 fn segregation(records: &[Record]) -> Vec<Value> {
-    let mut groups = BTreeMap::<String, Vec<&Record>>::new();
+    let mut groups = BTreeMap::<&str, Vec<&Record>>::new();
     for record in records {
         groups
-            .entry(record.company_tag.clone())
+            .entry(record.company_tag.as_str())
             .or_default()
             .push(record);
     }
-    groups.into_iter().map(|(tag, rows)| {
-        let sum = totals(&rows.iter().map(|r| (*r).clone()).collect::<Vec<_>>());
-        json!({"empresa_tag":tag,"total_records":rows.len(),"total_faturamento":sum.0,"total_frete":sum.1,"total_comissoes":sum.2,"total_lucro_liquido":sum.3})
-    }).collect()
+    groups
+        .into_iter()
+        .map(|(tag, rows)| {
+            let sum = totals(&rows);
+            json!({"empresa_tag":tag,"total_records":rows.len(),"total_faturamento":sum.0,"total_frete":sum.1,"total_comissoes":sum.2,"total_lucro_liquido":sum.3})
+        })
+        .collect()
 }
 
 fn record_json(r: &Record) -> Value {
@@ -1142,7 +1359,7 @@ mod tests {
         assert_eq!(raw.len(), 2);
         let rows = raw
             .into_iter()
-            .map(|r| make_record(r, "novoon", "Novoon"))
+            .map(|r| make_record(r, "Novoon", false))
             .collect::<Vec<_>>();
         assert_eq!(rows[0].order_id.as_deref(), Some("250101ABC"));
         assert_eq!(rows[0].faturamento, Decimal::new(13990, 2));
@@ -1150,7 +1367,10 @@ mod tests {
         assert_eq!(rows[0].comissoes, Decimal::new(1450, 2));
         assert_eq!(rows[0].lucro_liquido, Decimal::new(12740, 2));
         assert_eq!(rows[0].month.as_deref(), Some("Junho"));
-        assert_eq!(totals(&rows).0, Decimal::new(25990, 2));
+        assert_eq!(
+            totals(&rows.iter().collect::<Vec<_>>()).0,
+            Decimal::new(25990, 2)
+        );
     }
 
     #[test]

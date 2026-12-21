@@ -188,9 +188,21 @@ async fn upsert_template(
         .execute(&mut *tx)
         .await
         .map_err(|_| db_error())?;
-    for (title, position, required) in &normalized {
-        sqlx::query("INSERT INTO task_checklist_template_items(template_id,title,position,required,created_at,updated_at) VALUES($1,$2,$3,$4,now(),now())")
-            .bind(template_id).bind(title).bind(position).bind(required).execute(&mut *tx).await.map_err(|_| db_error())?;
+    if !normalized.is_empty() {
+        let titles: Vec<&str> = normalized
+            .iter()
+            .map(|(title, _, _)| title.as_str())
+            .collect();
+        let positions: Vec<i32> = normalized.iter().map(|(_, position, _)| *position).collect();
+        let required_flags: Vec<bool> = normalized.iter().map(|(_, _, required)| *required).collect();
+        sqlx::query("INSERT INTO task_checklist_template_items(template_id,title,position,required,created_at,updated_at) SELECT $1, t.title, t.position, t.required, now(), now() FROM unnest($2::text[], $3::integer[], $4::boolean[]) AS t(title, position, required)")
+            .bind(template_id)
+            .bind(&titles)
+            .bind(&positions)
+            .bind(&required_flags)
+            .execute(&mut *tx)
+            .await
+            .map_err(|_| db_error())?;
     }
     write_audit(
         &mut tx,

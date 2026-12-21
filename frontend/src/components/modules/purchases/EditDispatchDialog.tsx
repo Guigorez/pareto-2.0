@@ -113,7 +113,7 @@ export function EditDispatchDialog({
             <DialogContent className="sm:max-w-lg bg-card text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden">
                 
                 {/* Header */}
-                <div className="px-6 pt-5 pb-4 border-b border-border/60 bg-card flex items-center justify-between">
+                <div className="px-4 pt-4 pb-3.5 sm:px-6 sm:pt-5 sm:pb-4 border-b border-border/60 bg-card flex items-center justify-between">
                     <div className="flex items-center gap-3 pr-8">
                         <div className="w-9 h-9 rounded-lg bg-muted/50 border border-border flex items-center justify-center shrink-0 text-foreground">
                             <Ship className="w-4 h-4 text-foreground" />
@@ -130,7 +130,7 @@ export function EditDispatchDialog({
                 </div>
 
                 {/* Form Body */}
-                <div className="p-6 space-y-4 text-xs">
+                <div className="p-4 sm:p-6 space-y-4 text-xs">
                     
                     {/* Section 1: Identificação */}
                     <div className="space-y-3">
@@ -218,14 +218,14 @@ export function EditDispatchDialog({
                 </div>
 
                 {/* Footer */}
-                <div className="px-6 py-3.5 border-t border-border/60 bg-card flex items-center justify-end gap-2">
+                <div className="px-4 py-3 sm:px-6 sm:py-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-border/60 bg-card flex items-center justify-end gap-2">
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => onOpenChange(false)}
                         disabled={isSaving}
-                        className="font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer"
+                        className="max-sm:h-10 max-sm:flex-1 font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer"
                     >
                         Cancelar
                     </Button>
@@ -234,7 +234,7 @@ export function EditDispatchDialog({
                         size="sm"
                         onClick={handleSave}
                         disabled={isSaving}
-                        className="px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg gap-1.5 cursor-pointer"
+                        className="max-sm:h-10 max-sm:flex-1 px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg gap-1.5 cursor-pointer"
                     >
                         {isSaving ? (
                             <>

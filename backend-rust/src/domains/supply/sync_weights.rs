@@ -15,10 +15,7 @@ use serde_json::json;
 #[cfg(feature = "inventory-sync-fixture")]
 use serde_json::Value;
 use sqlx::Row;
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-};
+use std::{collections::HashMap, sync::Arc};
 
 use super::inventory_sync::{
     company_credentials, InventorySource, MaterialDimensions, SqlServerInventorySource,
@@ -48,7 +45,7 @@ struct NormalizedDimensions {
 
 #[derive(Clone, Debug)]
 struct ExistingProfile {
-    id: i64,
+    stored_sku: String,
     weight_kg: Option<f64>,
     height_cm: Option<f64>,
     width_cm: Option<f64>,
@@ -346,7 +343,7 @@ async fn sync_weights_from_erp(
     if !merged.is_empty() {
         let skus: Vec<String> = merged.iter().map(|item| item.sku.clone()).collect();
         let existing_rows = match sqlx::query(
-            r#"SELECT id::bigint AS id,
+            r#"SELECT product_sku AS stored_sku,
                       trim(product_sku) AS sku,
                       weight_kg::float8 AS weight_kg,
                       height_cm::float8 AS height_cm,
@@ -372,13 +369,13 @@ async fn sync_weights_from_erp(
             let Ok(sku) = row.try_get::<String, _>("sku") else {
                 return internal();
             };
-            let Ok(id) = row.try_get::<i64, _>("id") else {
+            let Ok(stored_sku) = row.try_get::<String, _>("stored_sku") else {
                 return internal();
             };
             profiles_by_sku.insert(
                 sku,
                 ExistingProfile {
-                    id,
+                    stored_sku,
                     weight_kg: row.try_get("weight_kg").ok().flatten(),
                     height_cm: row.try_get("height_cm").ok().flatten(),
                     width_cm: row.try_get("width_cm").ok().flatten(),
@@ -388,31 +385,18 @@ async fn sync_weights_from_erp(
         }
 
         let now = Utc::now().naive_utc();
-        let mut seen = HashSet::new();
+        let mut upsert_skus = Vec::new();
+        let mut upsert_weights = Vec::new();
+        let mut upsert_heights = Vec::new();
+        let mut upsert_widths = Vec::new();
+        let mut upsert_lengths = Vec::new();
         for item in &merged {
-            if !seen.insert(item.sku.as_str()) {
-                continue;
-            }
             let Some(existing) = profiles_by_sku.get(&item.sku) else {
-                if sqlx::query(
-                    r#"INSERT INTO product_profiles
-                       (company_id, product_sku, weight_kg, height_cm, width_cm, length_cm,
-                        is_hidden, is_virtual_kit, tax_credit, tags, created_at, updated_at)
-                       VALUES ($1, $2, $3, $4, $5, $6, false, false, 0, '[]', $7, $7)"#,
-                )
-                .bind(actor.company_id)
-                .bind(&item.sku)
-                .bind(item.weight_kg)
-                .bind(item.height_cm)
-                .bind(item.width_cm)
-                .bind(item.length_cm)
-                .bind(now)
-                .execute(&mut *tx)
-                .await
-                .is_err()
-                {
-                    return internal();
-                }
+                upsert_skus.push(item.sku.as_str());
+                upsert_weights.push(item.weight_kg);
+                upsert_heights.push(item.height_cm);
+                upsert_widths.push(item.width_cm);
+                upsert_lengths.push(item.length_cm);
                 created += 1;
                 continue;
             };
@@ -427,29 +411,43 @@ async fn sync_weights_from_erp(
                 merge_dimension(existing.length_cm, item.length_cm, overwrite);
 
             if w_changed || h_changed || wi_changed || l_changed {
-                if sqlx::query(
-                    r#"UPDATE product_profiles
-                       SET weight_kg = $3,
-                           height_cm = $4,
-                           width_cm = $5,
-                           length_cm = $6,
-                           updated_at = $7
-                       WHERE id = $1 AND company_id = $2"#,
-                )
-                .bind(existing.id)
-                .bind(actor.company_id)
-                .bind(weight_kg)
-                .bind(height_cm)
-                .bind(width_cm)
-                .bind(length_cm)
-                .bind(now)
-                .execute(&mut *tx)
-                .await
-                .is_err()
-                {
-                    return internal();
-                }
+                upsert_skus.push(existing.stored_sku.as_str());
+                upsert_weights.push(weight_kg);
+                upsert_heights.push(height_cm);
+                upsert_widths.push(width_cm);
+                upsert_lengths.push(length_cm);
                 updated += 1;
+            }
+        }
+
+        if !upsert_skus.is_empty() {
+            if sqlx::query(
+                r#"INSERT INTO product_profiles
+                   (company_id, product_sku, weight_kg, height_cm, width_cm, length_cm,
+                    is_hidden, is_virtual_kit, tax_credit, tags, created_at, updated_at)
+                   SELECT $1, t.product_sku, t.weight_kg, t.height_cm, t.width_cm, t.length_cm,
+                          false, false, 0, '[]', $7, $7
+                   FROM unnest($2::text[], $3::float8[], $4::float8[], $5::float8[], $6::float8[])
+                        AS t(product_sku, weight_kg, height_cm, width_cm, length_cm)
+                   ON CONFLICT (company_id, product_sku) DO UPDATE SET
+                     weight_kg = EXCLUDED.weight_kg,
+                     height_cm = EXCLUDED.height_cm,
+                     width_cm = EXCLUDED.width_cm,
+                     length_cm = EXCLUDED.length_cm,
+                     updated_at = EXCLUDED.updated_at"#,
+            )
+            .bind(actor.company_id)
+            .bind(&upsert_skus)
+            .bind(&upsert_weights)
+            .bind(&upsert_heights)
+            .bind(&upsert_widths)
+            .bind(&upsert_lengths)
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .is_err()
+            {
+                return internal();
             }
         }
     }

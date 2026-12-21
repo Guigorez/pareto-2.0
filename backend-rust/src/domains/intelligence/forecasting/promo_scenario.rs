@@ -201,11 +201,12 @@ fn adaptive(
     } else {
         let window = history.len().min(12);
         let anchor = median(&history[history.len() - window..]);
+        let history_median = median(history);
         let shock = history[history.len() - 1] - anchor;
         let point = (1..=horizon)
             .map(|i| anchor + 0.5_f64.powi(i as i32) * shock)
             .collect();
-        (point, history.iter().map(|x| x - median(history)).collect())
+        (point, history.iter().map(|x| x - history_median).collect())
     };
     residuals.retain(|x| x.is_finite());
     residuals.sort_by(f64::total_cmp);
@@ -333,6 +334,36 @@ async fn simulate(
 
     let rows=sqlx::query("SELECT id,issue_date,status,channel,items FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 ORDER BY issue_date,id")
         .bind(company).bind(input.start_date).bind(input.end_date).fetch_all(&state.db).await.map_err(|_|crate::ApiError::Internal)?;
+    let mut sale_ids = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let id: i32 = row.try_get("id").map_err(|_| crate::ApiError::Internal)?;
+        sale_ids.push(id as i64);
+    }
+    let mut items_by_sale: std::collections::HashMap<i64, Vec<(Option<String>, f64)>> =
+        std::collections::HashMap::new();
+    for chunk in sale_ids.chunks(5000) {
+        let items = sqlx::query(
+            "SELECT sale_id::bigint AS sale_id, code, quantity::float8 AS quantity FROM sale_items WHERE company_id=$1 AND sale_id::bigint = ANY($2) ORDER BY id",
+        )
+        .bind(company)
+        .bind(chunk.to_vec())
+        .fetch_all(&state.db)
+        .await
+        .map_err(|_| crate::ApiError::Internal)?;
+        for item in items {
+            let sale_id: i64 = item.try_get("sale_id").map_err(|_| crate::ApiError::Internal)?;
+            let code: Option<String> = item
+                .try_get("code")
+                .map_err(|_| crate::ApiError::Internal)?;
+            let quantity: f64 = item
+                .try_get("quantity")
+                .map_err(|_| crate::ApiError::Internal)?;
+            items_by_sale
+                .entry(sale_id)
+                .or_default()
+                .push((code, quantity));
+        }
+    }
     let channel = input.channel.as_deref().map(normalize);
     let mut candidate_skus = std::collections::HashSet::from([sku.to_owned()]);
     let numeric_sku = (!sku.is_empty() && sku.bytes().all(|b| b.is_ascii_digit()))
@@ -387,12 +418,9 @@ async fn simulate(
             continue;
         }
         let id: i32 = row.try_get("id").map_err(|_| crate::ApiError::Internal)?;
-        let mut items=sqlx::query("SELECT code,quantity::float8 AS quantity FROM sale_items WHERE sale_id=$1 AND company_id=$2 ORDER BY id").bind(id).bind(company).fetch_all(&state.db).await.map_err(|_|crate::ApiError::Internal)?;
+        let mut items = items_by_sale.remove(&(id as i64)).unwrap_or_default();
         let has_item_rows = !items.is_empty();
-        for item in items.drain(..) {
-            let code: Option<String> = item
-                .try_get("code")
-                .map_err(|_| crate::ApiError::Internal)?;
+        for (code, q) in items.drain(..) {
             if !code
                 .as_deref()
                 .map(str::trim)
@@ -400,9 +428,6 @@ async fn simulate(
             {
                 continue;
             }
-            let q: f64 = item
-                .try_get("quantity")
-                .map_err(|_| crate::ApiError::Internal)?;
             if q.is_finite() {
                 *bucket.entry(week_start(date)).or_default() += q;
             }

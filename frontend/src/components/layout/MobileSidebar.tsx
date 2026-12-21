@@ -1,274 +1,174 @@
 "use client";
 
-import { BareButton } from "@/components/ui/button"
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useMemo } from "react";
-import { House, Search } from "lucide-react";
-
-import { useUserContext } from "@/context/UserContext";
-import { useRBAC } from "@/hooks/useRBAC";
-import { cn } from "@/lib/utils";
-import { useSidebar } from "@/providers/SidebarProvider";
-import { useCommandPalette } from "@/providers/CommandPaletteProvider";
-import { useTranslation } from "@/hooks/use-translation";
-import { type PermissionResource } from "@/config/permissions";
+import { useState } from "react";
+import { ChevronDown, ChevronRight, Hash, MessagesSquare, Moon, Search, Sun, X } from "lucide-react";
+import { useTheme } from "next-themes";
+import { buildTarefasHref } from "@/app/tarefas/tarefas-url";
+import { AuroraBrand } from "@/components/aurora/AuroraBrand";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { isMobileSectionActive, mobileWorkspaceLinks } from "@/config/mobile-navigation";
 import {
-  NAVIGATION_GROUPS,
-  filterBetaNavigation,
-  flattenNavigationItems,
-  isNavigationHrefActive,
-  toMobileNavigation,
-  type NavigationItem,
+  NAVIGATION_GROUPS, filterBetaNavigation, isNavigationHrefActive,
+  toMobileNavigation, type NavigationItem,
 } from "@/config/navigation";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { PERMISSIONS } from "@/config/permissions";
+import { useUserContext } from "@/context/UserContext";
+import { useAuroraWorkspace } from "@/features/aurora-work/use-aurora-work";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useRBAC } from "@/hooks/useRBAC";
+import { useSidebar } from "@/providers/SidebarProvider";
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
-import { ParetoBrand } from "./ParetoBrand";
-import { UserAccountMenu } from "./UserAccountMenu";
+import styles from "./mobile-shell.module.css";
 
-const IS_BETA = process.env.NEXT_PUBLIC_BETA_MODE === "true";
-const rawGroups = IS_BETA
-  ? filterBetaNavigation(NAVIGATION_GROUPS)
-  : NAVIGATION_GROUPS;
-const navGroups = toMobileNavigation(rawGroups);
+const navigation = process.env.NEXT_PUBLIC_BETA_MODE === "true" ? filterBetaNavigation(NAVIGATION_GROUPS) : NAVIGATION_GROUPS;
+const groups = toMobileNavigation(navigation);
+const workLinks = mobileWorkspaceLinks(navigation);
+const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+function Conversations({ close, filter }: { close: () => void; filter: string }) {
+  const { channels, isLoading } = useAuroraWorkspace();
+  const params = useSearchParams();
+  const pathname = usePathname();
+  const visible = channels.filter(channel => normalize(channel.name).includes(filter));
+  return (
+    <>
+      {(["channel", "dm"] as const).map(kind => {
+        const rooms = visible.filter(room => room.kind === kind);
+        if (!rooms.length) return null;
+        return (
+          <section key={kind}>
+            <h3 className={styles.groupLabel}>{kind === "channel" ? "Canais" : "Mensagens diretas"}</h3>
+            {rooms.map(room => {
+              const slug = room.slug || room.id;
+              const current = pathname === "/tarefas" && params.get("tab") === "colaboracao" && params.get("canal") === slug;
+              return (
+                <Link key={room.id} href={buildTarefasHref({ tab: "colaboracao", canal: slug })}
+                  className={styles.menuLink} aria-current={current ? "page" : undefined} onClick={close}>
+                  {kind === "channel" ? <Hash size={18} /> : <span className={styles.initial}>{room.name.charAt(0)}</span>}
+                  <span>{room.name}</span>
+                  {room.unreadCount > 0 && <b className={styles.count}>{room.unreadCount}</b>}
+                </Link>
+              );
+            })}
+          </section>
+        );
+      })}
+      {!visible.length && <p role="status" className={styles.empty}>
+        {isLoading ? "Carregando conversas…" : filter ? "Nenhuma conversa encontrada." : "Nenhuma conversa disponível."}
+      </p>}
+      <Link className={styles.menuLink} href={buildTarefasHref({ tab: "colaboracao" })} onClick={close}>
+        <MessagesSquare size={18} />Abrir colaboração<ChevronRight size={16} />
+      </Link>
+    </>
+  );
+}
+
+function MobileMenu({ close }: { close: () => void }) {
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const { hasPermission } = useRBAC();
+  const { currentUser, activeCompanySlug } = useUserContext();
+  const { resolvedTheme, setTheme } = useTheme();
+  const [conversations, setConversations] = useState(false);
+  const [query, setQuery] = useState("");
+  const filter = normalize(query);
+  const canWork = hasPermission(PERMISSIONS.PAGE_TASKS);
+  const dark = resolvedTheme === "dark";
+  const permitted = groups.map(group => ({
+    ...group,
+    items: group.items.filter(item => item.href && (!item.permission || hasPermission(item.permission))),
+  })).filter(group => group.items.length > 0);
+  const work = permitted.find(group => group.items.some(item => item.id === "nav_work"));
+  const sections = permitted.filter(group => group !== work);
+  const accessible = workLinks.filter(item => !item.permission || hasPermission(item.permission));
+  const shortcuts: NavigationItem[] = [
+    ...accessible.filter(item => item.id === "nav_home"),
+    ...(work?.items ?? []),
+    ...accessible.filter(item => item.id !== "nav_home"),
+  ];
+  const all = [...shortcuts, ...sections.flatMap(section => section.items)];
+  const favorites = (currentUser?.favoritePages ?? []).flatMap(id => all.filter(item => item.id === id));
+  const matches = all.filter(item => normalize([item.label, ...(item.synonyms ?? [])].join(" ")).includes(filter));
+  const renderLink = (item: NavigationItem) => {
+    const Icon = item.icon ?? ChevronRight;
+    if (!item.href) return null;
+    return (
+      <Link key={item.href} className={styles.menuLink} onClick={close} href={item.href}
+        aria-current={isNavigationHrefActive(item.href, pathname, params) ? "page" : undefined}>
+        <Icon size={18} aria-hidden="true" /><span>{item.label}</span>
+      </Link>
+    );
+  };
+  return (
+    <>
+      <div className={styles.menuHead}>
+        <SheetTitle className="sr-only">Menu do Pareto</SheetTitle>
+        <Link href="/home" onClick={close} aria-label="Ir para o Início" className={styles.brand}>
+          <AuroraBrand product="aurora" surface="dark" height={21} decorative />
+        </Link>
+        <button type="button" aria-label={dark ? "Ativar tema claro" : "Ativar tema escuro"}
+          onClick={() => setTheme(dark ? "light" : "dark")}>
+          {dark ? <Sun size={20} /> : <Moon size={19} />}
+        </button>
+        <SheetClose aria-label="Fechar menu"><X size={21} /></SheetClose>
+      </div>
+      <div className={styles.menuControls}>
+        <WorkspaceSwitcher variant="mobile" onNavigate={close} />
+        <label className={styles.search}>
+          <Search size={18} />
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)}
+            aria-label={conversations ? "Buscar conversa" : "Buscar página"}
+            placeholder={conversations ? "Buscar conversa" : "Buscar página"} />
+        </label>
+        {canWork && activeCompanySlug && (
+          <div className={styles.tabs}>
+            {["Páginas", "Conversas"].map((label, index) => (
+              <button type="button" key={label} aria-pressed={conversations === Boolean(index)}
+                onClick={() => { setConversations(Boolean(index)); setQuery(""); }}>{label}</button>
+            ))}
+          </div>
+        )}
+      </div>
+      <nav className={styles.menuBody} aria-label="Navegação do Pareto" key={conversations ? "rooms" : filter || "pages"}>
+        {canWork && activeCompanySlug && conversations ? (
+          <Conversations close={close} filter={filter} />
+        ) : filter ? (
+          matches.length ? matches.map(renderLink) : <p role="status" className={styles.empty}>Nenhuma página encontrada.</p>
+        ) : (
+          <>
+            <div className={styles.shortcuts}>{shortcuts.map(renderLink)}</div>
+            {favorites.length > 0 && <section><h3 className={styles.groupLabel}>Fixados</h3>{favorites.map(renderLink)}</section>}
+            <h3 className={styles.groupLabel}>Áreas</h3>
+            {sections.map(section => {
+              const Icon = section.items[0].icon ?? ChevronRight;
+              return (
+                <details className={styles.section} key={section.category} open={isMobileSectionActive(section, pathname, params)}>
+                  <summary><Icon size={18} />{section.category}<ChevronDown size={16} /></summary>
+                  {section.items.map(renderLink)}
+                </details>
+              );
+            })}
+          </>
+        )}
+      </nav>
+    </>
+  );
+}
 
 export function MobileSidebar() {
-  const { t } = useTranslation();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const { isMobileOpen, setMobileOpen } = useSidebar();
-  const { hasPermission } = useRBAC();
-  const { open: openCommandPalette } = useCommandPalette();
-  const { currentUser } = useUserContext();
-
-  // Filter items based on RBAC permissions
-  const permittedGroups = useMemo(
-    () =>
-      navGroups
-        .map((group) => {
-          const allowedItems = group.items.filter(
-            (item) =>
-              item.href &&
-              (!item.permission ||
-                hasPermission(item.permission as PermissionResource)),
-          );
-          if (allowedItems.length === 0) return null;
-          return {
-            ...group,
-            items: allowedItems,
-          };
-        })
-        .filter((g): g is NonNullable<typeof g> => Boolean(g)),
-    [hasPermission],
-  );
-
-  const pinnedItems = useMemo(() => {
-    const favoriteIds = currentUser?.favoritePages ?? [];
-    if (!favoriteIds.length) return [];
-    const permittedLeaves = flattenNavigationItems(rawGroups).filter(
-      (item) =>
-        item.href &&
-        (!item.permission ||
-          hasPermission(item.permission as PermissionResource)),
-    );
-    return favoriteIds
-      .map((id) => permittedLeaves.find((item) => item.id === id))
-      .filter((item): item is NavigationItem => Boolean(item && item.href));
-  }, [currentUser?.favoritePages, hasPermission]);
-
-  const isActive = (href: string) =>
-    isNavigationHrefActive(href, pathname, searchParams);
-
+  const mobile = useMediaQuery("(max-width: 767px)");
   return (
-    <Sheet open={isMobileOpen} onOpenChange={setMobileOpen}>
-      <SheetContent
-        side="left"
-        className="flex w-[88vw] flex-col border-r border-sidebar-border bg-sidebar p-0 shadow-none sm:w-[340px]"
-      >
-        <SheetHeader className="sr-only">
-          <SheetTitle>Menu de navegação</SheetTitle>
-        </SheetHeader>
-
-        {/* Top Section: Pareto brand, company selection and search */}
-        <div className="px-3.5 pt-[calc(0.875rem+env(safe-area-inset-top))] pb-3 flex flex-col gap-2.5 border-b border-sidebar-border">
-          <div className="flex h-14 items-center pr-8">
-            <ParetoBrand />
-          </div>
-          <WorkspaceSwitcher
-            variant="mobile"
-            onNavigate={() => setMobileOpen(false)}
-          />
-
-          <BareButton
-            type="button"
-            aria-label="Abrir busca"
-            onClick={() => {
-              setMobileOpen(false);
-              window.setTimeout(() => {
-                openCommandPalette();
-              }, 60);
-            }}
-            className="group flex h-10 w-full items-center justify-between rounded-lg border border-black/[0.08] dark:border-white/[0.09] bg-white dark:bg-[#252528] px-2.5 text-left shadow-2xs transition-colors hover:border-black/[0.16] dark:hover:border-white/[0.16] cursor-pointer"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <Search className="size-4 text-zinc-400 group-hover:text-zinc-950 dark:group-hover:text-zinc-50 stroke-[1.6]" />
-              <span className="truncate text-[13px] font-medium text-zinc-600 dark:text-zinc-300 group-hover:text-zinc-950 dark:group-hover:text-zinc-50">
-                {t("sidebar.search") as string}
-              </span>
-            </div>
-            <kbd className="inline-flex h-5 items-center rounded border border-black/[0.08] dark:border-white/[0.08] bg-zinc-50 dark:bg-zinc-900/70 px-1.5 font-mono text-[10px] font-medium text-zinc-500 dark:text-zinc-400">
-              ⌘K
-            </kbd>
-          </BareButton>
-        </div>
-
-        {/* Navigation */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-3 space-y-5">
-          {/* Quick access to Início (/home) */}
-          <div className="space-y-0.5">
-            <Link
-              href="/home"
-              onClick={() => setMobileOpen(false)}
-              className={cn(
-                "group flex min-h-10 items-center justify-between gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors",
-                isActive("/home")
-                  ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
-                  : "text-zinc-600 dark:text-zinc-400 font-medium hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
-              )}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <House
-                  className={cn(
-                    "size-4 shrink-0 stroke-[1.6]",
-                    isActive("/home")
-                      ? "text-zinc-950 dark:text-zinc-50"
-                      : "text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-950 dark:group-hover:text-zinc-50",
-                  )}
-                />
-                <span className="truncate">Início</span>
-              </span>
-              {isActive("/home") && (
-                <span
-                  className="size-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400 shrink-0"
-                  aria-hidden="true"
-                />
-              )}
-            </Link>
-          </div>
-
-          {pinnedItems.length > 0 && (
-            <div className="space-y-1">
-              <h3 className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
-                Fixados
-              </h3>
-              <div className="space-y-0.5">
-                {pinnedItems.map((item) => {
-                  if (!item.href) return null;
-                  const active = isActive(item.href);
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={`mob-pin-${item.id}`}
-                      href={item.href}
-                      onClick={() => setMobileOpen(false)}
-                      className={cn(
-                        "group flex min-h-10 items-center justify-between gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors",
-                        active
-                          ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
-                          : "text-zinc-600 dark:text-zinc-400 font-normal hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
-                      )}
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        {Icon && (
-                          <Icon
-                            className={cn(
-                              "size-4 shrink-0 stroke-[1.6]",
-                              active
-                                ? "text-zinc-950 dark:text-zinc-50"
-                                : "text-zinc-500 dark:text-zinc-400",
-                            )}
-                          />
-                        )}
-                        <span className="truncate">{item.label}</span>
-                      </span>
-                      {active && (
-                        <span
-                          className="size-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400 shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          <nav aria-label="Navegação móvel" className="space-y-4">
-            {permittedGroups.map((group, index) => (
-              <div key={index} className="space-y-1">
-                {group.category && (
-                  <h3 className="px-2.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-1">
-                    {group.category}
-                  </h3>
-                )}
-                <div className="space-y-0.5">
-                  {group.items.map((item) => {
-                    if (!item.href) return null;
-                    const active = isActive(item.href);
-                    return (
-                      <Link
-                        key={item.href}
-                        href={item.href}
-                        onClick={() => setMobileOpen(false)}
-                        className={cn(
-                          "group flex min-h-10 items-center justify-between gap-2.5 rounded-lg px-2.5 text-[13px] transition-colors",
-                          active
-                            ? "bg-sidebar-accent text-sidebar-accent-foreground font-semibold"
-                            : "text-zinc-600 dark:text-zinc-400 font-medium hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.04] dark:hover:bg-white/[0.05]",
-                        )}
-                      >
-                        <span className="flex items-center gap-2.5 min-w-0">
-                          {item.icon && (
-                            <item.icon
-                              className={cn(
-                                "size-4 shrink-0 stroke-[1.6] transition-colors",
-                                active
-                                  ? "text-zinc-950 dark:text-zinc-50"
-                                  : "text-zinc-500 dark:text-zinc-400 group-hover:text-zinc-950 dark:group-hover:text-zinc-50",
-                              )}
-                            />
-                          )}
-                          <span className="truncate">{item.label}</span>
-                        </span>
-                        {active && (
-                          <span
-                            className="size-1.5 rounded-full bg-indigo-500 dark:bg-indigo-400 shrink-0"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </Link>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </nav>
-        </div>
-
-        {/* Bottom User Footer */}
-        <div className="border-t border-sidebar-border px-2.5 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] bg-sidebar shrink-0">
-          <UserAccountMenu
-            variant="mobile-footer"
-            insideSheet
-            onNavigate={() => setMobileOpen(false)}
-          />
-        </div>
+    <Sheet open={isMobileOpen && mobile} onOpenChange={setMobileOpen}>
+      <SheetContent side="bottom" showCloseButton={false} className={styles.menu}
+        aria-describedby={undefined} onOpenAutoFocus={event => {
+          // Focar no primeiro link mantém o teclado fechado ao abrir o menu.
+          event.preventDefault();
+          (event.target as HTMLElement).querySelector("a")?.focus();
+        }}>
+        <MobileMenu close={() => setMobileOpen(false)} />
       </SheetContent>
     </Sheet>
   );

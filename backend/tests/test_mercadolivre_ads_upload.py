@@ -420,3 +420,55 @@ def test_ml_voltage_group_unifies_both_voltages_onto_primary_sku(session: Sessio
     assert spends[0].orders_with_ads == 10
     assert spends[0].impressions == 35863 + 89840
     assert spends[0].clicks == 31 + 146
+
+
+def test_ml_preview_token_rejects_stale_confirm_and_counts_skips(session: Session):
+    from fastapi import HTTPException
+
+    session.add(
+        ProductProfile(
+            company_id=1,
+            product_sku="AF-25L-127V",
+            ml_product_id="MLB7844770118",
+        )
+    )
+    session.commit()
+
+    day_xlsx = _build_minimal_xlsx([
+        ["Desde", "Até", "Campanha", "Título do anúncio patrocinado", "Código do anúncio", "Status", "Impressões", "Cliques", "Receita\n(Moeda local)", "Investimento\n(Moeda local)", "Vendas por publicidade\n(Diretas + Indiretas)"],
+        ["23-nov-2026", "23-nov-2026", "Teste", "Air Fryer 2.5L", "MLB7844770118", "Ativo", "1000", "20", "198.9", "19.08", "1"],
+    ])
+    filename = "ml_day_token.xlsx"
+
+    preview = AdsUploadService.preview_ml_file(
+        session=session, company_id=1, content=day_xlsx, filename=filename
+    )
+    token = preview["preview_token"]
+    assert token
+
+    first = AdsUploadService.process_ml_file(
+        session=session, company_id=1, content=day_xlsx, filename=filename, expected_token=token
+    )
+    assert first["inserted_count"] == 1
+
+    with pytest.raises(HTTPException) as stale:
+        AdsUploadService.process_ml_file(
+            session=session, company_id=1, content=day_xlsx, filename=filename, expected_token=token
+        )
+    assert stale.value.status_code == 409
+
+    fresh = AdsUploadService.preview_ml_file(
+        session=session, company_id=1, content=day_xlsx, filename=filename
+    )
+    assert fresh["matches"][0]["action"] == "identical"
+
+    repeated = AdsUploadService.process_ml_file(
+        session=session,
+        company_id=1,
+        content=day_xlsx,
+        filename=filename,
+        expected_token=fresh["preview_token"],
+    )
+    assert repeated["inserted_count"] == 0
+    assert repeated["updated_count"] == 0
+    assert repeated["skipped_count"] == 1

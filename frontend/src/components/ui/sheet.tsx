@@ -62,9 +62,9 @@ function SheetContent({
         className={cn(
         "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out fixed z-50 flex flex-col gap-4 shadow-lg transition ease-[cubic-bezier(0.16,1,0.3,1)] data-[state=closed]:duration-200 data-[state=open]:duration-250",
           side === "right" &&
-            "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full max-h-dvh w-3/4 overflow-y-auto overscroll-contain border-l pb-[env(safe-area-inset-bottom)] sm:max-w-sm",
+            "data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right inset-y-0 right-0 h-full max-h-dvh w-[min(92vw,24rem)] sm:w-3/4 overflow-y-auto overscroll-contain border-l pb-[env(safe-area-inset-bottom)] sm:max-w-sm",
           side === "left" &&
-            "data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left inset-y-0 left-0 h-full max-h-dvh w-3/4 overflow-y-auto overscroll-contain border-r pb-[env(safe-area-inset-bottom)]",
+            "data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left inset-y-0 left-0 h-full max-h-dvh w-[min(92vw,24rem)] sm:w-3/4 overflow-y-auto overscroll-contain border-r pb-[env(safe-area-inset-bottom)]",
           side === "top" &&
             "data-[state=closed]:slide-out-to-top data-[state=open]:slide-in-from-top inset-x-0 top-0 max-h-dvh overflow-y-auto overscroll-contain border-b pt-[env(safe-area-inset-top)]",
           side === "bottom" &&

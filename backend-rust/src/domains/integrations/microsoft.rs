@@ -12,6 +12,7 @@ use sha2::{Digest, Sha256};
 use sqlx::{postgres::PgRow, PgPool, Row};
 use std::{env, sync::Arc};
 
+use super::mercado_livre_auth::{encode_component, random_hex};
 use crate::{
     domains::work::{actor_context, has_capability, ActorContext},
     ApiError, AppState,
@@ -70,8 +71,6 @@ struct MeetingRequest {
     start_time: DateTime<Utc>,
     end_time: DateTime<Utc>,
     description: Option<String>,
-    #[allow(dead_code)]
-    attendees: Option<Vec<String>>,
 }
 
 #[derive(Serialize)]
@@ -119,6 +118,7 @@ struct GraphTime {
     #[serde(rename = "dateTime")]
     date_time: String,
     #[serde(rename = "timeZone")]
+    #[allow(dead_code)]
     time_zone: Option<String>,
 }
 
@@ -135,18 +135,6 @@ fn env_or(key: &str, fallback: &str) -> String {
         .unwrap_or_else(|| fallback.to_owned())
 }
 
-fn encode_component(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for byte in value.bytes() {
-        if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
-            out.push(byte as char);
-        } else {
-            out.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    out
-}
-
 fn state_hash(state: &str) -> Vec<u8> {
     Sha256::digest(state.as_bytes()).to_vec()
 }
@@ -160,9 +148,7 @@ async fn new_authorize_url(
     let client_id = env::var("MICROSOFT_CLIENT_ID").map_err(|_| ApiError::Internal)?;
     let redirect_uri = env::var("MICROSOFT_REDIRECT_URI").map_err(|_| ApiError::Internal)?;
     let tenant = env_or("MICROSOFT_TENANT_ID", "common");
-    let mut nonce = [0_u8; 32];
-    getrandom::getrandom(&mut nonce).map_err(|_| ApiError::Internal)?;
-    let raw_state = nonce.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let raw_state = random_hex(32).map_err(|_| ApiError::Internal)?;
     sqlx::query(
         "DELETE FROM microsoft_oauth_states WHERE expires_at<=now() OR consumed_at IS NOT NULL",
     )
@@ -447,7 +433,6 @@ async fn exchange_code(
         .and_then(Value::as_str)
         .or_else(|| profile.get("userPrincipalName").and_then(Value::as_str))
         .unwrap_or(user_email);
-    let actual_tenant = tenant.clone();
     let expires = Utc::now()
         + Duration::seconds(
             tokens
@@ -457,7 +442,7 @@ async fn exchange_code(
                 .max(60),
         );
     sqlx::query("INSERT INTO microsoft_integrations (company_id,user_email,tenant_id,access_token,refresh_token,token_expires_at,scopes,is_active,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,TRUE,now(),now()) ON CONFLICT (company_id) DO UPDATE SET user_email=EXCLUDED.user_email,tenant_id=EXCLUDED.tenant_id,access_token=EXCLUDED.access_token,refresh_token=COALESCE(EXCLUDED.refresh_token,microsoft_integrations.refresh_token),token_expires_at=EXCLUDED.token_expires_at,scopes=EXCLUDED.scopes,is_active=TRUE,updated_at=now()")
-        .bind(company_id as i32).bind(email).bind(actual_tenant).bind(tokens.access_token).bind(tokens.refresh_token).bind(expires).bind(SCOPES)
+        .bind(company_id as i32).bind(email).bind(tenant).bind(tokens.access_token).bind(tokens.refresh_token).bind(expires).bind(SCOPES)
         .execute(&state.db).await.map_err(|_| ())?;
     Ok(())
 }
@@ -515,12 +500,17 @@ async fn valid_access_token(state: &AppState, company_id: i64) -> Result<String,
         .await
         .map_err(|_| "Falha ao renovar token da Microsoft.".to_owned())?;
     if !response.status().is_success() {
-        let _ = sqlx::query(
-            "UPDATE microsoft_integrations SET is_active=FALSE,updated_at=now() WHERE id=$1",
-        )
-        .bind(id)
-        .execute(&state.db)
-        .await;
+        let status = response.status();
+        if status == reqwest::StatusCode::BAD_REQUEST
+            || status == reqwest::StatusCode::UNAUTHORIZED
+        {
+            let _ = sqlx::query(
+                "UPDATE microsoft_integrations SET is_active=FALSE,updated_at=now() WHERE id=$1",
+            )
+            .bind(id)
+            .execute(&state.db)
+            .await;
+        }
         return Err("Falha ao renovar token da Microsoft. Reconecte a conta.".into());
     }
     let tokens: TokenResponse = response
@@ -574,6 +564,16 @@ async fn sync_calendar(
     }))
 }
 
+struct PendingCalendarEvent {
+    external_id: String,
+    title: String,
+    description: String,
+    start_at: DateTime<Utc>,
+    end_at: DateTime<Utc>,
+    meet_url: Option<String>,
+    platform: &'static str,
+}
+
 async fn sync_events(
     state: &AppState,
     company_id: i64,
@@ -581,13 +581,14 @@ async fn sync_events(
     end: DateTime<Utc>,
 ) -> Result<usize, String> {
     let token = valid_access_token(state, company_id).await?;
-    let mut tx = state
-        .db
-        .begin()
-        .await
-        .map_err(|_| "Erro ao iniciar a sincronização Microsoft.".to_owned())?;
-    let mut url = format!("{}/me/calendarView?startDateTime={}&endDateTime={}&%24top=250&%24select=id%2Csubject%2CbodyPreview%2Cstart%2Cend%2ConlineMeeting%2CisCancelled%2Clocation%2CwebLink", graph_base(), encode_component(&start.to_rfc3339()), encode_component(&end.to_rfc3339()));
-    let mut count = 0;
+    let graph_base = graph_base();
+    let next_prefix = format!("{graph_base}/");
+    let mut url = format!(
+        "{graph_base}/me/calendarView?startDateTime={}&endDateTime={}&%24top=250&%24select=id%2Csubject%2CbodyPreview%2Cstart%2Cend%2ConlineMeeting%2CisCancelled%2Clocation%2CwebLink",
+        encode_component(&start.to_rfc3339()),
+        encode_component(&end.to_rfc3339())
+    );
+    let mut events = std::collections::BTreeMap::<String, PendingCalendarEvent>::new();
     loop {
         let response = state
             .client
@@ -611,11 +612,11 @@ async fn sync_events(
             if event.is_cancelled.unwrap_or(false) {
                 continue;
             }
-            let (Some(start), Some(end)) = (event.start, event.end) else {
+            let (Some(event_start), Some(event_end)) = (event.start, event.end) else {
                 continue;
             };
             let (Some(start_at), Some(end_at)) =
-                (parse_graph_datetime(&start), parse_graph_datetime(&end))
+                (parse_graph_datetime(&event_start), parse_graph_datetime(&event_end))
             else {
                 continue;
             };
@@ -631,18 +632,72 @@ async fn sync_events(
             } else {
                 "none"
             };
-            sqlx::query("INSERT INTO calendar_events (company_id,title,description,start_date,end_date,event_type,meet_url,platform,external_id,created_at,updated_at) VALUES ($1,$2,$3,$4,$5,'meeting',$6,$7,$8,now(),now()) ON CONFLICT (company_id,external_id) WHERE external_id IS NOT NULL DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,start_date=EXCLUDED.start_date,end_date=EXCLUDED.end_date,meet_url=EXCLUDED.meet_url,platform=EXCLUDED.platform,event_type='meeting',updated_at=now()")
-                .bind(company_id as i32).bind(event.subject.unwrap_or_else(|| "(Sem título)".into())).bind(event.body_preview.unwrap_or_default())
-                .bind(start_at).bind(end_at).bind(meet_url).bind(platform).bind(event.id)
-                .execute(&mut *tx).await.map_err(|_| "Erro ao persistir eventos Microsoft.".to_owned())?;
-            count += 1;
+            events.insert(
+                event.id.clone(),
+                PendingCalendarEvent {
+                    external_id: event.id,
+                    title: event.subject.unwrap_or_else(|| "(Sem título)".into()),
+                    description: event.body_preview.unwrap_or_default(),
+                    start_at,
+                    end_at,
+                    meet_url,
+                    platform,
+                },
+            );
         }
         match page.next_link {
-            Some(next) if next.starts_with(&format!("{}/", graph_base())) => url = next,
+            Some(next) if next.starts_with(&next_prefix) => url = next,
             _ => break,
         }
     }
-    sqlx::query("UPDATE microsoft_integrations SET last_synced_at=now(),updated_at=now() WHERE company_id=$1 AND is_active=TRUE").bind(company_id as i32).execute(&mut *tx).await.map_err(|_| "Erro ao atualizar a data de sincronização Microsoft.".to_owned())?;
+
+    let count = events.len();
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|_| "Erro ao iniciar a sincronização Microsoft.".to_owned())?;
+    if !events.is_empty() {
+        let mut external_ids = Vec::with_capacity(count);
+        let mut titles = Vec::with_capacity(count);
+        let mut descriptions = Vec::with_capacity(count);
+        let mut starts = Vec::with_capacity(count);
+        let mut ends = Vec::with_capacity(count);
+        let mut meet_urls = Vec::with_capacity(count);
+        let mut platforms = Vec::with_capacity(count);
+        for event in events.into_values() {
+            external_ids.push(event.external_id);
+            titles.push(event.title);
+            descriptions.push(event.description);
+            starts.push(event.start_at);
+            ends.push(event.end_at);
+            meet_urls.push(event.meet_url);
+            platforms.push(event.platform.to_owned());
+        }
+        sqlx::query(
+            "INSERT INTO calendar_events (company_id,title,description,start_date,end_date,event_type,meet_url,platform,external_id,created_at,updated_at) \
+             SELECT $1,u.title,u.description,u.start_date,u.end_date,'meeting',u.meet_url,u.platform,u.external_id,now(),now() \
+             FROM UNNEST($2::text[],$3::text[],$4::timestamptz[],$5::timestamptz[],$6::text[],$7::text[],$8::text[]) \
+             AS u(title,description,start_date,end_date,meet_url,platform,external_id) \
+             ON CONFLICT (company_id,external_id) WHERE external_id IS NOT NULL DO UPDATE SET title=EXCLUDED.title,description=EXCLUDED.description,start_date=EXCLUDED.start_date,end_date=EXCLUDED.end_date,meet_url=EXCLUDED.meet_url,platform=EXCLUDED.platform,event_type='meeting',updated_at=now()",
+        )
+        .bind(company_id as i32)
+        .bind(&titles)
+        .bind(&descriptions)
+        .bind(&starts)
+        .bind(&ends)
+        .bind(&meet_urls)
+        .bind(&platforms)
+        .bind(&external_ids)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| "Erro ao persistir eventos Microsoft.".to_owned())?;
+    }
+    sqlx::query("UPDATE microsoft_integrations SET last_synced_at=now(),updated_at=now() WHERE company_id=$1 AND is_active=TRUE")
+        .bind(company_id as i32)
+        .execute(&mut *tx)
+        .await
+        .map_err(|_| "Erro ao atualizar a data de sincronização Microsoft.".to_owned())?;
     tx.commit()
         .await
         .map_err(|_| "Erro ao confirmar a sincronização Microsoft.".to_owned())?;
@@ -657,10 +712,6 @@ fn parse_graph_datetime(value: &GraphTime) -> Option<DateTime<Utc>> {
             chrono::NaiveDateTime::parse_from_str(&value.date_time, "%Y-%m-%dT%H:%M:%S%.f")
                 .ok()
                 .map(|d| DateTime::from_naive_utc_and_offset(d, Utc))
-        })
-        .or_else(|| {
-            let _ = &value.time_zone;
-            None
         })
 }
 

@@ -14,9 +14,7 @@ import {
 } from "lucide-react"
 import { toast } from "sonner"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -52,8 +50,21 @@ import {
   useCorreiosPrepostagens,
   useCorreiosTracking,
 } from "@/hooks/use-correios"
+import { cn } from "@/lib/utils"
 
 type LabelPreset = "PADRAO" | "LINEAR_100_150" | "REDUZIDO"
+
+const FIELD_CLASS =
+  "h-9 rounded-[8px] border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)] text-[12px] text-[var(--aurora-ink,#24212e)] shadow-none focus-visible:border-[var(--aurora-purple,#7753d9)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple,#7753d9)]/20 dark:bg-[var(--aurora-canvas,#242132)]"
+
+const PLAIN_BUTTON_CLASS =
+  "h-9 max-sm:h-11 max-sm:w-full rounded-[8px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)] px-3 text-[12.5px] font-medium text-[var(--aurora-ink,#24212e)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple,#7753d9)]/30 disabled:opacity-50 dark:bg-[var(--aurora-canvas,#242132)]"
+
+const ACTION_BUTTON_CLASS =
+  "h-8 max-sm:h-10 gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--aurora-muted,#736f7e)] transition-colors [&_svg]:text-current hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] disabled:opacity-50"
+
+const ICON_BUTTON_CLASS =
+  "h-8 w-8 max-sm:h-10 max-sm:w-10 rounded-[8px] p-0 text-[var(--aurora-muted,#736f7e)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] disabled:opacity-50"
 
 function resolvePrepostagemPessoaNome(item: CorreiosPrepostagemItem): string {
   const isReversa = item.logistica_reversa === "S" || item.servico.toUpperCase().includes("REVERS")
@@ -165,94 +176,99 @@ export function PrepostagensListTab() {
   }
 
   const items = data?.itens || []
+  const eventos = trackingData?.eventos || []
 
   return (
-    <div className="space-y-4">
-      <Card className="p-3 border-border/80">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <form onSubmit={handleApplySearch} className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full sm:w-64">
-              <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <Input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Objeto (AP...BR) ou e-Ticket..."
-                className="h-8 pl-8 text-xs font-mono"
-              />
-            </div>
-
-            <Select
-              value={statusFilter}
-              onValueChange={(v) => {
-                setStatusFilter(v)
-                setPage(0)
-              }}
-            >
-              <SelectTrigger className="h-8 w-36 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PREPOSTADO">Pré-postado</SelectItem>
-                <SelectItem value="POSTADO">Postado</SelectItem>
-                <SelectItem value="PREATENDIDO">Pré-atendido</SelectItem>
-                <SelectItem value="EXPIRADO">Expirado</SelectItem>
-                <SelectItem value="CANCELADO">Cancelado</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select
-              value={reversaFilter}
-              onValueChange={(v) => {
-                setReversaFilter(v)
-                setPage(0)
-              }}
-            >
-              <SelectTrigger className="h-8 w-40 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Todos os tipos</SelectItem>
-                <SelectItem value="N">Envio normal</SelectItem>
-                <SelectItem value="S">Logística Reversa</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button type="submit" variant="secondary" size="sm" className="h-8 text-xs">
-              Buscar
-            </Button>
-          </form>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] text-muted-foreground">Formato etiqueta:</span>
-            <Select value={labelPreset} onValueChange={(v) => setLabelPreset(v as LabelPreset)}>
-              <SelectTrigger className="h-8 w-44 text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PADRAO">Padrão (A4)</SelectItem>
-                <SelectItem value="LINEAR_100_150">Térmica 100 × 150 mm</SelectItem>
-                <SelectItem value="REDUZIDO">Rótulo Reduzido</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => refetch()}
-              disabled={isFetching}
-              className="h-8 text-xs gap-1.5"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${isFetching ? "animate-spin" : ""}`} />
-              Atualizar
-            </Button>
+    <div className="space-y-3">
+      {/* Barra de filtros editorial */}
+      <div className="flex flex-col justify-between gap-2.5 border-b border-[var(--aurora-line,#eae8ee)] pb-3 lg:flex-row lg:items-center">
+        <form onSubmit={handleApplySearch} className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="relative w-full sm:w-64">
+            <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--aurora-muted,#736f7e)]" />
+            <Input
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Objeto (AP...BR) ou e-Ticket..."
+              className={cn(
+                FIELD_CLASS,
+                "pl-8 font-mono text-[12.5px] placeholder:text-[var(--aurora-soft,#8a8696)]",
+              )}
+            />
           </div>
-        </div>
-      </Card>
 
-      <Card className="border-border/80 overflow-hidden">
+          <Select
+            value={statusFilter}
+            onValueChange={(v) => {
+              setStatusFilter(v)
+              setPage(0)
+            }}
+          >
+            <SelectTrigger className={cn(FIELD_CLASS, "w-full sm:w-36")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="PREPOSTADO">Pré-postado</SelectItem>
+              <SelectItem value="POSTADO">Postado</SelectItem>
+              <SelectItem value="PREATENDIDO">Pré-atendido</SelectItem>
+              <SelectItem value="EXPIRADO">Expirado</SelectItem>
+              <SelectItem value="CANCELADO">Cancelado</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Select
+            value={reversaFilter}
+            onValueChange={(v) => {
+              setReversaFilter(v)
+              setPage(0)
+            }}
+          >
+            <SelectTrigger className={cn(FIELD_CLASS, "w-full sm:w-40")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="ALL">Todos os tipos</SelectItem>
+              <SelectItem value="N">Envio normal</SelectItem>
+              <SelectItem value="S">Logística Reversa</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button type="submit" variant="unstyled" size="unstyled" className={PLAIN_BUTTON_CLASS}>
+            Buscar
+          </Button>
+        </form>
+
+        <div className="flex flex-wrap items-center gap-2 max-sm:w-full">
+          <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--aurora-soft,#8a8696)]">
+            Formato etiqueta
+          </span>
+          <Select value={labelPreset} onValueChange={(v) => setLabelPreset(v as LabelPreset)}>
+            <SelectTrigger className={cn(FIELD_CLASS, "w-full sm:w-44")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="PADRAO">Padrão (A4)</SelectItem>
+              <SelectItem value="LINEAR_100_150">Térmica 100 × 150 mm</SelectItem>
+              <SelectItem value="REDUZIDO">Rótulo Reduzido</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <Button
+            type="button"
+            variant="unstyled"
+            size="unstyled"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="h-9 max-sm:h-11 max-sm:w-full gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--aurora-muted,#736f7e)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] disabled:opacity-50"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} />
+            Atualizar
+          </Button>
+        </div>
+      </div>
+
+      <div className="overflow-hidden">
         {isLoading ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
+          <div className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-[var(--aurora-muted,#736f7e)]">
             <Spinner />
             Consultando pré-postagens nos Correios...
           </div>
@@ -272,103 +288,137 @@ export function PrepostagensListTab() {
             description="Ajuste os filtros ou gere uma nova pré-postagem na aba ao lado."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <Table className="w-full text-xs whitespace-nowrap">
-              <TableHeader className="bg-zinc-50 dark:bg-zinc-900/70 text-[11px]">
-                <TableRow>
-                  <TableHead className="px-4 py-2.5">Objeto / e-Ticket</TableHead>
-                  <TableHead className="px-4 py-2.5">Serviço</TableHead>
-                  <TableHead className="px-4 py-2.5">Remetente → Destinatário</TableHead>
-                  <TableHead className="px-4 py-2.5">Peso / NF</TableHead>
-                  <TableHead className="px-4 py-2.5">Status / Prazo</TableHead>
-                  <TableHead className="px-4 py-2.5 text-right">Ações</TableHead>
+          <div className="mobile-scroll-x overflow-x-auto">
+            <Table className="w-full min-w-[760px] whitespace-nowrap text-[12.5px]">
+              <TableHeader className="bg-transparent">
+                <TableRow className="border-b border-[var(--aurora-line,#eae8ee)] hover:bg-transparent">
+                  <TableHead className="h-9 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--aurora-soft,#8a8696)]">
+                    Objeto / e-Ticket
+                  </TableHead>
+                  <TableHead className="h-9 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--aurora-soft,#8a8696)]">
+                    Serviço
+                  </TableHead>
+                  <TableHead className="h-9 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--aurora-soft,#8a8696)]">
+                    Remetente → Destinatário
+                  </TableHead>
+                  <TableHead className="h-9 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--aurora-soft,#8a8696)]">
+                    Peso / NF
+                  </TableHead>
+                  <TableHead className="h-9 px-4 py-2 text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--aurora-soft,#8a8696)]">
+                    Status / Prazo
+                  </TableHead>
+                  <TableHead className="h-9 px-4 py-2 text-right text-[11px] font-medium uppercase tracking-[0.06em] text-[var(--aurora-soft,#8a8696)]">
+                    Ações
+                  </TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {items.map((item) => {
                   const isReversa = item.logistica_reversa === "S" || item.servico.toUpperCase().includes("REVERS")
                   const canCancel = item.desc_status_atual.toLowerCase().includes("pré") || item.status_atual === 2
+                  const statusPillClass =
+                    item.status_atual === 3
+                      ? "bg-[var(--aurora-mint,#e6f6ef)] text-[var(--aurora-green,#118366)]"
+                      : item.status_atual === 2
+                        ? "bg-[var(--aurora-tint,#f0ebff)] text-[var(--aurora-deep,#6842c2)]"
+                        : "bg-[var(--aurora-neutral,#f3f2f6)] text-[var(--aurora-muted,#736f7e)]"
                   return (
-                    <TableRow key={item.id} className="hover:bg-muted/30">
+                    <TableRow
+                      key={item.id}
+                      className="border-b border-[var(--aurora-line,#eae8ee)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] last:border-b-0"
+                    >
                       <TableCell className="px-4 py-3">
-                        <div className="font-mono font-semibold text-foreground">
+                        <div className="font-mono font-semibold tabular-nums text-[var(--aurora-ink,#24212e)]">
                           {item.codigo_objeto || "Sem código"}
                         </div>
                         {item.eticket && (
-                          <div className="text-[11px] font-mono text-amber-600 dark:text-amber-400">
-                            e-Ticket: {item.eticket}
+                          <div className="font-mono text-[11px] tabular-nums text-[var(--aurora-muted,#736f7e)]">
+                            e-Ticket: <span className="text-[var(--aurora-deep,#6842c2)]">{item.eticket}</span>
                           </div>
                         )}
                       </TableCell>
                       <TableCell className="px-4 py-3">
-                        <div className="font-medium text-foreground">{item.servico || item.codigo_servico}</div>
-                        <div className="flex items-center gap-1 mt-0.5">
-                          <Badge variant={isReversa ? "amber" : "zinc"} size="xs">
+                        <div className="font-medium text-[var(--aurora-ink,#24212e)]">
+                          {item.servico || item.codigo_servico}
+                        </div>
+                        <div className="mt-1 flex items-center gap-1">
+                          <span
+                            className={cn(
+                              "inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-none",
+                              isReversa
+                                ? "bg-[var(--aurora-tint,#f0ebff)] text-[var(--aurora-deep,#6842c2)]"
+                                : "bg-[var(--aurora-neutral,#f3f2f6)] text-[var(--aurora-muted,#736f7e)]",
+                            )}
+                          >
                             {isReversa ? "Logística Reversa" : "Envio Normal"}
-                          </Badge>
+                          </span>
                         </div>
                       </TableCell>
-                      <TableCell className="px-4 py-3 max-w-[320px]">
-                        <div className="truncate font-medium text-foreground" title={item.remetente_nome}>
+                      <TableCell className="max-w-[320px] px-4 py-3">
+                        <div
+                          className="truncate font-medium text-[var(--aurora-ink,#24212e)]"
+                          title={item.remetente_nome}
+                        >
                           {item.remetente_nome}{" "}
-                          <span className="text-muted-foreground font-normal">({item.remetente_cidade_uf})</span>
+                          <span className="font-normal text-[var(--aurora-muted,#736f7e)]">
+                            ({item.remetente_cidade_uf})
+                          </span>
                         </div>
-                        <div className="truncate text-muted-foreground" title={item.destinatario_nome}>
+                        <div
+                          className="truncate text-[var(--aurora-muted,#736f7e)]"
+                          title={item.destinatario_nome}
+                        >
                           → {item.destinatario_nome} ({item.destinatario_cidade_uf})
                         </div>
                       </TableCell>
-                      <TableCell className="px-4 py-3 font-mono text-muted-foreground">
+                      <TableCell className="px-4 py-3 font-mono tabular-nums text-[var(--aurora-muted,#736f7e)]">
                         <div>{item.peso_informado ? `${item.peso_informado} g` : "—"}</div>
                         {item.numero_nota_fiscal && <div className="text-[11px]">NF {item.numero_nota_fiscal}</div>}
                       </TableCell>
                       <TableCell className="px-4 py-3">
-                        <Badge
-                          variant={
-                            item.status_atual === 3
-                              ? "emerald"
-                              : item.status_atual === 2
-                              ? "info"
-                              : "zinc"
-                          }
-                          size="xs"
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-none",
+                            statusPillClass,
+                          )}
                         >
                           {item.desc_status_atual || "—"}
-                        </Badge>
+                        </span>
                         {item.prazo_postagem && (
-                          <div className="text-[11px] text-muted-foreground mt-0.5">
+                          <div className="mt-1 text-[11px] tabular-nums text-[var(--aurora-muted,#736f7e)]">
                             Prazo: {item.prazo_postagem}
                           </div>
                         )}
                       </TableCell>
                       <TableCell className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
+                        <div className="inline-flex items-center justify-end gap-0.5">
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            variant="unstyled"
+                            size="unstyled"
                             disabled={downloadingId === item.id || (!item.codigo_objeto && !item.id)}
                             onClick={() => handleDownloadPdf(item)}
-                            className="h-7 px-2.5 text-xs gap-1"
+                            className={ACTION_BUTTON_CLASS}
                             title="Baixar etiqueta PDF"
                           >
                             {downloadingId === item.id ? (
-                              <Spinner className="w-3 h-3" />
+                              <Spinner className="h-3 w-3" />
                             ) : (
-                              <Download className="w-3.5 h-3.5" />
+                              <Download className="h-3.5 w-3.5" />
                             )}
                             Etiqueta
                           </Button>
 
                           <Button
                             type="button"
-                            variant="outline"
-                            size="sm"
+                            variant="unstyled"
+                            size="unstyled"
                             disabled={
                               downloadingNfId === item.id ||
                               (!item.chave_nfe && !item.numero_nota_fiscal && !item.codigo_objeto)
                             }
                             onClick={() => handleDownloadNotaFiscal(item)}
-                            className="h-7 px-2.5 text-xs gap-1"
+                            className={ACTION_BUTTON_CLASS}
                             title={
                               item.numero_nota_fiscal
                                 ? `Baixar Nota Fiscal (DANFE PDF · NF ${item.numero_nota_fiscal})`
@@ -376,9 +426,9 @@ export function PrepostagensListTab() {
                             }
                           >
                             {downloadingNfId === item.id ? (
-                              <Spinner className="w-3 h-3" />
+                              <Spinner className="h-3 w-3" />
                             ) : (
-                              <FileSpreadsheet className="w-3.5 h-3.5" />
+                              <FileSpreadsheet className="h-3.5 w-3.5" />
                             )}
                             Nota Fiscal
                           </Button>
@@ -386,39 +436,39 @@ export function PrepostagensListTab() {
                           {item.itens_declaracao_conteudo?.length > 0 && (
                             <Button
                               type="button"
-                              variant="ghost"
-                              size="sm"
+                              variant="unstyled"
+                              size="unstyled"
                               onClick={() => handleOpenDeclaracao(item)}
-                              className="h-7 px-2 text-xs"
+                              className={ICON_BUTTON_CLASS}
                               title="Declaração de Conteúdo (HTML)"
                             >
-                              <FileText className="w-3.5 h-3.5" />
+                              <FileText className="h-3.5 w-3.5" />
                             </Button>
                           )}
 
                           {item.codigo_objeto && (
                             <Button
                               type="button"
-                              variant="ghost"
-                              size="sm"
+                              variant="unstyled"
+                              size="unstyled"
                               onClick={() => setTrackingCode(item.codigo_objeto)}
-                              className="h-7 px-2 text-xs"
+                              className={ICON_BUTTON_CLASS}
                               title="Rastrear objeto (SRO)"
                             >
-                              <MapPin className="w-3.5 h-3.5" />
+                              <MapPin className="h-3.5 w-3.5" />
                             </Button>
                           )}
 
                           {canCancel && (
                             <Button
                               type="button"
-                              variant="ghost"
-                              size="sm"
+                              variant="unstyled"
+                              size="unstyled"
                               onClick={() => setCancelTarget(item)}
-                              className="h-7 px-2 text-xs text-rose-600 hover:text-rose-700"
+                              className={cn(ICON_BUTTON_CLASS, "text-rose-600 hover:bg-rose-500/10 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-500/15 dark:hover:text-rose-300")}
                               title="Cancelar pré-postagem"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Trash2 className="h-3.5 w-3.5" />
                             </Button>
                           )}
                         </div>
@@ -432,72 +482,110 @@ export function PrepostagensListTab() {
         )}
 
         {items.length > 0 && (
-          <div className="flex items-center justify-between px-4 py-2.5 border-t border-border/70 text-xs text-muted-foreground">
-            <span>Página {page + 1} · {items.length} registros</span>
+          <div className="flex items-center justify-between border-t border-[var(--aurora-line,#eae8ee)] px-4 py-2.5 text-[12px] tabular-nums text-[var(--aurora-muted,#736f7e)]">
+            <span>
+              Página {page + 1} · {items.length} registros
+            </span>
             <div className="flex items-center gap-1.5">
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
+                variant="unstyled"
+                size="unstyled"
                 disabled={page === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="h-7 px-2"
+                className={cn(ICON_BUTTON_CLASS, "px-0")}
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <ChevronLeft className="h-3.5 w-3.5" />
               </Button>
               <Button
                 type="button"
-                variant="outline"
-                size="sm"
+                variant="unstyled"
+                size="unstyled"
                 disabled={!data?.has_next}
                 onClick={() => setPage((p) => p + 1)}
-                className="h-7 px-2"
+                className={cn(ICON_BUTTON_CLASS, "px-0")}
               >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="h-3.5 w-3.5" />
               </Button>
             </div>
           </div>
         )}
-      </Card>
+      </div>
 
       {/* Dialog Rastreamento SRO */}
       <Dialog open={Boolean(trackingCode)} onOpenChange={(open) => !open && setTrackingCode(null)}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="rounded-[14px] border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)] text-[var(--aurora-ink,#24212e)] sm:max-w-lg dark:bg-[var(--aurora-panel,#272435)]">
           <DialogHeader>
-            <DialogTitle className="font-mono text-base">Rastreamento {trackingCode}</DialogTitle>
-            <DialogDescription>Eventos oficiais via Correios SRO Rastro</DialogDescription>
+            <DialogTitle className="font-mono text-base tabular-nums">Rastreamento {trackingCode}</DialogTitle>
+            <DialogDescription className="text-[var(--aurora-muted,#736f7e)]">
+              Eventos oficiais via Correios SRO Rastro
+            </DialogDescription>
           </DialogHeader>
           {isTrackingLoading ? (
-            <div className="py-8 flex items-center justify-center gap-2 text-xs text-muted-foreground">
+            <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--aurora-muted,#736f7e)]">
               <Spinner /> Consultando SRO...
             </div>
           ) : trackingError ? (
-            <div className="py-4 text-xs text-rose-600">
+            <div className="py-4 text-xs text-rose-600 dark:text-rose-400">
               {(trackingError as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
                 "Sem eventos disponíveis para este objeto ainda."}
             </div>
           ) : (
-            <div className="space-y-3 max-h-80 overflow-y-auto pr-1">
+            <div className="max-h-80 space-y-3 overflow-y-auto pr-1">
               {trackingData?.categoria && (
-                <div className="text-xs text-muted-foreground">
-                  Modalidade: <strong className="text-foreground">{trackingData.categoria}</strong>
+                <div className="border-b border-[var(--aurora-line,#eae8ee)] pb-2 text-[12px] tabular-nums text-[var(--aurora-muted,#736f7e)]">
+                  Modalidade: <strong className="text-[var(--aurora-ink,#24212e)]">{trackingData.categoria}</strong>
                   {trackingData.dt_prevista && ` · Previsão: ${trackingData.dt_prevista.slice(0, 10)}`}
                 </div>
               )}
-              {(trackingData?.eventos || []).length === 0 ? (
-                <p className="text-xs text-muted-foreground">Objeto ainda não possui movimentações postais.</p>
+              {eventos.length === 0 ? (
+                <p className="text-xs text-[var(--aurora-muted,#736f7e)]">
+                  Objeto ainda não possui movimentações postais.
+                </p>
               ) : (
-                <div className="space-y-2.5 border-l-2 border-border pl-3">
-                  {trackingData?.eventos.map((ev, idx) => (
-                    <div key={idx} className="text-xs">
-                      <div className="font-medium text-foreground">{ev.descricao}</div>
-                      {ev.detalhe && <div className="text-muted-foreground">{ev.detalhe}</div>}
-                      <div className="text-[11px] text-muted-foreground mt-0.5">
-                        {ev.dt_hr_criado.replace("T", " ").slice(0, 16)}
-                        {ev.unidade_local && ` · ${ev.unidade_local}${ev.unidade_uf ? `/${ev.unidade_uf}` : ""}`}
+                <div className="space-y-0">
+                  {eventos.map((ev, idx) => {
+                    const isCurrent = idx === 0
+                    return (
+                      <div key={idx} className="relative flex gap-3 pb-4 last:pb-0">
+                        {idx < eventos.length - 1 && (
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              "absolute bottom-0 left-[5px] top-3 w-[2px]",
+                              isCurrent ? "bg-[var(--aurora-purple,#7753d9)]" : "bg-[var(--aurora-line,#eae8ee)]",
+                            )}
+                          />
+                        )}
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "relative mt-1 size-3 shrink-0 rounded-full border-2",
+                            isCurrent
+                              ? "border-[var(--aurora-purple,#7753d9)] bg-[var(--aurora-purple,#7753d9)] shadow-[0_0_0_3px_var(--aurora-tint,#f0ebff)]"
+                              : "border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)]",
+                          )}
+                        />
+                        <div className="min-w-0 flex-1 text-xs">
+                          <div
+                            className={cn(
+                              "text-[var(--aurora-ink,#24212e)]",
+                              isCurrent ? "font-semibold" : "font-medium",
+                            )}
+                          >
+                            {ev.descricao}
+                          </div>
+                          {ev.detalhe && (
+                            <div className="text-[var(--aurora-muted,#736f7e)]">{ev.detalhe}</div>
+                          )}
+                          <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[var(--aurora-muted,#736f7e)]">
+                            {ev.dt_hr_criado.replace("T", " ").slice(0, 16)}
+                            {ev.unidade_local && ` · ${ev.unidade_local}${ev.unidade_uf ? `/${ev.unidade_uf}` : ""}`}
+                          </div>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    )
+                  })}
                 </div>
               )}
             </div>
@@ -507,18 +595,35 @@ export function PrepostagensListTab() {
 
       {/* Dialog Confirmação Cancelamento */}
       <Dialog open={Boolean(cancelTarget)} onOpenChange={(open) => !open && setCancelTarget(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="rounded-[14px] border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)] text-[var(--aurora-ink,#24212e)] sm:max-w-md dark:bg-[var(--aurora-panel,#272435)]">
           <DialogHeader>
             <DialogTitle>Cancelar pré-postagem?</DialogTitle>
-            <DialogDescription>
-              O objeto <span className="font-mono font-semibold">{cancelTarget?.codigo_objeto || cancelTarget?.id}</span> será cancelado diretamente nos Correios.
+            <DialogDescription className="text-[var(--aurora-muted,#736f7e)]">
+              O objeto{" "}
+              <span className="font-mono font-semibold tabular-nums text-[var(--aurora-ink,#24212e)]">
+                {cancelTarget?.codigo_objeto || cancelTarget?.id}
+              </span>{" "}
+              será cancelado diretamente nos Correios.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setCancelTarget(null)}>
+            <Button
+              type="button"
+              variant="unstyled"
+              size="unstyled"
+              onClick={() => setCancelTarget(null)}
+              className={cn(PLAIN_BUTTON_CLASS, "max-sm:w-auto")}
+            >
               Voltar
             </Button>
-            <Button type="button" variant="destructive" onClick={handleConfirmCancel} disabled={isCancelling}>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              onClick={handleConfirmCancel}
+              disabled={isCancelling}
+              className="h-9 max-sm:h-10 rounded-[8px]"
+            >
               {isCancelling ? "Cancelando..." : "Confirmar cancelamento"}
             </Button>
           </DialogFooter>

@@ -56,7 +56,7 @@ export function ItemsTab({
                                 Itens do Molde / Tooling
                             </div>
                             <p className="text-[10px] text-muted-foreground">
-                                {moldItems.length} molde{moldItems.length === 1 ? '' : 's'} Â· Total USD {totalMoldAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {moldItems.length} molde{moldItems.length === 1 ? '' : 's'} · Total USD {totalMoldAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </p>
                         </div>
                         <Button
@@ -102,7 +102,7 @@ export function ItemsTab({
                                                 ${item.amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                                             </div>
                                             <div className="text-[10px] text-muted-foreground">
-                                                {item.quantity} {item.unit_type || 'mold'} Ã— ${item.price.toFixed(2)}
+                                                {item.quantity} {item.unit_type || 'mold'} × ${item.price.toFixed(2)}
                                             </div>
                                         </div>
                                         {moldItems.length > 1 && (
@@ -122,7 +122,7 @@ export function ItemsTab({
                                 <div className="space-y-2 pt-0.5">
                                     <div className="space-y-1">
                                         <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
-                                            Goods Description (DescriÃ§Ã£o Oficial na Fatura)
+                                            Goods Description (Descrição Oficial na Fatura)
                                         </Label>
                                         <Input
                                             value={item.description}
@@ -132,7 +132,7 @@ export function ItemsTab({
                                         />
                                     </div>
 
-                                    <div className="grid grid-cols-4 gap-2">
+                                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                                         <div className="space-y-1">
                                             <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
                                                 Product Code
@@ -169,7 +169,7 @@ export function ItemsTab({
                                         </div>
                                         <div className="space-y-1">
                                             <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
-                                                PreÃ§o Unit. ($)
+                                                Preço Unit. ($)
                                             </Label>
                                             <Input
                                                 type="number"
@@ -203,7 +203,7 @@ export function ItemsTab({
                         <div className="font-semibold text-foreground text-xs">
                             Produtos na Proforma
                         </div>
-                        <span className="text-[11px] text-muted-foreground">{totalQuantity} pcs Â· USD {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
+                        <span className="text-[11px] text-muted-foreground">{totalQuantity} pcs · USD {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
                     </div>
 
                     <div className="space-y-3">
@@ -223,7 +223,7 @@ export function ItemsTab({
                                     className="p-3.5 rounded-lg border border-border bg-card shadow-xs space-y-3 text-xs"
                                 >
                                     {/* Header: Photo, Name, SKU, and Totals */}
-                                    <div className="flex items-center justify-between gap-3 border-b pb-2.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2.5">
                                         <div className="flex items-center gap-2.5 min-w-0">
                                             <div className="w-10 h-10 rounded border bg-white dark:zinc-900 shrink-0 overflow-hidden flex items-center justify-center">
                                                 {details.photoUrl ? (
@@ -240,7 +240,7 @@ export function ItemsTab({
                                             <div className="min-w-0">
                                                 <div className="font-bold text-foreground text-sm truncate">{item.product_name}</div>
                                                 <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 flex-wrap">
-                                                    <span>SKU: {item.product_sku || 'â€”'}</span>
+                                                    <span>SKU: {item.product_sku || '—'}</span>
                                                     {item.variants && item.variants.length > 0 && (
                                                         <span className="text-[10px] text-primary font-medium">
                                                             ({item.variants.length} voltagens: {item.variants.map((v: any) => v.voltage).join(', ')})
@@ -255,7 +255,7 @@ export function ItemsTab({
                                                 ${totalItemVal.toLocaleString('en-US', { minimumFractionDigits: 2 })}
                                             </div>
                                             <div className="text-[10px] text-muted-foreground">
-                                                {item.quantity} un Â· Unit ${itemUnitPrice.toFixed(2)}
+                                                {item.quantity} un · Unit ${itemUnitPrice.toFixed(2)}
                                             </div>
                                         </div>
                                     </div>
@@ -264,7 +264,7 @@ export function ItemsTab({
                                     <div className="space-y-2.5 pt-0.5">
                                         <div className="space-y-1">
                                             <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
-                                                CÃ³digo de FÃ¡brica / Modelo (PI)
+                                                Código de Fábrica / Modelo (PI)
                                             </Label>
                                             <Input
                                                 value={edit.product_code}
@@ -286,7 +286,7 @@ export function ItemsTab({
                                         <div className="space-y-1">
                                             <div className="flex items-center justify-between">
                                                 <Label className="text-[10px] font-semibold text-muted-foreground uppercase">
-                                                    Ficha TÃ©cnica / Goods Description (Folha PI)
+                                                    Ficha Técnica / Goods Description (Folha PI)
                                                 </Label>
                                                 <BareButton
                                                     type="button"
@@ -314,7 +314,7 @@ export function ItemsTab({
                                                     className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
                                                 >
                                                     <RotateCcw className="w-2.5 h-2.5" />
-                                                    Restaurar ficha padrÃ£o
+                                                    Restaurar ficha padrão
                                                 </BareButton>
                                             </div>
                                             <Textarea
@@ -331,7 +331,7 @@ export function ItemsTab({
                                                 }}
                                                 rows={3}
                                                 className="w-full text-xs font-mono p-2 border border-border rounded-md bg-background focus:outline-hidden focus:ring-1 focus:ring-ring resize-y leading-relaxed"
-                                                placeholder="Ex: Controlling Mode: digital | Voltage: 127V~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80â€“200â„ƒ | Timer: 60 minutes"
+                                                placeholder="Ex: Controlling Mode: digital | Voltage: 127V~60Hz | Capacity: 8L | Watt: 1800W | Temp: 80–200℃ | Timer: 60 minutes"
                                             />
                                         </div>
 
@@ -353,10 +353,10 @@ export function ItemsTab({
                                             />
                                             <div className="flex-1">
                                                 <span className="font-semibold text-emerald-800 dark:text-emerald-300">
-                                                    Salvar tambÃ©m no CatÃ¡logo de Produtos
+                                                    Salvar também no Catálogo de Produtos
                                                 </span>
                                                 <p className="text-[10px] text-emerald-700/80 dark:text-emerald-400 font-normal mt-0.5">
-                                                    Atualiza a ficha tÃ©cnica padrÃ£o de &quot;{item.product_name}&quot; para todas as compras futuras deste item.
+                                                    Atualiza a ficha técnica padrão de &quot;{item.product_name}&quot; para todas as compras futuras deste item.
                                                 </p>
                                             </div>
                                         </label>

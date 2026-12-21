@@ -25,17 +25,26 @@ In development mode, Tauri loads `build.devUrl` (`http://127.0.0.1:3000`).
 
 ## Production / Release Build
 
-Ensure the static frontend export exists at `D:\Pareto\frontend\out` before building the desktop binary or installers.
+Set the target API **before** compiling. Use the deployment URL for distribution.
+The loopback example below requires the Rust API on the same machine.
+The desktop export uses `PARETO_DESKTOP_API_URL`, then `NEXT_PUBLIC_API_URL`, then
+`http://127.0.0.1:8788/api/v1`. The public Clerk key must be available to Next.js.
+No API process is bundled with the executable.
 
 - **Standalone release binary (`.exe`):**
 
 ```powershell
-cargo build --release
+$env:PARETO_DESKTOP_API_URL = "http://127.0.0.1:8788/api/v1"
+npm --prefix ../frontend run build:desktop
+if ($LASTEXITCODE -ne 0) { throw "Desktop export failed" }
+cargo build --locked --release
 ```
 
 Output binary: `D:\Pareto\desktop-tauri\target\release\pareto-app.exe`
 
-- **Windows installers (`NSIS` & `MSI`):**
+- **Windows installers (`NSIS` & `MSI`)** run the export through the Tauri
+  build hook. The export verifies every page and compares both variants of
+  each illustration with the assets in the source tree.
 
 ```powershell
 cargo tauri build
@@ -45,8 +54,10 @@ Installers are emitted under `D:\Pareto\desktop-tauri\target\release\bundle\nsis
 
 ## Connecting to the Rust Backend API
 
-- The embedded frontend communicates with the Rust backend API over HTTP/HTTPS (configured in the frontend build via `NEXT_PUBLIC_API_URL` or runtime configuration).
+- The WebView probes `/api/v1/health` during startup and on reconnection.
+  Check the target host, CORS and TLS when the connection notice appears.
+  The health check only verifies the API process. Test organization access,
+  data persistence and collaboration on a second device before rollout.
 - The desktop shell also exposes native Tauri commands in `src/lib.rs`:
   - `get_app_info`: returns `{ version, os, arch, desktopMode }`.
-  - `check_api_health(apiBaseUrl)`: performs a Rust-side `GET <apiBaseUrl>/health` check with a 3-second timeout and returns `{ ok, statusCode, url, error }`.
 - `tauri-plugin-single-instance` ensures launching a second instance focuses and unminimizes the existing `main` window instead of spawning duplicate windows.

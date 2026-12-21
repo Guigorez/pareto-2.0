@@ -4,10 +4,16 @@ use chrono::NaiveDate;
 use serde::{Deserialize, Serialize};
 use sqlx::{PgPool, Row};
 use tiberius::{AuthMethod, Client, Config};
-use tokio::net::TcpStream;
+use tokio::{
+    net::TcpStream,
+    time::{timeout, Duration},
+};
 use tokio_util::compat::TokioAsyncWriteCompatExt;
 
 use super::worker::SalesSourceError;
+
+const ERP_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+const ERP_QUERY_TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Clone)]
 pub(super) struct ErpCredentials {
@@ -79,14 +85,16 @@ impl SqlServerSalesSource {
             &self.credentials.password,
         ));
         config.encryption(tiberius::EncryptionLevel::Off);
-        let socket = TcpStream::connect(config.get_addr())
+        let socket = timeout(ERP_CONNECT_TIMEOUT, TcpStream::connect(config.get_addr()))
             .await
+            .map_err(|_| SalesSourceError("ERP connection timed out"))?
             .map_err(|_| SalesSourceError("ERP connection failed"))?;
         socket
             .set_nodelay(true)
             .map_err(|_| SalesSourceError("ERP connection setup failed"))?;
-        Client::connect(config, socket.compat_write())
+        timeout(ERP_CONNECT_TIMEOUT, Client::connect(config, socket.compat_write()))
             .await
+            .map_err(|_| SalesSourceError("ERP login timed out"))?
             .map_err(|_| SalesSourceError("ERP login failed"))
     }
 }
@@ -194,13 +202,18 @@ impl SalesSource for SqlServerSalesSource {
     ) -> Result<Vec<SaleRecord>, SalesSourceError> {
         let query = sales_query(start, end, include_cancellations);
         let mut client = self.client().await?;
-        let rows = client
-            .simple_query(query)
-            .await
-            .map_err(|_| SalesSourceError("ERP sales query failed"))?
-            .into_first_result()
-            .await
-            .map_err(|_| SalesSourceError("ERP sales result failed"))?;
+        let rows = timeout(ERP_QUERY_TIMEOUT, async {
+            let stream = client
+                .simple_query(query)
+                .await
+                .map_err(|_| SalesSourceError("ERP sales query failed"))?;
+            stream
+                .into_first_result()
+                .await
+                .map_err(|_| SalesSourceError("ERP sales result failed"))
+        })
+        .await
+        .map_err(|_| SalesSourceError("ERP sales query timed out"))??;
         rows.into_iter()
             .map(|row| {
                 let required_i64 = |key| -> Result<i64, SalesSourceError> {

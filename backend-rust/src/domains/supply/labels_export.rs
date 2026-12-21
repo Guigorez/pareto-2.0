@@ -1041,8 +1041,10 @@ pub(crate) async fn enrich(
 
 const HISTORY_CLEANUP_SQL: &str = "DELETE FROM purchase_generated_labels WHERE company_id=$1::integer AND generated_date < ($2::timestamp - INTERVAL '20 days')";
 const HISTORY_READ_SQL: &str = "SELECT id::bigint AS id, order_id::text AS order_id, generated_date::timestamp AS generated_date FROM purchase_generated_labels WHERE company_id=$1::integer AND order_id = ANY($2::text[]) ORDER BY generated_date DESC, id DESC FOR UPDATE";
+#[allow(dead_code)]
 const HISTORY_UPDATE_SQL: &str =
     "UPDATE purchase_generated_labels SET generated_date=$3::timestamp WHERE id=$1::bigint AND company_id=$2::integer";
+#[allow(dead_code)]
 const HISTORY_INSERT_SQL: &str = "INSERT INTO purchase_generated_labels(company_id,order_id,generated_date) VALUES($1::integer,$2::text,$3::timestamp)";
 
 /// Persist label recycling history using the existing SQLModel table shape.
@@ -1108,27 +1110,35 @@ pub(crate) async fn persist_history(
     }
 
     let mut recycled = Vec::new();
-    for order_id in labels {
-        if let Some((id, generated_date)) = existing_by_order.get(&order_id) {
+    let mut update_ids = Vec::new();
+    let mut insert_order_ids = Vec::new();
+    for order_id in &labels {
+        if let Some((id, generated_date)) = existing_by_order.get(order_id) {
             if generated_date.date() < now.date() {
-                recycled.push(order_id);
-                sqlx::query(HISTORY_UPDATE_SQL)
-                    .bind(*id)
-                    .bind(company_id)
-                    .bind(now)
-                    .execute(&mut *tx)
-                    .await
-                    .map_err(|err| format!("label history update failed: {err}"))?;
+                recycled.push(order_id.clone());
+                update_ids.push(*id);
             }
         } else {
-            sqlx::query(HISTORY_INSERT_SQL)
-                .bind(company_id)
-                .bind(order_id)
-                .bind(now)
-                .execute(&mut *tx)
-                .await
-                .map_err(|err| format!("label history insert failed: {err}"))?;
+            insert_order_ids.push(order_id.as_str());
         }
+    }
+    if !update_ids.is_empty() {
+        sqlx::query("UPDATE purchase_generated_labels SET generated_date=$3::timestamp WHERE company_id=$2::integer AND id::bigint=ANY($1::bigint[])")
+            .bind(&update_ids)
+            .bind(company_id)
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .map_err(|err| format!("label history update failed: {err}"))?;
+    }
+    if !insert_order_ids.is_empty() {
+        sqlx::query("INSERT INTO purchase_generated_labels(company_id,order_id,generated_date) SELECT $1::integer,t.order_id,$3::timestamp FROM unnest($2::text[]) AS t(order_id)")
+            .bind(company_id)
+            .bind(&insert_order_ids)
+            .bind(now)
+            .execute(&mut *tx)
+            .await
+            .map_err(|err| format!("label history insert failed: {err}"))?;
     }
     tx.commit()
         .await

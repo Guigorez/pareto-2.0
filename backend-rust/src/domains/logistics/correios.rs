@@ -16,7 +16,7 @@ use std::{
     collections::HashMap,
     env,
     fmt,
-    sync::{Arc, Mutex, OnceLock},
+    sync::{Arc, Mutex, OnceLock, RwLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tiberius::{AuthMethod, Client, Config};
@@ -391,12 +391,29 @@ struct CachedToken {
 static TOKEN_CACHE: OnceLock<Mutex<HashMap<String, CachedToken>>> = OnceLock::new();
 static SERVICES_CACHE: OnceLock<Mutex<HashMap<String, (Vec<CorreiosServiceItem>, f64)>>> =
     OnceLock::new();
+const SETUP_CACHE_TTL_SECS: f64 = 300.0;
+static SETUP_CACHE: OnceLock<RwLock<HashMap<i64, (HashMap<String, String>, f64)>>> =
+    OnceLock::new();
 
 fn now_secs() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|duration| duration.as_secs_f64())
         .unwrap_or(0.0)
+}
+
+fn cached_setup_row(company: i64, now: f64) -> Option<HashMap<String, String>> {
+    let cache = SETUP_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+    let guard = cache.read().ok()?;
+    let (values, expires_at) = guard.get(&company)?;
+    (now < *expires_at).then(|| values.clone())
+}
+
+fn store_setup_row(company: i64, values: &HashMap<String, String>, expires_at: f64) {
+    let cache = SETUP_CACHE.get_or_init(|| RwLock::new(HashMap::new()));
+    if let Ok(mut guard) = cache.write() {
+        guard.insert(company, (values.clone(), expires_at));
+    }
 }
 
 fn field<'a>(values: &'a HashMap<String, String>, key: &str) -> &'a str {
@@ -931,22 +948,29 @@ async fn setup(
     headers: HeaderMap,
 ) -> Result<Json<CorreiosSetupResponse>, Response> {
     let (company, _) = require(&headers, &s, "operations.view").await?;
-    let Some(credentials) = company_credentials(&s.db, company).await? else {
-        return Err((
-            StatusCode::BAD_REQUEST,
-            Json(json!({"detail": "Credenciais do ERP não configuradas para esta empresa."})),
-        )
-            .into_response());
-    };
-    let mut values = match load_setup_row(&credentials).await? {
-        Some(values) => values,
-        None => {
+    let now = now_secs();
+    let mut values = if let Some(values) = cached_setup_row(company, now) {
+        values
+    } else {
+        let Some(credentials) = company_credentials(&s.db, company).await? else {
             return Err((
-                StatusCode::NOT_FOUND,
-                Json(json!({"detail": "Configuração dos Correios (ECOM_CORREIOSSETUP) não encontrada no ERP."})),
+                StatusCode::BAD_REQUEST,
+                Json(json!({"detail": "Credenciais do ERP não configuradas para esta empresa."})),
             )
-                .into_response())
-        }
+                .into_response());
+        };
+        let values = match load_setup_row(&credentials).await? {
+            Some(values) => values,
+            None => {
+                return Err((
+                    StatusCode::NOT_FOUND,
+                    Json(json!({"detail": "Configuração dos Correios (ECOM_CORREIOSSETUP) não encontrada no ERP."})),
+                )
+                    .into_response())
+            }
+        };
+        store_setup_row(company, &values, now + SETUP_CACHE_TTL_SECS);
+        values
     };
     apply_credentials_override(&s, company, &mut values).await?;
     let (_, ambiente) = get_token(&s, &values, false)

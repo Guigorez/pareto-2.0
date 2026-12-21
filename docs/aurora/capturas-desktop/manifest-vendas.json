@@ -1,0 +1,412 @@
+{
+  "generatedAt": "2026-12-14T15:12:44.411Z",
+  "route": "/vendas",
+  "method": "Harness local (Vite, entrada em tmp/aurora-capturas) montando DesktopWorkspace + Sidebar + SalesPage reais, servido por http.createServer com os assets de frontend/out e frontend/public; Playwright Chromium headless.",
+  "apiMock": "GET /api/v1/sales/dashboard (kpis, previous.kpis, kpi_series de 12 dias, channel_performance, state_performance, city_performance, top_products com 6 produtos) e /sync/status; período aplicado pela busca de períodos da própria tela (Últimos 12 dias) e comparativo ligado pelo botão Comparar.",
+  "viewport": {
+    "width": 1366,
+    "height": 920
+  },
+  "deviceScaleFactor": 2,
+  "servedCount": 8,
+  "missing": [],
+  "blockedHosts": [],
+  "console": [],
+  "pageErrors": [],
+  "results": [
+    {
+      "theme": "light",
+      "windowShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\vendas-aurora-claro.png",
+      "belowFold": "D:\\Pareto\\tmp\\aurora-capturas\\shots\\vendas-aurora-claro-dobra.png",
+      "rangeApplied": true,
+      "scrollTop": 154,
+      "dashboardSample": {
+        "start": "2026-12-03",
+        "end": "2026-12-14",
+        "days": 12,
+        "revenuePoints": 12
+      },
+      "lastDashboard": "/api/v1/sales/dashboard?start_date=2026-12-03&end_date=2026-12-14&include_products=true&include_previous=true&include_month=true&previous_start=2026-11-21&previous_end=2026-12-02",
+      "metrics": {
+        "htmlClass": "light",
+        "theme": "light",
+        "viewport": {
+          "width": 1366,
+          "height": 920,
+          "dpr": 2
+        },
+        "bodyBackground": "rgb(255, 255, 255)",
+        "pages": {
+          "selector": ".pareto-desktop-pages",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 912,
+          "width": 1142.2,
+          "height": 862,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 862,
+          "padding": "0px",
+          "margin": "0px",
+          "borderRadius": "13px",
+          "background": "rgb(255, 255, 255)",
+          "overflowY": "hidden"
+        },
+        "pane": {
+          "selector": ".pareto-desktop-pane:not([hidden])",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 912,
+          "width": 1142.2,
+          "height": 862,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 862,
+          "padding": "0px",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "background": "rgb(255, 255, 255)",
+          "overflowY": "hidden"
+        },
+        "scroll": {
+          "selector": ".app-main-content",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 912,
+          "width": 1142.2,
+          "height": 862,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 1016,
+          "padding": "0px",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "overflowY": "auto"
+        },
+        "moduleLayout": {
+          "selector": "[data-slot=\"module-layout\"]",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 1066.1,
+          "width": 1142.2,
+          "height": 1016.1,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 1016,
+          "padding": "0px",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "overflowY": "visible"
+        },
+        "coast": {
+          "selector": "header[class*=\"coast\"]",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 180.2,
+          "width": 1142.2,
+          "height": 130.2,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 130,
+          "padding": "0px 29.6969px",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "background": "rgb(255, 240, 222)",
+          "overflowY": "hidden"
+        },
+        "coastGaps": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "scrollbarWidth": 0
+        },
+        "pagesOffset": {
+          "top": 0,
+          "left": 0
+        },
+        "moduleOffset": {
+          "left": 0,
+          "top": 0
+        },
+        "coastInnerWidth": -0.2,
+        "xTicks": [
+          "03/12",
+          "05/12",
+          "07/12",
+          "09/12",
+          "11/12",
+          "14/12"
+        ],
+        "kpiLabels": [
+          {
+            "kpi": "revenue",
+            "selected": "true",
+            "label": "Faturamento"
+          },
+          {
+            "kpi": "orders",
+            "selected": "false",
+            "label": "Pedidos"
+          },
+          {
+            "kpi": "ticket",
+            "selected": "false",
+            "label": "Ticket médio"
+          },
+          {
+            "kpi": "margem",
+            "selected": null,
+            "label": "Margem"
+          }
+        ],
+        "kpiBadges": [
+          "+12,4%",
+          "+10,5%",
+          "+1,7%",
+          "+0,7 p.p."
+        ],
+        "compareLegend": [
+          "Período atual",
+          "Anterior"
+        ],
+        "hasCompareLine": true,
+        "compareLineDash": "5 5",
+        "currentLineStroke": "none",
+        "hasAreaGradient": true,
+        "distributionTitle": "Distribuição",
+        "mapStates": 27,
+        "rankedStates": [
+          "São Paulo34,2%",
+          "Rio de Janeiro18,7%",
+          "Minas Gerais13,8%",
+          "Paraná10,4%",
+          "Rio Grande do Sul9,1%"
+        ],
+        "productRows": 6,
+        "productTitles": [
+          "Fone Bluetooth TWS Aurora Pro",
+          "Smartwatch Pulse S2 GPS",
+          "Caixa de Som Portátil Wave 20W",
+          "Luminária de Mesa Orbit LED",
+          "Organizador de Cozinha 5 Divisórias",
+          "Capa Protetora Premium Universal"
+        ],
+        "chartModeButtons": [
+          {
+            "label": "Gráfico de linha",
+            "pressed": "true"
+          },
+          {
+            "label": "Gráfico de barras",
+            "pressed": "false"
+          }
+        ],
+        "syncedBadge": "Sincronizado há 21 min"
+      }
+    },
+    {
+      "theme": "dark",
+      "windowShot": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\vendas-aurora-escuro.png",
+      "belowFold": "D:\\Pareto\\tmp\\aurora-capturas\\shots\\vendas-aurora-escuro-dobra.png",
+      "rangeApplied": true,
+      "scrollTop": 154,
+      "dashboardSample": {
+        "start": "2026-12-03",
+        "end": "2026-12-14",
+        "days": 12,
+        "revenuePoints": 12
+      },
+      "lastDashboard": "/api/v1/sales/dashboard?start_date=2026-12-03&end_date=2026-12-14&include_products=true&include_previous=true&include_month=true&previous_start=2026-11-21&previous_end=2026-12-02",
+      "metrics": {
+        "htmlClass": "dark",
+        "theme": "dark",
+        "viewport": {
+          "width": 1366,
+          "height": 920,
+          "dpr": 2
+        },
+        "bodyBackground": "rgb(9, 9, 11)",
+        "pages": {
+          "selector": ".pareto-desktop-pages",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 912,
+          "width": 1142.2,
+          "height": 862,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 862,
+          "padding": "0px",
+          "margin": "0px",
+          "borderRadius": "13px",
+          "background": "rgb(36, 33, 50)",
+          "overflowY": "hidden"
+        },
+        "pane": {
+          "selector": ".pareto-desktop-pane:not([hidden])",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 912,
+          "width": 1142.2,
+          "height": 862,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 862,
+          "padding": "0px",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "background": "rgb(36, 33, 50)",
+          "overflowY": "hidden"
+        },
+        "scroll": {
+          "selector": ".app-main-content",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 912,
+          "width": 1142.2,
+          "height": 862,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 1016,
+          "padding": "0px",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "overflowY": "auto"
+        },
+        "moduleLayout": {
+          "selector": "[data-slot=\"module-layout\"]",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 1066.1,
+          "width": 1142.2,
+          "height": 1016.1,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 1016,
+          "padding": "0px",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "background": "rgba(0, 0, 0, 0)",
+          "overflowY": "visible"
+        },
+        "coast": {
+          "selector": "header[class*=\"coast\"]",
+          "x": 215.8,
+          "y": 50,
+          "right": 1358,
+          "bottom": 180.2,
+          "width": 1142.2,
+          "height": 130.2,
+          "clientWidth": 1142,
+          "offsetWidth": 1142,
+          "scrollHeight": 130,
+          "padding": "0px 29.6969px",
+          "margin": "0px",
+          "borderRadius": "0px",
+          "background": "rgb(48, 44, 73)",
+          "overflowY": "hidden"
+        },
+        "coastGaps": {
+          "left": 0,
+          "right": 0,
+          "top": 0,
+          "scrollbarWidth": 0
+        },
+        "pagesOffset": {
+          "top": 0,
+          "left": 0
+        },
+        "moduleOffset": {
+          "left": 0,
+          "top": 0
+        },
+        "coastInnerWidth": -0.2,
+        "xTicks": [
+          "03/12",
+          "05/12",
+          "07/12",
+          "09/12",
+          "11/12",
+          "14/12"
+        ],
+        "kpiLabels": [
+          {
+            "kpi": "revenue",
+            "selected": "true",
+            "label": "Faturamento"
+          },
+          {
+            "kpi": "orders",
+            "selected": "false",
+            "label": "Pedidos"
+          },
+          {
+            "kpi": "ticket",
+            "selected": "false",
+            "label": "Ticket médio"
+          },
+          {
+            "kpi": "margem",
+            "selected": null,
+            "label": "Margem"
+          }
+        ],
+        "kpiBadges": [
+          "+12,4%",
+          "+10,5%",
+          "+1,7%",
+          "+0,7 p.p."
+        ],
+        "compareLegend": [
+          "Período atual",
+          "Anterior"
+        ],
+        "hasCompareLine": true,
+        "compareLineDash": "5 5",
+        "currentLineStroke": "none",
+        "hasAreaGradient": true,
+        "distributionTitle": "Distribuição",
+        "mapStates": 27,
+        "rankedStates": [
+          "São Paulo34,2%",
+          "Rio de Janeiro18,7%",
+          "Minas Gerais13,8%",
+          "Paraná10,4%",
+          "Rio Grande do Sul9,1%"
+        ],
+        "productRows": 6,
+        "productTitles": [
+          "Fone Bluetooth TWS Aurora Pro",
+          "Smartwatch Pulse S2 GPS",
+          "Caixa de Som Portátil Wave 20W",
+          "Luminária de Mesa Orbit LED",
+          "Organizador de Cozinha 5 Divisórias",
+          "Capa Protetora Premium Universal"
+        ],
+        "chartModeButtons": [
+          {
+            "label": "Gráfico de linha",
+            "pressed": "true"
+          },
+          {
+            "label": "Gráfico de barras",
+            "pressed": "false"
+          }
+        ],
+        "syncedBadge": "Sincronizado há 21 min"
+      }
+    }
+  ]
+}

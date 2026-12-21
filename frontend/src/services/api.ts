@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { type InternalAxiosRequestConfig } from 'axios';
 import Cookies from 'js-cookie';
 
 type ClerkWindow = Window & {
@@ -97,16 +97,53 @@ api.interceptors.request.use(async (config) => {
     return config;
 })
 
+type RetryableRequestConfig = InternalAxiosRequestConfig & { __retryCount?: number };
+
+const RETRY_DELAYS_MS = [400, 1200];
+const RETRYABLE_METHODS = new Set(['get', 'head']);
+const RETRYABLE_STATUSES = new Set([502, 503, 504]);
+
+function shouldRetryRequest(
+    config: RetryableRequestConfig | undefined,
+    hasResponse: boolean,
+    status: number | undefined,
+    code: string | undefined,
+): boolean {
+    if (!config) return false;
+    const method = (config.method || 'get').toLowerCase();
+    if (!RETRYABLE_METHODS.has(method)) return false;
+    const retryCount = config.__retryCount ?? 0;
+    if (retryCount >= RETRY_DELAYS_MS.length) return false;
+    if (config.signal && (config.signal as AbortSignal).aborted) return false;
+    const isNetworkFailure = !hasResponse || code === 'ECONNABORTED' || code === 'ERR_NETWORK';
+    const isTransientStatus = status !== undefined && RETRYABLE_STATUSES.has(status);
+    return isNetworkFailure || isTransientStatus;
+}
+
 api.interceptors.response.use(
     (response) => response,
-    (error) => {
+    async (error) => {
         if (axios.isCancel(error)) {
             return Promise.reject(error)
         }
-        const status = error.response?.status ?? 'Network Error';
-        const data = error.response?.data ?? error.message;
-        if (status !== 404) {
-            console.error("[API Error]", status, data);
+        const config = error?.config as RetryableRequestConfig | undefined;
+        const status = error?.response?.status as number | undefined;
+        if (shouldRetryRequest(config, Boolean(error?.response), status, error?.code)) {
+            const retryCount = config!.__retryCount ?? 0;
+            config!.__retryCount = retryCount + 1;
+            await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[retryCount]));
+            if (axios.isCancel(error)) {
+                return Promise.reject(error);
+            }
+            if (config?.signal && (config.signal as AbortSignal).aborted) {
+                return Promise.reject(error);
+            }
+            return api(config!);
+        }
+        const logStatus = status ?? 'Network Error';
+        const data = error?.response?.data ?? error?.message;
+        if (logStatus !== 404) {
+            console.error("[API Error]", logStatus, data);
         }
         return Promise.reject(error)
     }

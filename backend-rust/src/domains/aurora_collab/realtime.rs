@@ -71,29 +71,73 @@ fn hub() -> &'static Mutex<HashMap<i64, broadcast::Sender<AuroraRealtimeEvent>>>
     HUB.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-fn sender_for(company_id: i64) -> broadcast::Sender<AuroraRealtimeEvent> {
-    let mut channels = hub().lock().unwrap_or_else(|poisoned| poisoned.into_inner());
-    channels
+fn prune_empty(channels: &mut HashMap<i64, broadcast::Sender<AuroraRealtimeEvent>>) {
+    channels.retain(|_, sender| sender.receiver_count() > 0);
+}
+
+struct SubscriptionGuard {
+    company_id: i64,
+}
+
+impl Drop for SubscriptionGuard {
+    fn drop(&mut self) {
+        let mut channels = hub()
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let empty = channels
+            .get(&self.company_id)
+            .is_some_and(|sender| sender.receiver_count() == 0);
+        if empty {
+            channels.remove(&self.company_id);
+        }
+    }
+}
+
+/// Subscribes to the events of exactly one company, returning a guard that
+/// evicts the channel once its last subscriber disconnects.
+fn subscribe_with_guard(
+    company_id: i64,
+) -> (broadcast::Receiver<AuroraRealtimeEvent>, SubscriptionGuard) {
+    let mut channels = hub()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    prune_empty(&mut channels);
+    let sender = channels
         .entry(company_id)
-        .or_insert_with(|| broadcast::channel(BUFFER).0)
-        .clone()
+        .or_insert_with(|| broadcast::channel(BUFFER).0);
+    let receiver = sender.subscribe();
+    (receiver, SubscriptionGuard { company_id })
 }
 
 /// Subscribes to the events of exactly one company.
+#[cfg(test)]
 pub(crate) fn subscribe(company_id: i64) -> broadcast::Receiver<AuroraRealtimeEvent> {
-    sender_for(company_id).subscribe()
+    subscribe_with_guard(company_id).0
 }
 
 /// Publishes to the company of the event. With no live subscriber the event is
 /// dropped, so a late connection never replays history.
 pub(crate) fn publish(event: AuroraRealtimeEvent) {
-    let _ = sender_for(event.company_id).send(event);
+    let mut channels = hub()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    prune_empty(&mut channels);
+    if let Some(sender) = channels.get(&event.company_id) {
+        let _ = sender.send(event);
+    }
 }
 
 /// Number of live SSE connections for `company_id`. Test-only introspection.
 #[cfg(test)]
 pub(crate) fn subscriber_count(company_id: i64) -> usize {
-    sender_for(company_id).receiver_count()
+    let mut channels = hub()
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    prune_empty(&mut channels);
+    channels
+        .get(&company_id)
+        .map(|sender| sender.receiver_count())
+        .unwrap_or(0)
 }
 
 fn render(event: &AuroraRealtimeEvent) -> Event {
@@ -116,10 +160,16 @@ pub(crate) async fn stream(State(state): State<Arc<AppState>>, headers: HeaderMa
         Ok(actor) => actor.company_id,
         Err(error) => return error.into_response(),
     };
-    let stream = BroadcastStream::new(subscribe(company_id)).filter_map(move |result| match result {
-        Ok(event) if event.company_id == company_id => Some(Ok::<Event, Infallible>(render(&event))),
-        Ok(_) => None,
-        Err(_) => Some(Ok::<Event, Infallible>(resync())),
+    let (receiver, guard) = subscribe_with_guard(company_id);
+    let stream = BroadcastStream::new(receiver).filter_map(move |result| {
+        let _guard = &guard;
+        match result {
+            Ok(event) if event.company_id == company_id => {
+                Some(Ok::<Event, Infallible>(render(&event)))
+            }
+            Ok(_) => None,
+            Err(_) => Some(Ok::<Event, Infallible>(resync())),
+        }
     });
     Sse::new(stream)
         .keep_alive(

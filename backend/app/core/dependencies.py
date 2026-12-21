@@ -2,7 +2,6 @@ from typing import AsyncGenerator
 
 from fastapi import HTTPException, Request, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import select
 
 from app.core.database import get_tenant_session
 from app.core.permissions import PERMISSION_ALIASES
@@ -21,23 +20,6 @@ async def get_tenant_db(request: Request) -> AsyncGenerator[AsyncSession, None]:
     async for session in get_tenant_session(schema_name):
         yield session
 
-
-def get_erp_connection(request: Request) -> dict:
-    """
-    FastAPI Dependency to get the ERP connection config for the active company.
-    Returns a dictionary to be used by read_erp_polars.
-    """
-    company = getattr(request.state, "company", None)
-    if not company:
-        raise HTTPException(status_code=400, detail="Contexto de empresa necessário para conexão ERP.")
-    
-    return {
-        "server": company.get("erp_server"),
-        "database": company.get("erp_database"),
-        "user": company.get("erp_user"),
-        "password": company.get("erp_password"),
-        "driver": company.get("erp_driver", "ODBC Driver 17 for SQL Server")
-    }
 
 def get_current_user(request: Request) -> dict:
     user = getattr(request.state, "user", None)
@@ -82,18 +64,7 @@ async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
         # the explicit superuser identity or the organization resolver.
         normalized_role = "user"
 
-    from app.modules.auth.models import TeamCompany, TeamMember
     from app.modules.organization.access_service import resolve_effective_access
-
-    team_result = await db.execute(
-        select(TeamMember.team_id)
-        .join(TeamCompany, TeamCompany.team_id == TeamMember.team_id)
-        .where(
-            TeamMember.user_id == actor_id,
-            TeamCompany.company_id == company["id"],
-        )
-    )
-    team_ids = [str(team_id) for team_id in team_result.scalars().all()]
 
     organization_access = await resolve_effective_access(
         db,
@@ -101,7 +72,7 @@ async def resolve_task_actor(request: Request, db: AsyncSession) -> dict:
         user_id=str(actor_id),
         legacy_is_admin=bool(user.get("is_superuser")),
     )
-    team_ids = sorted(set(team_ids).union(organization_access.team_ids))
+    team_ids = sorted(organization_access.team_ids)
 
     actor = {
         "id": str(actor_id),

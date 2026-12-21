@@ -19,7 +19,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::{Postgres, Row};
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, HashSet},
     ffi::OsStr,
     fs,
     path::{Path as FsPath, PathBuf},
@@ -149,7 +149,7 @@ async fn fetch_items(
         .as_ref()
         .map(|v| format!("%\"{}\"%", v.replace('%', "\\%").replace('_', "\\_")));
     let date_to = f.date_to.and_then(|d| d.succ_opt());
-    let filter="i.company_id=$1 AND ($2::text IS NULL OR (i.order_id ILIKE $2 ESCAPE '\\\\' OR COALESCE(i.return_id,'') ILIKE $2 ESCAPE '\\\\' OR i.sku ILIKE $2 ESCAPE '\\\\' OR COALESCE(i.parent_sku,'') ILIKE $2 ESCAPE '\\\\' OR COALESCE(i.product_name,'') ILIKE $2 ESCAPE '\\\\' OR COALESCE(i.outbound_tracking_code,'') ILIKE $2 ESCAPE '\\\\' OR COALESCE(i.return_tracking_code,'') ILIKE $2 ESCAPE '\\\\')) AND ($3::text IS NULL OR i.source_types_json LIKE $3 ESCAPE '\\\\') AND ($4::text IS NULL OR i.validation_status=$4) AND ($5::text IS NULL OR i.lisa_status=$5) AND ($6::bool IS NULL OR i.expects_physical_return=$6) AND ($7::bool IS NULL OR (($7 AND COALESCE(ec.n,0)>0) OR (NOT $7 AND COALESCE(ec.n,0)=0))) AND ($8::text IS NULL OR COALESCE(NULLIF(i.revised_reason,''),NULLIF(i.shopee_return_reason,''),NULLIF(i.cancellation_reason,''),'Não informado')=$8) AND ($9::date IS NULL OR COALESCE(i.return_requested_at,i.shipped_at,i.order_created_at,i.created_at)>=$9) AND ($10::date IS NULL OR COALESCE(i.return_requested_at,i.shipped_at,i.order_created_at,i.created_at)<$10)";
+    let filter="i.company_id=$1 AND ($2::text IS NULL OR (i.order_id ILIKE $2 ESCAPE '\\' OR COALESCE(i.return_id,'') ILIKE $2 ESCAPE '\\' OR i.sku ILIKE $2 ESCAPE '\\' OR COALESCE(i.parent_sku,'') ILIKE $2 ESCAPE '\\' OR COALESCE(i.product_name,'') ILIKE $2 ESCAPE '\\' OR COALESCE(i.outbound_tracking_code,'') ILIKE $2 ESCAPE '\\' OR COALESCE(i.return_tracking_code,'') ILIKE $2 ESCAPE '\\')) AND ($3::text IS NULL OR i.source_types_json LIKE $3 ESCAPE '\\') AND ($4::text IS NULL OR i.validation_status=$4) AND ($5::text IS NULL OR i.lisa_status=$5) AND ($6::bool IS NULL OR i.expects_physical_return=$6) AND ($7::bool IS NULL OR (($7 AND COALESCE(ec.n,0)>0) OR (NOT $7 AND COALESCE(ec.n,0)=0))) AND ($8::text IS NULL OR COALESCE(NULLIF(i.revised_reason,''),NULLIF(i.shopee_return_reason,''),NULLIF(i.cancellation_reason,''),'Não informado')=$8) AND ($9::date IS NULL OR COALESCE(i.return_requested_at,i.shipped_at,i.order_created_at,i.created_at)>=$9) AND ($10::date IS NULL OR COALESCE(i.return_requested_at,i.shipped_at,i.order_created_at,i.created_at)<$10)";
     let count=sqlx::query(&format!("SELECT COUNT(DISTINCT i.id)::bigint FROM romaneio_items i LEFT JOIN (SELECT item_id,COUNT(*) n FROM romaneio_evidences WHERE company_id=$1 GROUP BY item_id) ec ON ec.item_id=i.id WHERE {filter}" )).bind(c).bind(&pat).bind(&source).bind(&f.validation_status).bind(&f.lisa_status).bind(f.expects_physical_return).bind(f.has_evidence).bind(&f.reason).bind(&f.date_from).bind(date_to).fetch_one(&s.db).await.map_err(|_|internal())?.try_get::<i64,_>(0).map_err(|_|internal())?;
     let out=sqlx::query(&format!("SELECT to_jsonb(i) AS data,COALESCE(ec.n,0)::bigint AS evidence_count,COALESCE(NULLIF(i.revised_reason,''),NULLIF(i.shopee_return_reason,''),NULLIF(i.cancellation_reason,''),'Não informado') AS effective_reason FROM romaneio_items i LEFT JOIN (SELECT item_id,COUNT(*) n FROM romaneio_evidences WHERE company_id=$1 GROUP BY item_id) ec ON ec.item_id=i.id WHERE {filter} ORDER BY COALESCE(i.return_requested_at,i.created_at) DESC,i.id DESC OFFSET $11 LIMIT $12" )).bind(c).bind(&pat).bind(&source).bind(&f.validation_status).bind(&f.lisa_status).bind(f.expects_physical_return).bind(f.has_evidence).bind(&f.reason).bind(&f.date_from).bind(date_to).bind(skip).bind(limit).fetch_all(&s.db).await.map_err(|_|internal())?;
     let items: Vec<Value> = out
@@ -969,7 +969,7 @@ async fn record_audit(
     Ok(())
 }
 
-const ITEM_INSERT: &str = r#"INSERT INTO romaneio_items(
+const ITEM_UPSERT: &str = r#"INSERT INTO romaneio_items(
     company_id,marketplace,order_id,return_id,sku,parent_sku,product_name,variation_name,
     quantity,returned_quantity,source_types_json,expects_physical_return,shopee_order_status,
     shopee_return_status,shopee_solution,shopee_failed_delivery_status,shopee_return_reason,
@@ -990,31 +990,39 @@ SELECT r.company_id,r.marketplace,r.order_id,r.return_id,r.sku,r.parent_sku,r.pr
     r.compensation_amount,COALESCE(r.validation_status,'pending'),r.validation_notes,
     r.validated_by,r.validated_at,COALESCE(r.lisa_status,'not_checked'),r.lisa_received_at,
     r.lisa_reference,r.lisa_notes,r.lisa_updated_by,r.lisa_updated_at,r.last_batch_id,now(),now()
-FROM jsonb_populate_record(NULL::romaneio_items,$1::jsonb) AS r
-RETURNING id"#;
-
-const ITEM_UPDATE: &str = r#"UPDATE romaneio_items i SET
-    return_id=r.return_id,parent_sku=r.parent_sku,product_name=r.product_name,
-    variation_name=r.variation_name,quantity=r.quantity,returned_quantity=r.returned_quantity,
-    source_types_json=r.source_types_json,expects_physical_return=r.expects_physical_return,
-    shopee_order_status=r.shopee_order_status,shopee_return_status=r.shopee_return_status,
-    shopee_solution=r.shopee_solution,shopee_failed_delivery_status=r.shopee_failed_delivery_status,
-    shopee_return_reason=r.shopee_return_reason,cancellation_reason=r.cancellation_reason,
-    buyer_return_notes=r.buyer_return_notes,revised_reason=r.revised_reason,
-    logistics_responsibility=r.logistics_responsibility,
-    outbound_tracking_code=r.outbound_tracking_code,return_tracking_code=r.return_tracking_code,
-    return_shipping_option=r.return_shipping_option,return_tracking_status=r.return_tracking_status,
-    order_created_at=r.order_created_at,shipped_at=r.shipped_at,
-    return_requested_at=r.return_requested_at,return_delivered_at=r.return_delivered_at,
-    seller_action_due_at=r.seller_action_due_at,refund_amount=r.refund_amount,
-    order_paid_amount=r.order_paid_amount,compensation_amount=r.compensation_amount,
-    validation_status=r.validation_status,validation_notes=r.validation_notes,
-    validated_by=r.validated_by,validated_at=r.validated_at,lisa_status=r.lisa_status,
-    lisa_received_at=r.lisa_received_at,lisa_reference=r.lisa_reference,lisa_notes=r.lisa_notes,
-    lisa_updated_by=r.lisa_updated_by,lisa_updated_at=r.lisa_updated_at,
-    last_batch_id=r.last_batch_id,updated_at=now()
-FROM jsonb_populate_record(NULL::romaneio_items,$3::jsonb) AS r
-WHERE i.company_id=$1 AND i.id=$2"#;
+FROM UNNEST($1::text[]) AS u(payload)
+CROSS JOIN LATERAL jsonb_populate_record(NULL::romaneio_items,u.payload::jsonb) AS r
+ON CONFLICT (company_id,marketplace,order_id,sku) DO UPDATE SET
+    return_id=EXCLUDED.return_id,parent_sku=EXCLUDED.parent_sku,
+    product_name=EXCLUDED.product_name,variation_name=EXCLUDED.variation_name,
+    quantity=EXCLUDED.quantity,returned_quantity=EXCLUDED.returned_quantity,
+    source_types_json=EXCLUDED.source_types_json,
+    expects_physical_return=EXCLUDED.expects_physical_return,
+    shopee_order_status=EXCLUDED.shopee_order_status,
+    shopee_return_status=EXCLUDED.shopee_return_status,
+    shopee_solution=EXCLUDED.shopee_solution,
+    shopee_failed_delivery_status=EXCLUDED.shopee_failed_delivery_status,
+    shopee_return_reason=EXCLUDED.shopee_return_reason,
+    cancellation_reason=EXCLUDED.cancellation_reason,
+    buyer_return_notes=EXCLUDED.buyer_return_notes,revised_reason=EXCLUDED.revised_reason,
+    logistics_responsibility=EXCLUDED.logistics_responsibility,
+    outbound_tracking_code=EXCLUDED.outbound_tracking_code,
+    return_tracking_code=EXCLUDED.return_tracking_code,
+    return_shipping_option=EXCLUDED.return_shipping_option,
+    return_tracking_status=EXCLUDED.return_tracking_status,
+    order_created_at=EXCLUDED.order_created_at,shipped_at=EXCLUDED.shipped_at,
+    return_requested_at=EXCLUDED.return_requested_at,
+    return_delivered_at=EXCLUDED.return_delivered_at,
+    seller_action_due_at=EXCLUDED.seller_action_due_at,
+    refund_amount=EXCLUDED.refund_amount,order_paid_amount=EXCLUDED.order_paid_amount,
+    compensation_amount=EXCLUDED.compensation_amount,
+    validation_status=EXCLUDED.validation_status,validation_notes=EXCLUDED.validation_notes,
+    validated_by=EXCLUDED.validated_by,validated_at=EXCLUDED.validated_at,
+    lisa_status=EXCLUDED.lisa_status,lisa_received_at=EXCLUDED.lisa_received_at,
+    lisa_reference=EXCLUDED.lisa_reference,lisa_notes=EXCLUDED.lisa_notes,
+    lisa_updated_by=EXCLUDED.lisa_updated_by,lisa_updated_at=EXCLUDED.lisa_updated_at,
+    last_batch_id=EXCLUDED.last_batch_id,updated_at=now()
+RETURNING id,order_id,sku"#;
 
 fn merge_optional<T: Clone>(target: &mut Option<T>, value: &Option<T>) {
     if let Some(value) = value {
@@ -1215,58 +1223,97 @@ async fn import_files(
 
         let mut inserted = 0i64;
         let mut updated = 0i64;
+        let mut lookup_order_ids = Vec::new();
+        let mut lookup_skus = Vec::new();
+        let mut unique_keys = HashSet::new();
         for item in &outcome.items {
-            let existing = sqlx::query("SELECT to_jsonb(i) AS data FROM romaneio_items i WHERE company_id=$1 AND marketplace=$2 AND order_id=$3 AND sku=$4")
+            let key = (item.order_id.clone(), item.sku.clone());
+            if unique_keys.insert(key) {
+                lookup_order_ids.push(item.order_id.clone());
+                lookup_skus.push(item.sku.clone());
+            }
+        }
+        let existing_rows = if lookup_order_ids.is_empty() {
+            Vec::new()
+        } else {
+            sqlx::query("SELECT to_jsonb(i) AS data FROM romaneio_items i JOIN UNNEST($3::text[], $4::text[]) AS k(order_id, sku) ON i.order_id = k.order_id AND i.sku = k.sku WHERE i.company_id=$1 AND i.marketplace=$2")
                 .bind(company_id)
                 .bind(MARKETPLACE)
-                .bind(&item.order_id)
-                .bind(&item.sku)
-                .fetch_optional(&mut *tx)
+                .bind(&lookup_order_ids)
+                .bind(&lookup_skus)
+                .fetch_all(&mut *tx)
+                .await
+                .map_err(|_| internal())?
+        };
+        let mut states: HashMap<(String, String), (i64, ItemState)> = HashMap::new();
+        for row in existing_rows {
+            let raw: Value = row.try_get("data").map_err(|_| internal())?;
+            let id = raw.get("id").and_then(Value::as_i64).ok_or_else(internal)?;
+            let order_id = raw
+                .get("order_id")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let sku = raw
+                .get("sku")
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned();
+            let state: ItemState = serde_json::from_value(raw).map_err(|_| internal())?;
+            states.insert((order_id, sku), (id, state));
+        }
+        let mut actions = Vec::with_capacity(outcome.items.len());
+        let mut affected = Vec::new();
+        let mut affected_seen = HashSet::new();
+        for item in &outcome.items {
+            let key = (item.order_id.clone(), item.sku.clone());
+            if let Some((_, state)) = states.get_mut(&key) {
+                *state = merge_state(state.clone(), item, &outcome.source_type, batch_id);
+                updated += 1;
+                actions.push((key.0.clone(), key.1.clone(), "updated"));
+            } else {
+                let state = ItemState::new_item(company_id, item, &outcome.source_type, batch_id);
+                states.insert(key.clone(), (0, state));
+                inserted += 1;
+                actions.push((key.0.clone(), key.1.clone(), "inserted"));
+            }
+            if affected_seen.insert(key.clone()) {
+                affected.push(key);
+            }
+        }
+        const UPSERT_CHUNK: usize = 250;
+        for chunk in affected.chunks(UPSERT_CHUNK) {
+            let mut payloads = Vec::with_capacity(chunk.len());
+            for key in chunk {
+                let (_, state) = states.get(key).ok_or_else(internal)?;
+                payloads.push(serde_json::to_string(state).map_err(|_| internal())?);
+            }
+            let rows = sqlx::query(ITEM_UPSERT)
+                .bind(&payloads)
+                .fetch_all(&mut *tx)
                 .await
                 .map_err(|_| internal())?;
-            match existing {
-                None => {
-                    let state =
-                        ItemState::new_item(company_id, item, &outcome.source_type, batch_id);
-                    let payload = serde_json::to_string(&state).map_err(|_| internal())?;
-                    let id: i64 = sqlx::query_scalar::<_, i32>(ITEM_INSERT)
-                        .bind(payload)
-                        .fetch_one(&mut *tx)
-                        .await
-                        .map_err(|_| internal())?
-                        .into();
-                    inserted += 1;
-                    touched.push(json!({
-                        "batch_id": batch_id,
-                        "item_id": id,
-                        "order_id": item.order_id,
-                        "sku": item.sku,
-                        "action": "inserted",
-                    }));
-                }
-                Some(row) => {
-                    let raw: Value = row.try_get("data").map_err(|_| internal())?;
-                    let id = raw.get("id").and_then(Value::as_i64).ok_or_else(internal)?;
-                    let state: ItemState = serde_json::from_value(raw).map_err(|_| internal())?;
-                    let merged = merge_state(state, item, &outcome.source_type, batch_id);
-                    let payload = serde_json::to_string(&merged).map_err(|_| internal())?;
-                    sqlx::query(ITEM_UPDATE)
-                        .bind(company_id)
-                        .bind(id)
-                        .bind(payload)
-                        .execute(&mut *tx)
-                        .await
-                        .map_err(|_| internal())?;
-                    updated += 1;
-                    touched.push(json!({
-                        "batch_id": batch_id,
-                        "item_id": id,
-                        "order_id": item.order_id,
-                        "sku": item.sku,
-                        "action": "updated",
-                    }));
+            for row in rows {
+                let id: i64 = i64::from(row.try_get::<i32, _>("id").map_err(|_| internal())?);
+                let order_id: String = row.try_get("order_id").map_err(|_| internal())?;
+                let sku: String = row.try_get("sku").map_err(|_| internal())?;
+                if let Some((state_id, _)) = states.get_mut(&(order_id, sku)) {
+                    *state_id = id;
                 }
             }
+        }
+        for (order_id, sku, action) in actions {
+            let id = states
+                .get(&(order_id.clone(), sku.clone()))
+                .map(|(item_id, _)| *item_id)
+                .unwrap_or_default();
+            touched.push(json!({
+                "batch_id": batch_id,
+                "item_id": id,
+                "order_id": order_id,
+                "sku": sku,
+                "action": action,
+            }));
         }
         sqlx::query("UPDATE romaneio_import_batches SET imported_rows=$2,updated_rows=$3 WHERE company_id=$1 AND id=$4")
             .bind(company_id)

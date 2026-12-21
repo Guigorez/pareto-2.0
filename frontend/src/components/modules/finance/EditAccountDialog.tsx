@@ -92,7 +92,7 @@ function EditAccountForm({
                         <SelectTrigger id="editBankSelect" className="h-8 text-xs bg-zinc-50/70 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-2xs w-full rounded-lg">
                             <SelectValue placeholder="Selecione um banco..." />
                         </SelectTrigger>
-                        <SelectContent usePortal={false} className="bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-md rounded-lg">
+                        <SelectContent className="bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 shadow-md rounded-lg">
                             {AVAILABLE_BANKS.map((bank) => (
                                 <SelectItem key={bank.id} value={bank.id} className="cursor-pointer text-xs">
                                     <div className="flex items-center gap-2">

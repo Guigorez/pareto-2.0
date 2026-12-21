@@ -101,16 +101,31 @@ fn configured_url(key: &str, default_url: &str) -> Result<String, ApiError> {
     Ok(trimmed)
 }
 
-fn encode_component(value: &str) -> String {
+pub(super) fn encode_component(value: &str) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let mut out = String::with_capacity(value.len());
     for byte in value.bytes() {
         if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
             out.push(byte as char);
         } else {
-            out.push_str(&format!("%{byte:02X}"));
+            out.push('%');
+            out.push(HEX[(byte >> 4) as usize] as char);
+            out.push(HEX[(byte & 0x0f) as usize] as char);
         }
     }
     out
+}
+
+pub(super) fn random_hex(byte_len: usize) -> Result<String, getrandom::Error> {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut bytes = vec![0_u8; byte_len];
+    getrandom::getrandom(&mut bytes)?;
+    let mut out = String::with_capacity(byte_len * 2);
+    for byte in bytes {
+        out.push(HEX[(byte >> 4) as usize] as char);
+        out.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    Ok(out)
 }
 
 fn build_authorization_url(
@@ -129,12 +144,7 @@ fn build_authorization_url(
 }
 
 fn sign_oauth_state(company_id: i64, user_id: &str, secret: &str) -> Result<String, ApiError> {
-    let mut nonce_bytes = [0_u8; 16];
-    getrandom::getrandom(&mut nonce_bytes).map_err(|_| ApiError::Internal)?;
-    let nonce = nonce_bytes
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>();
+    let nonce = random_hex(16).map_err(|_| ApiError::Internal)?;
     let now = Utc::now().timestamp().max(0) as usize;
     let claims = MlOAuthStateClaims {
         purpose: STATE_PURPOSE.to_owned(),

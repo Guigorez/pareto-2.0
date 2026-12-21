@@ -37,8 +37,6 @@ function invalidateConfigDependentQueries(queryClient: ReturnType<typeof useQuer
         ['ads-by-product'],
         ['ads-sales-summary'],
         ['home-overview'],
-        ['dre-comparative'],
-        ['dre'],
         ['goal-progress'],
         ['goal-performance'],
         ['sop-matrix'],

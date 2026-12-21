@@ -25,6 +25,7 @@ import {
     ChevronRight,
     Calendar,
     FileText,
+    Repeat,
 } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { BareButton, Button } from "@/components/ui/button";
@@ -35,9 +36,12 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SegmentedControl, type SegmentedItem } from "@/components/ui/segmented-control";
 import { PostingActivityTabs } from "@/components/modules/finance/PostingActivityTabs";
-import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories } from "@/hooks/use-finance";
+import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories, buildPostingCreatePayload } from "@/hooks/use-finance";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import styles from "./CreatePostingSheet.module.css";
+
+const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
 interface CreatePostingSheetProps {
     open: boolean;
@@ -367,7 +371,7 @@ export function CreatePostingSheet({
             return;
         }
 
-        const payload = {
+        const payload = buildPostingCreatePayload({
             type,
             title: title.trim(),
             amount: numAmount,
@@ -383,10 +387,11 @@ export function CreatePostingSheet({
             payment_account: paymentMethod === 'transferencia' ? account : null,
             barcode: paymentMethod === 'boleto' ? barcode : null,
             observation: observation.trim(),
+            // Recorrência vai estruturada como `recurrence: { count, period }`
             is_recurrent: isRecurrent,
-            recurrence_period: isRecurrent ? recurrencePeriod : undefined,
-            recurrence_count: isRecurrent ? recurrenceCount : undefined,
-        };
+            recurrence_period: isRecurrent ? recurrencePeriod : null,
+            recurrence_count: isRecurrent ? recurrenceCount : null,
+        });
 
         try {
             if (isEditMode && editPosting) {
@@ -394,7 +399,11 @@ export function CreatePostingSheet({
                 toast.success("Lançamento atualizado com sucesso!");
             } else {
                 await createPosting(payload);
-                toast.success("Lançamento criado com sucesso!");
+                toast.success(
+                    payload.recurrence
+                        ? `${payload.recurrence.count} lançamentos recorrentes criados!`
+                        : "Lançamento criado com sucesso!"
+                );
             }
             onOpenChange(false);
         } catch {
@@ -404,7 +413,7 @@ export function CreatePostingSheet({
 
     const formattedAmount = useMemo(() => {
         const num = parseFloat(amount.replace(/\./g, "").replace(",", ".")) || parseFloat(amount) || 0;
-        return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(num);
+        return currencyFormatter.format(num);
     }, [amount]);
 
     return (
@@ -415,7 +424,8 @@ export function CreatePostingSheet({
                 onDragLeave={() => setIsDragging(false)}
                 onDrop={handleDrop}
                 className={cn(
-                    "w-full sm:max-w-lg p-6 pt-4 bg-white dark:bg-[#131316] text-foreground border-l border-zinc-200/80 dark:border-zinc-800/80 flex flex-col h-full overflow-y-auto font-sans shadow-2xl space-y-0",
+                    styles.sheet,
+                    "w-full sm:max-w-lg p-6 pt-4 max-sm:px-4 max-sm:pt-5 max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] bg-white dark:bg-[#131316] text-foreground border-l border-zinc-200/80 dark:border-zinc-800/80 flex flex-col h-full overflow-y-auto font-sans shadow-2xl space-y-0",
                     isDragging && "ring-2 ring-indigo-500 ring-inset bg-indigo-500/5"
                 )}
                 showCloseButton={false}
@@ -426,13 +436,16 @@ export function CreatePostingSheet({
                     <SheetDescription>Formulário para registro e conciliação de contas a pagar e despesas financeiras.</SheetDescription>
                 </SheetHeader>
 
-                {/* ── Top Close Button (Absolute top right) ── */}
-                <div className="absolute top-4 right-4 z-10">
+                <div className={cn(styles.top, "absolute top-4 right-4 z-10")}>
+                    <span className="md:hidden" aria-hidden="true">
+                        {isEditMode ? "Editar lançamento" : "Novo lançamento"}
+                    </span>
                     <SheetClose asChild>
                         <Button 
                             variant="ghost"
                             size="icon-xs"
-                            className="cursor-pointer text-muted-foreground hover:text-foreground size-7"
+                            aria-label="Fechar lançamento"
+                            className="cursor-pointer text-muted-foreground hover:text-foreground size-10 sm:size-7"
                         >
                             <X className="size-4" />
                         </Button>
@@ -440,9 +453,9 @@ export function CreatePostingSheet({
                 </div>
 
                 {/* ── 2. Large Hero Amount + Extrator de PDF Button (Pareto Standard) ── */}
-                <div className="pt-2 pb-4 space-y-1 border-b border-zinc-200/60 dark:border-zinc-800/60 pr-8">
+                <div className="pt-2 pb-4 space-y-1 border-b border-zinc-200/60 dark:border-zinc-800/60 md:pr-8">
                     <div className="flex items-center justify-between gap-3 flex-wrap">
-                        <span className="text-3xl font-bold text-foreground tracking-tight tabular-nums font-mono">
+                        <span className="text-3xl max-md:text-2xl max-md:break-all font-bold text-foreground tracking-tight tabular-nums font-mono">
                             {formattedAmount}
                         </span>
 
@@ -471,11 +484,11 @@ export function CreatePostingSheet({
                             </Button>
                         </div>
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                         <Calendar className="size-3.5" />
-                        <span>{format(new Date(dueDate + "T00:00:00"), "dd 'de' MMMM, yyyy", { locale: ptBR })}</span>
-                        <span>•</span>
-                        <span className="font-mono tabular-nums">Competência: {competenceDate}</span>
+                        <span>{dueDate ? format(new Date(dueDate + "T00:00:00"), "dd 'de' MMMM, yyyy", { locale: ptBR }) : "Sem vencimento"}</span>
+                        <span className="hidden md:inline">•</span>
+                        <span className="font-mono tabular-nums max-md:basis-full">Competência: {competenceDate || "—"}</span>
                     </div>
                 </div>
 
@@ -528,6 +541,16 @@ export function CreatePostingSheet({
                                             onChange={(e) => handleBarcodeChange(e.target.value)}
                                             className="h-8 text-xs font-mono"
                                         />
+                                        <p className={cn(
+                                            "text-[11px]",
+                                            barcode.replace(/\D/g, "").length === 47 || barcode.replace(/\D/g, "").length === 48
+                                                ? "text-[#118366] dark:text-[#72d8b2] font-medium"
+                                                : "text-muted-foreground"
+                                        )}>
+                                            {barcode.replace(/\D/g, "").length === 47 || barcode.replace(/\D/g, "").length === 48
+                                                ? "Linha digitável válida — valor e vencimento decodificados localmente."
+                                                : "Digite ou cole a linha digitável (47/48 dígitos) para decodificar valor e vencimento."}
+                                        </p>
                                     </div>
                                 )}
 
@@ -551,6 +574,9 @@ export function CreatePostingSheet({
                                                 className="h-8 text-xs font-mono"
                                             />
                                         </div>
+                                        <p className="col-span-2 text-[11px] text-muted-foreground">
+                                            A chave Pix é usada como referência de pagamento e será exibida no detalhe do lançamento.
+                                        </p>
                                     </div>
                                 )}
 
@@ -670,31 +696,43 @@ export function CreatePostingSheet({
                                             checked={isRecurrent}
                                             onCheckedChange={(checked) => setIsRecurrent(checked === true)}
                                         />
+                                        <Repeat className="size-3.5 text-[#7753d9] dark:text-[#b095ff]" />
                                         <span>Recorrência (Parcelamento Mensal)</span>
                                     </label>
 
                                     {isRecurrent && (
-                                        <div className="grid grid-cols-2 gap-3 mt-2.5">
-                                            <Select value={recurrencePeriod} onValueChange={setRecurrencePeriod}>
-                                                <SelectTrigger size="sm" className="h-8 w-full text-xs">
-                                                    <SelectValue placeholder="Periodicidade" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    <SelectItem value="monthly" className="text-xs">Mensal</SelectItem>
-                                                    <SelectItem value="weekly" className="text-xs">Semanal</SelectItem>
-                                                    <SelectItem value="yearly" className="text-xs">Anual</SelectItem>
-                                                </SelectContent>
-                                            </Select>
-                                            <Input
-                                                type="number"
-                                                min="2"
-                                                max="60"
-                                                value={recurrenceCount}
-                                                onChange={(e) => setRecurrenceCount(e.target.value)}
-                                                placeholder="Nº de parcelas"
-                                                className="h-8 text-xs font-mono"
-                                            />
-                                        </div>
+                                        <>
+                                            <div className="grid grid-cols-2 gap-3 mt-2.5">
+                                                <Select value={recurrencePeriod} onValueChange={setRecurrencePeriod}>
+                                                    <SelectTrigger size="sm" className="h-8 w-full text-xs">
+                                                        <SelectValue placeholder="Periodicidade" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="monthly" className="text-xs">Mensal</SelectItem>
+                                                        <SelectItem value="weekly" className="text-xs">Semanal</SelectItem>
+                                                        <SelectItem value="yearly" className="text-xs">Anual</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
+                                                <Input
+                                                    type="number"
+                                                    min="2"
+                                                    max="60"
+                                                    value={recurrenceCount}
+                                                    onChange={(e) => setRecurrenceCount(e.target.value)}
+                                                    placeholder="Nº de parcelas"
+                                                    className="h-8 text-xs font-mono"
+                                                />
+                                            </div>
+
+                                            <p className="mt-2 rounded-lg border border-[#7753d9]/20 bg-[#7753d9]/[0.06] px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground dark:border-[#b095ff]/25 dark:bg-[#b095ff]/[0.08]">
+                                                Serão gerados{' '}
+                                                <strong className="font-semibold text-foreground font-mono tabular-nums">
+                                                    {Math.min(60, Math.max(1, Math.trunc(Number(recurrenceCount) || 1)))}
+                                                </strong>{' '}
+                                                lançamentos {recurrencePeriod === 'weekly' ? 'semanais' : recurrencePeriod === 'yearly' ? 'anuais' : 'mensais'} em série
+                                                (vencimentos sucessivos a partir de {dueDate ? format(new Date(dueDate + "T00:00:00"), "dd/MM/yyyy") : "uma data a definir"}).
+                                            </p>
+                                        </>
                                     )}
                                 </div>
                             </div>
@@ -793,7 +831,8 @@ export function CreatePostingSheet({
                 {/* ── 4. Approvals / Extração Inteligente (Pareto Standard) ── */}
                 <div className="space-y-2.5 pb-5">
                     <div className="flex items-center justify-between">
-                        <div className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
+                            <FileText className="size-3.5 text-[#7753d9] dark:text-[#b095ff]" />
                             <span>Revisão do extrator</span>
                         </div>
                         {approvals.length > 0 && (
@@ -801,7 +840,7 @@ export function CreatePostingSheet({
                                 <BareButton
                                     type="button"
                                     onClick={allAccepted ? handleDeselectAll : handleAcceptAll}
-                                    className="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                                    className="text-[11px] font-semibold text-[#7753d9] dark:text-[#b095ff] hover:underline cursor-pointer"
                                 >
                                     {allAccepted ? "Desmarcar Todos" : "Aceitar Todos"}
                                 </BareButton>
@@ -841,7 +880,7 @@ export function CreatePostingSheet({
                                             <div className={cn(
                                                 "size-4 rounded flex items-center justify-center shrink-0 transition-colors",
                                                 isAccepted 
-                                                    ? "bg-primary text-primary-foreground" 
+                                                    ? "bg-[#7753d9] text-white dark:bg-[#b095ff] dark:text-[#1a1522]" 
                                                     : "border border-border bg-card text-transparent"
                                             )}>
                                                 <Check className="size-2.5 stroke-[3]" />
@@ -886,7 +925,7 @@ export function CreatePostingSheet({
                 />
 
                 {/* ── 6. Bottom Submit Controls (Pareto Standard) ── */}
-                <div className="mt-auto pt-4 flex items-center justify-between gap-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
+                <div className={cn(styles.footer, "mt-auto pt-4 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200/80 dark:border-zinc-800/80")}>
                     <SheetClose asChild>
                         <Button 
                             variant="outline" 

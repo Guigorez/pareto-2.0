@@ -4462,6 +4462,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/romaneio/evidences/{evidence_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete */
+        delete: operations["delete_api_v1_romaneio_evidences__evidence_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/romaneio/evidences/{evidence_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Evidence File */
+        get: operations["evidence_file_api_v1_romaneio_evidences__evidence_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/romaneio/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export */
+        get: operations["export_api_v1_romaneio_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/romaneio/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Batches */
+        get: operations["batches_api_v1_romaneio_imports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/romaneio/imports/shopee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Import Files */
+        post: operations["import_files_api_v1_romaneio_imports_shopee_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/romaneio/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Items */
+        get: operations["items_api_v1_romaneio_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/romaneio/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Detail */
+        get: operations["detail_api_v1_romaneio_items__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update */
+        patch: operations["update_api_v1_romaneio_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/romaneio/items/{item_id}/evidences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload */
+        post: operations["upload_api_v1_romaneio_items__item_id__evidences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/romaneio/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["summary_api_v1_romaneio_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/": {
         parameters: {
             query?: never;
@@ -7310,6 +7464,11 @@ export interface components {
             /** File */
             file: string;
         };
+        /** Body_import_files_api_v1_romaneio_imports_shopee_post */
+        Body_import_files_api_v1_romaneio_imports_shopee_post: {
+            /** Files */
+            files: string[];
+        };
         /** Body_parse_boleto_api_v1_finance_boletos_parse_post */
         Body_parse_boleto_api_v1_finance_boletos_parse_post: {
             /** File */
@@ -7334,6 +7493,19 @@ export interface components {
         Body_preview_tiktok_upload_api_v1_ads_upload_tiktok_preview_post: {
             /** File */
             file: string;
+        };
+        /** Body_upload_api_v1_romaneio_items__item_id__evidences_post */
+        Body_upload_api_v1_romaneio_items__item_id__evidences_post: {
+            /** Caption */
+            caption?: string | null;
+            /** File */
+            file: string;
+            /**
+             * Kind
+             * @default buyer_photo
+             * @enum {string}
+             */
+            kind: "buyer_photo" | "receiving_photo" | "dispute_evidence" | "other";
         };
         /** Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post */
         Body_upload_document_api_v1_purchase_operations__operation_id__documents_upload_post: {
@@ -11559,6 +11731,8 @@ export interface components {
              * @default []
              */
             matches: components["schemas"]["MercadoLivreUploadPreviewMatchItem"][];
+            /** Preview Token */
+            preview_token?: string | null;
             /**
              * Replace Policy Options
              * @default [
@@ -14695,6 +14869,370 @@ export interface components {
             /** Starts At */
             starts_at?: string | null;
         };
+        /** RomaneioEvidenceResponse */
+        RomaneioEvidenceResponse: {
+            /** Caption */
+            caption: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Download Url */
+            download_url: string;
+            /** File Name */
+            file_name: string;
+            /** Id */
+            id: number;
+            /** Item Id */
+            item_id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "buyer_photo" | "receiving_photo" | "dispute_evidence" | "other";
+            /** Mime Type */
+            mime_type: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Uploaded By */
+            uploaded_by: string | null;
+        };
+        /** RomaneioImportBatchResponse */
+        RomaneioImportBatchResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Hash */
+            file_hash: string;
+            /** Filename */
+            filename: string;
+            /** Id */
+            id: number;
+            /** Imported Rows */
+            imported_rows: number;
+            /** Marketplace */
+            marketplace: string;
+            /** Skipped Rows */
+            skipped_rows: number;
+            /** Skipped Summary */
+            skipped_summary: {
+                [key: string]: number;
+            };
+            /** Source Type */
+            source_type: string;
+            /** Total Rows */
+            total_rows: number;
+            /** Updated Rows */
+            updated_rows: number;
+            /** Uploaded By */
+            uploaded_by: string | null;
+        };
+        /** RomaneioItemDetailResponse */
+        RomaneioItemDetailResponse: {
+            /** Buyer Return Notes */
+            buyer_return_notes: string | null;
+            /** Company Id */
+            company_id: number;
+            /** Compensation Amount */
+            compensation_amount: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Effective Reason */
+            effective_reason: string;
+            /** Evidence Count */
+            evidence_count: number;
+            /** Evidences */
+            evidences: components["schemas"]["RomaneioEvidenceResponse"][];
+            /** Expects Physical Return */
+            expects_physical_return: boolean;
+            /** Id */
+            id: number;
+            /** Last Batch Id */
+            last_batch_id: number | null;
+            /** Lisa Notes */
+            lisa_notes: string | null;
+            /** Lisa Received At */
+            lisa_received_at: string | null;
+            /** Lisa Reference */
+            lisa_reference: string | null;
+            /**
+             * Lisa Status
+             * @enum {string}
+             */
+            lisa_status: "not_checked" | "awaiting" | "received" | "divergent" | "not_applicable";
+            /** Lisa Updated At */
+            lisa_updated_at: string | null;
+            /** Lisa Updated By */
+            lisa_updated_by: string | null;
+            /** Logistics Responsibility */
+            logistics_responsibility: string | null;
+            /** Marketplace */
+            marketplace: string;
+            /** Order Created At */
+            order_created_at: string | null;
+            /** Order Id */
+            order_id: string;
+            /** Order Paid Amount */
+            order_paid_amount: number | null;
+            /** Outbound Tracking Code */
+            outbound_tracking_code: string | null;
+            /** Parent Sku */
+            parent_sku: string | null;
+            /** Product Name */
+            product_name: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Refund Amount */
+            refund_amount: number | null;
+            /** Return Delivered At */
+            return_delivered_at: string | null;
+            /** Return Id */
+            return_id: string | null;
+            /** Return Requested At */
+            return_requested_at: string | null;
+            /** Return Shipping Option */
+            return_shipping_option: string | null;
+            /** Return Tracking Code */
+            return_tracking_code: string | null;
+            /** Return Tracking Status */
+            return_tracking_status: string | null;
+            /** Returned Quantity */
+            returned_quantity: number;
+            /** Revised Reason */
+            revised_reason: string | null;
+            /** Seller Action Due At */
+            seller_action_due_at: string | null;
+            /** Shipped At */
+            shipped_at: string | null;
+            /** Shopee Failed Delivery Status */
+            shopee_failed_delivery_status: string | null;
+            /** Shopee Order Status */
+            shopee_order_status: string | null;
+            /** Shopee Return Reason */
+            shopee_return_reason: string | null;
+            /** Shopee Return Status */
+            shopee_return_status: string | null;
+            /** Shopee Solution */
+            shopee_solution: string | null;
+            /** Sku */
+            sku: string;
+            /** Source Types */
+            source_types: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Validated At */
+            validated_at: string | null;
+            /** Validated By */
+            validated_by: string | null;
+            /** Validation Notes */
+            validation_notes: string | null;
+            /**
+             * Validation Status
+             * @enum {string}
+             */
+            validation_status: "pending" | "valid" | "divergent" | "disputed" | "not_applicable";
+            /** Variation Name */
+            variation_name: string | null;
+        };
+        /** RomaneioItemListItem */
+        RomaneioItemListItem: {
+            /** Buyer Return Notes */
+            buyer_return_notes: string | null;
+            /** Company Id */
+            company_id: number;
+            /** Compensation Amount */
+            compensation_amount: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Effective Reason */
+            effective_reason: string;
+            /** Evidence Count */
+            evidence_count: number;
+            /** Expects Physical Return */
+            expects_physical_return: boolean;
+            /** Id */
+            id: number;
+            /** Last Batch Id */
+            last_batch_id: number | null;
+            /** Lisa Notes */
+            lisa_notes: string | null;
+            /** Lisa Received At */
+            lisa_received_at: string | null;
+            /** Lisa Reference */
+            lisa_reference: string | null;
+            /**
+             * Lisa Status
+             * @enum {string}
+             */
+            lisa_status: "not_checked" | "awaiting" | "received" | "divergent" | "not_applicable";
+            /** Lisa Updated At */
+            lisa_updated_at: string | null;
+            /** Lisa Updated By */
+            lisa_updated_by: string | null;
+            /** Logistics Responsibility */
+            logistics_responsibility: string | null;
+            /** Marketplace */
+            marketplace: string;
+            /** Order Created At */
+            order_created_at: string | null;
+            /** Order Id */
+            order_id: string;
+            /** Order Paid Amount */
+            order_paid_amount: number | null;
+            /** Outbound Tracking Code */
+            outbound_tracking_code: string | null;
+            /** Parent Sku */
+            parent_sku: string | null;
+            /** Product Name */
+            product_name: string | null;
+            /** Quantity */
+            quantity: number;
+            /** Refund Amount */
+            refund_amount: number | null;
+            /** Return Delivered At */
+            return_delivered_at: string | null;
+            /** Return Id */
+            return_id: string | null;
+            /** Return Requested At */
+            return_requested_at: string | null;
+            /** Return Shipping Option */
+            return_shipping_option: string | null;
+            /** Return Tracking Code */
+            return_tracking_code: string | null;
+            /** Return Tracking Status */
+            return_tracking_status: string | null;
+            /** Returned Quantity */
+            returned_quantity: number;
+            /** Revised Reason */
+            revised_reason: string | null;
+            /** Seller Action Due At */
+            seller_action_due_at: string | null;
+            /** Shipped At */
+            shipped_at: string | null;
+            /** Shopee Failed Delivery Status */
+            shopee_failed_delivery_status: string | null;
+            /** Shopee Order Status */
+            shopee_order_status: string | null;
+            /** Shopee Return Reason */
+            shopee_return_reason: string | null;
+            /** Shopee Return Status */
+            shopee_return_status: string | null;
+            /** Shopee Solution */
+            shopee_solution: string | null;
+            /** Sku */
+            sku: string;
+            /** Source Types */
+            source_types: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Validated At */
+            validated_at: string | null;
+            /** Validated By */
+            validated_by: string | null;
+            /** Validation Notes */
+            validation_notes: string | null;
+            /**
+             * Validation Status
+             * @enum {string}
+             */
+            validation_status: "pending" | "valid" | "divergent" | "disputed" | "not_applicable";
+            /** Variation Name */
+            variation_name: string | null;
+        };
+        /** RomaneioItemListResponse */
+        RomaneioItemListResponse: {
+            /** Items */
+            items: components["schemas"]["RomaneioItemListItem"][];
+            /** Limit */
+            limit: number;
+            /** Skip */
+            skip: number;
+            /** Total */
+            total: number;
+        };
+        /** RomaneioItemUpdateRequest */
+        RomaneioItemUpdateRequest: {
+            /** Lisa Notes */
+            lisa_notes?: string | null;
+            /** Lisa Received At */
+            lisa_received_at?: string | null;
+            /** Lisa Reference */
+            lisa_reference?: string | null;
+            /** Lisa Status */
+            lisa_status?: ("not_checked" | "awaiting" | "received" | "divergent" | "not_applicable") | null;
+            /** Revised Reason */
+            revised_reason?: string | null;
+            /** Validation Notes */
+            validation_notes?: string | null;
+            /** Validation Status */
+            validation_status?: ("pending" | "valid" | "divergent" | "disputed" | "not_applicable") | null;
+        };
+        /** RomaneioMultiImportResponse */
+        RomaneioMultiImportResponse: {
+            /** Batches */
+            batches: components["schemas"]["RomaneioImportBatchResponse"][];
+            /** Total Files */
+            total_files: number;
+            /** Total Imported */
+            total_imported: number;
+            /** Total Rows */
+            total_rows: number;
+            /** Total Skipped */
+            total_skipped: number;
+            /** Total Updated */
+            total_updated: number;
+        };
+        /** RomaneioReasonSummaryItem */
+        RomaneioReasonSummaryItem: {
+            /** Count */
+            count: number;
+            /** Physical Count */
+            physical_count: number;
+            /** Reason */
+            reason: string;
+            /** Total Refund Amount */
+            total_refund_amount: number;
+        };
+        /** RomaneioSummaryResponse */
+        RomaneioSummaryResponse: {
+            /** Lisa Counts */
+            lisa_counts: {
+                [key: string]: number;
+            };
+            /** No Physical Return Count */
+            no_physical_return_count: number;
+            /** Physical Return Count */
+            physical_return_count: number;
+            /** Reasons Breakdown */
+            reasons_breakdown: components["schemas"]["RomaneioReasonSummaryItem"][];
+            /** Total Items */
+            total_items: number;
+            /** Total Refund Amount */
+            total_refund_amount: number;
+            /** Validation Counts */
+            validation_counts: {
+                [key: string]: number;
+            };
+            /** With Evidence Count */
+            with_evidence_count: number;
+            /** Without Evidence Physical Count */
+            without_evidence_physical_count: number;
+        };
         /** SOPBatchAdjustTargetsRequest */
         SOPBatchAdjustTargetsRequest: {
             /** End Month */
@@ -17744,6 +18282,8 @@ export interface components {
              * @default []
              */
             matches: components["schemas"]["TikTokUploadPreviewMatchItem"][];
+            /** Preview Token */
+            preview_token?: string | null;
             /**
              * Replace Policy Options
              * @default [
@@ -18866,6 +19406,8 @@ export interface operations {
                 /** @description Data manual opcional caso o arquivo não contenha período */
                 spend_date?: string | null;
                 replace_policy?: string;
+                /** @description Token da prévia; ausente mantém compatibilidade com clientes antigos */
+                preview_token?: string | null;
             };
             header?: never;
             path?: never;
@@ -19013,6 +19555,8 @@ export interface operations {
                 /** @description Data manual opcional caso o nome do arquivo não contenha data */
                 spend_date?: string | null;
                 replace_policy?: string;
+                /** @description Token da prévia; ausente mantém compatibilidade com clientes antigos */
+                preview_token?: string | null;
             };
             header?: never;
             path?: never;
@@ -27583,6 +28127,332 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_api_v1_romaneio_evidences__evidence_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evidence_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    evidence_file_api_v1_romaneio_evidences__evidence_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                evidence_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_api_v1_romaneio_export_get: {
+        parameters: {
+            query?: {
+                format?: "csv" | "xlsx";
+                q?: string | null;
+                source_type?: string | null;
+                validation_status?: ("pending" | "valid" | "divergent" | "disputed" | "not_applicable") | null;
+                lisa_status?: ("not_checked" | "awaiting" | "received" | "divergent" | "not_applicable") | null;
+                expects_physical_return?: boolean | null;
+                has_evidence?: boolean | null;
+                reason?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    batches_api_v1_romaneio_imports_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RomaneioImportBatchResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_files_api_v1_romaneio_imports_shopee_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_import_files_api_v1_romaneio_imports_shopee_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RomaneioMultiImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    items_api_v1_romaneio_items_get: {
+        parameters: {
+            query?: {
+                skip?: number;
+                limit?: number;
+                q?: string | null;
+                source_type?: string | null;
+                validation_status?: ("pending" | "valid" | "divergent" | "disputed" | "not_applicable") | null;
+                lisa_status?: ("not_checked" | "awaiting" | "received" | "divergent" | "not_applicable") | null;
+                expects_physical_return?: boolean | null;
+                has_evidence?: boolean | null;
+                reason?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RomaneioItemListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    detail_api_v1_romaneio_items__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RomaneioItemDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_api_v1_romaneio_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RomaneioItemUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RomaneioItemDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_api_v1_romaneio_items__item_id__evidences_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_upload_api_v1_romaneio_items__item_id__evidences_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RomaneioEvidenceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summary_api_v1_romaneio_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RomaneioSummaryResponse"];
                 };
             };
         };

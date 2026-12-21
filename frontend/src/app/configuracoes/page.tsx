@@ -1,192 +1,331 @@
 'use client'
 
 import { Suspense, useMemo } from 'react'
-import { useRouter, useSearchParams } from 'next/navigation'
+import dynamic from 'next/dynamic'
+import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
   User,
+  CircleUserRound,
   Building2,
   DollarSign,
   Ship,
   Layers,
+  Map,
   Users,
+  ShieldAlert,
+  type LucideIcon,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
-import { PageShell, PageHeader } from '@/components/layout/page'
-import { StatusDot } from '@/components/ui/status-dot'
-import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Spinner } from '@/components/ui/spinner'
+import { PERMISSIONS } from '@/config/permissions'
+import { useRBAC } from '@/hooks/useRBAC'
+import { useUserContext } from '@/context/UserContext'
 
-import { ProfileSettings } from '@/components/modules/config/ProfileSettings'
 import { GeneralSettings } from '@/components/modules/config/GeneralSettings'
 import { ConfigSettings } from '@/components/modules/config/ConfigSettings'
 import { ImportacaoSettings } from '@/components/modules/config/ImportacaoSettings'
 import { ModuleSettings } from '@/components/modules/config/ModuleSettings'
-import { OrganizationAccessSettings } from '@/components/modules/config/OrganizationAccessSettings'
+import { resolveWorkspaceLabel } from '@/components/modules/config/settings-status'
 
-interface SettingItem {
-  id: string
-  label: string
-  icon: React.ComponentType<{ className?: string }>
+const ProfileSettings = dynamic(
+  () => import('@/components/modules/config/ProfileSettings').then((mod) => mod.ProfileSettings),
+  { ssr: false },
+)
+const OrganizationAccessSettings = dynamic(
+  () =>
+    import('@/components/modules/config/OrganizationAccessSettings').then(
+      (mod) => mod.OrganizationAccessSettings,
+    ),
+  { ssr: false },
+)
+import {
+  findSettingsTab,
+  normaliseSettingsTabId,
+  visibleSettingsCategories,
+  visibleSettingsTabBarItems,
+} from './settings-tabs'
+import styles from './admin-aurora.module.css'
+
+const TAB_ICONS: Record<string, LucideIcon> = {
+  perfil: User,
+  'organizacao-acessos': Users,
+  geral: Building2,
+  financeiro: DollarSign,
+  importacao: Ship,
+  modulos: Layers,
 }
 
-interface SettingCategory {
-  title: string
-  items: SettingItem[]
+const PEOPLE_TAB_IDS = ['organizacao-acessos']
+
+function renderSettingsTab(tabId: string) {
+  switch (tabId) {
+    case 'organizacao-acessos':
+      return <OrganizationAccessSettings />
+    case 'geral':
+      return <GeneralSettings />
+    case 'financeiro':
+      return <ConfigSettings />
+    case 'importacao':
+      return <ImportacaoSettings />
+    case 'modulos':
+      return <ModuleSettings />
+    case 'perfil':
+    default:
+      return <ProfileSettings />
+  }
 }
 
-const SETTINGS_CATEGORIES: SettingCategory[] = [
-  {
-    title: 'Pessoal',
-    items: [
-      { id: 'perfil', label: 'Meu Perfil', icon: User },
-    ],
-  },
-  {
-    title: 'Workspace',
-    items: [
-      { id: 'organizacao-acessos', label: 'Pessoas & Equipes', icon: Users },
-      { id: 'geral', label: 'Empresa & Identidade', icon: Building2 },
-      { id: 'financeiro', label: 'Taxas & Marketplaces', icon: DollarSign },
-      { id: 'importacao', label: 'Importação & CBM', icon: Ship },
-      { id: 'modulos', label: 'Módulos do ERP', icon: Layers },
-    ],
-  },
-]
+function CompanySettingsGate({ pending }: { pending: boolean }) {
+  return (
+    <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-8 text-center">
+      {pending ? (
+        <>
+          <Spinner size="lg" variant="muted" />
+          <p className="text-xs text-[var(--aurora-muted)]">
+            Verificando suas permissões de empresa...
+          </p>
+        </>
+      ) : (
+        <>
+          <ShieldAlert className="h-7 w-7 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+          <p className="text-sm font-semibold text-[var(--aurora-ink)]">
+            Acesso restrito ou indisponível
+          </p>
+          <p className="max-w-md text-xs leading-relaxed text-[var(--aurora-muted)]">
+            As configurações da empresa exigem permissão de administração verificada pelo
+            servidor, que também valida cada salvamento. Se você já é administrador, confirme a
+            conexão com a API e recarregue a página.
+          </p>
+          <Button asChild variant="outline" size="sm" className={cn('mt-1 h-8 text-xs', styles.gateAction)}>
+            <Link href="/configuracoes?tab=perfil">Voltar ao meu perfil</Link>
+          </Button>
+        </>
+      )}
+    </div>
+  )
+}
 
 function SettingsContent() {
-  const router = useRouter()
   const searchParams = useSearchParams()
-  const activeTab = searchParams.get('tab') || 'perfil'
+  const { hasPermission, isLoading: isRbacLoading, isReady } = useRBAC()
+  const {
+    activeCompany,
+    activeCompanySlug,
+    isLoading: isUserLoading,
+  } = useUserContext()
 
+  const canManageCompanySettings = hasPermission(PERMISSIONS.PAGE_SYSTEM_SETTINGS)
+  const accessPending =
+    !canManageCompanySettings && !isReady && (isRbacLoading || isUserLoading)
+
+  const categories = useMemo(
+    () => visibleSettingsCategories(canManageCompanySettings),
+    [canManageCompanySettings]
+  )
   const allItems = useMemo(
-    () => SETTINGS_CATEGORIES.flatMap((category) => category.items),
-    []
+    () => categories.flatMap((category) => category.items),
+    [categories]
+  )
+  const tabBarItems = useMemo(
+    () => visibleSettingsTabBarItems(canManageCompanySettings),
+    [canManageCompanySettings]
   )
 
-  const handleTabChange = (tabId: string) => {
-    router.push(`/configuracoes?tab=${tabId}`)
-  }
+  const rawTab = searchParams.get('tab')
+  const activeTabId = normaliseSettingsTabId(rawTab)
+  const isPerfilTab = activeTabId === 'perfil'
+  const activeDefinition = findSettingsTab(activeTabId)
+  const workspaceLabel = resolveWorkspaceLabel(activeCompany, activeCompanySlug)
+  const isRestricted =
+    activeDefinition?.scope === 'company' && !canManageCompanySettings
 
-  const renderContent = () => {
-    switch (activeTab) {
-      case 'perfil':
-        return <ProfileSettings />
-      case 'organizacao-acessos':
-        return <OrganizationAccessSettings />
-      case 'geral':
-        return <GeneralSettings />
-      case 'financeiro':
-        return <ConfigSettings />
-      case 'importacao':
-        return <ImportacaoSettings />
-      case 'modulos':
-        return <ModuleSettings />
-      default:
-        return <ProfileSettings />
+  const isPeopleTab =
+    PEOPLE_TAB_IDS.includes(activeTabId) ||
+    Boolean(activeDefinition && PEOPLE_TAB_IDS.includes(activeDefinition.id))
+  const heroTitle = isPerfilTab
+    ? 'Meu perfil'
+    : isPeopleTab
+      ? 'Pessoas e equipes'
+      : 'Configurações'
+
+  const perfilTab = allItems.find((item) => item.id === 'perfil')
+  const geralTab = allItems.find((item) => item.id === 'geral')
+  const peopleTab = allItems.find((item) => PEOPLE_TAB_IDS.includes(item.id))
+  const activePeopleTab = PEOPLE_TAB_IDS.includes(activeTabId)
+
+  type BannerTool = {
+    key: string
+    href: string
+    label: string
+    icon: LucideIcon
+  }
+  const bannerTools: BannerTool[] = []
+
+  if (isPerfilTab) {
+    bannerTools.push(
+      {
+        key: 'minha-mesa',
+        href: '/configuracoes?tab=organizacao-acessos',
+        label: 'Minha mesa',
+        icon: Map,
+      },
+      {
+        key: 'empresa',
+        href: '/configuracoes?tab=geral',
+        label: 'Empresa',
+        icon: Building2,
+      }
+    )
+  } else if (activePeopleTab) {
+    if (geralTab) {
+      bannerTools.push({
+        key: 'empresa',
+        href: `/configuracoes?tab=${geralTab.id}`,
+        label: 'Empresa',
+        icon: Building2,
+      })
+    }
+    if (perfilTab) {
+      bannerTools.push({
+        key: 'perfil',
+        href: '/configuracoes?tab=perfil',
+        label: 'Meu perfil',
+        icon: CircleUserRound,
+      })
+    }
+  } else {
+    if (peopleTab) {
+      bannerTools.push({
+        key: 'pessoas',
+        href: `/configuracoes?tab=${peopleTab.id}`,
+        label: 'Pessoas e acessos',
+        icon: Users,
+      })
+    }
+    if (perfilTab) {
+      bannerTools.push({
+        key: 'perfil',
+        href: '/configuracoes?tab=perfil',
+        label: 'Meu perfil',
+        icon: CircleUserRound,
+      })
     }
   }
 
   return (
-    <PageShell className="space-y-6">
-      {/* ── Page Header no padrão visual global Pareto ── */}
-      <PageHeader
-        title="Configurações"
-        subtitle="Gerencie suas informações pessoais, equipe, regras fiscais e dados do sistema."
-        actions={
-          <div className="flex items-center gap-2">
-            <Badge variant="secondary" size="sm" className="gap-1.5">
-              <StatusDot variant="online" ping={false} pulse={false} size="sm" />
-              Workspace Ativo · Pareto 2.0
-            </Badge>
+    <div className={styles.page} data-aurora-full-bleed="true">
+      {/* ── Banner editorial Pareto Aurora ── */}
+      <header className={styles.coast}>
+        <div className={styles.coastVista} aria-hidden="true">
+          <div style={{ backgroundImage: 'url(/aurora/paisagens/entrada-claro.svg)' }} />
+          <div style={{ backgroundImage: 'url(/aurora/paisagens/entrada-escuro.svg)' }} />
+        </div>
+        <div className={styles.coastScrim} aria-hidden="true" />
+
+        <div className={styles.coastCopy}>
+          <div className={styles.coastTitle}>
+            <h1>{heroTitle}</h1>
+            <span className={styles.coastDivider} aria-hidden="true" />
+            {geralTab ? (
+              <Link
+                href={`/configuracoes?tab=${geralTab.id}`}
+                className={styles.teamButton}
+                title="Empresa e identidade"
+              >
+                <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{workspaceLabel}</span>
+              </Link>
+            ) : (
+              <span className={styles.teamLabel}>
+                <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>{workspaceLabel}</span>
+              </span>
+            )}
           </div>
-        }
-      />
 
-      {/* ── Estrutura Lateral: Navegação à Esquerda + Conteúdo à Direita (Padrão Mockup) ── */}
-      <div className="flex flex-col lg:flex-row gap-8 items-start">
-        {/* Sidebar Lateral de Navegação das Configurações */}
-        <aside className="w-full lg:w-56 shrink-0">
-          {/* Versão Desktop: Categorias verticais limpas com item ativo em pill sutil */}
-          <nav className="hidden lg:block space-y-6 sticky top-6">
-            {SETTINGS_CATEGORIES.map((category) => (
-              <div key={category.title} className="space-y-1">
-                <h3 className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 px-3 py-1">
-                  {category.title}
-                </h3>
-                <div className="space-y-0.5">
-                  {category.items.map((item) => {
-                    const isActive = activeTab === item.id
-                    const Icon = item.icon
-                    return (
-                      <Link
-                        key={item.id}
-                        href={`/configuracoes?tab=${item.id}`}
-                        onClick={() => handleTabChange(item.id)}
-                        className={cn(
-                          'flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs transition-colors',
-                          isActive
-                            ? 'bg-zinc-100/90 dark:bg-[#18181b] text-foreground font-semibold'
-                            : 'text-muted-foreground hover:text-foreground hover:bg-zinc-100/60 dark:hover:bg-zinc-900/50 font-medium'
-                        )}
-                      >
-                        <Icon
-                          className={cn(
-                            'w-4 h-4 shrink-0 transition-colors',
-                            isActive ? 'text-foreground' : 'text-muted-foreground/70'
-                          )}
-                        />
-                        <span className="truncate">{item.label}</span>
-                      </Link>
-                    )
-                  })}
-                </div>
-              </div>
-            ))}
-          </nav>
-
-          {/* Versão Mobile: Chips horizontais scrolláveis */}
-          <div className="lg:hidden w-full overflow-x-auto no-scrollbar pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
-            <div className="flex items-center gap-1.5 min-w-max">
-              {allItems.map((item) => {
-                const isActive = activeTab === item.id
-                const Icon = item.icon
+          {bannerTools.length > 0 && (
+            <div className={styles.coastTools}>
+              {bannerTools.map((tool) => {
+                const Icon = tool.icon
                 return (
-                  <Link
-                    key={item.id}
-                    href={`/configuracoes?tab=${item.id}`}
-                    onClick={() => handleTabChange(item.id)}
-                    className={cn(
-                      'flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors',
-                      isActive
-                        ? 'bg-zinc-100/90 dark:bg-[#18181b] text-foreground font-semibold'
-                        : 'text-muted-foreground hover:text-foreground hover:bg-zinc-100/60 dark:hover:bg-zinc-900/50 font-medium'
-                    )}
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{item.label}</span>
+                  <Link key={tool.key} href={tool.href} className={styles.coastButton}>
+                    <Icon className="size-[15px] shrink-0" aria-hidden="true" />
+                    <span>{tool.label}</span>
                   </Link>
                 )
               })}
             </div>
-          </div>
-        </aside>
+          )}
+        </div>
+      </header>
 
-        {/* Painel de Conteúdo Principal (Direita) */}
-        <main className="flex-1 min-w-0 w-full">
-          <div className="animate-page-enter">
-            {renderContent()}
+      <div className={styles.body}>
+        {/* ── Abas editoriais com indicador inferior (Meu perfil e Pessoas e acessos são páginas isoladas) ── */}
+        {!isPerfilTab && !isPeopleTab && tabBarItems.length > 0 && (
+          <div
+            className={styles.planTabs}
+            role="tablist"
+            aria-label="Seções de configurações"
+          >
+            {tabBarItems.map((item) => {
+              const isActive = activeTabId === item.id
+              const Icon = TAB_ICONS[item.id] ?? User
+              return (
+                <Link
+                  key={item.id}
+                  href={`/configuracoes?tab=${item.id}`}
+                  role="tab"
+                  aria-selected={isActive}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={cn(styles.planTab, isActive && styles.planTabActive)}
+                >
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span>{item.label}</span>
+                </Link>
+              )
+            })}
           </div>
+        )}
+
+        <main className={cn(styles.content, 'animate-page-enter min-w-0')}>
+          {!isPerfilTab && !isRestricted && activeDefinition && (
+            <p className={styles.scopeLine}>
+              {activeDefinition.scope === 'person' ? (
+                <>
+                  <User className="shrink-0" aria-hidden="true" />
+                  Aplicado apenas à sua conta.
+                </>
+              ) : (
+                <>
+                  <Building2 className="shrink-0" aria-hidden="true" />
+                  Aplicado a toda a empresa {workspaceLabel}.
+                </>
+              )}
+            </p>
+          )}
+          {isRestricted ? (
+            <CompanySettingsGate pending={accessPending} />
+          ) : (
+            renderSettingsTab(activeTabId)
+          )}
         </main>
       </div>
-    </PageShell>
+    </div>
   )
 }
 
 export default function SettingsPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-xs text-muted-foreground">Carregando configurações...</div>}>
+    <Suspense
+      fallback={
+        <div className={styles.page} data-aurora-full-bleed="true">
+          <div className={styles.fallback}>Carregando configurações...</div>
+        </div>
+      }
+    >
       <SettingsContent />
     </Suspense>
   )
 }
-

@@ -6,16 +6,18 @@ import {
     PieChart,
     MapPin,
     EyeOff,
+    Check,
+    type LucideIcon,
 } from "lucide-react"
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuCheckboxItem,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Badge } from "@/components/ui/badge"
 import { BareButton, Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { VisibleChartsState } from "../types"
 
 interface ChartsVisibilityMenuProps {
@@ -23,84 +25,142 @@ interface ChartsVisibilityMenuProps {
     onChange: (updater: (prev: VisibleChartsState) => VisibleChartsState) => void
     onSetAll: (value: boolean) => void
     size?: "default" | "sm"
+    /** Renderiza apenas o botão quadrado com o ícone de exibição. */
+    iconOnly?: boolean
+    /** Permite aplicar a superfície translúcida do banner (.coastButton). */
+    triggerClassName?: string
 }
+
+const CHART_ITEMS = [
+    { key: "trend", label: "Desempenho de Vendas", icon: TrendingUp },
+    { key: "channels", label: "Canais", icon: PieChart },
+    { key: "location", label: "Localização", icon: MapPin },
+] as const satisfies ReadonlyArray<{
+    key: keyof VisibleChartsState
+    label: string
+    icon: LucideIcon
+}>
+
+const ITEM_CLASS =
+    "group relative flex cursor-pointer items-center gap-2.5 rounded-lg py-2 pr-2.5 pl-2.5 text-[13px] font-medium text-[var(--aurora-ink)] outline-hidden select-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)] data-[disabled]:pointer-events-none data-[disabled]:opacity-45 [&>span:first-child]:hidden max-md:min-h-11 max-md:py-2.5 max-md:text-[13px]"
+
+const FOOTER_BUTTON_CLASS =
+    "flex flex-1 cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-[12px] font-medium text-[var(--aurora-muted)] transition-colors hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] active:bg-[var(--aurora-neutral)] disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] max-md:min-h-10 max-md:text-xs"
 
 export function ChartsVisibilityMenu({
     visibleCharts,
     onChange,
     onSetAll,
     size = "default",
+    iconOnly = false,
+    triggerClassName,
 }: ChartsVisibilityMenuProps) {
     const visibleCount =
         (visibleCharts.trend ? 1 : 0) +
         (visibleCharts.channels ? 1 : 0) +
         (visibleCharts.location ? 1 : 0)
 
+    const trigger = iconOnly ? (
+        <Button
+            variant="unstyled"
+            size="unstyled"
+            type="button"
+            aria-label="Exibir gráficos"
+            title="Exibir gráficos"
+            className={cn(
+                "relative flex size-[33px] items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:text-foreground",
+                triggerClassName,
+            )}
+        >
+            <SlidersHorizontal className="size-[15px]" aria-hidden="true" />
+            {visibleCount < 3 && (
+                <span
+                    className="absolute right-[7px] top-[7px] size-1.5 rounded-full bg-amber-500 ring-2 ring-white/70 dark:ring-black/30"
+                    aria-hidden="true"
+                />
+            )}
+        </Button>
+    ) : (
+        <Button variant="outline" size={size} className={cn("w-full sm:w-auto gap-1.5 px-3", triggerClassName)}>
+            {visibleCount === 3 ? (
+                <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
+            ) : (
+                <EyeOff className="w-3.5 h-3.5 text-amber-500" />
+            )}
+            <span>Exibição</span>
+            {visibleCount < 3 && (
+                <Badge variant="amber" size="xs" className="ml-0.5 tabular-nums">
+                    {visibleCount}/3
+                </Badge>
+            )}
+            <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
+        </Button>
+    )
+
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="outline" size={size} className="w-full sm:w-auto gap-1.5 px-3">
-                    {visibleCount === 3 ? (
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
-                    ) : (
-                        <EyeOff className="w-3.5 h-3.5 text-amber-500" />
-                    )}
-                    <span>Exibição</span>
-                    {visibleCount < 3 && (
-                        <Badge variant="amber" size="xs" className="ml-0.5 tabular-nums">
-                            {visibleCount}/3
-                        </Badge>
-                    )}
-                    <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
-                <div className="flex items-center justify-between px-2.5 py-1.5">
-                    <div className="flex items-center gap-1.5">
-                        <SlidersHorizontal className="size-3.5 text-muted-foreground" />
-                        <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                            Exibição de Gráficos
+            <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+            <DropdownMenuContent
+                align="end"
+                sideOffset={8}
+                className="w-64 max-md:w-[min(17rem,calc(100vw-36px))] overflow-hidden rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-0 text-[var(--aurora-ink)] shadow-[0_12px_32px_-12px_rgba(24,20,40,0.18),0_2px_8px_rgba(24,20,40,0.06)] dark:shadow-[0_16px_36px_-12px_rgba(0,0,0,0.55),0_2px_8px_rgba(0,0,0,0.3)]"
+            >
+                <div className="flex items-center justify-between gap-2 px-3.5 pb-2.5 pt-3 max-md:min-h-10">
+                    <div className="flex min-w-0 items-center gap-2">
+                        <SlidersHorizontal
+                            className="size-3.5 shrink-0 text-[var(--aurora-muted)]"
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                        />
+                        <span className="truncate text-[13px] font-semibold tracking-[-0.01em] text-[var(--aurora-ink)]">
+                            Exibição de gráficos
                         </span>
                     </div>
-                    <Badge variant="zinc" size="xs" className="tabular-nums">
+                    <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-[var(--aurora-tint)] px-2 text-[11px] font-semibold tabular-nums text-[var(--aurora-deep)]">
                         {visibleCount} de 3
-                    </Badge>
+                    </span>
                 </div>
-                <DropdownMenuSeparator />
-                <div className="space-y-0.5">
-                    <DropdownMenuCheckboxItem
-                        checked={visibleCharts.trend}
-                        onCheckedChange={(checked) =>
-                            onChange((prev) => ({ ...prev, trend: !!checked }))
-                        }
-                        onSelect={(e) => e.preventDefault()}
-                    >
-                        <TrendingUp className="size-3.5 text-muted-foreground shrink-0" />
-                        <span className="flex-1">Desempenho de Vendas</span>
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem
-                        checked={visibleCharts.channels}
-                        onCheckedChange={(checked) =>
-                            onChange((prev) => ({ ...prev, channels: !!checked }))
-                        }
-                        onSelect={(e) => e.preventDefault()}
-                    >
-                        <PieChart className="size-3.5 text-muted-foreground shrink-0" />
-                        <span className="flex-1">Canais</span>
-                    </DropdownMenuCheckboxItem>
-                    <DropdownMenuCheckboxItem
-                        checked={visibleCharts.location}
-                        onCheckedChange={(checked) =>
-                            onChange((prev) => ({ ...prev, location: !!checked }))
-                        }
-                        onSelect={(e) => e.preventDefault()}
-                    >
-                        <MapPin className="size-3.5 text-muted-foreground shrink-0" />
-                        <span className="flex-1">Localização</span>
-                    </DropdownMenuCheckboxItem>
+
+                <div className="border-t border-[var(--aurora-line)]" />
+
+                <div className="space-y-0.5 p-1.5">
+                    {CHART_ITEMS.map(({ key, label, icon: Icon }) => {
+                        const checked = visibleCharts[key]
+                        return (
+                            <DropdownMenuCheckboxItem
+                                key={key}
+                                checked={checked}
+                                onCheckedChange={(value) =>
+                                    onChange((prev) => ({ ...prev, [key]: !!value }))
+                                }
+                                onSelect={(e) => e.preventDefault()}
+                                className={ITEM_CLASS}
+                            >
+                                <Icon
+                                    className="size-3.5 shrink-0 text-[var(--aurora-muted)] transition-colors group-hover:text-[var(--aurora-deep)]"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                />
+                                <span className="flex-1 text-left">{label}</span>
+                                <span
+                                    aria-hidden="true"
+                                    className={cn(
+                                        "pointer-events-none flex size-[18px] shrink-0 items-center justify-center rounded-[6px] border transition-all duration-150",
+                                        checked
+                                            ? "border-[var(--aurora-purple)] bg-[var(--aurora-purple)] text-white shadow-[0_1px_2px_color-mix(in_srgb,var(--aurora-purple)_28%,transparent)]"
+                                            : "border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-transparent group-hover:border-[var(--aurora-purple)]",
+                                    )}
+                                >
+                                    <Check className="size-3 stroke-[3]" aria-hidden="true" />
+                                </span>
+                            </DropdownMenuCheckboxItem>
+                        )
+                    })}
                 </div>
-                <DropdownMenuSeparator />
-                <div className="flex items-center gap-1 p-1 bg-zinc-100/70 dark:bg-zinc-900/60 border border-black/[0.06] dark:border-white/[0.08] rounded-lg">
+
+                <div className="border-t border-[var(--aurora-line)]" />
+
+                <div className="flex items-center gap-1 p-1.5">
                     <BareButton
                         type="button"
                         onClick={(e) => {
@@ -108,11 +168,10 @@ export function ChartsVisibilityMenu({
                             onSetAll(true)
                         }}
                         disabled={visibleCount === 3}
-                        className="flex-1 text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-white dark:hover:bg-[#18181b] active:bg-white dark:active:bg-[#18181b] disabled:opacity-35 disabled:pointer-events-none py-1 px-2 rounded-md text-center transition-all cursor-pointer"
+                        className={FOOTER_BUTTON_CLASS}
                     >
                         Mostrar todos
                     </BareButton>
-                    <div className="w-px h-3 bg-zinc-200 dark:bg-zinc-800" />
                     <BareButton
                         type="button"
                         onClick={(e) => {
@@ -120,7 +179,7 @@ export function ChartsVisibilityMenu({
                             onSetAll(false)
                         }}
                         disabled={visibleCount === 0}
-                        className="flex-1 text-[11px] font-medium text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-white dark:hover:bg-[#18181b] active:bg-white dark:active:bg-[#18181b] disabled:opacity-35 disabled:pointer-events-none py-1 px-2 rounded-md text-center transition-all cursor-pointer"
+                        className={FOOTER_BUTTON_CLASS}
                     >
                         Ocultar todos
                     </BareButton>

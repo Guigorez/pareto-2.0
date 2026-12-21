@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" role="img">
+  <title>Pareto Aurora</title>
+  <rect width="100" height="100" rx="23" fill="#272336"/>
+  <g transform="translate(13 13) scale(.74)">
+  <path fill="#B095FF" d="M53 44 65 17 98 90C69 90 67 75 53 44Z"/>
+  <path fill="#E5D9FF" d="M2 90 25 38C35 15 43 9 61 9L38 61C28 84 20 90 2 90Z"/>
+  <path fill="#FFAD71" d="M34 90a16 16 0 0 1 32 0Z"/>
+  </g>
+</svg>

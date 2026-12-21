@@ -9,14 +9,16 @@ pub(super) fn parse_pdf(bytes: &[u8]) -> Option<BoletoData> {
     }
 
     let barcode = result.linha_digitavel.as_deref()?;
+    let tipo = result.tipo.as_deref()?;
+    let kind = match tipo {
+        "titulo_bancario" => "bancario",
+        "concessionaria" => "concessionaria",
+        _ => return None,
+    };
     let digits: String = barcode.chars().filter(char::is_ascii_digit).collect();
-    let formatted = format_line(&digits, result.tipo.as_deref()?);
+    let formatted = format_line(&digits, tipo);
     Some(BoletoData {
-        kind: match result.tipo.as_deref()? {
-            "titulo_bancario" => "bancario".to_owned(),
-            "concessionaria" => "concessionaria".to_owned(),
-            _ => return None,
-        },
+        kind: kind.to_owned(),
         barcode: digits,
         barcode_formatted: formatted,
         barcode_44: result.codigo_barras,
@@ -24,7 +26,7 @@ pub(super) fn parse_pdf(bytes: &[u8]) -> Option<BoletoData> {
         bank_name: result.banco_nome,
         due_date: result.vencimento,
         amount: result.valor.unwrap_or(0.0),
-        beneficiary: result.beneficiario.clone(),
+        beneficiary: result.beneficiario,
         cnpj: result.beneficiario_cnpj,
         payer_name: result.pagador,
         payer_cnpj: result.pagador_cnpj,

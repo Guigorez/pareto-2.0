@@ -1,18 +1,69 @@
 'use client';
 
-import { Input } from "@/components/ui/input"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import React, { useState, useEffect } from 'react';
-import { ImportOperation } from '@/api/purchase';
+import { useEffect, useState } from 'react';
+import {
+    ChevronRight,
+    Info,
+    Landmark,
+    Loader2,
+    Save,
+    Ship,
+    Wallet,
+} from 'lucide-react';
+import type { ImportOperation } from '@/api/purchase';
+import { Input } from '@/components/ui/input';
+import { FinanceDonutCard } from '@/features/compras/aurora/FinanceDonutCard';
+import styles from '@/features/compras/aurora/planning-tabs.module.css';
 import { cn } from '@/lib/utils';
-import { Box } from 'lucide-react';
-import { DataTableShell } from '@/components/layout/page/DataTableShell';
-import { EmptyState } from '@/components/ui/empty-state';
+import {
+    buildOperationInstallments,
+    LOCAL_ASSUMPTION_BADGE,
+    LOCAL_ASSUMPTIONS_NOTE,
+    type OperationInstallment,
+    type OperationInstallmentId,
+} from './operation-presentation';
 
 interface Props {
     operation: ImportOperation;
     onUpdate: (data: Partial<ImportOperation>) => void;
+    onSaveFinanceiro?: () => void;
+    savingFinanceiro?: boolean;
+    onOpenVoyage?: () => void;
+    onOpenClosing?: () => void;
 }
+
+type InstallmentDateField =
+    | 'date_primeiro_pagamento'
+    | 'date_segundo_pagamento'
+    | 'date_nacionalizacao';
+
+interface PaymentRow {
+    id: OperationInstallmentId;
+    title: string;
+    installment: OperationInstallment;
+    icon: typeof Wallet;
+    toneClass: string | undefined;
+    dateValue: string;
+    percentValue?: number;
+    percentLabel?: string;
+    onPercentChange?: (raw: string) => void;
+    onDateChange: (value: string) => void;
+}
+
+const PT_MONTHS_SHORT = [
+    'Jan',
+    'Fev',
+    'Mar',
+    'Abr',
+    'Mai',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Set',
+    'Out',
+    'Nov',
+    'Dez',
+] as const;
 
 const fmtBrl = (v: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
@@ -20,222 +71,467 @@ const fmtBrl = (v: number) =>
 const fmtUsd = (v: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }).format(v);
 
-export function OperationFinanceiro({ operation, onUpdate }: Props) {
+function clampPercentInput(raw: string): number {
+    let value = Number(raw);
+    if (!Number.isFinite(value) || value < 0) value = 0;
+    if (value > 100) value = 100;
+    return value;
+}
+
+function formatSharePercent(value: number): string {
+    const safe = Number.isFinite(value) ? Math.max(0, value) : 0;
+    try {
+        return new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(safe);
+    } catch {
+        return String(Math.round(safe * 10) / 10).replace('.', ',');
+    }
+}
+
+/**
+ * Base editorial `Semana de 07/Set · 2026` derivada da data prevista da parcela.
+ * Retorna `null` quando a data não foi informada, para não inventar semana.
+ */
+function formatWeekDateLabel(value: string | null | undefined): string | null {
+    const dateOnly = value?.slice(0, 10);
+    if (!dateOnly || !/^\d{4}-\d{2}-\d{2}$/.test(dateOnly)) return null;
+    const [year, month, day] = dateOnly.split('-');
+    const monthIndex = Number(month) - 1;
+    if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) return null;
+    return `${day}/${PT_MONTHS_SHORT[monthIndex]} · ${year}`;
+}
+
+type RawPaymentRecord = Record<string, unknown>;
+
+function asRecord(value: unknown): RawPaymentRecord | null {
+    return value && typeof value === 'object' && !Array.isArray(value)
+        ? (value as RawPaymentRecord)
+        : null;
+}
+
+function normalizedText(value: unknown): string {
+    if (typeof value !== 'string') return '';
+    return value
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
+const INSTALLMENT_ID_ALIASES: Record<OperationInstallmentId, ReadonlyArray<string>> = {
+    first: ['first', '1', 'signal', 'signal_30', 'signal30', 'sinal', 'parcela_1', 'p1'],
+    second: ['second', '2', 'shipping', 'shipping_70', 'shipping70', 'embarque', 'parcela_2', 'p2'],
+    nationalization: [
+        'nationalization',
+        '3',
+        'nationalization_brl',
+        'desembaraco',
+        'nacionalizacao',
+        'third',
+        'parcela_3',
+        'p3',
+        'broker',
+    ],
+};
+
+function paymentMatchesInstallment(
+    record: RawPaymentRecord,
+    id: OperationInstallmentId,
+    index: number,
+): boolean {
+    const rawId = normalizedText(record.id ?? record.key ?? record.type ?? record.kind);
+    if (rawId && INSTALLMENT_ID_ALIASES[id].includes(rawId)) return true;
+
+    const rawLabel = normalizedText(
+        record.label ?? record.name ?? record.title ?? record.stage ?? record.etapa ?? record.parcela,
+    );
+    if (rawLabel) {
+        if (id === 'first' && rawLabel.includes('sinal')) return true;
+        if (id === 'second' && rawLabel.includes('embarque')) return true;
+        if (
+            id === 'nationalization' &&
+            (rawLabel.includes('desembarac') ||
+                rawLabel.includes('nacionalizac') ||
+                rawLabel.includes('nationalization'))
+        ) {
+            return true;
+        }
+    }
+
+    const rawIndex = Number(record.index ?? record.order);
+    return Number.isInteger(rawIndex) && rawIndex === index;
+}
+
+function readPaidFlag(record: RawPaymentRecord): boolean | null {
+    const rawStatus =
+        record.status ?? record.situacao ?? record.payment_status ?? record.paymentStatus;
+    if (typeof rawStatus === 'string') {
+        const status = normalizedText(rawStatus);
+        if (
+            ['paid', 'pago', 'paga', 'settled', 'liquidado', 'concluido', 'confirmed', 'confirmado'].includes(
+                status,
+            )
+        ) {
+            return true;
+        }
+        if (status) return false;
+    }
+
+    for (const key of ['paid', 'is_paid', 'isPaid', 'pago', 'isPago', 'confirmed', 'confirmado']) {
+        const value = record[key];
+        if (typeof value === 'boolean') return value;
+    }
+
+    return null;
+}
+
+/**
+ * O contrato de `ImportOperation` não guarda confirmação de pagamento; apenas
+ * datas previstas. Por isso uma parcela só é marcada como paga quando existe
+ * um status explícito de pagamento nos lançamentos brutos da operação. Sem
+ * essa evidência, a parcela permanece `Agendado`. Se `payments` trouxer
+ * registros com status (ex.: `status: "paid"`), eles são respeitados.
+ */
+function resolveInstallmentPaid(
+    operation: ImportOperation,
+    id: OperationInstallmentId,
+    index: number,
+): boolean {
+    const rawPayments = (operation as unknown as { payments?: unknown }).payments;
+    if (!Array.isArray(rawPayments)) return false;
+
+    const records = rawPayments
+        .map(asRecord)
+        .filter((record): record is RawPaymentRecord => record !== null);
+    if (records.length === 0) return false;
+
+    const matched = records.find((record) => paymentMatchesInstallment(record, id, index));
+    const record = matched ?? records[index];
+    if (!record) return false;
+
+    return readPaidFlag(record) === true;
+}
+
+export function OperationFinanceiro({
+    operation,
+    onUpdate,
+    onSaveFinanceiro,
+    savingFinanceiro = false,
+    onOpenVoyage,
+    onOpenClosing,
+}: Props) {
     const [pctPrimeiro, setPctPrimeiro] = useState<number>(operation.financeiro_pct_primeiro ?? 100);
     const [pctSegundo, setPctSegundo] = useState<number>(operation.financeiro_pct_segundo ?? 0);
     const [datePrimeiro, setDatePrimeiro] = useState<string>(
-        operation.date_primeiro_pagamento ? operation.date_primeiro_pagamento.split('T')[0] : ''
+        operation.date_primeiro_pagamento ? operation.date_primeiro_pagamento.split('T')[0] : '',
     );
     const [dateSegundo, setDateSegundo] = useState<string>(
-        operation.date_segundo_pagamento ? operation.date_segundo_pagamento.split('T')[0] : ''
+        operation.date_segundo_pagamento ? operation.date_segundo_pagamento.split('T')[0] : '',
     );
     const [dateNacionalizacao, setDateNacionalizacao] = useState<string>(
-        operation.date_nacionalizacao ? operation.date_nacionalizacao.split('T')[0] : ''
+        operation.date_nacionalizacao ? operation.date_nacionalizacao.split('T')[0] : '',
     );
+    const [expandedPayment, setExpandedPayment] = useState<OperationInstallmentId | null>(null);
+    const [isDirty, setIsDirty] = useState(false);
 
     useEffect(() => {
         setPctPrimeiro(operation.financeiro_pct_primeiro ?? 100);
         setPctSegundo(operation.financeiro_pct_segundo ?? 0);
-        if (operation.date_primeiro_pagamento) setDatePrimeiro(operation.date_primeiro_pagamento.split('T')[0]);
-        if (operation.date_segundo_pagamento) setDateSegundo(operation.date_segundo_pagamento.split('T')[0]);
-        if (operation.date_nacionalizacao) setDateNacionalizacao(operation.date_nacionalizacao.split('T')[0]);
+        setDatePrimeiro(
+            operation.date_primeiro_pagamento ? operation.date_primeiro_pagamento.split('T')[0] : '',
+        );
+        setDateSegundo(
+            operation.date_segundo_pagamento ? operation.date_segundo_pagamento.split('T')[0] : '',
+        );
+        setDateNacionalizacao(
+            operation.date_nacionalizacao ? operation.date_nacionalizacao.split('T')[0] : '',
+        );
     }, [operation]);
 
+    const [syncedOperationId, setSyncedOperationId] = useState(operation.id);
+    if (syncedOperationId !== operation.id) {
+        setSyncedOperationId(operation.id);
+        setIsDirty(false);
+        setExpandedPayment(null);
+    }
+
+    const [wasSaving, setWasSaving] = useState(savingFinanceiro);
+    if (wasSaving !== savingFinanceiro) {
+        setWasSaving(savingFinanceiro);
+        if (wasSaving && !savingFinanceiro) {
+            setIsDirty(false);
+        }
+    }
+
     const handleChange = (fields: Partial<ImportOperation>) => {
+        setIsDirty(true);
         onUpdate(fields);
     };
 
-    const allItems = operation.containers?.flatMap(c => c.items || []) || [];
-    const PI = allItems.reduce((sum, item) => sum + (item.fob_30_percent || 0), 0);
-    const Mold = allItems.reduce((sum, item) => sum + (item.fob_70_percent || 0), 0);
-    const dolar = operation.exchange_rate || 1;
+    const handlePctPrimeiroChange = (raw: string) => {
+        const value = clampPercentInput(raw);
+        const complement = 100 - value;
+        setPctPrimeiro(value);
+        setPctSegundo(complement);
+        handleChange({ financeiro_pct_primeiro: value, financeiro_pct_segundo: complement });
+    };
 
-    const totalPagamentosBRL = (PI + Mold) * dolar;
-    const realTotalImportCost = allItems.reduce((sum, item) => sum + (item.real_total_import_cost || 0), 0);
-    const nacionalizacao = realTotalImportCost - totalPagamentosBRL;
+    const handlePctSegundoChange = (raw: string) => {
+        const value = clampPercentInput(raw);
+        const complement = 100 - value;
+        setPctSegundo(value);
+        setPctPrimeiro(complement);
+        handleChange({ financeiro_pct_segundo: value, financeiro_pct_primeiro: complement });
+    };
 
-    const valorPrimeiroPagamento = PI * (pctPrimeiro / 100);
-    const valorSegundoPagamento = PI * (pctSegundo / 100) + Mold;
+    const handleDateChange = (field: InstallmentDateField, value: string) => {
+        if (field === 'date_primeiro_pagamento') setDatePrimeiro(value);
+        if (field === 'date_segundo_pagamento') setDateSegundo(value);
+        if (field === 'date_nacionalizacao') setDateNacionalizacao(value);
 
-    return (
-        <div className="space-y-6 pt-4 animate-in fade-in slide-in-from-bottom-2 duration-300 font-sans">
-            <div className="rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] overflow-hidden grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-zinc-200/80 dark:divide-zinc-800/80">
-                <StripMetric 
-                    title="Primeiro pagamento" 
-                    value={fmtUsd(valorPrimeiroPagamento)} 
-                    color="text-indigo-600 dark:text-indigo-400"
-                    pct={pctPrimeiro}
-                    setPct={(val: number) => {
-                        setPctPrimeiro(val);
-                        const p2 = 100 - val;
-                        setPctSegundo(p2);
-                        handleChange({ financeiro_pct_primeiro: val, financeiro_pct_segundo: p2 });
-                    }}
-                    label="da PI"
-                    date={datePrimeiro}
-                    setDate={(val: string) => {
-                        setDatePrimeiro(val);
-                        handleChange({ date_primeiro_pagamento: val ? new Date(val).toISOString() : null });
-                    }}
-                />
-                <StripMetric 
-                    title="Segundo pagamento" 
-                    value={fmtUsd(valorSegundoPagamento)} 
-                    color="text-amber-600 dark:text-amber-400"
-                    pct={pctSegundo}
-                    setPct={(val: number) => {
-                        setPctSegundo(val);
-                        const p1 = 100 - val;
-                        setPctPrimeiro(p1);
-                        handleChange({ financeiro_pct_segundo: val, financeiro_pct_primeiro: p1 });
-                    }}
-                    label="da PI + Mold"
-                    date={dateSegundo}
-                    setDate={(val: string) => {
-                        setDateSegundo(val);
-                        handleChange({ date_segundo_pagamento: val ? new Date(val).toISOString() : null });
-                    }}
-                />
-                <StripMetric 
-                    title="Nacionalização" 
-                    value={fmtBrl(nacionalizacao)} 
-                    sub="Diferença Real / Pgto" 
-                    color="text-emerald-600 dark:text-emerald-400"
-                    date={dateNacionalizacao}
-                    setDate={(val: string) => {
-                        setDateNacionalizacao(val);
-                        handleChange({ date_nacionalizacao: val ? new Date(val).toISOString() : null });
-                    }}
-                />
-            </div>
+        const payload: Partial<ImportOperation> = {};
+        payload[field] = value ? new Date(value).toISOString() : null;
+        handleChange(payload);
+    };
 
-            <DataTableShell
-                title="Fluxo financeiro por contêiner"
-                isEmpty={!operation.containers || operation.containers.length === 0}
-                emptyState={
-                    <EmptyState
-                        size="compact"
-                        icon={<Box />}
-                        title="Nenhum contêiner vinculado"
-                        description="Adicione contêineres à operação para visualizar os desembolsos."
-                    />
-                }
-            >
-                <div className="overflow-x-auto">
-                    <Table className="w-full text-left border-collapse">
-                        <TableHeader>
-                            <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                                <TableHead className="px-4 py-2.5">Contêiner</TableHead>
-                                <TableHead className="px-4 py-2.5 text-right">PI</TableHead>
-                                <TableHead className="px-4 py-2.5 text-right">Mold</TableHead>
-                                <TableHead className="px-4 py-2.5 text-right">1º Pgto</TableHead>
-                                <TableHead className="px-4 py-2.5 text-right">2º Pgto</TableHead>
-                                <TableHead className="px-4 py-2.5 text-right">Real TTL Cost</TableHead>
-                                <TableHead className="px-4 py-2.5 text-right">Nacionalização (R$)</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-                            {(operation.containers || []).map((container) => {
-                                const items = container.items || [];
-                                const cPI = items.reduce((s, i) => s + (i.fob_30_percent || 0), 0);
-                                const cMold = items.reduce((s, i) => s + (i.fob_70_percent || 0), 0);
-                                const cReal = items.reduce((s, i) => s + (i.real_total_import_cost || 0), 0);
-                                const cTotalPagosBRL = (cPI + cMold) * dolar;
-                                const cNac = cReal - cTotalPagosBRL;
-                                const cValorPrimeiro = cPI * (pctPrimeiro / 100);
-                                const cValorSegundo = cPI * (pctSegundo / 100) + cMold;
+    const installments = buildOperationInstallments({
+        ...operation,
+        financeiro_pct_primeiro: pctPrimeiro,
+        financeiro_pct_segundo: pctSegundo,
+        date_primeiro_pagamento: datePrimeiro || null,
+        date_segundo_pagamento: dateSegundo || null,
+        date_nacionalizacao: dateNacionalizacao || null,
+    });
+    const primeiroPagamento = installments[0];
+    const segundoPagamento = installments[1];
+    const nacionalizacaoParcela = installments[2];
 
-                                return (
-                                    <TableRow key={container.id} className="group hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors">
-                                        <TableCell className="px-4 py-2.5 font-medium text-zinc-950 dark:text-zinc-50 text-xs">
-                                            <div className="flex items-center gap-2">
-                                                <Box className="w-3.5 h-3.5 text-zinc-400 dark:text-zinc-500" />
-                                                {container.name}
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="px-4 py-2.5 text-right font-mono text-zinc-500 dark:text-zinc-400 text-xs tabular-nums">{fmtUsd(cPI)}</TableCell>
-                                        <TableCell className="px-4 py-2.5 text-right font-mono text-zinc-500 dark:text-zinc-400 text-xs tabular-nums">{fmtUsd(cMold)}</TableCell>
-                                        <TableCell className="px-4 py-2.5 text-right font-mono text-indigo-600 dark:text-indigo-400 text-xs tabular-nums font-semibold">{fmtUsd(cValorPrimeiro)}</TableCell>
-                                        <TableCell className="px-4 py-2.5 text-right font-mono text-amber-600 dark:text-amber-400 text-xs tabular-nums font-semibold">{fmtUsd(cValorSegundo)}</TableCell>
-                                        <TableCell className="px-4 py-2.5 text-right font-mono text-zinc-950 dark:text-zinc-50 text-xs tabular-nums font-medium">{fmtBrl(cReal)}</TableCell>
-                                        <TableCell className="px-4 py-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400 text-xs tabular-nums font-semibold">{fmtBrl(cNac)}</TableCell>
-                                    </TableRow>
-                                );
-                            })}
-                            <TableRow className="bg-zinc-50/70 dark:bg-zinc-900/40 border-t border-zinc-200/80 dark:border-zinc-800/80">
-                                <TableCell className="px-4 py-3 font-semibold text-zinc-950 dark:text-zinc-50 text-xs">Total</TableCell>
-                                <TableCell className="px-4 py-3 text-right font-mono text-zinc-950 dark:text-zinc-50 text-xs tabular-nums font-semibold">{fmtUsd(PI)}</TableCell>
-                                <TableCell className="px-4 py-3 text-right font-mono text-zinc-950 dark:text-zinc-50 text-xs tabular-nums font-semibold">{fmtUsd(Mold)}</TableCell>
-                                <TableCell className="px-4 py-3 text-right font-mono text-indigo-600 dark:text-indigo-400 text-xs tabular-nums font-semibold">{fmtUsd(valorPrimeiroPagamento)}</TableCell>
-                                <TableCell className="px-4 py-3 text-right font-mono text-amber-600 dark:text-amber-400 text-xs tabular-nums font-semibold">{fmtUsd(valorSegundoPagamento)}</TableCell>
-                                <TableCell className="px-4 py-3 text-right font-mono text-zinc-950 dark:text-zinc-50 text-xs tabular-nums font-semibold">{fmtBrl(realTotalImportCost)}</TableCell>
-                                <TableCell className="px-4 py-3 text-right font-mono text-emerald-600 dark:text-emerald-400 text-xs tabular-nums font-semibold">{fmtBrl(nacionalizacao)}</TableCell>
-                            </TableRow>
-                        </TableBody>
-                    </Table>
-                </div>
-            </DataTableShell>
-        </div>
+    // Percentuais reais de sinal/embarque em relação ao total pago em moeda
+    // estrangeira (não o recorte interno da PI), evitando rótulos "100%" e "0%"
+    // quando o sinal representa, por exemplo, 30% do FOB.
+    const firstUsd = primeiroPagamento.amountUsd ?? 0;
+    const secondUsd = segundoPagamento.amountUsd ?? 0;
+    const foreignPaymentsTotal = firstUsd + secondUsd;
+    const signalSharePct =
+        foreignPaymentsTotal > 0 ? (firstUsd / foreignPaymentsTotal) * 100 : pctPrimeiro;
+    const shippingSharePct =
+        foreignPaymentsTotal > 0 ? (secondUsd / foreignPaymentsTotal) * 100 : pctSegundo;
+
+    const paymentRows: PaymentRow[] = [
+        {
+            id: 'first',
+            title: `${formatSharePercent(signalSharePct)}% Sinal`,
+            installment: primeiroPagamento,
+            icon: Wallet,
+            toneClass: styles.paymentIconPurple,
+            dateValue: datePrimeiro,
+            percentValue: pctPrimeiro,
+            percentLabel: 'da PI',
+            onPercentChange: handlePctPrimeiroChange,
+            onDateChange: (value) => handleDateChange('date_primeiro_pagamento', value),
+        },
+        {
+            id: 'second',
+            title: `${formatSharePercent(shippingSharePct)}% Embarque`,
+            installment: segundoPagamento,
+            icon: Ship,
+            toneClass: styles.paymentIconAmber,
+            dateValue: dateSegundo,
+            percentValue: pctSegundo,
+            percentLabel: 'da PI + Mold',
+            onPercentChange: handlePctSegundoChange,
+            onDateChange: (value) => handleDateChange('date_segundo_pagamento', value),
+        },
+        {
+            id: 'nationalization',
+            title: 'Desembaraço',
+            installment: nacionalizacaoParcela,
+            icon: Landmark,
+            toneClass: styles.paymentIconTeal,
+            dateValue: dateNacionalizacao,
+            onDateChange: (value) => handleDateChange('date_nacionalizacao', value),
+        },
+    ];
+
+    const paidById: Record<OperationInstallmentId, boolean> = {
+        first: resolveInstallmentPaid(operation, 'first', 0),
+        second: resolveInstallmentPaid(operation, 'second', 1),
+        nationalization: resolveInstallmentPaid(operation, 'nationalization', 2),
+    };
+
+    const totalBrl = installments.reduce((sum, installment) => sum + installment.amountBrl, 0);
+    const paidBrl = installments.reduce(
+        (sum, installment) =>
+            paidById[installment.id] ? sum + installment.amountBrl : sum,
+        0,
     );
-}
+    const remainingBrl = totalBrl - paidBrl;
 
-interface StripMetricProps {
-    title: string;
-    value: string;
-    sub?: string;
-    color: string;
-    pct?: number;
-    setPct?: (val: number) => void;
-    label?: string;
-    date: string;
-    setDate: (val: string) => void;
-}
-
-function StripMetric({ title, value, sub, color, pct, setPct, label, date, setDate }: StripMetricProps) {
     return (
-        <div className="p-5 hover:bg-zinc-50/60 dark:hover:bg-zinc-900/30 transition-colors flex flex-col justify-between">
-            <div>
-                <div className="text-zinc-500 dark:text-zinc-400 text-xs mb-1.5 font-medium">{title}</div>
-                <div className={cn("text-2xl font-mono tracking-tight font-semibold tabular-nums", color)}>{value}</div>
-                {sub ? (
-                    <div className="text-zinc-500 dark:text-zinc-400 text-xs mt-1.5 h-8 flex items-center font-mono">{sub}</div>
-                ) : (
-                    <div className="flex items-center gap-2 mt-1.5">
-                        <div className="relative flex items-center">
-                            <Input
-                                type="number"
-                                min="0"
-                                max="100"
-                                value={pct}
-                                onChange={(e) => {
-                                    let v = Number(e.target.value);
-                                    if (v < 0) v = 0;
-                                    if (v > 100) v = 100;
-                                    setPct?.(v);
-                                }}
-                                className="w-16 h-8 bg-white dark:bg-zinc-900/60 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors rounded-lg px-2 pr-5 text-zinc-950 dark:text-zinc-50 text-xs font-mono tabular-nums outline-none border border-zinc-200/80 dark:border-zinc-800/80 focus:border-zinc-400 dark:focus:border-zinc-600"
-                            />
-                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500 text-[10px] font-medium">%</span>
+        <div className="mx-auto w-full max-w-[1480px] font-sans animate-in fade-in slide-in-from-bottom-2 duration-300">
+            <div className={styles.financeLayout}>
+                <section className="min-w-0">
+                    <div className={cn(styles.sectionTop, 'flex-wrap')}>
+                        <div className="flex min-w-0 items-center gap-2.5">
+                            <h3 className={styles.sectionHeading}>Agenda de pagamentos</h3>
+                            <span className={styles.countPill}>{paymentRows.length}</span>
                         </div>
-                        <span className="text-zinc-500 dark:text-zinc-400 text-xs">{label}</span>
-                    </div>
-                )}
-            </div>
 
-            <div className="mt-5 pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80">
-                <div className="text-zinc-500 dark:text-zinc-400 text-[11px] mb-1.5 font-medium">Data prevista</div>
-                <div className="relative inline-flex group/date">
-                    <Input 
-                        type="date"
-                        value={date}
-                        onChange={(e) => setDate(e.target.value)}
-                        className="absolute inset-0 opacity-0 cursor-pointer w-full h-full z-10"
-                    />
-                    <div className="h-8 bg-white dark:bg-zinc-900/60 group-hover/date:bg-zinc-50 dark:group-hover/date:bg-zinc-900 transition-colors rounded-lg px-3 flex items-center justify-center border border-zinc-200/80 dark:border-zinc-800/80 pointer-events-none">
-                        <span className={cn("text-xs font-mono font-medium tabular-nums", date ? "text-zinc-950 dark:text-zinc-50" : "text-zinc-400 dark:text-zinc-500")}>
-                            {date ? date.split('-').reverse().join('/') : '--/--/----'}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-3">
+                            {onOpenVoyage && (
+                                <button
+                                    type="button"
+                                    onClick={onOpenVoyage}
+                                    className={styles.inlineLink}
+                                >
+                                    Embarque <span aria-hidden="true">↗</span>
+                                </button>
+                            )}
+                            {onSaveFinanceiro && isDirty && (
+                                <button
+                                    type="button"
+                                    onClick={onSaveFinanceiro}
+                                    disabled={savingFinanceiro}
+                                    className="inline-flex h-8 max-sm:h-10 items-center gap-1.5 rounded-lg bg-[#7753d9] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#6845c4] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#8b6ee6] dark:hover:bg-[#9b82ee]"
+                                >
+                                    {savingFinanceiro ? (
+                                        <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                        <Save className="size-3.5" aria-hidden="true" />
+                                    )}
+                                    <span>{savingFinanceiro ? 'Salvando...' : 'Salvar financeiro'}</span>
+                                </button>
+                            )}
+                        </div>
                     </div>
+
+                    <div className={styles.paymentList}>
+                        {paymentRows.map((row) => {
+                            const Icon = row.icon;
+                            const isOpen = expandedPayment === row.id;
+                            const isPaid = paidById[row.id];
+                            const editorId = `payment-editor-${row.id}`;
+                            const weekDateLabel = formatWeekDateLabel(row.installment.date);
+
+                            return (
+                                <div key={row.id}>
+                                    <button
+                                        type="button"
+                                        aria-expanded={isOpen}
+                                        aria-controls={editorId}
+                                        onClick={() => setExpandedPayment(isOpen ? null : row.id)}
+                                        className={styles.paymentRow}
+                                    >
+                                        <span className={cn(styles.paymentIcon, row.toneClass)}>
+                                            <Icon size={19} aria-hidden="true" />
+                                        </span>
+
+                                        <span className={styles.paymentMeta}>
+                                            <b>{row.title}</b>
+                                            <small>
+                                                {weekDateLabel
+                                                    ? `Semana de ${weekDateLabel}`
+                                                    : 'Semana sem data prevista'}
+                                            </small>
+                                        </span>
+
+                                        <span
+                                            className={cn(
+                                                styles.paymentStatus,
+                                                isPaid
+                                                    ? styles.paymentStatusPaid
+                                                    : styles.paymentStatusScheduled,
+                                            )}
+                                        >
+                                            {isPaid ? 'Pago' : 'Agendado'}
+                                        </span>
+
+                                        <span className={styles.paymentRight}>
+                                            <b>{fmtBrl(row.installment.amountBrl)}</b>
+                                            <small>
+                                                {row.installment.amountUsd != null
+                                                    ? fmtUsd(row.installment.amountUsd)
+                                                    : '—'}
+                                            </small>
+                                        </span>
+
+                                        <ChevronRight
+                                            className={cn(
+                                                'size-4 shrink-0 text-[#a29db0] transition-transform dark:text-[#8f88a6]',
+                                                isOpen && 'rotate-90',
+                                            )}
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+
+                                    {isOpen && (
+                                        <div
+                                            id={editorId}
+                                            className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-[#eae8ee] bg-[#fcfbfd] p-3 dark:border-[#2a2736] dark:bg-white/[0.02] sm:ml-[54px] sm:grid-cols-2"
+                                        >
+                                            {row.percentValue != null && row.onPercentChange && (
+                                                <label className="grid gap-1.5">
+                                                    <span className="text-[11px] font-medium text-[#736f7e] dark:text-[#b1abc0]">
+                                                        Percentual
+                                                        {row.percentLabel ? ` · ${row.percentLabel}` : ''}
+                                                    </span>
+                                                    <span className="relative flex items-center">
+                                                        <Input
+                                                            type="number"
+                                                            min="0"
+                                                            max="100"
+                                                            step="0.1"
+                                                            value={row.percentValue}
+                                                            onChange={(e) =>
+                                                                row.onPercentChange?.(e.target.value)
+                                                            }
+                                                            className="h-9 w-full rounded-lg border-[#eae8ee] bg-white px-3 pr-8 text-xs font-mono tabular-nums text-[#24212e] dark:border-[#2a2736] dark:bg-white/[0.03] dark:text-[#f1edf9]"
+                                                        />
+                                                        <span className="pointer-events-none absolute right-3 text-[11px] font-medium text-[#8a8696] dark:text-[#a099b4]">
+                                                            %
+                                                        </span>
+                                                    </span>
+                                                </label>
+                                            )}
+
+                                            <label className="grid gap-1.5">
+                                                <span className="text-[11px] font-medium text-[#736f7e] dark:text-[#b1abc0]">
+                                                    Data prevista
+                                                </span>
+                                                <Input
+                                                    type="date"
+                                                    value={row.dateValue}
+                                                    onChange={(e) => row.onDateChange(e.target.value)}
+                                                    className="h-9 w-full rounded-lg border-[#eae8ee] bg-white px-3 text-xs font-mono tabular-nums text-[#24212e] dark:border-[#2a2736] dark:bg-white/[0.03] dark:text-[#f1edf9]"
+                                                />
+                                            </label>
+
+                                            <p className="text-[11px] leading-relaxed text-[#8a8696] dark:text-[#a099b4] sm:col-span-2">
+                                                Base: {row.installment.basisLabel} · Semana do caixa:{' '}
+                                                {row.installment.cashWeek != null
+                                                    ? `Semana ${row.installment.cashWeek}`
+                                                    : 'sem data'}{' '}
+                                                · {LOCAL_ASSUMPTION_BADGE}
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    <div className={styles.infoNote}>
+                        <Info className="size-3.5 shrink-0 text-[#7753d9]/70 dark:text-[#b095ff]/70" />
+                        <p>{LOCAL_ASSUMPTIONS_NOTE}</p>
+                    </div>
+                </section>
+
+                <div className="min-w-0">
+                    <FinanceDonutCard
+                        paidBrl={paidBrl}
+                        remainingBrl={remainingBrl}
+                        totalBrl={totalBrl}
+                        onCompareClosing={onOpenClosing}
+                    />
                 </div>
             </div>
         </div>

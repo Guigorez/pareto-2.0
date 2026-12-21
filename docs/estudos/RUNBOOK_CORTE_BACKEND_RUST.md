@@ -65,7 +65,6 @@ Resumo consolidado das divergências documentadas em [`backend-rust/paridade/sta
 | Área / Rota | Python (legado) | Rust (`pareto-sales-api`) | Impacto / Decisão requerida |
 |---|---|---|---|
 | `GET /api/v1/sales/dashboard` | `cached: true` na repetição | `cached: false` | Metadado de cache difere; payloads de KPIs/séries idênticos. |
-| `GET /api/v1/sales/analytics/retrospective` | Mês inválido (`month=13`) retorna `500` | Mês inválido retorna `400` | Validação mais estrita no Rust; aceitar `400`. |
 | `POST /api/v1/tasks/boards` | Falha em trigger de auditoria retorna `201` (com rollback) | Falha de auditoria retorna `500` (com rollback) | Ambos mantêm atomicidade; status HTTP de falha difere. |
 | `POST/PATCH` Tarefas (`/api/v1/tasks/...`) | Textos de erro próprios; títulos em branco e falha de auditoria divergem; `supervisors` retorna `500` (tabela `roles` removida) | Campos extras de evidência; alias de listagem; `supervisors` retorna `200` | Aceitar correção em `supervisors` e mensagens/status do Rust. |
 | `GET /api/v1/tasks/calendar-events` (com filtro de datas) | Retorna `500` | Retorna lista esperada com `200` | Correção no Rust; validar na UI de calendário. |

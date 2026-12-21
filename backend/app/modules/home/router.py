@@ -172,10 +172,20 @@ async def get_home_hub(
 
     # 4. Menções Recentes (@usuario em notas de operações)
     # Como as menções no OperationNote estão num campo JSON text `mentions` 
-    # (ex: '["user_1", "user_2"]'), usar `like` provisório para SQLite
-    stmt_mentions = select(OperationNote).where(
-        OperationNote.mentions.like(f"%{user_id}%")
-    ).order_by(OperationNote.created_at.desc()).limit(5)
+    # (ex: '["user_1", "user_2"]'), usar `like` provisório para SQLite.
+    # Escopo por empresa via ImportOperation para impedir vazamento entre tenants.
+    stmt_mentions = (
+        select(OperationNote)
+        .join(ImportOperation, ImportOperation.id == OperationNote.operation_id)
+        .where(
+            ImportOperation.company_id == company_id,
+            # mentions is stored as a JSON array of quoted ids, so matching the
+            # quoted id avoids substring collisions such as user-1 vs user-10.
+            OperationNote.mentions.like(f'%"{user_id}"%'),
+        )
+        .order_by(OperationNote.created_at.desc())
+        .limit(5)
+    )
     
     mentions_objs = (await db.execute(stmt_mentions)).scalars().all()
     recent_mentions = []

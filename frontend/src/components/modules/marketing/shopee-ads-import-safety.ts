@@ -96,8 +96,53 @@ export interface ShopeeReconciliation {
   manual_or_unproven_skus?: string[];
   existing_sources?: string[];
   duplicate: boolean;
+  skipped_count?: number;
   rows: ShopeeReconciliationRow[];
   sources: string[];
+}
+
+export interface ImportCountSummary {
+  readRows: number | null;
+  insertedRows: number;
+  updatedRows: number;
+  appliedRows: number;
+  skippedRows: number;
+  rejectedRows: number;
+}
+
+/**
+ * Resume o que a importação leu, gravou, ignorou e rejeitou.
+ * "Ignoradas" são linhas reconhecidas sem gravação (idênticas ou pausadas);
+ * "sem vínculo" são anúncios que não puderam ser associados a um SKU.
+ */
+export function summarizeImportCounts(
+  summary?: ShopeeUploadSummary | null,
+  result?:
+    | {
+        inserted_count?: number;
+        updated_count?: number;
+        skipped_count?: number;
+      }
+    | null,
+): ImportCountSummary {
+  const insertedRows = Math.max(0, Number(result?.inserted_count ?? 0));
+  const updatedRows = Math.max(0, Number(result?.updated_count ?? 0));
+  const skippedRows = Math.max(0, Number(result?.skipped_count ?? 0));
+  const readRows =
+    typeof summary?.total_file_rows === "number"
+      ? summary.total_file_rows
+      : typeof summary?.valid_data_rows === "number"
+        ? summary.valid_data_rows
+        : null;
+
+  return {
+    readRows,
+    insertedRows,
+    updatedRows,
+    appliedRows: insertedRows + updatedRows,
+    skippedRows,
+    rejectedRows: Math.max(0, Number(summary?.unmapped_rows_count ?? 0)),
+  };
 }
 
 export interface ImportSafetyEvaluation {

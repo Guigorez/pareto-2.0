@@ -159,7 +159,7 @@ def test_tiktok_processor_xlsx_structure():
 
 
 @pytest.mark.asyncio
-async def test_exportar_etiquetas_fallback_novoon():
+async def test_exportar_etiquetas_does_not_fallback_to_other_tenant():
     raw_bytes = SAMPLE_TIKTOK_CSV.encode("utf-8")
     
     # User is in animoshop tenant
@@ -211,6 +211,9 @@ async def test_exportar_etiquetas_fallback_novoon():
         
         response = await exportar_etiquetas(request=mock_request, file=upload_file, db=mock_db)
         
-        assert response["total_records"] == 1
-        assert response["records"][0]["Número"] == "13240"
-        assert response["records"][0]["Empresa"] == "Novoon"
+        # Tenant isolation: when the active company has no rows, never query
+        # another company's ERP credentials as a fallback.
+        assert response["total_records"] == 0
+        assert response["records"] == []
+        assert query_calls
+        assert all(creds is None for creds in query_calls)

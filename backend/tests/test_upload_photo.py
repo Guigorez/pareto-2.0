@@ -58,7 +58,11 @@ async def test_upload_product_photo_invalid_extension(photo_app):
 
 
 @pytest.mark.asyncio
-async def test_upload_product_photo_requires_authentication():
+async def test_upload_product_photo_requires_authentication(monkeypatch):
+    # Local development injects its own fixture identity for missing tokens.
+    from app.core.config import settings
+
+    monkeypatch.setattr(settings, "ENV", "production")
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         response = await ac.post("/api/v1/purchase/upload-photo", files={"file": ("test.png", b"image", "image/png")})
         assert response.status_code == 401

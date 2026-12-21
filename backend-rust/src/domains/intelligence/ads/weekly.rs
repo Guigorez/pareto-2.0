@@ -579,6 +579,74 @@ pub(crate) async fn build_grid(
                 .insert(id);
         }
     }
+    let week_period = 283
+        + (end - NaiveDate::from_ymd_opt(2025, 10, 22).unwrap())
+            .num_days()
+            .div_euclid(7) as i32;
+    let goal = db(sqlx::query_scalar::<_, i64>(
+        "SELECT id::bigint FROM smart_goals WHERE company_id=$1 AND year=$2 AND month=$3 ORDER BY id DESC LIMIT 1",
+    )
+    .bind(company)
+    .bind(end.year())
+    .bind(end.month() as i32)
+    .fetch_optional(pool)
+    .await)?;
+    let goal = if goal.is_some() {
+        goal
+    } else {
+        let prev = if end.month() == 1 {
+            (end.year() - 1, 12)
+        } else {
+            (end.year(), end.month() as i32 - 1)
+        };
+        db(sqlx::query_scalar::<_, i64>(
+            "SELECT id::bigint FROM smart_goals WHERE company_id=$1 AND year=$2 AND month=$3 ORDER BY id DESC LIMIT 1",
+        )
+        .bind(company)
+        .bind(prev.0)
+        .bind(prev.1)
+        .fetch_optional(pool)
+        .await)?
+    };
+    let mut goal_margins: HashMap<String, Vec<f64>> = HashMap::new();
+    if let Some(gid) = goal {
+        let mut member_skus = BTreeSet::new();
+        for key in grouped.keys() {
+            if let Some(meta) = row_meta.get(key) {
+                if meta.3.is_empty() {
+                    member_skus.insert(meta.2.clone());
+                } else {
+                    member_skus.extend(meta.3.iter().cloned());
+                }
+            }
+        }
+        let members: Vec<String> = member_skus.into_iter().collect();
+        if !members.is_empty() {
+            let cfgs = db(sqlx::query(
+                "SELECT btrim(product_code) AS product_code,weekly_config FROM goal_products WHERE goal_id=$1 AND btrim(product_code)=ANY($2)",
+            )
+            .bind(gid)
+            .bind(&members)
+            .fetch_all(pool)
+            .await)?;
+            for g in cfgs {
+                let code: String = g.try_get("product_code").unwrap_or_default();
+                let raw: String = g.try_get("weekly_config").unwrap_or_else(|_| "[]".into());
+                if let Ok(a) = serde_json::from_str::<Vec<Value>>(&raw) {
+                    for item in a {
+                        if item.get("period").and_then(Value::as_i64) == Some(week_period as i64) {
+                            let margin = item
+                                .get("target_margin")
+                                .and_then(Value::as_f64)
+                                .unwrap_or(0.0);
+                            goal_margins.entry(code.clone()).or_default().push(margin);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
     let mut output = Vec::new();
     for (key, day_records) in grouped {
         let meta = row_meta.get(&key).cloned().ok_or_else(internal)?;
@@ -681,42 +749,14 @@ pub(crate) async fn build_grid(
             None
         };
         let mut target_margin = None;
-        let week_period = 283
-            + (end - NaiveDate::from_ymd_opt(2025, 10, 22).unwrap())
-                .num_days()
-                .div_euclid(7) as i32;
-        let goal=db(sqlx::query_scalar::<_,i64>("SELECT id::bigint FROM smart_goals WHERE company_id=$1 AND year=$2 AND month=$3 ORDER BY id DESC LIMIT 1").bind(company).bind(end.year()).bind(end.month() as i32).fetch_optional(pool).await)?;
-        let prev = if end.month() == 1 {
-            (end.year() - 1, 12)
-        } else {
-            (end.year(), end.month() as i32 - 1)
-        };
-        let goal = if goal.is_some() {
-            goal
-        } else {
-            db(sqlx::query_scalar::<_,i64>("SELECT id::bigint FROM smart_goals WHERE company_id=$1 AND year=$2 AND month=$3 ORDER BY id DESC LIMIT 1").bind(company).bind(prev.0).bind(prev.1).fetch_optional(pool).await)?
-        };
-        if let Some(gid) = goal {
-            let cfgs=db(sqlx::query("SELECT product_code,weekly_config FROM goal_products WHERE goal_id=$1 AND btrim(product_code)=ANY($2)").bind(gid).bind(&members).fetch_all(pool).await)?;
-            let mut margins = Vec::new();
-            for g in cfgs {
-                let raw: String = g.try_get("weekly_config").unwrap_or_else(|_| "[]".into());
-                if let Ok(a) = serde_json::from_str::<Vec<Value>>(&raw) {
-                    for item in a {
-                        if item.get("period").and_then(Value::as_i64) == Some(week_period as i64) {
-                            margins.push(
-                                item.get("target_margin")
-                                    .and_then(Value::as_f64)
-                                    .unwrap_or(0.0),
-                            );
-                            break;
-                        }
-                    }
-                }
+        let mut margins = Vec::new();
+        for member in &members {
+            if let Some(values) = goal_margins.get(member) {
+                margins.extend(values.iter().copied());
             }
-            if !margins.is_empty() {
-                target_margin = Some(margins.iter().sum::<f64>() / margins.len() as f64);
-            }
+        }
+        if !margins.is_empty() {
+            target_margin = Some(margins.iter().sum::<f64>() / margins.len() as f64);
         }
         let real_margin = target_margin.zip(tacos).map(|(a, b)| round(a - b, 1));
         let name = meta
@@ -840,30 +880,81 @@ async fn upsert_weekly(
     }
     let orders = p.orders_with_ads.unwrap_or(0).div_euclid(7);
     let total = p.total_orders.unwrap_or(0).div_euclid(7);
-    let mut result: Vec<SpendResponse> = Vec::with_capacity(7);
+    let end = start + Duration::days(6);
+    let existing_rows = db(sqlx::query(
+        "SELECT id::bigint AS id, spend_date::date AS day, import_managed FROM ad_spend WHERE company_id=$1 AND btrim(product_sku)=$2 AND channel=$3 AND spend_date BETWEEN $4 AND $5 ORDER BY spend_date, id DESC FOR UPDATE",
+    )
+    .bind(company)
+    .bind(&sku)
+    .bind(&channel)
+    .bind(start)
+    .bind(end)
+    .fetch_all(&mut *tx)
+    .await)?;
+    let mut existing_by_day: HashMap<NaiveDate, (i64, bool)> = HashMap::new();
+    for row in existing_rows {
+        let day: NaiveDate = db(row.try_get("day"))?;
+        let id: i64 = db(row.try_get("id"))?;
+        let managed: bool = db(row.try_get("import_managed"))?;
+        existing_by_day.entry(day).or_insert((id, managed));
+    }
+    if existing_by_day.values().any(|(_, managed)| *managed) {
+        return Err(fail(
+            StatusCode::BAD_REQUEST,
+            "Este total reúne origens de importação. Atualize o relatório da origem para preservar as demais parcelas.",
+        ));
+    }
+    let existing_ids: Vec<i64> = existing_by_day.values().map(|(id, _)| *id).collect();
+    if !existing_ids.is_empty() {
+        db(sqlx::query(
+            "UPDATE ad_spend SET ads_group_id=coalesce($1,ads_group_id),marketplace=$2,ads_category=CASE WHEN ads_category='MANUAL' OR $3='' THEN ads_category ELSE $3 END,updated_at=now() WHERE id=ANY($4) AND company_id=$5",
+        )
+        .bind(p.ads_group_id)
+        .bind(&marketplace)
+        .bind(&p.ads_category)
+        .bind(&existing_ids)
+        .bind(company)
+        .execute(&mut *tx)
+        .await)?;
+    }
+    let mut selected_ids = existing_ids;
+    let mut missing_days = Vec::new();
     for i in 0..7 {
-        let d = start + Duration::days(i);
-        let existing=db(sqlx::query("SELECT id::bigint,import_managed FROM ad_spend WHERE company_id=$1 AND btrim(product_sku)=$2 AND channel=$3 AND spend_date=$4 ORDER BY id DESC LIMIT 1 FOR UPDATE").bind(company).bind(&sku).bind(&channel).bind(d).fetch_optional(&mut *tx).await)?;
-        let id;
-        if let Some(r) = existing {
-            id = db(r.try_get::<i64, _>("id"))?;
-            let managed = db(r.try_get::<bool, _>("import_managed"))?;
-            if managed {
-                return Err(fail(StatusCode::BAD_REQUEST,"Este total reúne origens de importação. Atualize o relatório da origem para preservar as demais parcelas."));
-            }
-            db(sqlx::query("UPDATE ad_spend SET ads_group_id=coalesce($1,ads_group_id),marketplace=$2,ads_category=CASE WHEN ads_category='MANUAL' OR $3='' THEN ads_category ELSE $3 END,updated_at=now() WHERE id=$4 AND company_id=$5")
-                .bind(p.ads_group_id).bind(&marketplace).bind(&p.ads_category).bind(id).bind(company).execute(&mut *tx).await)?;
-        } else {
-            id = db(sqlx::query_scalar("INSERT INTO ad_spend(company_id,ads_group_id,product_sku,channel,spend_date,marketplace,ads_category,budget,spent,orders_with_ads,total_orders,impressions,clicks,revenue,items_sold,add_to_cart,import_managed,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,0,0,$8,$9,0,0,0,0,0,false,now(),now()) RETURNING id::bigint")
-                .bind(company).bind(p.ads_group_id).bind(&sku).bind(&channel).bind(d).bind(&marketplace).bind(&p.ads_category).bind(orders).bind(total)
-                .fetch_one(&mut *tx).await)?;
+        let day = start + Duration::days(i);
+        if !existing_by_day.contains_key(&day) {
+            missing_days.push(day);
         }
-        let row: SpendResponse = db(sqlx::query_as("SELECT id::bigint,ads_group_id::bigint,product_sku,channel,spend_date,budget::float8,spent::float8,orders_with_ads::bigint,total_orders::bigint,marketplace FROM ad_spend WHERE id=$1 AND company_id=$2")
-            .bind(id).bind(company).fetch_one(&mut *tx).await)?;
+    }
+    if !missing_days.is_empty() {
+        let inserted = db(sqlx::query(
+            "INSERT INTO ad_spend(company_id,ads_group_id,product_sku,channel,spend_date,marketplace,ads_category,budget,spent,orders_with_ads,total_orders,impressions,clicks,revenue,items_sold,add_to_cart,import_managed,created_at,updated_at) SELECT $1,$2,$3,$4,t.day,$5,$6,0,0,$7,$8,0,0,0,0,0,false,now(),now() FROM UNNEST($9::date[]) AS t(day) RETURNING id::bigint AS id",
+        )
+        .bind(company)
+        .bind(p.ads_group_id)
+        .bind(&sku)
+        .bind(&channel)
+        .bind(&marketplace)
+        .bind(&p.ads_category)
+        .bind(orders)
+        .bind(total)
+        .bind(&missing_days)
+        .fetch_all(&mut *tx)
+        .await)?;
+        for row in inserted {
+            selected_ids.push(db(row.try_get("id"))?);
+        }
+    }
+    let result: Vec<SpendResponse> = db(sqlx::query_as(
+        "SELECT id::bigint,ads_group_id::bigint,product_sku,channel,spend_date,budget::float8,spent::float8,orders_with_ads::bigint,total_orders::bigint,marketplace FROM ad_spend WHERE company_id=$1 AND id=ANY($2) ORDER BY spend_date, id",
+    )
+    .bind(company)
+    .bind(&selected_ids)
+    .fetch_all(&mut *tx)
+    .await)?;
+    for row in &result {
         if row.orders_with_ads > 0 && row.spent >= 0.0 {
-            apply_ads_cost(&mut tx, company, &members, &row).await?;
+            apply_ads_cost(&mut tx, company, &members, row).await?;
         }
-        result.push(row);
     }
     audit(&mut tx,company,&subject,&h,"sales.ad_spend_week_updated",Some(input_sku),json!({"product_sku":input_sku,"channel":p.channel,"marketplace":p.marketplace,"week_start_date":start,"ads_group_id":p.ads_group_id,"orders_with_ads":p.orders_with_ads,"total_orders":p.total_orders,"generated_rows":result.len()}), None).await?;
     db(tx.commit().await)?;

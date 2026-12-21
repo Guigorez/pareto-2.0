@@ -9,12 +9,12 @@ use axum::{
 };
 use serde_json::{json, Map, Value};
 use sqlx::{Postgres, QueryBuilder, Row, Transaction};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use crate::{authenticate, authorized_actor, authorized_company, AppState};
 
-use super::purchase_item_defaults::{INSERT_VARIANT, ZERO_DEFAULTS};
+use super::purchase_item_defaults::ZERO_DEFAULTS;
 
 fn round_decimal(value: f64, precision: usize) -> f64 {
     format!("{value:.precision$}").parse().unwrap_or(value)
@@ -334,15 +334,79 @@ async fn actor(headers: &HeaderMap, state: &AppState, company_id: i64) -> Result
     }
 }
 
-fn projected(row: &sqlx::postgres::PgRow, fields: &[&str]) -> Result<Value, sqlx::Error> {
-    let raw: Value = row.try_get("data")?;
+fn project_value(raw: &Value, fields: &[&str]) -> Value {
     let mut result = Map::new();
     for field in fields {
         if let Some(value) = raw.get(*field) {
             result.insert((*field).to_string(), value.clone());
         }
     }
-    Ok(Value::Object(result))
+    Value::Object(result)
+}
+fn projected(row: &sqlx::postgres::PgRow, fields: &[&str]) -> Result<Value, sqlx::Error> {
+    let raw: Value = row.try_get("data")?;
+    Ok(project_value(&raw, fields))
+}
+async fn insert_variant_rows(
+    tx: &mut Transaction<'_, Postgres>,
+    company_id: i64,
+    item_id: i64,
+    variants: &[Value],
+) -> Result<(), sqlx::Error> {
+    if variants.is_empty() {
+        return Ok(());
+    }
+    let mut voltages = Vec::with_capacity(variants.len());
+    let mut quantities = Vec::with_capacity(variants.len());
+    let mut fob_prices = Vec::with_capacity(variants.len());
+    let mut selling_prices = Vec::with_capacity(variants.len());
+    let mut skus = Vec::with_capacity(variants.len());
+    for variant in variants {
+        voltages.push(
+            variant
+                .get("voltage")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_owned(),
+        );
+        quantities.push(
+            variant
+                .get("quantity")
+                .and_then(Value::as_i64)
+                .unwrap_or(0),
+        );
+        fob_prices.push(
+            variant
+                .get("fob_unit_price")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0),
+        );
+        selling_prices.push(
+            variant
+                .get("selling_price")
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0),
+        );
+        skus.push(
+            variant
+                .get("sku")
+                .and_then(Value::as_str)
+                .map(str::to_owned),
+        );
+    }
+    sqlx::query(
+        "INSERT INTO purchase_item_variant(company_id,item_id,voltage,quantity,fob_unit_price,selling_price,sku,unit_import_cost,unit_final_cost,margin_contribution,margin_contribution_percent,margin_net,margin_net_percent,margin_no_difal,margin_no_difal_percent) SELECT $1,$2,t.voltage,t.quantity,t.fob_unit_price,t.selling_price,t.sku,0,0,0,0,0,0,0,0 FROM unnest($3::text[],$4::bigint[],$5::float8[],$6::float8[],$7::text[]) AS t(voltage,quantity,fob_unit_price,selling_price,sku)",
+    )
+    .bind(company_id)
+    .bind(item_id)
+    .bind(&voltages)
+    .bind(&quantities)
+    .bind(&fob_prices)
+    .bind(&selling_prices)
+    .bind(&skus)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
 }
 fn response_defaults(value: &mut Value) {
     let Some(object) = value.as_object_mut() else {
@@ -672,32 +736,67 @@ async fn list_catalog(State(state): State<Arc<AppState>>, headers: HeaderMap) ->
         Ok(id) => id,
         Err(e) => return e,
     };
-    let rows = sqlx::query(r#"SELECT to_jsonb(p) AS data FROM purchase_item p
+    let rows = match sqlx::query(r#"SELECT to_jsonb(p) AS data FROM purchase_item p
       JOIN (SELECT lower(trim(product_name)) norm, max(id) id FROM purchase_item
         WHERE company_id=$1 AND coalesce(is_catalog_deleted,false)=false GROUP BY lower(trim(product_name))) latest ON latest.id=p.id
       WHERE p.company_id=$1 AND coalesce(p.is_catalog_deleted,false)=false ORDER BY p.product_name"#)
-        .bind(company_id).fetch_all(&state.db).await;
-    match rows {
-        Ok(rows) => {
-            let mut items = Vec::with_capacity(rows.len());
-            for row in rows {
-                let id: i64 = match row
-                    .try_get::<Value, _>("data")
-                    .ok()
-                    .and_then(|v| v.get("id").and_then(Value::as_i64))
-                {
-                    Some(id) => id,
-                    None => return internal(),
-                };
-                match item_value(&state.db, id, company_id).await {
-                    Ok(Some(v)) => items.push(v),
-                    _ => return internal(),
-                }
-            }
-            Json(items).into_response()
-        }
-        Err(_) => internal(),
+        .bind(company_id)
+        .fetch_all(&state.db)
+        .await
+    {
+        Ok(rows) => rows,
+        Err(_) => return internal(),
+    };
+    let mut raw_items = Vec::with_capacity(rows.len());
+    let mut item_ids = Vec::with_capacity(rows.len());
+    for row in rows {
+        let raw: Value = match row.try_get("data") {
+            Ok(value) => value,
+            Err(_) => return internal(),
+        };
+        let Some(id) = raw.get("id").and_then(Value::as_i64) else {
+            return internal();
+        };
+        item_ids.push(id);
+        raw_items.push(raw);
     }
+    let variant_rows = if item_ids.is_empty() {
+        Vec::new()
+    } else {
+        match sqlx::query(
+            "SELECT v.item_id::bigint AS item_id, to_jsonb(v) AS data FROM purchase_item_variant v WHERE v.company_id=$1 AND v.item_id::bigint=ANY($2) ORDER BY v.item_id, v.id",
+        )
+        .bind(company_id)
+        .bind(&item_ids)
+        .fetch_all(&state.db)
+        .await
+        {
+            Ok(rows) => rows,
+            Err(_) => return internal(),
+        }
+    };
+    let mut variants_by_item: HashMap<i64, Vec<Value>> = HashMap::new();
+    for row in variant_rows {
+        let item_id: i64 = match row.try_get("item_id") {
+            Ok(value) => value,
+            Err(_) => return internal(),
+        };
+        let raw: Value = match row.try_get("data") {
+            Ok(value) => value,
+            Err(_) => return internal(),
+        };
+        let mut variant = project_value(&raw, VARIANT_RESPONSE_FIELDS);
+        variant_response_defaults(&mut variant);
+        variants_by_item.entry(item_id).or_default().push(variant);
+    }
+    let mut items = Vec::with_capacity(raw_items.len());
+    for (raw, id) in raw_items.iter().zip(item_ids) {
+        let mut item = project_value(raw, ITEM_RESPONSE_FIELDS);
+        response_defaults(&mut item);
+        item["variants"] = Value::Array(variants_by_item.remove(&id).unwrap_or_default());
+        items.push(item);
+    }
+    Json(items).into_response()
 }
 
 async fn create_catalog_item(
@@ -830,29 +929,11 @@ async fn create_catalog_item(
             .bind(round_decimal(total_fob, 2)).bind(carton_quantity).bind(id).bind(company_id).execute(&mut *tx).await.is_err(){return internal();}
         }
         if dual && !variants.is_empty() {
-            for v in variants {
-                if sqlx::query(INSERT_VARIANT)
-                    .bind(company_id)
-                    .bind(id)
-                    .bind(v.get("voltage").and_then(Value::as_str).unwrap_or(""))
-                    .bind(v.get("quantity").and_then(Value::as_i64).unwrap_or(0))
-                    .bind(
-                        v.get("fob_unit_price")
-                            .and_then(Value::as_f64)
-                            .unwrap_or(0.0),
-                    )
-                    .bind(
-                        v.get("selling_price")
-                            .and_then(Value::as_f64)
-                            .unwrap_or(0.0),
-                    )
-                    .bind(v.get("sku").and_then(Value::as_str))
-                    .execute(&mut *tx)
-                    .await
-                    .is_err()
-                {
-                    return internal();
-                }
+            if insert_variant_rows(&mut tx, company_id, id, variants)
+                .await
+                .is_err()
+            {
+                return internal();
             }
         }
     }
@@ -988,29 +1069,11 @@ async fn update_catalog_item(
                 .sum();
             if sqlx::query("UPDATE purchase_item SET quantity=$1,unit_fob=$2,sale_price=$3 WHERE id=$4 AND company_id=$5").bind(total_qty).bind(if total_qty>0{round_decimal(total_fob / total_qty as f64, 4)}else{0.0}).bind(if total_qty>0{round_decimal(total_sale / total_qty as f64, 2)}else{0.0}).bind(id).bind(company_id).execute(&mut *tx).await.is_err(){return internal();}
         }
-        for v in vs {
-            if sqlx::query(INSERT_VARIANT)
-                .bind(company_id)
-                .bind(id)
-                .bind(v.get("voltage").and_then(Value::as_str).unwrap_or(""))
-                .bind(v.get("quantity").and_then(Value::as_i64).unwrap_or(0))
-                .bind(
-                    v.get("fob_unit_price")
-                        .and_then(Value::as_f64)
-                        .unwrap_or(0.0),
-                )
-                .bind(
-                    v.get("selling_price")
-                        .and_then(Value::as_f64)
-                        .unwrap_or(0.0),
-                )
-                .bind(v.get("sku").and_then(Value::as_str))
-                .execute(&mut *tx)
-                .await
-                .is_err()
-            {
-                return internal();
-            }
+        if insert_variant_rows(&mut tx, company_id, id, vs)
+            .await
+            .is_err()
+        {
+            return internal();
         }
     }
     let mut builder = QueryBuilder::<Postgres>::new("UPDATE purchase_item SET ");

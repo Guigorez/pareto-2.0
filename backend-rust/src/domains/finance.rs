@@ -15,7 +15,7 @@ use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::{PgPool, Postgres, Row, Transaction};
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 
 use crate::{authenticate, authorized_company, AppState};
 
@@ -448,47 +448,13 @@ where
     })
 }
 
-fn decode_i64(row: &sqlx::postgres::PgRow, column: &str) -> ApiResult<i64> {
-    match row.try_get::<i64, _>(column) {
-        Ok(value) => Ok(value),
-        Err(big_err) => match row.try_get::<i32, _>(column) {
-            Ok(value) => Ok(i64::from(value)),
-            Err(int_err) => {
-                tracing::error!(?big_err, ?int_err, column, "failed to decode integer column");
-                Err(FinanceError::Internal)
-            }
-        },
-    }
-}
-
-fn decode_optional_i64(
-    row: &sqlx::postgres::PgRow,
-    column: &str,
-) -> ApiResult<Option<i64>> {
-    match row.try_get::<Option<i64>, _>(column) {
-        Ok(value) => Ok(value),
-        Err(big_err) => match row.try_get::<Option<i32>, _>(column) {
-            Ok(value) => Ok(value.map(i64::from)),
-            Err(int_err) => {
-                tracing::error!(
-                    ?big_err,
-                    ?int_err,
-                    column,
-                    "failed to decode optional integer column"
-                );
-                Err(FinanceError::Internal)
-            }
-        },
-    }
-}
-
 fn posting_from_row(r: sqlx::postgres::PgRow) -> ApiResult<Posting> {
     let raw: String = r.try_get("attachments").unwrap_or_else(|_| "[]".into());
     Ok(Posting {
-        id: decode_i64(&r, "id")?,
+        id: required_column(&r, "id")?,
         kind: required_column(&r, "type")?,
         title: required_column(&r, "title")?,
-        category_id: decode_optional_i64(&r, "category_id")?,
+        category_id: required_column(&r, "category_id")?,
         category_name: required_column(&r, "category_name")?,
         dre_subcategory: required_column(&r, "dre_subcategory")?,
         competence_date: required_column(&r, "competence_date")?,
@@ -509,8 +475,14 @@ fn posting_from_row(r: sqlx::postgres::PgRow) -> ApiResult<Posting> {
         attachments: serde_json::from_str(&raw).unwrap_or_else(|_| json!([])),
         recurrence_id: required_column(&r, "recurrence_id")?,
         recurrence_period: required_column(&r, "recurrence_period")?,
-        created_at: decode_required_utc_timestamp(&r, "created_at")?,
-        updated_at: decode_required_utc_timestamp(&r, "updated_at")?,
+        created_at: decode_utc_timestamp(&r, "created_at").ok_or_else(|| {
+            tracing::error!(column = "created_at", "failed to decode timestamp column");
+            FinanceError::Internal
+        })?,
+        updated_at: decode_utc_timestamp(&r, "updated_at").ok_or_else(|| {
+            tracing::error!(column = "updated_at", "failed to decode timestamp column");
+            FinanceError::Internal
+        })?,
     })
 }
 fn decimal_text(raw: String) -> ApiResult<Decimal> {
@@ -567,22 +539,38 @@ async fn list_postings(
         .map(posting_from_row)
         .collect::<ApiResult<Vec<_>>>()?;
     let today = Local::now().date_naive();
-    for posting in &mut postings {
-        if posting.status == "pending" && posting.due_date < today {
-            let updated = sqlx::query_scalar::<_, DateTime<Utc>>(
-                "UPDATE financial_postings SET status='overdue',updated_at=now() WHERE company_id=$1 AND id=$2 AND status='pending' RETURNING updated_at::timestamptz",
-            )
-            .bind(c)
-            .bind(posting.id)
-            .fetch_optional(&s.db)
-            .await
-            .map_err(|err| {
-                tracing::error!(?err, company_id = c, posting_id = posting.id, "failed to mark financial posting as overdue");
-                FinanceError::Internal
-            })?;
-            if let Some(updated_at) = updated {
+    let has_overdue = postings
+        .iter()
+        .any(|posting| posting.status == "pending" && posting.due_date < today);
+    if has_overdue {
+        let updated_rows = sqlx::query(
+            "UPDATE financial_postings SET status='overdue',updated_at=NOW() WHERE company_id=$1 AND status='pending' AND due_date < $2 RETURNING id::bigint AS id,updated_at::timestamptz AS updated_at",
+        )
+        .bind(c)
+        .bind(today)
+        .fetch_all(&s.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(?err, company_id = c, "failed to mark financial postings as overdue");
+            FinanceError::Internal
+        })?;
+        let updated: HashMap<i64, DateTime<Utc>> = updated_rows
+            .iter()
+            .map(|row| {
+                Ok((
+                    row.try_get::<i64, _>("id")
+                        .map_err(|_| FinanceError::Internal)?,
+                    row.try_get::<DateTime<Utc>, _>("updated_at")
+                        .map_err(|_| FinanceError::Internal)?,
+                ))
+            })
+            .collect::<ApiResult<_>>()?;
+        for posting in &mut postings {
+            if posting.status == "pending" && posting.due_date < today {
                 posting.status = "overdue".into();
-                posting.updated_at = updated_at;
+                if let Some(updated_at) = updated.get(&posting.id) {
+                    posting.updated_at = updated_at.clone();
+                }
             }
         }
     }
@@ -1547,26 +1535,6 @@ fn decode_utc_timestamp(row: &sqlx::postgres::PgRow, column: &str) -> Option<Dat
         .map(|value| value.and_utc())
 }
 
-fn decode_required_utc_timestamp(
-    row: &sqlx::postgres::PgRow,
-    column: &str,
-) -> ApiResult<DateTime<Utc>> {
-    match row.try_get::<DateTime<Utc>, _>(column) {
-        Ok(value) => Ok(value),
-        Err(tz_err) => match row.try_get::<chrono::NaiveDateTime, _>(column) {
-            Ok(value) => Ok(value.and_utc()),
-            Err(naive_err) => {
-                tracing::error!(
-                    ?tz_err,
-                    ?naive_err,
-                    column,
-                    "failed to decode timestamp column"
-                );
-                Err(FinanceError::Internal)
-            }
-        },
-    }
-}
 #[derive(Deserialize)]
 struct PatrimonioUpdate {
     scope: Option<String>,

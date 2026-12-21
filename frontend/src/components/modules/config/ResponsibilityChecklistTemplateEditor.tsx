@@ -16,6 +16,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Spinner } from '@/components/ui/spinner'
+import mobile from './admin-mobile.module.css'
 
 type ResponsibilityChecklistTemplateEditorProps = {
   responsibilityId: number
@@ -95,7 +96,7 @@ function ResponsibilityChecklistTemplateForm({
         </div>
         <div className="space-y-2">
           {items.map((item, index) => (
-            <div key={`${responsibilityId}-${index}`} className="flex items-center gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2">
+            <div key={`${responsibilityId}-${index}`} className={`flex items-center gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2 ${mobile.checklistRow}`}>
               <span className="w-5 text-center font-mono text-[11px] tabular-nums text-muted-foreground">{index + 1}</span>
               <Input aria-label={`Item ${index + 1}`} value={item.title} onChange={(event) => updateItem(index, { title: event.target.value })} placeholder="Ex.: Conferir evidência" className="h-8 text-xs" />
               <label className="flex shrink-0 items-center gap-1.5 text-[11px] text-muted-foreground"><Checkbox checked={item.required} onCheckedChange={(checked) => updateItem(index, { required: checked === true })} /> Obrigatório</label>
@@ -104,7 +105,7 @@ function ResponsibilityChecklistTemplateForm({
           ))}
           {!items.length && <p className="rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 p-3 text-center text-[11px] text-muted-foreground">Nenhum critério padrão configurado.</p>}
         </div>
-        <div className="flex flex-wrap justify-between gap-2">
+        <div className={`flex flex-wrap justify-between gap-2 ${mobile.checklistActions}`}>
           <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={addItem}><Plus className="size-3.5" /> Adicionar item</Button>
           <Button type="button" size="sm" className="gap-1.5" onClick={handleSave} disabled={saveTemplate.isPending || !name.trim()}>{saveTemplate.isPending ? <Spinner size="sm" variant="current" /> : <Save className="size-3.5" />} Salvar checklist</Button>
         </div>

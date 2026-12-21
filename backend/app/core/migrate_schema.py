@@ -19,6 +19,7 @@ from app.core.database import (
     async_session_factory,
     create_company_schema,
     register_sqlmodel_metadata,
+    validate_schema_name,
 )
 from app.core.company import Company
 from app.modules.organization.capabilities import ensure_default_capabilities
@@ -47,8 +48,6 @@ async def run_schema_sync() -> None:
             for col, col_type in pg_sales_cols:
                 await conn.execute(text(f"ALTER TABLE sales ADD COLUMN IF NOT EXISTS {col} {col_type}"))
 
-            await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_sale_items_sale_id ON sale_items (sale_id)"))
-            await conn.execute(text("CREATE INDEX IF NOT EXISTS ix_sale_items_company_id ON sale_items (company_id)"))
             await conn.execute(text("UPDATE sales SET channel = TRIM(channel) WHERE channel != TRIM(channel)"))
 
             pg_extra_cols = [
@@ -98,8 +97,9 @@ async def run_schema_sync() -> None:
                 await create_company_schema(schema)
 
             if settings.DATABASE_URL.startswith("postgresql"):
+                safe_schema = validate_schema_name(schema)
                 async with async_engine.begin() as conn:
-                    await conn.execute(text(f"SET search_path TO {schema}"))
+                    await conn.execute(text(f"SET search_path TO {safe_schema}"))
                     financial_cols = [
                         ("category_id", "INTEGER"),
                         ("dre_subcategory", "TEXT"),

@@ -111,6 +111,36 @@ fn github_cache() -> &'static RwLock<Option<CachedGitHubManifest>> {
     CACHE.get_or_init(|| RwLock::new(None))
 }
 
+static ASSET_API_CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+static ASSET_DOWNLOAD_CLIENT: OnceLock<Result<reqwest::Client, String>> = OnceLock::new();
+
+fn asset_api_client() -> Result<&'static reqwest::Client, &'static String> {
+    match ASSET_API_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .connect_timeout(Duration::from_secs(5))
+            .timeout(ASSET_API_TIMEOUT)
+            .build()
+            .map_err(|err| err.to_string())
+    }) {
+        Ok(client) => Ok(client),
+        Err(err) => Err(err),
+    }
+}
+
+fn asset_download_client() -> Result<&'static reqwest::Client, &'static String> {
+    match ASSET_DOWNLOAD_CLIENT.get_or_init(|| {
+        reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(ASSET_DOWNLOAD_TIMEOUT)
+            .build()
+            .map_err(|err| err.to_string())
+    }) {
+        Ok(client) => Ok(client),
+        Err(err) => Err(err),
+    }
+}
+
 async fn get_desktop_update(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -125,7 +155,7 @@ async fn resolve_manifest(client: &reqwest::Client, public_base: &str) -> Deskto
     }
 
     if let Some(path) = env_non_empty(ENV_MANIFEST_PATH) {
-        match std::fs::read_to_string(&path) {
+        match tokio::fs::read_to_string(&path).await {
             Ok(raw) => match manifest_from_json_str(&raw) {
                 Some(manifest) => return manifest,
                 None => {
@@ -300,6 +330,15 @@ async fn fetch_github_release(
         }
     }
 
+    // Hold the write lock across the refresh so concurrent requests wait for
+    // one upstream call instead of stampeding GitHub.
+    let mut guard = github_cache().write().await;
+    if let Some(cached) = guard.as_ref() {
+        if cached.repo == repo && cached.fetched_at.elapsed() < GITHUB_CACHE_TTL {
+            return Some(cached.selection());
+        }
+    }
+
     let url = format!("{GITHUB_API_BASE}/repos/{repo}/releases/latest");
     let mut request = client
         .get(&url)
@@ -335,7 +374,6 @@ async fn fetch_github_release(
     };
     let selection = selection_from_github_release_bytes(&bytes)?;
 
-    let mut guard = github_cache().write().await;
     *guard = Some(CachedGitHubManifest {
         repo,
         fetched_at: Instant::now(),
@@ -356,13 +394,9 @@ fn selection_from_github_release_json(raw: &str) -> Option<GitHubReleaseSelectio
     selection_from_github_release_bytes(raw.as_bytes())
 }
 
-fn manifest_from_github_release_bytes(raw: &[u8]) -> Option<DesktopUpdateManifest> {
-    selection_from_github_release_bytes(raw).map(|selection| selection.manifest)
-}
-
 #[cfg(test)]
 fn manifest_from_github_release_json(raw: &str) -> Option<DesktopUpdateManifest> {
-    manifest_from_github_release_bytes(raw.as_bytes())
+    selection_from_github_release_bytes(raw.as_bytes()).map(|selection| selection.manifest)
 }
 
 fn selection_from_github_release(release: &GitHubRelease) -> Option<GitHubReleaseSelection> {
@@ -421,12 +455,7 @@ async fn download_desktop_update(State(state): State<Arc<AppState>>) -> Response
         "{GITHUB_API_BASE}/repos/{repo}/releases/assets/{}",
         selection.asset_id
     );
-    let api_client = match reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
-        .connect_timeout(Duration::from_secs(5))
-        .timeout(ASSET_API_TIMEOUT)
-        .build()
-    {
+    let api_client = match asset_api_client() {
         Ok(client) => client,
         Err(err) => {
             tracing::warn!(repo = %repo, error = %err, "Failed to build GitHub asset client.");
@@ -474,11 +503,7 @@ async fn download_desktop_update(State(state): State<Arc<AppState>>) -> Response
             );
         };
 
-        let download_client = match reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(ASSET_DOWNLOAD_TIMEOUT)
-            .build()
-        {
+        let download_client = match asset_download_client() {
             Ok(client) => client,
             Err(err) => {
                 tracing::warn!(repo = %repo, error = %err, "Failed to build asset download client.");
@@ -605,29 +630,31 @@ fn status_response(status: StatusCode, message: &'static str) -> Response {
 }
 
 fn select_windows_installer(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
-    let candidates: Vec<&GitHubAsset> = assets
-        .iter()
-        .filter(|asset| {
-            asset
-                .browser_download_url
-                .as_deref()
-                .is_some_and(|url| !url.trim().is_empty())
-        })
-        .collect();
-    candidates
-        .iter()
-        .copied()
-        .find(|asset| has_installer_extension(&asset.name, ".exe"))
-        .or_else(|| {
-            candidates
-                .iter()
-                .copied()
-                .find(|asset| has_installer_extension(&asset.name, ".msi"))
-        })
+    let mut msi = None;
+    for asset in assets {
+        let has_url = asset
+            .browser_download_url
+            .as_deref()
+            .is_some_and(|url| !url.trim().is_empty());
+        if !has_url {
+            continue;
+        }
+        if has_installer_extension(&asset.name, ".exe") {
+            return Some(asset);
+        }
+        if msi.is_none() && has_installer_extension(&asset.name, ".msi") {
+            msi = Some(asset);
+        }
+    }
+    msi
 }
 
 fn has_installer_extension(name: &str, extension: &str) -> bool {
-    name.trim().to_ascii_lowercase().ends_with(extension)
+    let name = name.trim();
+    name.len() >= extension.len()
+        && name
+            .get(name.len() - extension.len()..)
+            .is_some_and(|suffix| suffix.eq_ignore_ascii_case(extension))
 }
 
 fn sha256_from_digest(digest: Option<&str>) -> Option<String> {

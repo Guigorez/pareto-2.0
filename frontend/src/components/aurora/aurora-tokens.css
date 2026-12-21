@@ -1,0 +1,140 @@
+/*
+ * Pareto Aurora — tokens visuais.
+ * Valores extraídos de `prototipos/pareto-desktop/pareto.css` (#app e #app.dark).
+ * Use `aurora-theme-transition` em um container para animar a troca de tema.
+ */
+
+:root,
+.aurora-surface-light {
+  color-scheme: light;
+
+  --aurora-ink: #24212e;
+  --aurora-muted: #736f7e;
+  --aurora-soft: #8a8696;
+  --aurora-line: #eae8ee;
+
+  --aurora-canvas: #fff;
+  --aurora-panel: #fcfbfd;
+  --aurora-hover: #f6f5fa;
+  --aurora-neutral: #f3f2f6;
+
+  --aurora-purple: #7753d9;
+  --aurora-deep: #6842c2;
+  --aurora-tint: #f0ebff;
+  --aurora-green: #118366;
+  --aurora-mint: #e6f6ef;
+
+  --aurora-edge: #272336;
+  --aurora-nav-top: #272336;
+  --aurora-nav-bottom: #211e30;
+  --aurora-nav-text: #d9d5e4;
+  --aurora-nav-muted: #aaa4ba;
+  --aurora-nav-hover: #ffffff0d;
+  --aurora-nav-active: #4e4169;
+
+  --aurora-sky-top: #a698d9;
+  --aurora-sky-mid: #f79b91;
+  --aurora-sky-horizon: #ffce94;
+  --aurora-sky-glow: #ffc292;
+  --aurora-sea1: #ffba87;
+  --aurora-sea2: #dc8293;
+  --aurora-sea3: #7a6ab2;
+  --aurora-haze: #fff1df;
+  --aurora-bird: #533153;
+  --aurora-amber: #ffb874;
+
+  --aurora-hero-ink: #352637;
+  --aurora-hero-secondary: #745343;
+
+  --aurora-serif: Georgia, "Times New Roman", serif;
+  --aurora-radius: 12px;
+  --aurora-duration: 300ms;
+  --aurora-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+/* O tema escuro do app é aplicado por classe (next-themes) e o protótipo
+ * também aceita `[data-theme="dark"]`. */
+.dark,
+:root[data-theme="dark"],
+.aurora-surface-dark {
+  color-scheme: dark;
+
+  --aurora-ink: #f1edf9;
+  --aurora-muted: #b1abc0;
+  --aurora-soft: #a099b4;
+  --aurora-line: #3c384c;
+
+  --aurora-canvas: #242132;
+  --aurora-panel: #272435;
+  --aurora-hover: #353146;
+  --aurora-neutral: #343044;
+
+  --aurora-purple: #b095ff;
+  --aurora-deep: #c3aafa;
+  --aurora-tint: #40355a;
+  --aurora-green: #72d8b2;
+  --aurora-mint: #21443e;
+
+  --aurora-edge: #191725;
+  --aurora-nav-top: #191725;
+  --aurora-nav-bottom: #191623;
+  --aurora-nav-active: #44395f;
+
+  --aurora-sky-top: #141938;
+  --aurora-sky-mid: #444176;
+  --aurora-sky-horizon: #b26793;
+  --aurora-sky-glow: #ffc292;
+  --aurora-sea1: #8c5b8e;
+  --aurora-sea2: #5e527e;
+  --aurora-sea3: #383966;
+  --aurora-haze: #302d4c;
+  --aurora-bird: #282244;
+  --aurora-amber: #ffdf92;
+
+  --aurora-hero-ink: #fff1e1;
+  --aurora-hero-secondary: #dfcde2;
+}
+
+/*
+ * Transição suave de tema. Aplique no container que envolve superfícies
+ * pintadas com os tokens (não em toda a árvore para não animar layout).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .aurora-theme-transition,
+  .aurora-theme-transition .aurora-theme-surface {
+    transition:
+      background-color var(--aurora-duration) var(--aurora-ease),
+      border-color var(--aurora-duration) var(--aurora-ease),
+      color var(--aurora-duration) var(--aurora-ease),
+      fill var(--aurora-duration) var(--aurora-ease),
+      stroke var(--aurora-duration) var(--aurora-ease),
+      box-shadow var(--aurora-duration) var(--aurora-ease);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-theme-transition,
+  .aurora-theme-transition .aurora-theme-surface {
+    transition: none;
+  }
+}
+
+/* Utilitários de superfície que respeitam o tema. */
+.aurora-surface {
+  background: var(--aurora-canvas);
+  color: var(--aurora-ink);
+}
+
+.aurora-panel {
+  background: var(--aurora-panel);
+  border: 1px solid var(--aurora-line);
+  color: var(--aurora-ink);
+}
+
+.aurora-accent {
+  color: var(--aurora-purple);
+}
+
+.aurora-positive {
+  color: var(--aurora-green);
+}

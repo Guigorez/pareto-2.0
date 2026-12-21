@@ -91,11 +91,13 @@ async fn by_product(
 ) -> Result<Json<Value>, crate::ApiError> {
     let company = authorized_company(&headers, &state).await?;
     let (start, end) = dates(&params);
-    let spends = load_spends(&state.db, company, start, end).await?;
-    let (inventory_costs, sku_to_material) = load_inventory(&state.db, company).await?;
-    let configs = load_configs(&state.db, company).await?;
+    let (spends, (inventory_costs, sku_to_material, _), configs, sales) = tokio::try_join!(
+        load_spends(&state.db, company, start, end),
+        load_inventory(&state.db, company),
+        load_configs(&state.db, company),
+        load_sales(&state.db, company, start, end),
+    )?;
     let (weights, credits) = load_profile_metrics(&state.db, company, &sku_to_material).await?;
-    let sales = load_sales(&state.db, company, start, end).await?;
     let mut data: HashMap<(String, String), ProductSales> = HashMap::new();
     for sale in &sales {
         if !valid_status(&sale.status) {
@@ -201,11 +203,15 @@ pub(crate) async fn dashboard_data(
     start: NaiveDate,
     end: NaiveDate,
 ) -> Result<Value, crate::ApiError> {
-    let spends = load_spends(db, company, start, end).await?;
-    let (inventory_costs, sku_to_material) = load_inventory(db, company).await?;
-    let configs = load_configs(db, company).await?;
+    let (spends, (inventory_costs, sku_to_material, material_to_sku), configs, sales, planned) =
+        tokio::try_join!(
+            load_spends(db, company, start, end),
+            load_inventory(db, company),
+            load_configs(db, company),
+            load_sales(db, company, start, end),
+            load_planned_budget(db, company, start, end),
+        )?;
     let (weights, credits) = load_profile_metrics(db, company, &sku_to_material).await?;
-    let sales = load_sales(db, company, start, end).await?;
     let mut group_members = HashMap::<i64, Vec<String>>::new();
     let mut group_info = HashMap::<i64, (String, bool)>::new();
     let mut product_group_by_sku = HashMap::<String, (i64, bool)>::new();
@@ -285,15 +291,7 @@ pub(crate) async fn dashboard_data(
                 &credits,
             );
             let code = item.code.trim();
-            let sku = if sku_to_material.values().any(|v| v == code) {
-                sku_to_material
-                    .iter()
-                    .find(|(_, v)| v.as_str() == code)
-                    .map(|(k, _)| k.as_str())
-                    .unwrap_or(code)
-            } else {
-                code
-            };
+            let sku = material_to_sku.get(code).map(String::as_str).unwrap_or(code);
             let k = (sku.to_owned(), normalize_channel(&channel), sale.day);
             let v = sku_daily.entry(k).or_default();
             v.0.insert(sale.id);
@@ -389,22 +387,6 @@ pub(crate) async fn dashboard_data(
         }
         attributed += daily_ads;
     }
-    let plans=sqlx::query("SELECT budget_amount::float8 AS budget FROM ads_plans WHERE company_id=$1 AND period_start<=$3 AND period_end>=$2 AND status='active'").bind(company).bind(start).bind(end).fetch_all(db).await.map_err(|_|crate::ApiError::Internal)?;
-    let planned: Option<f64> = if plans.is_empty() {
-        None
-    } else {
-        Some(
-            plans
-                .iter()
-                .map(|r| {
-                    r.try_get::<Option<f64>, _>("budget")
-                        .ok()
-                        .flatten()
-                        .unwrap_or(0.0)
-                })
-                .sum(),
-        )
-    };
     let acos = (attributed > 0.0).then(|| round1(total_spent / attributed * 100.0));
     let tacos = (total_revenue > 0.0).then(|| round1(total_spent / total_revenue * 100.0));
     let roas = (total_spent > 0.0 && attributed > 0.0).then(|| round2(attributed / total_spent));
@@ -564,12 +546,37 @@ async fn load_sales(
         .collect()
 }
 
+async fn load_planned_budget(
+    db: &PgPool,
+    company: i64,
+    start: NaiveDate,
+    end: NaiveDate,
+) -> Result<Option<f64>, crate::ApiError> {
+    sqlx::query_scalar::<_, Option<f64>>(
+        "SELECT CASE WHEN COUNT(*)=0 THEN NULL ELSE COALESCE(SUM(budget_amount),0)::float8 END AS budget FROM ads_plans WHERE company_id=$1 AND period_start<=$3 AND period_end>=$2 AND status='active'",
+    )
+    .bind(company)
+    .bind(start)
+    .bind(end)
+    .fetch_one(db)
+    .await
+    .map_err(|_| crate::ApiError::Internal)
+}
+
 async fn load_inventory(
     db: &PgPool,
     company: i64,
-) -> Result<(HashMap<String, f64>, HashMap<String, String>), crate::ApiError> {
+) -> Result<
+    (
+        HashMap<String, f64>,
+        HashMap<String, String>,
+        HashMap<String, String>,
+    ),
+    crate::ApiError,
+> {
     let rows=sqlx::query("SELECT material_id::text AS material,trim(sku) AS sku,coalesce(cost_price,0)::float8 AS cost FROM inventory WHERE company_id=$1").bind(company).fetch_all(db).await.map_err(|_|crate::ApiError::Internal)?;
-    let (mut costs, mut map) = (HashMap::new(), HashMap::new());
+    let (mut costs, mut map, mut material_to_sku) =
+        (HashMap::new(), HashMap::new(), HashMap::new());
     for r in rows {
         let mat: String = r
             .try_get("material")
@@ -582,10 +589,11 @@ async fn load_inventory(
         {
             let sku = sku.trim().to_owned();
             costs.insert(sku.clone(), cost);
-            map.insert(sku, mat);
+            map.insert(sku.clone(), mat.clone());
+            material_to_sku.insert(mat, sku);
         }
     }
-    Ok((costs, map))
+    Ok((costs, map, material_to_sku))
 }
 async fn load_configs(
     db: &PgPool,

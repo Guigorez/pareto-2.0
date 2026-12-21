@@ -1,13 +1,13 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, RotateCcw, Home, ChevronDown, Copy, Check } from 'lucide-react'
 import Link from 'next/link'
 import { BareButton, Button } from "@/components/ui/button"
 
 /**
  * Global Error Boundary — Pareto 2.0 Design System
- * Exibe tela de erro com alta densidade, suporte a temas Claro/Escuro/Sépia
+ * Exibe tela de erro com alta densidade, suporte a temas Claro/Escuro
  * e recuperação amigável de sessão com detalhes técnicos para debug.
  */
 export default function ErrorBoundary({
@@ -19,16 +19,27 @@ export default function ErrorBoundary({
 }) {
   const [copied, setCopied] = useState(false)
   const [showDetails, setShowDetails] = useState(false)
+  const copyTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     console.error("[Error Boundary Caught]:", error)
   }, [error])
 
-  const copyErrorDetails = () => {
+  useEffect(() => () => {
+    if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current)
+  }, [])
+
+  const copyErrorDetails = async () => {
     const errorText = `${error?.name || 'Error'}: ${error?.message || 'Unknown error'}\nDigest: ${error?.digest || 'N/A'}\nStack:\n${error?.stack || 'No stack trace available'}`
-    navigator.clipboard.writeText(errorText)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    if (!navigator.clipboard?.writeText) return
+    try {
+      await navigator.clipboard.writeText(errorText)
+      setCopied(true)
+      if (copyTimeoutRef.current) clearTimeout(copyTimeoutRef.current)
+      copyTimeoutRef.current = setTimeout(() => setCopied(false), 2000)
+    } catch (copyError) {
+      console.error("Failed to copy error details", copyError)
+    }
   }
 
   return (
@@ -106,7 +117,7 @@ export default function ErrorBoundary({
                   </span>
                   <BareButton
                     type="button"
-                    onClick={copyErrorDetails}
+                    onClick={() => { void copyErrorDetails() }}
                     className="flex items-center gap-1 text-[10px] px-2 py-0.5 rounded border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] hover:bg-zinc-100 dark:hover:bg-zinc-800 text-foreground transition-colors cursor-pointer shrink-0 ml-2"
                   >
                     {copied ? (

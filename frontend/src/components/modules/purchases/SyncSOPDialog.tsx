@@ -92,7 +92,7 @@ export function SyncSOPDialog({ open, onOpenChange, operations }: SyncSOPDialogP
                         </RadioGroup>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="border border-emerald-200/70 dark:border-emerald-800/40 rounded-md p-3 bg-emerald-50/50 dark:bg-emerald-950/30">
                             <h4 className="text-xs font-semibold uppercase tracking-wider text-emerald-800 dark:text-emerald-300 mb-2">
                                 Prontas para Sync ({validOperations.length})
@@ -135,10 +135,10 @@ export function SyncSOPDialog({ open, onOpenChange, operations }: SyncSOPDialogP
                 </div>
 
                 <DialogFooter>
-                    <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading}>
+                    <Button variant="outline" onClick={() => onOpenChange(false)} disabled={loading} className="max-sm:h-10">
                         Cancelar
                     </Button>
-                    <Button onClick={handleSync} disabled={loading || validOperations.length === 0} className="bg-emerald-600 hover:bg-emerald-700">
+                    <Button onClick={handleSync} disabled={loading || validOperations.length === 0} className="max-sm:h-10 bg-emerald-600 hover:bg-emerald-700">
                         {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <RefreshCw className="w-4 h-4 mr-2" />}
                         Sincronizar {validOperations.length} Operações
                     </Button>

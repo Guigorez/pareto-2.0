@@ -700,9 +700,7 @@ async fn mark_channel_read(
 
 async fn list_channels(State(state): State<Arc<AppState>>, headers: HeaderMap) -> R<Json<Value>> {
     let actor = context(&headers, &state).await?;
-    ensure_company_channels(&state.db, actor.company_id).await?;
-    let rows = sqlx::query(
-        "SELECT c.id, c.slug, c.name, c.sector, c.description, c.created_at,
+    let sql = "SELECT c.id, c.slug, c.name, c.sector, c.description, c.created_at,
                 (SELECT COUNT(*) FROM aurora_messages m
                   WHERE m.company_id=c.company_id AND m.channel_id=c.id) AS message_count,
                 (SELECT COUNT(*) FROM aurora_messages m
@@ -713,13 +711,22 @@ async fn list_channels(State(state): State<Arc<AppState>>, headers: HeaderMap) -
                           AND cr.user_id=$2), 0)) AS unread_count,
                 (SELECT MAX(m.created_at) FROM aurora_messages m
                   WHERE m.company_id=c.company_id AND m.channel_id=c.id) AS last_message_at
-         FROM aurora_channels c WHERE c.company_id=$1 ORDER BY c.id",
-    )
-    .bind(actor.company_id)
-    .bind(&actor.user_id)
-    .fetch_all(&state.db)
-    .await
-    .map_err(|_| Err::Internal)?;
+         FROM aurora_channels c WHERE c.company_id=$1 ORDER BY c.id";
+    let mut rows = sqlx::query(sql)
+        .bind(actor.company_id)
+        .bind(&actor.user_id)
+        .fetch_all(&state.db)
+        .await
+        .map_err(|_| Err::Internal)?;
+    if rows.is_empty() {
+        ensure_company_channels(&state.db, actor.company_id).await?;
+        rows = sqlx::query(sql)
+            .bind(actor.company_id)
+            .bind(&actor.user_id)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|_| Err::Internal)?;
+    }
     Ok(Json(Value::Array(rows.iter().map(channel_json).collect())))
 }
 

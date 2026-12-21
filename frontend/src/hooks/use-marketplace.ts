@@ -3,12 +3,10 @@ import api from "@/services/api";
 import {
   ConsolidationConfirmRequest,
   ConsolidationConfirmResponse,
-  ConsolidationCoverageResponse,
   ConsolidationPreviewResponse,
   GapReportResponse,
   MarketplaceKey,
   MarketplaceSummaryItem,
-  MarketplaceUploadListItem,
   MarketplaceUploadResponse,
 } from "@/types/marketplace";
 
@@ -44,16 +42,6 @@ function normalizeUploadResponse(raw: MarketplaceUploadResponse): MarketplaceUpl
   };
 }
 
-function normalizeUploadListItem(raw: MarketplaceUploadListItem): MarketplaceUploadListItem {
-  return {
-    ...raw,
-    total_faturamento: toNum(raw.total_faturamento),
-    total_frete: toNum(raw.total_frete),
-    total_comissoes: toNum(raw.total_comissoes),
-    total_lucro_liquido: toNum(raw.total_lucro_liquido),
-  };
-}
-
 function normalizeSummaryItem(raw: MarketplaceSummaryItem): MarketplaceSummaryItem {
   return {
     ...raw,
@@ -68,15 +56,10 @@ function normalizeSummaryItem(raw: MarketplaceSummaryItem): MarketplaceSummaryIt
 export const marketplaceKeys = {
   all: ["marketplace"] as const,
   uploads: () => [...marketplaceKeys.all, "uploads"] as const,
-  uploadList: (marketplace?: MarketplaceKey) =>
-    [...marketplaceKeys.uploads(), { marketplace }] as const,
-  upload: (id: number) => [...marketplaceKeys.uploads(), id] as const,
   summary: (filters?: { mes?: string; ano?: number }) =>
     [...marketplaceKeys.all, "summary", filters ?? {}] as const,
   consolidationPreview: (uploadId: number) =>
     [...marketplaceKeys.all, "consolidation-preview", uploadId] as const,
-  coverage: (params: { startDate: string; endDate: string; marketplace?: string }) =>
-    [...marketplaceKeys.all, "coverage", params] as const,
   gapReport: (params: { marketplace: string; startDate: string; endDate: string }) =>
     [...marketplaceKeys.all, "gap-report", params] as const,
 };
@@ -97,30 +80,6 @@ const uploadMarketplaceFile = async ({
     { headers: { "Content-Type": "multipart/form-data" } }
   );
   return normalizeUploadResponse(data);
-};
-
-const fetchMarketplaceUploads = async (
-  marketplace?: MarketplaceKey
-): Promise<MarketplaceUploadListItem[]> => {
-  const params = marketplace ? { marketplace } : {};
-  const { data } = await api.get<MarketplaceUploadListItem[]>(
-    "/finance/marketplace/uploads",
-    { params }
-  );
-  return data.map(normalizeUploadListItem);
-};
-
-const fetchMarketplaceUpload = async (
-  id: number
-): Promise<MarketplaceUploadResponse> => {
-  const { data } = await api.get<MarketplaceUploadResponse>(
-    `/finance/marketplace/uploads/${id}`
-  );
-  return normalizeUploadResponse(data);
-};
-
-const deleteMarketplaceUpload = async (id: number): Promise<void> => {
-  await api.delete(`/finance/marketplace/uploads/${id}`);
 };
 
 const fetchMarketplaceSummary = async (filters?: {
@@ -170,33 +129,6 @@ export function useUploadMarketplace() {
   });
 }
 
-export function useMarketplaceUploads(marketplace?: MarketplaceKey) {
-  return useQuery({
-    queryKey: marketplaceKeys.uploadList(marketplace),
-    queryFn: () => fetchMarketplaceUploads(marketplace),
-  });
-}
-
-export function useMarketplaceUploadDetail(id: number, enabled = true) {
-  return useQuery({
-    queryKey: marketplaceKeys.upload(id),
-    queryFn: () => fetchMarketplaceUpload(id),
-    enabled,
-  });
-}
-
-export function useDeleteMarketplaceUpload() {
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    mutationFn: deleteMarketplaceUpload,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: marketplaceKeys.uploads() });
-      queryClient.invalidateQueries({ queryKey: marketplaceKeys.all });
-    },
-  });
-}
-
 export function useMarketplaceSummary(filters?: { mes?: string; ano?: number }) {
   return useQuery({
     queryKey: marketplaceKeys.summary(filters),
@@ -225,23 +157,6 @@ export function useConfirmConsolidation() {
   });
 }
 
-const fetchConsolidationCoverage = async (params: {
-  startDate: string;
-  endDate: string;
-  marketplace?: string;
-}): Promise<ConsolidationCoverageResponse> => {
-  const qParams: Record<string, string> = {
-    start_date: params.startDate,
-    end_date: params.endDate,
-  };
-  if (params.marketplace) qParams.marketplace = params.marketplace;
-  const { data } = await api.get<ConsolidationCoverageResponse>(
-    "/finance/marketplace/coverage",
-    { params: qParams }
-  );
-  return data;
-};
-
 const fetchGapReport = async (params: {
   marketplace: string;
   startDate: string;
@@ -257,17 +172,6 @@ const fetchGapReport = async (params: {
   return data;
 };
 
-export function useConsolidationCoverage(
-  params: { startDate: string; endDate: string; marketplace?: string },
-  enabled = true
-) {
-  return useQuery({
-    queryKey: marketplaceKeys.coverage(params),
-    queryFn: () => fetchConsolidationCoverage(params),
-    enabled,
-  });
-}
-
 export function useMarketplaceGapReport(
   params: { marketplace: string; startDate: string; endDate: string },
   enabled = true
@@ -278,4 +182,3 @@ export function useMarketplaceGapReport(
     enabled: enabled && !!params.marketplace,
   });
 }
-

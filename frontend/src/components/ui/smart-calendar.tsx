@@ -8,6 +8,7 @@ import { ptBR } from "date-fns/locale";
 import { subDays, format, isSameDay, addYears, subYears, addMonths, subMonths, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
 import { BareButton, Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 const calendarStyles = `
   /* Intervalo selecionado no calendário */
@@ -70,6 +71,7 @@ interface SmartDatePickerProps {
 }
 
 export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual", hideSidebar = false }: SmartDatePickerProps) {
+  const isMobile = useMediaQuery("(max-width: 767px)");
   const [internalDate, setInternalDate] = useState<DateRange | undefined>(() => {
     const p = PRESETS.find(x => x.label === defaultPreset)
     return p ? p.getValue() : undefined
@@ -126,10 +128,10 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
           className="w-auto p-0 rounded-2xl border border-border bg-popover text-popover-foreground shadow-2xl overflow-hidden"
           align="end"
         >
-          <div className="flex items-stretch">
+          <div className="flex flex-col md:flex-row items-stretch min-w-0 max-w-full">
             {/* Sidebar */}
             {!hideSidebar && (
-              <div className="w-[130px] border-r border-border bg-muted/40 flex flex-col pt-3 px-2 pb-3 gap-0.5">
+              <div className="max-w-full overflow-x-auto no-scrollbar border-b md:border-b-0 md:w-[130px] md:border-r border-border bg-muted/40 flex flex-row md:flex-col p-2 md:pt-3 md:pb-3 gap-0.5">
                 {PRESETS.map((p) => {
                   const isSelected = preset === p.label;
                   return (
@@ -137,7 +139,7 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
                       key={p.label}
                       onClick={() => handlePresetClick(p)}
                       className={cn(
-                        "w-full text-left px-2 h-7 flex items-center rounded-md text-xs font-medium transition-colors justify-between cursor-pointer",
+                        "shrink-0 md:w-full whitespace-nowrap text-left px-2 h-9 md:h-7 flex items-center rounded-md text-xs font-medium transition-colors justify-between cursor-pointer",
                         isSelected 
                           ? "bg-accent text-accent-foreground font-semibold" 
                           : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -152,14 +154,14 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
             )}
 
             {/* Calendário */}
-            <div className="pt-3 px-4 pb-4">
+            <div className="pt-3 px-4 pb-4 flex justify-center md:block">
               <DayPicker
                 mode="range"
                 month={month}
                 onMonthChange={setMonth}
                 selected={date}
                 onSelect={handleSelect}
-                numberOfMonths={2}
+                numberOfMonths={isMobile ? 1 : 2}
                 locale={ptBR}
                 hideNavigation
                 components={{ MonthCaption: MonthCaption }}

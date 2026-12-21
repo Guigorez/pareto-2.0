@@ -14,11 +14,11 @@ use serde_json::{json, Value};
 use sqlx::{PgPool, Row};
 use std::{
     collections::{BTreeMap, HashMap},
-    env,
     sync::Arc,
 };
+use tokio::task::JoinSet;
 
-use super::sales_sync;
+use super::{cron::authorize, sales_sync};
 use crate::AppState;
 
 pub(super) fn router() -> Router<Arc<AppState>> {
@@ -49,45 +49,6 @@ struct ResyncQuery {
 #[derive(Deserialize)]
 struct ShadowAuditQuery {
     lookback_days: Option<String>,
-}
-
-fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
-    let mut difference = left.len() ^ right.len();
-    for index in 0..left.len().max(right.len()) {
-        difference |= usize::from(
-            left.get(index).copied().unwrap_or(0) ^ right.get(index).copied().unwrap_or(0),
-        );
-    }
-    difference == 0
-}
-
-fn authorize(headers: &HeaderMap) -> Result<(), Response> {
-    let Some(configured) = env::var("CRON_SECRET").ok().filter(|v| !v.is_empty()) else {
-        return Err((
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({"detail": "CRON_SECRET not configured on this server."})),
-        )
-            .into_response());
-    };
-    let supplied = headers
-        .get("x-cron-secret")
-        .and_then(|v| v.to_str().ok())
-        .filter(|v| !v.is_empty());
-    let Some(supplied) = supplied else {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(json!({"detail": "Forbidden. X-Cron-Secret header is missing."})),
-        )
-            .into_response());
-    };
-    if !constant_time_eq(supplied.as_bytes(), configured.as_bytes()) {
-        return Err((
-            StatusCode::FORBIDDEN,
-            Json(json!({"detail": "Forbidden. Invalid X-Cron-Secret header value."})),
-        )
-            .into_response());
-    }
-    Ok(())
 }
 
 fn validation_error(field: &str, error_type: &str, msg: &str, input: Value) -> Response {
@@ -392,71 +353,98 @@ async fn run_resync_all_companies(pool: &PgPool, months: i32) {
     let mut has_failures = false;
     let mut has_successes = false;
 
+    let mut queued = Vec::new();
+    let mut unqueued = Vec::new();
     match active_companies(pool).await {
         Ok(companies) => {
             for (company_id, slug) in companies {
-                if let Some(handle) =
-                    sales_sync::queue_cron_company(pool, company_id, start_date, end_date).await
+                match sales_sync::queue_cron_company(pool, company_id, start_date, end_date).await {
+                    Some(handle) => queued.push((company_id, slug, handle)),
+                    None => unqueued.push((company_id, slug)),
+                }
+            }
+        }
+        Err(error) => {
+            has_failures = true;
+            tracing::error!(%error, "failed to load active companies for resync");
+        }
+    }
+
+    for (company_id, slug) in unqueued {
+        let has_creds: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM companies WHERE id = $1 AND is_active = TRUE \
+             AND NULLIF(BTRIM(COALESCE(erp_server, '')), '') IS NOT NULL \
+             AND NULLIF(BTRIM(COALESCE(erp_database, '')), '') IS NOT NULL \
+             AND COALESCE(erp_user, '') <> '')",
+        )
+        .bind(company_id)
+        .fetch_one(pool)
+        .await
+        .unwrap_or(false);
+
+        if !has_creds {
+            company_details.insert(slug, json!({ "status": "success", "records": 0 }));
+            has_successes = true;
+        } else {
+            company_details.insert(
+                slug,
+                json!({ "status": "skipped", "reason": "sync_already_active" }),
+            );
+        }
+    }
+
+    let mut pending = JoinSet::new();
+    for (company_id, slug, handle) in queued {
+        pending.spawn(async move {
+            let outcome = handle.await;
+            (company_id, slug, outcome)
+        });
+    }
+    while let Some(joined) = pending.join_next().await {
+        match joined {
+            Ok((company_id, slug, outcome)) => {
+                if let Err(error) = outcome {
+                    has_failures = true;
+                    let err_msg = format!("resync task panicked or cancelled: {error}");
+                    company_details.insert(
+                        slug.clone(),
+                        json!({ "status": "failed", "error": err_msg }),
+                    );
+                    failed_errors.insert(slug, json!(err_msg));
+                    continue;
+                }
+                match sqlx::query(
+                    "SELECT status, result, error_message FROM system_jobs \
+                     WHERE company_id = $1 AND job_type = 'sales_sync' \
+                     ORDER BY created_at DESC LIMIT 1",
+                )
+                .bind(company_id)
+                .fetch_optional(pool)
+                .await
                 {
-                    if let Err(error) = handle.await {
-                        has_failures = true;
-                        let err_msg = format!("resync task panicked or cancelled: {error}");
-                        company_details.insert(
-                            slug.clone(),
-                            json!({ "status": "failed", "error": err_msg }),
-                        );
-                        failed_errors.insert(slug, json!(err_msg));
-                        continue;
-                    }
-                    match sqlx::query(
-                        "SELECT status, result, error_message FROM system_jobs \
-                         WHERE company_id = $1 AND job_type = 'sales_sync' \
-                         ORDER BY created_at DESC LIMIT 1",
-                    )
-                    .bind(company_id)
-                    .fetch_optional(pool)
-                    .await
-                    {
-                        Ok(Some(row)) => {
-                            let status: String = row.try_get("status").unwrap_or_default();
-                            if status == "completed" {
-                                let upserted = row
-                                    .try_get::<Option<String>, _>("result")
-                                    .ok()
-                                    .flatten()
-                                    .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
-                                    .and_then(|v| v.get("sales_upserted").and_then(|n| n.as_i64()))
-                                    .unwrap_or(0) as i32;
-                                total_records = total_records.saturating_add(upserted);
-                                company_details.insert(
-                                    slug,
-                                    json!({ "status": "success", "records": upserted }),
-                                );
-                                has_successes = true;
-                            } else {
-                                has_failures = true;
-                                let err_msg = row
-                                    .try_get::<Option<String>, _>("error_message")
-                                    .ok()
-                                    .flatten()
-                                    .unwrap_or_else(|| format!("sales_sync ended with status {status}"));
-                                company_details.insert(
-                                    slug.clone(),
-                                    json!({ "status": "failed", "error": err_msg }),
-                                );
-                                failed_errors.insert(slug, json!(err_msg));
-                            }
-                        }
-                        Ok(None) => {
+                    Ok(Some(row)) => {
+                        let status: String = row.try_get("status").unwrap_or_default();
+                        if status == "completed" {
+                            let upserted = row
+                                .try_get::<Option<String>, _>("result")
+                                .ok()
+                                .flatten()
+                                .and_then(|raw| serde_json::from_str::<Value>(&raw).ok())
+                                .and_then(|v| v.get("sales_upserted").and_then(|n| n.as_i64()))
+                                .unwrap_or(0) as i32;
+                            total_records = total_records.saturating_add(upserted);
                             company_details.insert(
                                 slug,
-                                json!({ "status": "success", "records": 0 }),
+                                json!({ "status": "success", "records": upserted }),
                             );
                             has_successes = true;
-                        }
-                        Err(error) => {
+                        } else {
                             has_failures = true;
-                            let err_msg = error.to_string();
+                            let err_msg = row
+                                .try_get::<Option<String>, _>("error_message")
+                                .ok()
+                                .flatten()
+                                .unwrap_or_else(|| format!("sales_sync ended with status {status}"));
                             company_details.insert(
                                 slug.clone(),
                                 json!({ "status": "failed", "error": err_msg }),
@@ -464,36 +452,28 @@ async fn run_resync_all_companies(pool: &PgPool, months: i32) {
                             failed_errors.insert(slug, json!(err_msg));
                         }
                     }
-                } else {
-                    let has_creds: bool = sqlx::query_scalar(
-                        "SELECT EXISTS(SELECT 1 FROM companies WHERE id = $1 AND is_active = TRUE \
-                         AND NULLIF(BTRIM(COALESCE(erp_server, '')), '') IS NOT NULL \
-                         AND NULLIF(BTRIM(COALESCE(erp_database, '')), '') IS NOT NULL \
-                         AND COALESCE(erp_user, '') <> '')",
-                    )
-                    .bind(company_id)
-                    .fetch_one(pool)
-                    .await
-                    .unwrap_or(false);
-
-                    if !has_creds {
+                    Ok(None) => {
                         company_details.insert(
                             slug,
                             json!({ "status": "success", "records": 0 }),
                         );
                         has_successes = true;
-                    } else {
+                    }
+                    Err(error) => {
+                        has_failures = true;
+                        let err_msg = error.to_string();
                         company_details.insert(
-                            slug,
-                            json!({ "status": "skipped", "reason": "sync_already_active" }),
+                            slug.clone(),
+                            json!({ "status": "failed", "error": err_msg }),
                         );
+                        failed_errors.insert(slug, json!(err_msg));
                     }
                 }
             }
-        }
-        Err(error) => {
-            has_failures = true;
-            tracing::error!(%error, "failed to load active companies for resync");
+            Err(error) => {
+                has_failures = true;
+                tracing::error!(%error, "resync task join failed");
+            }
         }
     }
 
@@ -782,7 +762,23 @@ async fn audit_inventory_health_company(
     .execute(&mut *tx)
     .await?;
 
-    let mut alerts_inserted = 0usize;
+    let mut alert_skus = Vec::<String>::new();
+    let mut alert_product_names = Vec::<String>::new();
+    let mut alert_types = Vec::<String>::new();
+    let mut alert_severities = Vec::<String>::new();
+    let mut alert_current_stocks = Vec::<f64>::new();
+    let mut alert_inbound_stocks = Vec::<f64>::new();
+    let mut alert_projected_demands = Vec::<f64>::new();
+    let mut alert_coverages = Vec::<f64>::new();
+    let mut alert_lead_times = Vec::<i32>::new();
+    let mut alert_stockout_dates = Vec::<Option<NaiveDate>>::new();
+    let mut alert_financial_impacts = Vec::<f64>::new();
+    let mut alert_revenues = Vec::<f64>::new();
+    let mut alert_margins = Vec::<Option<f64>>::new();
+    let mut alert_capitals = Vec::<f64>::new();
+    let mut alert_price_sources = Vec::<String>::new();
+    let mut alert_confidences = Vec::<String>::new();
+    let mut alert_actions = Vec::<String>::new();
     let first_week = start - Duration::days(start.weekday().num_days_from_monday() as i64);
 
     for item in &items {
@@ -1010,37 +1006,71 @@ async fn audit_inventory_health_company(
                 revenue
             };
             let current_stock_val = if kind == "out_of_stock" { 0.0 } else { stock };
-            sqlx::query(
-                "INSERT INTO forecast_alerts \
-                 (company_id, sku, product_name, alert_type, severity, current_stock, inbound_stock, \
-                  projected_weekly_demand, coverage_days, lead_time_days, stockout_date, financial_impact, \
-                  revenue_at_risk, margin_at_risk, capital_at_risk, price_source, data_confidence, \
-                  suggested_action, status, created_at, updated_at) \
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, 'active', $19, $19)",
-            )
-            .bind(company_id)
-            .bind(sku)
-            .bind(&item.name)
-            .bind(kind)
-            .bind(severity)
-            .bind(current_stock_val)
-            .bind(inb)
-            .bind(weekly_demand)
-            .bind(days)
-            .bind(default_lead_time_days)
-            .bind(date)
-            .bind(financial)
-            .bind(revenue)
-            .bind(margin)
-            .bind(capital)
-            .bind(if sale > 0.0 { "observed_sale_item_weighted_365d" } else { "unavailable" })
-            .bind(confidence)
-            .bind(action)
-            .bind(now)
-            .execute(&mut *tx)
-            .await?;
-            alerts_inserted += 1;
+            alert_skus.push(sku.to_owned());
+            alert_product_names.push(item.name.clone());
+            alert_types.push(kind.to_owned());
+            alert_severities.push(severity.to_owned());
+            alert_current_stocks.push(current_stock_val);
+            alert_inbound_stocks.push(inb);
+            alert_projected_demands.push(weekly_demand);
+            alert_coverages.push(days);
+            alert_lead_times.push(default_lead_time_days);
+            alert_stockout_dates.push(date);
+            alert_financial_impacts.push(financial);
+            alert_revenues.push(revenue);
+            alert_margins.push(margin);
+            alert_capitals.push(capital);
+            let price_source = if sale > 0.0 {
+                "observed_sale_item_weighted_365d"
+            } else {
+                "unavailable"
+            };
+            alert_price_sources.push(price_source.to_owned());
+            alert_confidences.push(confidence.to_owned());
+            alert_actions.push(action);
         }
+    }
+
+    let alerts_inserted = alert_skus.len();
+    if alerts_inserted > 0 {
+        sqlx::query(
+            "INSERT INTO forecast_alerts \
+             (company_id, sku, product_name, alert_type, severity, current_stock, inbound_stock, \
+              projected_weekly_demand, coverage_days, lead_time_days, stockout_date, financial_impact, \
+              revenue_at_risk, margin_at_risk, capital_at_risk, price_source, data_confidence, \
+              suggested_action, status, created_at, updated_at) \
+             SELECT $1, u.sku, u.product_name, u.alert_type, u.severity, u.current_stock, u.inbound_stock, \
+                    u.projected_weekly_demand, u.coverage_days, u.lead_time_days, u.stockout_date, u.financial_impact, \
+                    u.revenue_at_risk, u.margin_at_risk, u.capital_at_risk, u.price_source, u.data_confidence, \
+                    u.suggested_action, 'active', $2::timestamp, $2::timestamp \
+             FROM UNNEST($3::text[],$4::text[],$5::text[],$6::text[],$7::float8[],$8::float8[],$9::float8[], \
+                         $10::float8[],$11::int4[],$12::date[],$13::float8[],$14::float8[],$15::float8[], \
+                         $16::float8[],$17::text[],$18::text[],$19::text[]) \
+             AS u(sku,product_name,alert_type,severity,current_stock,inbound_stock,projected_weekly_demand, \
+                  coverage_days,lead_time_days,stockout_date,financial_impact,revenue_at_risk,margin_at_risk, \
+                  capital_at_risk,price_source,data_confidence,suggested_action)",
+        )
+        .bind(company_id)
+        .bind(now)
+        .bind(&alert_skus)
+        .bind(&alert_product_names)
+        .bind(&alert_types)
+        .bind(&alert_severities)
+        .bind(&alert_current_stocks)
+        .bind(&alert_inbound_stocks)
+        .bind(&alert_projected_demands)
+        .bind(&alert_coverages)
+        .bind(&alert_lead_times)
+        .bind(&alert_stockout_dates)
+        .bind(&alert_financial_impacts)
+        .bind(&alert_revenues)
+        .bind(&alert_margins)
+        .bind(&alert_capitals)
+        .bind(&alert_price_sources)
+        .bind(&alert_confidences)
+        .bind(&alert_actions)
+        .execute(&mut *tx)
+        .await?;
     }
 
     tx.commit().await?;
@@ -1200,6 +1230,7 @@ async fn audit_shadow_accuracy_company(
                     row.try_get("quantity")?,
                 );
             }
+            let mut point_updates: Vec<(i32, f64)> = Vec::new();
             for point in completed.iter_mut().filter(|p| p.actual.is_none()) {
                 let actual = (0..point.duration)
                     .map(|d| {
@@ -1209,16 +1240,23 @@ async fn audit_shadow_accuracy_company(
                             .unwrap_or(0.0)
                     })
                     .sum::<f64>();
+                point_updates.push((point.id, actual));
+                point.actual = Some(actual);
+            }
+            if !point_updates.is_empty() {
+                let point_ids: Vec<i32> = point_updates.iter().map(|(id, _)| *id).collect();
+                let actual_values: Vec<f64> =
+                    point_updates.iter().map(|(_, actual)| *actual).collect();
                 sqlx::query(
-                    "UPDATE forecast_points SET actual_value = $2 \
-                     WHERE id = $1 AND company_id = $3 AND actual_value IS NULL",
+                    "UPDATE forecast_points p SET actual_value = u.actual_value \
+                     FROM UNNEST($2::int4[], $3::float8[]) AS u(id, actual_value) \
+                     WHERE p.id = u.id AND p.company_id = $1 AND p.actual_value IS NULL",
                 )
-                .bind(point.id)
-                .bind(actual)
                 .bind(company_id)
+                .bind(&point_ids)
+                .bind(&actual_values)
                 .execute(&mut *tx)
                 .await?;
-                point.actual = Some(actual);
             }
         }
     }

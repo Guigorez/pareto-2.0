@@ -1,0 +1,21 @@
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 256 256"
+  role="img"
+  aria-labelledby="pareto-logo-title pareto-logo-description"
+>
+  <title id="pareto-logo-title">Pareto</title>
+  <desc id="pareto-logo-description">
+    Letra P geométrica combinada com barras ascendentes de desempenho.
+  </desc>
+
+  <path
+    fill="#fff"
+    d="M34 28h103c46.2 0 78 28.1 78 69s-31.8 69-78 69h-15v-36h15c24 0 40-13.2 40-33s-16-33-40-33H72v42H34V28Z"
+  />
+
+  <path fill="#fff" d="m34 190 28-19v57H34v-38Z" />
+  <path fill="#fff" d="m68 167 28-19v80H68v-61Z" />
+  <path fill="#fff" d="m102 144 28-19v103h-28v-84Z" />
+  <path fill="#bc9cff" d="m136 121 28-19v126h-28V121Z" />
+</svg>

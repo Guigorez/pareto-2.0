@@ -116,10 +116,7 @@ async fn run_worker_for_type(
         return;
     }
     let result = match source.sales(start, end, include_cancellations).await {
-        Ok(rows) => {
-            let reconcile_range = (job_type == "sales_reconciliation").then_some((start, end));
-            persist_sales(pool, company_id, job_id, rows, reconcile_range).await
-        }
+        Ok(rows) => persist_sales(pool, company_id, job_id, rows, start, end).await,
         Err(error) => Err(error.0),
     };
     if let Err(message) = result {
@@ -174,7 +171,8 @@ async fn persist_sales(
     company_id: i64,
     job_id: &str,
     rows: Vec<SaleRecord>,
-    reconcile_range: Option<(NaiveDate, NaiveDate)>,
+    start: NaiveDate,
+    end: NaiveDate,
 ) -> Result<(), &'static str> {
     // Python's frame keeps the last row when an ERP order is repeated in one result.
     let rows: Vec<SaleRecord> = {
@@ -239,6 +237,7 @@ async fn persist_sales(
     }
 
     let now = Utc::now().naive_utc();
+    let mut processed_sales = Vec::with_capacity(rows.len());
     let mut item_count = 0_i64;
     for sale in &rows {
         let processed = process_items(&sale.items, &user_costs, &item_skus, &inventory_costs)?;
@@ -247,24 +246,139 @@ async fn persist_sales(
         } else {
             processed.iter().map(|item| item.cost * item.quantity).sum()
         };
-        sqlx::query("INSERT INTO sales(company_id,erp_order_id,issue_date,order_hour,channel,status,total_value,total_cost,items_count,items,uf,city,gender,freight_value,real_freight,difal_amount,marketplace_order_id,synced_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,'[]',$10,$11,$12,$13,$14,$15,$16,$17) ON CONFLICT(company_id,erp_order_id) DO UPDATE SET issue_date=EXCLUDED.issue_date,order_hour=EXCLUDED.order_hour,total_value=EXCLUDED.total_value,total_cost=EXCLUDED.total_cost,status=EXCLUDED.status,channel=EXCLUDED.channel,items_count=EXCLUDED.items_count,items=EXCLUDED.items,uf=EXCLUDED.uf,city=EXCLUDED.city,gender=EXCLUDED.gender,freight_value=EXCLUDED.freight_value,real_freight=CASE WHEN sales.consolidated_at IS NOT NULL THEN sales.real_freight ELSE COALESCE(EXCLUDED.real_freight,sales.real_freight) END,difal_amount=EXCLUDED.difal_amount,marketplace_order_id=COALESCE(EXCLUDED.marketplace_order_id,sales.marketplace_order_id),synced_at=EXCLUDED.synced_at")
-            .bind(company_id).bind(sale.erp_order_id).bind(sale.issue_date).bind(sale.order_hour).bind(&sale.channel).bind(&sale.status)
-            .bind(sale.total_value).bind(cost).bind(sale.items_count).bind(&sale.uf).bind(&sale.city).bind(&sale.gender)
-            .bind(sale.freight_value).bind(sale.real_freight).bind(sale.difal_amount).bind(&sale.marketplace_order_id).bind(now)
-            .execute(&mut *tx).await.map_err(|_| "sale upsert failed")?;
-        let sale_id: i32 =
-            sqlx::query_scalar("SELECT id FROM sales WHERE company_id=$1 AND erp_order_id=$2")
-                .bind(company_id)
-                .bind(sale.erp_order_id)
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(|_| "sale lookup failed")?;
-        item_count += upsert_items(&mut tx, company_id, sale_id, &processed).await?;
+        item_count += processed.len() as i64;
+        processed_sales.push((sale, cost, processed));
+    }
+    if !rows.is_empty() {
+        let mut erp_order_ids = Vec::with_capacity(rows.len());
+        let mut issue_dates = Vec::with_capacity(rows.len());
+        let mut order_hours = Vec::with_capacity(rows.len());
+        let mut channels = Vec::with_capacity(rows.len());
+        let mut statuses = Vec::with_capacity(rows.len());
+        let mut total_values = Vec::with_capacity(rows.len());
+        let mut total_costs = Vec::with_capacity(rows.len());
+        let mut items_counts = Vec::with_capacity(rows.len());
+        let mut ufs = Vec::with_capacity(rows.len());
+        let mut cities = Vec::with_capacity(rows.len());
+        let mut genders = Vec::with_capacity(rows.len());
+        let mut freight_values = Vec::with_capacity(rows.len());
+        let mut real_freights = Vec::with_capacity(rows.len());
+        let mut difal_amounts = Vec::with_capacity(rows.len());
+        let mut marketplace_order_ids = Vec::with_capacity(rows.len());
+        for (sale, cost, _) in &processed_sales {
+            erp_order_ids.push(sale.erp_order_id);
+            issue_dates.push(sale.issue_date);
+            order_hours.push(sale.order_hour);
+            channels.push(sale.channel.clone());
+            statuses.push(sale.status.clone());
+            total_values.push(sale.total_value);
+            total_costs.push(*cost);
+            items_counts.push(sale.items_count);
+            ufs.push(sale.uf.clone());
+            cities.push(sale.city.clone());
+            genders.push(sale.gender.clone());
+            freight_values.push(sale.freight_value);
+            real_freights.push(sale.real_freight);
+            difal_amounts.push(sale.difal_amount);
+            marketplace_order_ids.push(sale.marketplace_order_id.clone());
+        }
+        let stored = sqlx::query(
+            "WITH upserted AS ( \
+             INSERT INTO sales(company_id,erp_order_id,issue_date,order_hour,channel,status,total_value,total_cost,items_count,items,uf,city,gender,freight_value,real_freight,difal_amount,marketplace_order_id,synced_at) \
+             SELECT $1,u.erp_order_id,u.issue_date,u.order_hour,u.channel,u.status,u.total_value,u.total_cost,u.items_count,'[]',u.uf,u.city,u.gender,u.freight_value,u.real_freight,u.difal_amount,u.marketplace_order_id,$17::timestamp \
+             FROM UNNEST($2::bigint[],$3::date[],$4::int4[],$5::text[],$6::text[],$7::float8[],$8::float8[],$9::int4[],$10::text[],$11::text[],$12::text[],$13::float8[],$14::float8[],$15::float8[],$16::text[]) \
+             AS u(erp_order_id,issue_date,order_hour,channel,status,total_value,total_cost,items_count,uf,city,gender,freight_value,real_freight,difal_amount,marketplace_order_id) \
+             ON CONFLICT(company_id,erp_order_id) DO UPDATE SET issue_date=EXCLUDED.issue_date,order_hour=EXCLUDED.order_hour,total_value=EXCLUDED.total_value,total_cost=EXCLUDED.total_cost,status=EXCLUDED.status,channel=EXCLUDED.channel,items_count=EXCLUDED.items_count,items=EXCLUDED.items,uf=EXCLUDED.uf,city=EXCLUDED.city,gender=EXCLUDED.gender,freight_value=EXCLUDED.freight_value,real_freight=CASE WHEN sales.consolidated_at IS NOT NULL THEN sales.real_freight ELSE COALESCE(EXCLUDED.real_freight,sales.real_freight) END,difal_amount=EXCLUDED.difal_amount,marketplace_order_id=COALESCE(EXCLUDED.marketplace_order_id,sales.marketplace_order_id),synced_at=EXCLUDED.synced_at \
+             WHERE sales.issue_date IS DISTINCT FROM EXCLUDED.issue_date \
+                OR sales.order_hour IS DISTINCT FROM EXCLUDED.order_hour \
+                OR sales.total_value IS DISTINCT FROM EXCLUDED.total_value \
+                OR sales.total_cost IS DISTINCT FROM EXCLUDED.total_cost \
+                OR sales.status IS DISTINCT FROM EXCLUDED.status \
+                OR sales.channel IS DISTINCT FROM EXCLUDED.channel \
+                OR sales.items_count IS DISTINCT FROM EXCLUDED.items_count \
+                OR sales.items IS DISTINCT FROM EXCLUDED.items \
+                OR sales.uf IS DISTINCT FROM EXCLUDED.uf \
+                OR sales.city IS DISTINCT FROM EXCLUDED.city \
+                OR sales.gender IS DISTINCT FROM EXCLUDED.gender \
+                OR sales.freight_value IS DISTINCT FROM EXCLUDED.freight_value \
+                OR sales.real_freight IS DISTINCT FROM (CASE WHEN sales.consolidated_at IS NOT NULL THEN sales.real_freight ELSE COALESCE(EXCLUDED.real_freight,sales.real_freight) END) \
+                OR sales.difal_amount IS DISTINCT FROM EXCLUDED.difal_amount \
+                OR sales.marketplace_order_id IS DISTINCT FROM COALESCE(EXCLUDED.marketplace_order_id,sales.marketplace_order_id) \
+             RETURNING id,erp_order_id \
+             ) \
+             SELECT id,erp_order_id FROM upserted \
+             UNION \
+             SELECT id,erp_order_id FROM sales WHERE company_id=$1 AND erp_order_id=ANY($2::bigint[])",
+        )
+        .bind(company_id)
+        .bind(&erp_order_ids)
+        .bind(&issue_dates)
+        .bind(&order_hours)
+        .bind(&channels)
+        .bind(&statuses)
+        .bind(&total_values)
+        .bind(&total_costs)
+        .bind(&items_counts)
+        .bind(&ufs)
+        .bind(&cities)
+        .bind(&genders)
+        .bind(&freight_values)
+        .bind(&real_freights)
+        .bind(&difal_amounts)
+        .bind(&marketplace_order_ids)
+        .bind(now)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|_| "sale upsert failed")?;
+        let mut sale_ids = HashMap::<i64, i32>::with_capacity(stored.len());
+        for row in stored {
+            let sale_id: i32 = row.try_get("id").map_err(|_| "sale upsert failed")?;
+            let erp_order_id: i64 = row
+                .try_get("erp_order_id")
+                .map_err(|_| "sale upsert failed")?;
+            sale_ids.insert(erp_order_id, sale_id);
+        }
+        let mut target_sale_ids = Vec::new();
+        let mut item_sale_ids = Vec::with_capacity(item_count as usize);
+        let mut item_codes = Vec::with_capacity(item_count as usize);
+        let mut item_names = Vec::with_capacity(item_count as usize);
+        let mut item_quantities = Vec::with_capacity(item_count as usize);
+        let mut item_prices = Vec::with_capacity(item_count as usize);
+        let mut item_costs = Vec::with_capacity(item_count as usize);
+        for (sale, _, processed) in &processed_sales {
+            if processed.is_empty() {
+                continue;
+            }
+            let sale_id = *sale_ids
+                .get(&sale.erp_order_id)
+                .ok_or("sale upsert failed")?;
+            target_sale_ids.push(sale_id);
+            for item in processed {
+                item_sale_ids.push(sale_id);
+                item_codes.push(item.code.clone());
+                item_names.push(item.name.clone());
+                item_quantities.push(item.quantity);
+                item_prices.push(item.price);
+                item_costs.push(item.cost);
+            }
+        }
+        if !item_sale_ids.is_empty() {
+            upsert_items(
+                &mut tx,
+                company_id,
+                &target_sale_ids,
+                &item_sale_ids,
+                &item_codes,
+                &item_names,
+                &item_quantities,
+                &item_prices,
+                &item_costs,
+            )
+            .await?;
+        }
     }
     if had_sales {
-        if let Some((start, end)) = reconcile_range {
-            rebuild_daily_summary(&mut tx, company_id, start, end).await?;
-        }
+        rebuild_daily_summary(&mut tx, company_id, start, end).await?;
     }
     let result =
         json!({"status":"completed","sales_upserted":rows.len(),"items_upserted":item_count})
@@ -450,37 +564,57 @@ fn process_items(
 async fn upsert_items(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     company_id: i64,
-    sale_id: i32,
-    items: &[SaleItem],
-) -> Result<i64, &'static str> {
-    let mut active_codes = HashSet::<String>::new();
-    for item in items {
-        let code = item.code.as_deref();
-        if let Some(code) = code {
-            active_codes.insert(code.to_string());
-        }
-        sqlx::query("INSERT INTO sale_items(sale_id,company_id,code,name,quantity,price,cost,real_commission,consolidated_at,consolidation_upload_id) VALUES($1,$2,$3,$4,$5,$6,$7,NULL,NULL,NULL) ON CONFLICT(sale_id,code) DO UPDATE SET name=EXCLUDED.name,quantity=EXCLUDED.quantity,price=EXCLUDED.price,cost=EXCLUDED.cost")
-            .bind(sale_id).bind(company_id).bind(code).bind(&item.name).bind(item.quantity).bind(item.price).bind(item.cost)
-            .execute(&mut **tx).await.map_err(|_| "sale item upsert failed")?;
-    }
+    target_sale_ids: &[i32],
+    sale_ids: &[i32],
+    codes: &[Option<String>],
+    names: &[Option<String>],
+    quantities: &[f64],
+    prices: &[f64],
+    costs: &[f64],
+) -> Result<(), &'static str> {
+    sqlx::query(
+        "INSERT INTO sale_items(sale_id,company_id,code,name,quantity,price,cost,real_commission,consolidated_at,consolidation_upload_id) \
+         SELECT u.sale_id,$1,u.code,u.name,u.quantity,u.price,u.cost,NULL,NULL,NULL \
+         FROM UNNEST($2::int4[],$3::text[],$4::text[],$5::float8[],$6::float8[],$7::float8[]) \
+         AS u(sale_id,code,name,quantity,price,cost) \
+         ON CONFLICT(sale_id,code) DO UPDATE SET name=EXCLUDED.name,quantity=EXCLUDED.quantity,price=EXCLUDED.price,cost=EXCLUDED.cost \
+         WHERE sale_items.name IS DISTINCT FROM EXCLUDED.name OR sale_items.quantity IS DISTINCT FROM EXCLUDED.quantity OR sale_items.price IS DISTINCT FROM EXCLUDED.price OR sale_items.cost IS DISTINCT FROM EXCLUDED.cost",
+    )
+    .bind(company_id)
+    .bind(sale_ids)
+    .bind(codes)
+    .bind(names)
+    .bind(quantities)
+    .bind(prices)
+    .bind(costs)
+    .execute(&mut **tx)
+    .await
+    .map_err(|_| "sale item upsert failed")?;
     // Match the Python sync: remove obsolete, non-consolidated item rows only for
     // orders where the ERP returned at least one item. Consolidated fields survive.
-    if !items.is_empty() {
-        let existing = sqlx::query("SELECT id,code FROM sale_items WHERE company_id=$1 AND sale_id=$2 AND real_commission IS NULL FOR UPDATE")
-            .bind(company_id).bind(sale_id).fetch_all(&mut **tx).await.map_err(|_| "sale item read failed")?;
-        for row in existing {
-            let id: i32 = row.try_get("id").map_err(|_| "sale item row invalid")?;
-            let code: Option<String> = row.try_get("code").map_err(|_| "sale item row invalid")?;
-            if code
-                .as_ref()
-                .is_some_and(|code| !active_codes.contains(code))
-            {
-                sqlx::query("DELETE FROM sale_items WHERE company_id=$1 AND id=$2 AND real_commission IS NULL")
-                    .bind(company_id).bind(id).execute(&mut **tx).await.map_err(|_| "stale sale item cleanup failed")?;
-            }
+    let mut active_sale_ids = Vec::new();
+    let mut active_codes = Vec::new();
+    for (sale_id, code) in sale_ids.iter().zip(codes.iter()) {
+        if let Some(code) = code {
+            active_sale_ids.push(*sale_id);
+            active_codes.push(code.clone());
         }
     }
-    Ok(items.len() as i64)
+    sqlx::query(
+        "DELETE FROM sale_items si \
+         WHERE si.company_id=$1 AND si.real_commission IS NULL \
+           AND si.sale_id=ANY($2::int4[]) AND si.code IS NOT NULL \
+           AND NOT EXISTS (SELECT 1 FROM UNNEST($3::int4[],$4::text[]) AS active(sale_id,code) \
+                           WHERE active.sale_id=si.sale_id AND active.code=si.code)",
+    )
+    .bind(company_id)
+    .bind(target_sale_ids)
+    .bind(&active_sale_ids)
+    .bind(&active_codes)
+    .execute(&mut **tx)
+    .await
+    .map_err(|_| "stale sale item cleanup failed")?;
+    Ok(())
 }
 
 static ACTIVE_COMPANIES: OnceLock<Mutex<HashSet<i64>>> = OnceLock::new();

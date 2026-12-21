@@ -5,7 +5,7 @@ from __future__ import annotations
 import calendar
 import re
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
 from fastapi import HTTPException
@@ -602,7 +602,7 @@ def export_planned_purchases_to_purchase(
             company_id=company_id,
             name=f"Importação S&OP - {month_name}/{year}",
             status="negociacao",
-            date_entregue=f"{year}-{month:02d}-{last_day:02d}T00:00:00.000Z",
+            date_entregue=datetime(year, month, last_day),
         )
         session.add(op)
         session.flush()
@@ -651,6 +651,7 @@ def export_planned_purchases_to_purchase(
                 session.add(
                     PurchaseItem(
                         company_id=company_id,
+                        operation_id=op.id,
                         order_id=order.id,
                         product_name=it["name"],
                         product_sku=it["sku"],
@@ -678,6 +679,7 @@ def export_planned_purchases_to_purchase(
                 session.add(
                     PurchaseItem(
                         company_id=company_id,
+                        operation_id=op.id,
                         order_id=order.id,
                         product_name=it["name"],
                         product_sku=it["sku"],
@@ -690,6 +692,9 @@ def export_planned_purchases_to_purchase(
                 )
                 items_created += 1
 
+    # The caller commits the outer async transaction. Flush pending items on
+    # this SQLModel session so inserts and constraint failures reach it first.
+    session.flush()
     return (
         {
             "status": "ok",

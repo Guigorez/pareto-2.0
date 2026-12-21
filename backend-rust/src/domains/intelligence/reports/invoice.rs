@@ -1,8 +1,10 @@
 //! Proforma and mold invoices. Kept separate so the other reports module stays
 //! stable while these templates preserve the workbook layout used by Python.
 use super::*;
+use chrono::Datelike;
 use rust_xlsxwriter::{FormatAlign, Image};
 use std::collections::HashMap;
+use tokio::sync::Semaphore;
 
 fn err() -> crate::ApiError {
     crate::ApiError::Internal
@@ -431,7 +433,6 @@ pub(super) fn proforma_xlsx(
         }
         r += n as u32;
     }
-    let total_row = r;
     merged(ws, r, 1, 12, "Total This Page", &bold)?;
     putn(ws, r, 15, total, &money(true))?;
     r += 1;
@@ -485,8 +486,6 @@ pub(super) fn proforma_xlsx(
         ),
         &regular,
     )?;
-    let _ = total_row;
-    let _ = title;
     wb.save_to_buffer().map_err(|_| err())
 }
 
@@ -782,6 +781,15 @@ pub(super) fn mold_xlsx(
     }
     let photo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../backend/app/modules/reports/assets/mold_tool_photo.png");
+    let mold_image = if photo.exists() {
+        Some(
+            Image::new(&photo)
+                .map_err(|_| err())?
+                .set_scale_to_size(75, 48, true),
+        )
+    } else {
+        None
+    };
     for (ix, it) in items.iter().enumerate() {
         let r = 12 + ix as u32;
         ws.set_row_height(r, 55.0).map_err(|_| err())?;
@@ -799,11 +807,8 @@ pub(super) fn mold_xlsx(
             number(it, "amount", number(it, "quantity", 1.0) * p),
             &curr,
         )?;
-        if photo.exists() {
-            let image = Image::new(&photo)
-                .map_err(|_| err())?
-                .set_scale_to_size(75, 48, true);
-            ws.insert_image(r, 2, &image).map_err(|_| err())?;
+        if let Some(image) = &mold_image {
+            ws.insert_image(r, 2, image).map_err(|_| err())?;
         }
     }
     let mut r = 12 + items.len() as u32;
@@ -855,7 +860,6 @@ pub(super) fn mold_xlsx(
         ),
         &border,
     )?;
-    let _ = op;
     wb.save_to_buffer().map_err(|_| err())
 }
 
@@ -880,7 +884,7 @@ pub(super) async fn fetch_public_images(containers: &[Value]) -> HashMap<String,
             urls.insert(u.to_owned());
         }
     }
-    let mut out = HashMap::new();
+    let mut targets = Vec::new();
     for raw in urls {
         let Ok(url) = reqwest::Url::parse(&raw) else {
             continue;
@@ -921,21 +925,36 @@ pub(super) async fn fetch_public_images(containers: &[Value]) -> HashMap<String,
         if !public {
             continue;
         }
-        let Ok(resp) = client
-            .get(url)
-            .header(reqwest::header::USER_AGENT, "Pareto-Reports/3.0")
-            .send()
-            .await
-        else {
-            continue;
-        };
-        if !resp.status().is_success() || resp.content_length().unwrap_or(0) > 5_000_000 {
-            continue;
-        }
-        if let Ok(bytes) = resp.bytes().await {
-            if bytes.len() <= 5_000_000 && Image::new_from_buffer(&bytes).is_ok() {
-                out.insert(raw, bytes.to_vec());
+        targets.push((raw, url));
+    }
+    let semaphore = std::sync::Arc::new(Semaphore::new(8));
+    let mut tasks = tokio::task::JoinSet::new();
+    for (raw, url) in targets {
+        let client = client.clone();
+        let semaphore = std::sync::Arc::clone(&semaphore);
+        tasks.spawn(async move {
+            let _permit = semaphore.acquire_owned().await.ok()?;
+            let resp = client
+                .get(url)
+                .header(reqwest::header::USER_AGENT, "Pareto-Reports/3.0")
+                .send()
+                .await
+                .ok()?;
+            if !resp.status().is_success() || resp.content_length().unwrap_or(0) > 5_000_000 {
+                return None;
             }
+            let bytes = resp.bytes().await.ok()?;
+            if bytes.len() <= 5_000_000 && Image::new_from_buffer(&bytes).is_ok() {
+                Some((raw, bytes.to_vec()))
+            } else {
+                None
+            }
+        });
+    }
+    let mut out = HashMap::new();
+    while let Some(joined) = tasks.join_next().await {
+        if let Ok(Some((raw, bytes))) = joined {
+            out.insert(raw, bytes);
         }
     }
     out

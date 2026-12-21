@@ -61,24 +61,36 @@ function descriptionAsText(description?: string): string | undefined {
   return text || undefined
 }
 
+function FocusElapsedClock({
+  elapsedSeconds,
+  dataUpdatedAt,
+}: {
+  elapsedSeconds: number
+  dataUpdatedAt: number
+}) {
+  const [clock, setClock] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setClock(Date.now()), 1_000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const elapsed = elapsedSeconds + Math.max(0, Math.floor((clock - dataUpdatedAt) / 1_000))
+
+  return (
+    <span className="mr-0.5 sm:mr-1 inline-flex min-w-[52px] items-center justify-end gap-1 sm:gap-1.5 font-mono text-xs sm:text-base font-semibold tabular-nums text-white sm:min-w-[72px]">
+      <Clock3 className="size-3.5 text-white/45" />
+      {formatElapsed(elapsed)}
+    </span>
+  )
+}
+
 export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarProps) {
   const activeSession = state?.active_session
-  const activeSessionId = activeSession?.id
   const [expanded, setExpanded] = useState(false)
-  const [clock, setClock] = useState(() => Date.now())
   const pauseMutation = usePauseFocus(date)
   const completeMutation = useCompleteFocus(date)
   const planMutation = useUpdateFocusPlan(date)
-
-  useEffect(() => {
-    if (!activeSessionId) return
-    const timer = window.setInterval(() => setClock(Date.now()), 1_000)
-    return () => window.clearInterval(timer)
-  }, [activeSessionId])
-
-  const elapsed = activeSession
-    ? activeSession.elapsed_seconds + Math.max(0, Math.floor((clock - dataUpdatedAt) / 1_000))
-    : 0
 
   const task = activeSession?.task
   const focusPlan = activeSession?.focus_plan
@@ -133,7 +145,7 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
   return (
     <section
       aria-label="Modo Foco ativo"
-      className="sticky top-14 z-20 border-b border-indigo-500/25 bg-zinc-950 dark:bg-[#131316] text-white shadow-sm"
+      className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] md:top-14 z-20 border-b border-indigo-500/25 bg-zinc-950 dark:bg-[#131316] text-white shadow-sm"
     >
       <div className="h-0.5 bg-white/10">
         <div
@@ -165,10 +177,11 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
         </div>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
-          <span className="mr-0.5 sm:mr-1 inline-flex min-w-[52px] items-center justify-end gap-1 sm:gap-1.5 font-mono text-xs sm:text-base font-semibold tabular-nums text-white sm:min-w-[72px]">
-            <Clock3 className="size-3.5 text-white/45" />
-            {formatElapsed(elapsed)}
-          </span>
+          <FocusElapsedClock
+            key={activeSession.id}
+            elapsedSeconds={activeSession.elapsed_seconds}
+            dataUpdatedAt={dataUpdatedAt}
+          />
 
           <Button
             type="button"
@@ -188,7 +201,7 @@ export function GlobalFocusBar({ date, state, dataUpdatedAt }: GlobalFocusBarPro
             variant="ghost"
             onClick={handlePause}
             disabled={busy}
-            className="size-8 border border-white/10 bg-white/5 text-white hover:bg-white/10 hover:text-white"
+            className="size-9 sm:size-8 border border-white/10 bg-white/5 text-white hover:bg-white/10 hover:text-white"
             aria-label="Pausar foco"
           >
             {pauseMutation.isPending ? <Spinner size="xs" variant="current" /> : <Pause className="size-3.5" />}

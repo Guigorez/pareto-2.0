@@ -62,6 +62,7 @@ from app.modules.bot_query.service import (
 )
 from app.modules.inventory import router as inventory_router
 from app.modules.inventory.product_profile_service import ProductProfileService
+from app.modules.organization.authorization import EffectiveAccess
 from app.modules.inventory.schemas import ProductProfileResponse
 from app.modules.sales.analytics_service import AnalyticsService
 from app.modules.shipping import correios_router
@@ -194,15 +195,20 @@ async def _resolve_mcp_actor(
     *,
     require_write: bool = False,
 ) -> tuple[int, dict]:
-    """Authorize Clerk user + company membership; grant full MCP tool execution inside company."""
+    """Authorize Clerk user + company membership and return the real resolved actor.
+
+    Never elevate ordinary company members to admin/superuser; capability and
+    superuser flags come exclusively from the authoritative request identity.
+    """
     company_id = _validate_bot_request(request, require_write=require_write)
     actor = await resolve_task_actor(request, db)
-    mcp_actor = {
-        **actor,
-        "role": "admin",
-        "is_superuser": True,
-        "organization_access": None,
-    }
+    mcp_actor = dict(actor)
+    org_access = mcp_actor.get("organization_access")
+    if isinstance(org_access, EffectiveAccess) and not org_access.grants:
+        # Legacy company members with no explicit organization capability
+        # assignments keep membership-scoped bot-query behavior. They are
+        # never elevated to admin/superuser.
+        mcp_actor["organization_access"] = None
     return company_id, mcp_actor
 
 

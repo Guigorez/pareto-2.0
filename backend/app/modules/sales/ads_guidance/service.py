@@ -28,42 +28,29 @@ from app.modules.workflow.models import DecisionInvalidation, OperationalCase
 
 logger = logging.getLogger(__name__)
 
+ELIGIBLE_IMPORT_STATUSES = ["embarcado", "transporte", "aduana", "estufagem", "fabricacao"]
+ACTIVE_CASE_STATUSES = ["OPEN", "IN_ANALYSIS", "ACTION_PROPOSED", "WAITING_EVIDENCE"]
+
 
 class AdsGuidanceService:
     """Computes verifiable ADS guidance preserving tenant isolation and strict business rules."""
 
-    @staticmethod
-    def _execute_select(session: Any, stmt: Any) -> Any:
-        """Helper to execute query synchronously whether in Sync Session or AsyncSession."""
-        if hasattr(session, "exec"):
-            return session.exec(stmt)
-        elif hasattr(session, "execute"):
-            # sync execution on Session
-            return session.execute(stmt)
-        raise TypeError("Unsupported session type")
-
     @classmethod
-    async def get_guidance_for_sku_async(
+    def _build_signal(
         cls,
-        db: AsyncSession,
+        *,
         company_id: int,
-        sku: str,
-        channel: str = "geral",
-        period: str = "2026-09",
-        ref_date: Optional[date] = None,
+        clean_sku: str,
+        channel: str,
+        period: str,
+        today: date,
+        inv: Optional[Inventory],
+        purchase_rows: list[Any],
+        linked_case_id: Optional[str],
+        linked_task_id: Optional[int],
+        latest_inval: Optional[DecisionInvalidation],
     ) -> AdsGuidanceSignal:
-        """Async implementation for FastAPI async dependencies."""
-        today = ref_date or date.today()
-        clean_sku = sku.strip()
-
         # 1. Physical and Available Stock
-        inv_stmt = select(Inventory).where(
-            Inventory.company_id == company_id,
-            Inventory.sku == clean_sku,
-        )
-        inv_res = await db.execute(inv_stmt)
-        inv = inv_res.scalars().first()
-
         current_stock = float(getattr(inv, "quantity", 0) or 0)
         reserved_stock = float(getattr(inv, "reserved", 0) or 0)
         available_stock = max(0.0, current_stock - reserved_stock)
@@ -76,19 +63,6 @@ class AdsGuidanceService:
 
         # 3. Inbound Shipments from Purchase Pipeline
         # Only consider eligible, in-flight operations with valid arrival dates
-        eligible_statuses = ["embarcado", "transporte", "aduana", "estufagem", "fabricacao"]
-        pur_stmt = (
-            select(PurchaseItem, ImportOperation)
-            .join(ImportOperation, PurchaseItem.operation_id == ImportOperation.id)
-            .where(
-                PurchaseItem.company_id == company_id,
-                PurchaseItem.product_sku == clean_sku,
-                ImportOperation.status.in_(eligible_statuses),
-            )
-        )
-        pur_res = await db.execute(pur_stmt)
-        purchase_rows = pur_res.all()
-
         next_inbound_arrival_date: Optional[date] = None
         next_inbound_qty = 0.0
 
@@ -147,42 +121,7 @@ class AdsGuidanceService:
             gap_severity=gap_severity,
         )
 
-        # 5. Check Active Operational Case (L1-05)
-        case_stmt = (
-            select(OperationalCase)
-            .where(
-                OperationalCase.company_id == company_id,
-                OperationalCase.status.in_(["OPEN", "IN_ANALYSIS", "ACTION_PROPOSED", "WAITING_EVIDENCE"]),
-            )
-            .order_by(OperationalCase.created_at.desc())
-        )
-        case_res = await db.execute(case_stmt)
-        active_cases = case_res.scalars().all()
-
-        linked_case_id: Optional[str] = None
-        linked_task_id: Optional[int] = None
-
-        for c in active_cases:
-            # Check if this SKU is in affected_entities
-            entities = c.affected_entities or []
-            if any(e.get("canonical_sku") == clean_sku or e.get("entity_id") == clean_sku for e in entities):
-                linked_case_id = c.case_id
-                linked_task_id = c.task_id
-                break
-
         # 6. Check Decision Invalidations (L1-05)
-        inv_stmt = (
-            select(DecisionInvalidation)
-            .where(
-                DecisionInvalidation.company_id == company_id,
-                DecisionInvalidation.sku == clean_sku,
-            )
-            .order_by(DecisionInvalidation.invalidated_at.desc())
-            .limit(1)
-        )
-        inval_res = await db.execute(inv_stmt)
-        latest_inval = inval_res.scalars().first()
-
         is_invalidated = latest_inval is not None
         invalidation_reason = latest_inval.invalidation_reason if latest_inval else None
 
@@ -272,6 +211,90 @@ class AdsGuidanceService:
         )
 
     @classmethod
+    async def get_guidance_for_sku_async(
+        cls,
+        db: AsyncSession,
+        company_id: int,
+        sku: str,
+        channel: str = "geral",
+        period: str = "2026-09",
+        ref_date: Optional[date] = None,
+    ) -> AdsGuidanceSignal:
+        """Async implementation for FastAPI async dependencies."""
+        today = ref_date or date.today()
+        clean_sku = sku.strip()
+
+        # 1. Physical and Available Stock
+        inv_stmt = select(Inventory).where(
+            Inventory.company_id == company_id,
+            Inventory.sku == clean_sku,
+        )
+        inv_res = await db.execute(inv_stmt)
+        inv = inv_res.scalars().first()
+
+        # 3. Inbound Shipments from Purchase Pipeline
+        pur_stmt = (
+            select(PurchaseItem, ImportOperation)
+            .join(ImportOperation, PurchaseItem.operation_id == ImportOperation.id)
+            .where(
+                PurchaseItem.company_id == company_id,
+                PurchaseItem.product_sku == clean_sku,
+                ImportOperation.status.in_(ELIGIBLE_IMPORT_STATUSES),
+            )
+        )
+        pur_res = await db.execute(pur_stmt)
+        purchase_rows = pur_res.all()
+
+        # 5. Check Active Operational Case (L1-05)
+        case_stmt = (
+            select(OperationalCase)
+            .where(
+                OperationalCase.company_id == company_id,
+                OperationalCase.status.in_(ACTIVE_CASE_STATUSES),
+            )
+            .order_by(OperationalCase.created_at.desc())
+        )
+        case_res = await db.execute(case_stmt)
+        active_cases = case_res.scalars().all()
+
+        linked_case_id: Optional[str] = None
+        linked_task_id: Optional[int] = None
+
+        for c in active_cases:
+            # Check if this SKU is in affected_entities
+            entities = c.affected_entities or []
+            if any(e.get("canonical_sku") == clean_sku or e.get("entity_id") == clean_sku for e in entities):
+                linked_case_id = c.case_id
+                linked_task_id = c.task_id
+                break
+
+        # 6. Check Decision Invalidations (L1-05)
+        inv_stmt = (
+            select(DecisionInvalidation)
+            .where(
+                DecisionInvalidation.company_id == company_id,
+                DecisionInvalidation.sku == clean_sku,
+            )
+            .order_by(DecisionInvalidation.invalidated_at.desc())
+            .limit(1)
+        )
+        inval_res = await db.execute(inv_stmt)
+        latest_inval = inval_res.scalars().first()
+
+        return cls._build_signal(
+            company_id=company_id,
+            clean_sku=clean_sku,
+            channel=channel,
+            period=period,
+            today=today,
+            inv=inv,
+            purchase_rows=purchase_rows,
+            linked_case_id=linked_case_id,
+            linked_task_id=linked_task_id,
+            latest_inval=latest_inval,
+        )
+
+    @classmethod
     async def list_guidance_async(
         cls,
         db: AsyncSession,
@@ -281,26 +304,98 @@ class AdsGuidanceService:
         limit: int = 50,
     ) -> list[AdsGuidanceSignal]:
         """List ADS guidance signals for active SKUs within the company."""
-        # Find all inventory SKUs for company
-        stmt = (
+        today = date.today()
+
+        # 1. Inventory rows for the first `limit` distinct SKUs of the company
+        sku_subquery = (
             select(Inventory.sku)
             .where(Inventory.company_id == company_id)
             .distinct()
             .limit(limit)
+            .subquery()
         )
-        res = await db.execute(stmt)
-        skus = [r[0] for r in res.all() if r[0]]
+        inv_rows_res = await db.execute(
+            select(Inventory).where(
+                Inventory.company_id == company_id,
+                Inventory.sku.in_(select(sku_subquery.c.sku)),
+            )
+        )
+        inventory_rows = inv_rows_res.scalars().all()
+        inv_by_stored_sku: dict[str, Inventory] = {}
+        raw_skus: list[str] = []
+        for inv_row in inventory_rows:
+            raw_sku = inv_row.sku
+            if not raw_sku or raw_sku in inv_by_stored_sku:
+                continue
+            inv_by_stored_sku[raw_sku] = inv_row
+            raw_skus.append(raw_sku)
+
+        if not raw_skus:
+            return []
+
+        ordered_skus = [str(raw_sku).strip() for raw_sku in raw_skus if str(raw_sku).strip()]
+        query_skus = sorted(set(ordered_skus))
+
+        # 2. Inbound Shipments from Purchase Pipeline (all SKUs in one query)
+        purchases_by_sku: dict[str, list[tuple[PurchaseItem, ImportOperation]]] = {}
+        pur_res = await db.execute(
+            select(PurchaseItem, ImportOperation)
+            .join(ImportOperation, PurchaseItem.operation_id == ImportOperation.id)
+            .where(
+                PurchaseItem.company_id == company_id,
+                PurchaseItem.product_sku.in_(query_skus),
+                ImportOperation.status.in_(ELIGIBLE_IMPORT_STATUSES),
+            )
+        )
+        for item, op in pur_res.all():
+            purchases_by_sku.setdefault(item.product_sku, []).append((item, op))
+
+        # 3. Active Operational Cases (company-level query)
+        case_res = await db.execute(
+            select(OperationalCase)
+            .where(
+                OperationalCase.company_id == company_id,
+                OperationalCase.status.in_(ACTIVE_CASE_STATUSES),
+            )
+            .order_by(OperationalCase.created_at.desc())
+        )
+        case_by_sku: dict[str, tuple[Optional[str], Optional[int]]] = {}
+        for c in case_res.scalars().all():
+            for entity in c.affected_entities or []:
+                for key in (entity.get("canonical_sku"), entity.get("entity_id")):
+                    if isinstance(key, str) and key not in case_by_sku:
+                        case_by_sku[key] = (c.case_id, c.task_id)
+
+        # 4. Decision Invalidations (all SKUs in one query)
+        inval_by_sku: dict[str, DecisionInvalidation] = {}
+        inval_res = await db.execute(
+            select(DecisionInvalidation)
+            .where(
+                DecisionInvalidation.company_id == company_id,
+                DecisionInvalidation.sku.in_(query_skus),
+            )
+            .order_by(DecisionInvalidation.invalidated_at.desc())
+        )
+        for row in inval_res.scalars().all():
+            inval_by_sku.setdefault(row.sku, row)
 
         signals: list[AdsGuidanceSignal] = []
-        for sku in skus:
-            signal = await cls.get_guidance_for_sku_async(
-                db=db,
-                company_id=company_id,
-                sku=sku,
-                channel=channel,
-                period=period,
+        for clean_sku in ordered_skus:
+            linked_case_id, linked_task_id = case_by_sku.get(clean_sku, (None, None))
+            signals.append(
+                cls._build_signal(
+                    company_id=company_id,
+                    clean_sku=clean_sku,
+                    channel=channel,
+                    period=period,
+                    today=today,
+                    inv=inv_by_stored_sku.get(clean_sku),
+                    purchase_rows=purchases_by_sku.get(clean_sku, []),
+                    linked_case_id=linked_case_id,
+                    linked_task_id=linked_task_id,
+                    latest_inval=inval_by_sku.get(clean_sku),
+                )
             )
-            signals.append(signal)
 
         # Sort: DECIDE first, then INVESTIGATE, then MONITOR
         priority = {AdsGuidanceState.DECIDE: 0, AdsGuidanceState.INVESTIGATE: 1, AdsGuidanceState.MONITOR: 2}

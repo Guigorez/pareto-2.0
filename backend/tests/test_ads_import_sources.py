@@ -222,3 +222,24 @@ def test_weekly_grid_keeps_single_row_for_127v_220v_when_day_transitions_to_unif
     assert row.weekly_spent == 190.0
     assert row.weekly_total_sales_revenue == 2000.0
     assert row.total_orders == 1
+
+
+def test_preview_exposes_skipped_lines_and_confirm_counts_them_once(db):
+    apply(db, report())
+    preview = AdsImportService.preview(db, 1, report(), "r.csv", "update")
+    assert preview["reconciliation"]["skipped_count"] == 1
+    assert preview["summary"]["no_changes"] is True
+
+    result = apply(db, report())
+    assert result["no_changes"] is True
+    assert result["skipped_count"] == 1
+    assert result["inserted_count"] == 0
+    assert result["updated_count"] == 0
+
+
+def test_confirm_reports_updates_without_inflating_inserts(db):
+    apply(db, report())
+    result = apply(db, report(spend=120, revenue=1100))
+    assert result["inserted_count"] == 0
+    assert result["updated_count"] == 1
+    assert result["skipped_count"] == 0

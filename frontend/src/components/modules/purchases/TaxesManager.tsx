@@ -1,22 +1,37 @@
 'use client';
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import React, { useState, useEffect, useId } from 'react';
-import { 
-    Search, Plus, Edit2, Trash2, Scale, 
-    Info, Calculator, Save, X, FileText, ArrowRight
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+    ArrowRight,
+    Calculator,
+    ChevronRight,
+    FileBadge,
+    Info,
+    Link2,
+    Loader2,
+    Pencil,
+    Scale,
+    Search,
+    Trash2,
+    X,
 } from 'lucide-react';
-import { 
-    fetchNcms, createNcm, updateNcm, deleteNcm, 
-    NcmTax 
-} from '@/api/purchase';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
-import { DataTableShell } from '@/components/layout/page';
 import { toast } from 'sonner';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import {
+    createNcm,
+    deleteNcm,
+    fetchNcms,
+    fetchProductCatalog,
+    updateNcm,
+    updateProductInCatalog,
+    type NcmTax,
+    type PurchaseItem,
+} from '@/api/purchase';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { ProductThumbnail } from '@/components/ui/product-thumbnail';
 import { useUserContext } from '@/context/UserContext';
+import { cn } from '@/lib/utils';
+import styles from './TaxesManager.module.css';
 
 /**
  * Portaria ME nº 4.131/2021 - Regra oficial de cálculo da Taxa Siscomex
@@ -38,83 +53,353 @@ const SISCOMEX_LEGAL_TIERS = [
     { tier: 'A partir da 51ª Adição', fee: '+ R$ 3,15 / adição', rule: 'Taxa marginal mínima' },
 ];
 
+type NcmRateKey = 'ii_rate' | 'ipi_rate' | 'pis_rate' | 'cofins_rate' | 'icms_rate';
+
+interface NcmFormState {
+    ncm_code: string;
+    description: string;
+    ii_rate: string;
+    ipi_rate: string;
+    pis_rate: string;
+    cofins_rate: string;
+    icms_rate: string;
+}
+
+const EMPTY_NCM_FORM: NcmFormState = {
+    ncm_code: '',
+    description: '',
+    ii_rate: '',
+    ipi_rate: '',
+    pis_rate: '',
+    cofins_rate: '',
+    icms_rate: '',
+};
+
+const TAX_RATE_ROWS: Array<{ key: NcmRateKey; label: string; color: string }> = [
+    { key: 'ii_rate', label: 'II', color: '#7753d9' },
+    { key: 'ipi_rate', label: 'IPI', color: '#eb9553' },
+    { key: 'pis_rate', label: 'PIS', color: '#28a79c' },
+    { key: 'cofins_rate', label: 'COFINS', color: '#4d8ee3' },
+    { key: 'icms_rate', label: 'ICMS', color: '#a08ac9' },
+];
+
+const MODAL_OVERLAY_CLASS =
+    'bg-[#160f2b]/[0.34] backdrop-blur-[4px] dark:bg-[#0b0814]/60';
+
+const MODAL_CONTENT_CLASS =
+    'max-h-[85dvh] gap-0 overflow-y-auto overscroll-contain rounded-[18px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)] p-0 text-[var(--aurora-ink,#24212e)] shadow-[0_22px_70px_#1d103536] sm:max-h-[85vh] sm:p-0 dark:shadow-[0_22px_70px_rgba(0,0,0,0.45)]';
+
+const percentFormatter = new Intl.NumberFormat('pt-BR', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+});
+
+const brlFormatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+function normalizeNcmCode(code?: string | null): string {
+    return (code ?? '').replace(/\D/g, '');
+}
+
+function formatNcmCode(code?: string | null): string {
+    const raw = (code ?? '').trim();
+    if (!raw) return '—';
+    const digits = normalizeNcmCode(raw);
+    if (digits.length === 8) {
+        return `${digits.slice(0, 4)}.${digits.slice(4, 6)}.${digits.slice(6, 8)}`;
+    }
+    return raw;
+}
+
+function formatPercent(rate: number | null | undefined): string {
+    if (rate == null || !Number.isFinite(rate)) return '—';
+    return `${percentFormatter.format(rate * 100)}%`;
+}
+
+function formatRateInput(rate: number | null | undefined): string {
+    if (rate == null || !Number.isFinite(rate)) return '';
+    return percentFormatter.format(rate * 100);
+}
+
+function parseRateInput(value: string): number | null {
+    const trimmed = value.trim().replace(',', '.');
+    if (!trimmed) return 0;
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) return null;
+    return parsed / 100;
+}
+
+function foldText(text: string): string {
+    return text
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+}
+
+function formatBrl(value: number): string {
+    return brlFormatter.format(value);
+}
+
+function StampArt() {
+    return (
+        <svg aria-hidden="true" viewBox="0 0 140 128" className={styles.customsStamp}>
+            <g transform="rotate(-17 73 64)" fill="none" stroke="currentColor">
+                <circle cx="75" cy="64" r="50" strokeWidth="3" />
+                <circle cx="75" cy="64" r="44" strokeWidth="1.5" strokeDasharray="2 3" />
+                <circle cx="75" cy="64" r="31" strokeWidth="2" />
+                <ellipse cx="75" cy="64" rx="14" ry="31" strokeWidth="1.6" />
+                <path
+                    d="M48 49Q76 64 102 49M48 79Q75 64 102 79M44 64H106M75 33V95"
+                    strokeWidth="1.6"
+                />
+                {[0, 6, 12].map((offset) => (
+                    <path
+                        key={offset}
+                        d={`M-15 ${76 + offset}q13 -10 26 0t26 0t26 0`}
+                        strokeWidth="2"
+                    />
+                ))}
+                <path
+                    fill="currentColor"
+                    stroke="none"
+                    d="M31 48l4 3 5 -2 -2 5 3 4 -5 -1 -4 4 0 -6 -4 -3 5 -1ZM113 64l3 3 5 -1 -3 4 2 4 -5 -1 -4 3 1 -5 -4 -3 5 -1Z"
+                />
+            </g>
+        </svg>
+    );
+}
+
 /**
  * TaxesManager
- * 
- * Gestão de regras tributárias por NCM (II, IPI, PIS, COFINS, ICMS)
- * e referência / mini-calculadora interativa da Taxa SISCOMEX.
+ *
+ * Tributos e NCMs — gestão de alíquotas por NCM (II, IPI, PIS, COFINS, ICMS),
+ * vínculo de SKUs do catálogo e referência da Taxa SISCOMEX.
  */
 export default function TaxesManager() {
-    const searchInputId = useId();
-    const simInputId = useId();
-    const ncmCodeInputId = useId();
-    const ncmDescInputId = useId();
-    const ncmIiInputId = useId();
-    const ncmIpiInputId = useId();
-    const ncmPisInputId = useId();
-    const ncmCofinsInputId = useId();
-    const ncmIcmsInputId = useId();
+    const router = useRouter();
+    const uid = useId();
+    const searchInputId = `${uid}-search`;
+    const simInputId = `${uid}-sim`;
+    const ncmCodeInputId = `${uid}-ncm-code`;
+    const ncmDescInputId = `${uid}-ncm-description`;
+    const ncmRateInputIds: Record<NcmRateKey, string> = {
+        ii_rate: `${uid}-ncm-ii`,
+        ipi_rate: `${uid}-ncm-ipi`,
+        pis_rate: `${uid}-ncm-pis`,
+        cofins_rate: `${uid}-ncm-cofins`,
+        icms_rate: `${uid}-ncm-icms`,
+    };
 
     const [ncms, setNcms] = useState<NcmTax[]>([]);
+    const [catalog, setCatalog] = useState<PurchaseItem[]>([]);
     const [loading, setLoading] = useState(true);
     const [search, setSearch] = useState('');
-    
+    const [assignedOnly, setAssignedOnly] = useState(false);
+    const [selectedCode, setSelectedCode] = useState<string | null>(null);
+    const listRef = useRef<HTMLElement | null>(null);
+    const detailRef = useRef<HTMLElement | null>(null);
+
     // Siscomex Interactive Simulator State
     const [simulatedAdditions, setSimulatedAdditions] = useState<number>(3);
-    const [isLegalModalOpen, setIsLegalModalOpen] = useState(false);
+    const [isSimulatorOpen, setIsSimulatorOpen] = useState(false);
 
     // NCM Form State
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [editingNcm, setEditingNcm] = useState<NcmTax | null>(null);
-    const [formData, setFormData] = useState({
-        ncm_code: '',
-        description: '',
-        ii_rate: '',
-        ipi_rate: '',
-        pis_rate: '',
-        cofins_rate: '',
-        icms_rate: ''
-    });
+    const [formData, setFormData] = useState<NcmFormState>({ ...EMPTY_NCM_FORM });
+    const [isSavingNcm, setIsSavingNcm] = useState(false);
+
+    // Link Products Modal State
+    const [isLinkDialogOpen, setIsLinkDialogOpen] = useState(false);
+    const [linkingNcm, setLinkingNcm] = useState<NcmTax | null>(null);
+    const [selectedProductIds, setSelectedProductIds] = useState<Set<number>>(() => new Set());
+    const [isSavingLinks, setIsSavingLinks] = useState(false);
 
     // Delete Modal State
     const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
     const [ncmToDelete, setNcmToDelete] = useState<string | null>(null);
+    const [isDeletingNcm, setIsDeletingNcm] = useState(false);
 
     const { activeCompanySlug } = useUserContext();
 
-    useEffect(() => {
-        loadData();
-    }, [activeCompanySlug]);
+    const linkedProductsByNcm = useMemo(() => {
+        const map = new Map<string, PurchaseItem[]>();
+        for (const product of catalog) {
+            const code = normalizeNcmCode(product.ncm_code);
+            if (!code) continue;
+            const list = map.get(code);
+            if (list) list.push(product);
+            else map.set(code, [product]);
+        }
+        return map;
+    }, [catalog]);
 
-    const loadData = async () => {
+    const loadData = useCallback(async (preferredCode?: string) => {
         setLoading(true);
         try {
-            const ncmsData = await fetchNcms();
+            const [ncmsData, catalogData] = await Promise.all([
+                fetchNcms(),
+                fetchProductCatalog().catch((err) => {
+                    console.error('Erro ao carregar catálogo de produtos:', err);
+                    return [] as PurchaseItem[];
+                }),
+            ]);
             setNcms(ncmsData || []);
+            setCatalog(catalogData || []);
+            if (preferredCode !== undefined) {
+                setSearch('');
+                setAssignedOnly(false);
+                setSelectedCode(preferredCode);
+            }
         } catch (err) {
-            console.error("Erro ao carregar dados de NCM:", err);
-            toast.error("Erro ao carregar dados de NCM.");
+            console.error('Erro ao carregar dados de NCM:', err);
+            toast.error('Erro ao carregar dados de NCM.');
         } finally {
             setLoading(false);
         }
+    }, []);
+
+    useEffect(() => {
+        void loadData();
+    }, [activeCompanySlug, loadData]);
+
+    const openAdd = useCallback(() => {
+        setEditingNcm(null);
+        setFormData({ ...EMPTY_NCM_FORM });
+        setIsDialogOpen(true);
+    }, []);
+
+    // Banner "+ Novo NCM" (catálogo / impostos) dispara este evento global.
+    useEffect(() => {
+        const handleOpenNewNcm = () => {
+            openAdd();
+        };
+        window.addEventListener('pareto:open-new-ncm', handleOpenNewNcm);
+        return () => window.removeEventListener('pareto:open-new-ncm', handleOpenNewNcm);
+    }, [openAdd]);
+
+    const sortedNcms = useMemo(
+        () =>
+            [...ncms].sort((a, b) =>
+                (a.description || '').localeCompare(b.description || '', 'pt-BR')
+            ),
+        [ncms]
+    );
+
+    const searchTerm = foldText(search.trim()).replace(/\./g, '');
+
+    const searchHaystackByNcm = useMemo(() => {
+        const map = new Map<string, string>();
+        for (const ncm of sortedNcms) {
+            const linked = linkedProductsByNcm.get(normalizeNcmCode(ncm.ncm_code)) ?? [];
+            map.set(
+                ncm.ncm_code,
+                foldText(
+                    [
+                        ncm.ncm_code,
+                        formatNcmCode(ncm.ncm_code),
+                        ncm.description || '',
+                        ...linked.map((product) =>
+                            `${product.product_name || ''} ${product.product_sku || ''} ${product.product_code || ''}`
+                        ),
+                    ].join(' ')
+                )
+            );
+        }
+        return map;
+    }, [linkedProductsByNcm, sortedNcms]);
+
+    const filteredNcms = useMemo(() => {
+        return sortedNcms.filter((ncm) => {
+            const linked = linkedProductsByNcm.get(normalizeNcmCode(ncm.ncm_code)) ?? [];
+            if (assignedOnly && linked.length === 0) return false;
+            if (!searchTerm) return true;
+            const haystack = searchHaystackByNcm.get(ncm.ncm_code) ?? '';
+            return haystack.includes(searchTerm);
+        });
+    }, [assignedOnly, linkedProductsByNcm, searchHaystackByNcm, searchTerm, sortedNcms]);
+
+    useEffect(() => {
+        if (filteredNcms.length === 0) {
+            if (selectedCode !== null) setSelectedCode(null);
+            return;
+        }
+        if (!selectedCode || !filteredNcms.some((ncm) => ncm.ncm_code === selectedCode)) {
+            setSelectedCode(filteredNcms[0].ncm_code);
+        }
+    }, [filteredNcms, selectedCode]);
+
+    const scrollToPanel = useCallback((target: HTMLElement | null) => {
+        if (!target || typeof window === 'undefined') return;
+        if (
+            typeof window.matchMedia !== 'function' ||
+            !window.matchMedia('(max-width: 767px)').matches
+        ) {
+            return;
+        }
+        window.requestAnimationFrame(() => {
+            target.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+        });
+    }, []);
+
+    const handleSelectNcm = useCallback(
+        (code: string) => {
+            setSelectedCode(code);
+            scrollToPanel(detailRef.current);
+        },
+        [scrollToPanel],
+    );
+
+    const selectedNcm =
+        filteredNcms.find((ncm) => ncm.ncm_code === selectedCode) ?? filteredNcms[0] ?? null;
+    const selectedProducts = selectedNcm
+        ? linkedProductsByNcm.get(normalizeNcmCode(selectedNcm.ncm_code)) ?? []
+        : [];
+
+    const openEdit = (ncm: NcmTax) => {
+        setEditingNcm(ncm);
+        setFormData({
+            ncm_code: formatNcmCode(ncm.ncm_code),
+            description: ncm.description || '',
+            ii_rate: formatRateInput(ncm.ii_rate),
+            ipi_rate: formatRateInput(ncm.ipi_rate),
+            pis_rate: formatRateInput(ncm.pis_rate),
+            cofins_rate: formatRateInput(ncm.cofins_rate),
+            icms_rate: formatRateInput(ncm.icms_rate),
+        });
+        setIsDialogOpen(true);
     };
 
     const handleSaveNcm = async () => {
-        const cleanCode = formData.ncm_code.trim();
-        if (!cleanCode) {
-            toast.error("Informe o código NCM.");
+        const cleanCode = editingNcm ? editingNcm.ncm_code : formData.ncm_code.trim();
+        if (!editingNcm && !cleanCode) {
+            toast.error('Informe o código NCM.');
             return;
         }
 
+        const parsedRates = Object.fromEntries(
+            TAX_RATE_ROWS.map(({ key }) => [key, parseRateInput(formData[key])])
+        ) as Record<NcmRateKey, number | null>;
+
+        const invalidRate = TAX_RATE_ROWS.find(({ key }) => parsedRates[key] === null);
+        if (invalidRate) {
+            toast.error('Informe alíquotas numéricas válidas.');
+            return;
+        }
+
+        const rates = Object.fromEntries(
+            TAX_RATE_ROWS.map(({ key }) => [key, parsedRates[key] ?? 0])
+        ) as Record<NcmRateKey, number>;
+
+        setIsSavingNcm(true);
         try {
             const dataToSave = {
                 ncm_code: cleanCode,
                 description: formData.description.trim(),
-                ii_rate: Number(formData.ii_rate) / 100,
-                ipi_rate: Number(formData.ipi_rate) / 100,
-                pis_rate: Number(formData.pis_rate) / 100,
-                cofins_rate: Number(formData.cofins_rate) / 100,
-                icms_rate: Number(formData.icms_rate) / 100
+                ii_rate: rates.ii_rate,
+                ipi_rate: rates.ipi_rate,
+                pis_rate: rates.pis_rate,
+                cofins_rate: rates.cofins_rate,
+                icms_rate: rates.icms_rate,
             };
 
             if (editingNcm) {
@@ -122,19 +407,85 @@ export default function TaxesManager() {
                 toast.success(
                     editingNcm.ncm_code !== cleanCode
                         ? `NCM alterado de ${editingNcm.ncm_code} para ${cleanCode} com sucesso!`
-                        : "NCM atualizado com sucesso!"
+                        : 'NCM atualizado com sucesso!'
                 );
             } else {
                 await createNcm(dataToSave);
-                toast.success("NCM adicionado com sucesso!");
+                toast.success('NCM adicionado com sucesso!');
             }
 
             setIsDialogOpen(false);
-            loadData();
+            setEditingNcm(null);
+            await loadData(cleanCode);
         } catch (err: unknown) {
-            console.error("Erro ao salvar NCM:", err);
-            const detailMsg = (err as { response?: { data?: { detail?: unknown } } })?.response?.data?.detail;
-            toast.error(typeof detailMsg === "string" ? detailMsg : "Erro ao salvar NCM.");
+            console.error('Erro ao salvar NCM:', err);
+            const detailMsg = (err as { response?: { data?: { detail?: unknown } } })?.response?.data
+                ?.detail;
+            toast.error(typeof detailMsg === 'string' ? detailMsg : 'Erro ao salvar NCM.');
+        } finally {
+            setIsSavingNcm(false);
+        }
+    };
+
+    const openLinkDialog = (ncm: NcmTax) => {
+        const targetNorm = normalizeNcmCode(ncm.ncm_code);
+        setLinkingNcm(ncm);
+        setSelectedProductIds(
+            new Set(
+                catalog
+                    .filter((product) => normalizeNcmCode(product.ncm_code) === targetNorm)
+                    .map((product) => product.id)
+            )
+        );
+        setIsLinkDialogOpen(true);
+    };
+
+    const toggleProductSelection = (productId: number) => {
+        setSelectedProductIds((prev) => {
+            const next = new Set(prev);
+            if (next.has(productId)) next.delete(productId);
+            else next.add(productId);
+            return next;
+        });
+    };
+
+    const handleSaveLinks = async () => {
+        if (!linkingNcm) return;
+        const targetCode = linkingNcm.ncm_code;
+        const targetNorm = normalizeNcmCode(targetCode);
+
+        const changes: Array<{ id: number; ncm_code: string }> = [];
+        for (const product of catalog) {
+            const isSelected = selectedProductIds.has(product.id);
+            const currentNorm = normalizeNcmCode(product.ncm_code);
+            const isLinkedToTarget = currentNorm === targetNorm;
+            if (isSelected && product.ncm_code !== targetCode) {
+                changes.push({ id: product.id, ncm_code: targetCode });
+            } else if (!isSelected && isLinkedToTarget) {
+                changes.push({ id: product.id, ncm_code: '' });
+            }
+        }
+
+        setIsSavingLinks(true);
+        try {
+            await Promise.all(
+                changes.map((change) =>
+                    updateProductInCatalog(change.id, { ncm_code: change.ncm_code })
+                )
+            );
+            toast.success('Vínculos atualizados com sucesso!');
+            setIsLinkDialogOpen(false);
+            setLinkingNcm(null);
+            await loadData();
+        } catch (err: unknown) {
+            console.error('Erro ao salvar vínculos de produtos:', err);
+            const detailMsg = (err as { response?: { data?: { detail?: unknown } } })?.response?.data
+                ?.detail;
+            toast.error(
+                typeof detailMsg === 'string' ? detailMsg : 'Erro ao salvar vínculos.'
+            );
+        } finally {
+            setIsSavingLinks(false);
         }
     };
 
@@ -145,499 +496,737 @@ export default function TaxesManager() {
 
     const handleConfirmDelete = async () => {
         if (!ncmToDelete) return;
+        setIsDeletingNcm(true);
         try {
             await deleteNcm(ncmToDelete);
-            toast.success("NCM excluído com sucesso.");
-            loadData();
+            toast.success('NCM excluído com sucesso.');
             setIsDeleteDialogOpen(false);
             setNcmToDelete(null);
+            if (selectedCode === ncmToDelete) setSelectedCode(null);
+            await loadData();
         } catch (err) {
-            console.error("Erro ao excluir NCM:", err);
-            toast.error("Erro ao excluir NCM.");
+            console.error('Erro ao excluir NCM:', err);
+            toast.error('Erro ao excluir NCM.');
+        } finally {
+            setIsDeletingNcm(false);
         }
     };
 
-    const openEdit = (ncm: NcmTax) => {
-        setEditingNcm(ncm);
-        setFormData({
-            ncm_code: ncm.ncm_code,
-            description: ncm.description || '',
-            ii_rate: (ncm.ii_rate * 100).toFixed(2),
-            ipi_rate: (ncm.ipi_rate * 100).toFixed(2),
-            pis_rate: (ncm.pis_rate * 100).toFixed(2),
-            cofins_rate: (ncm.cofins_rate * 100).toFixed(2),
-            icms_rate: (ncm.icms_rate * 100).toFixed(2)
-        });
-        setIsDialogOpen(true);
-    };
-
-    const openAdd = () => {
-        setEditingNcm(null);
-        setFormData({
-            ncm_code: '',
-            description: '',
-            ii_rate: '0',
-            ipi_rate: '0',
-            pis_rate: '0',
-            cofins_rate: '0',
-            icms_rate: '0'
-        });
-        setIsDialogOpen(true);
-    };
-
-    const filteredNcms = ncms.filter(n => 
-        n.ncm_code.includes(search) || 
-        (n.description?.toLowerCase().includes(search.toLowerCase()))
-    );
-
-    const fmtBrl = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
-
     const calculatedSiscomex = calculateSiscomexFee(Math.max(1, simulatedAdditions || 1));
+    const isInitialLoading = loading && ncms.length === 0;
 
     return (
-        <div className="space-y-6">
-            {/* Card Superior: Referência SISCOMEX & Mini-Simulador */}
-            <div className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] p-5">
-                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                    <div className="space-y-1.5 max-w-xl">
-                        <div className="flex items-center gap-2 flex-wrap">
-                            <Scale className="size-4 text-zinc-500 dark:text-zinc-400" />
-                            <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-                                Taxa de Utilização SISCOMEX
-                            </h2>
-                            <Badge variant="zinc" size="xs" className="font-mono">
-                                Portaria ME nº 4.131/2021
-                            </Badge>
+        <div className={styles.root}>
+            <div className={styles.taxLayout}>
+                <section ref={listRef} aria-label="NCMs cadastrados" className={styles.listPane}>
+                    <div className={styles.taxTools}>
+                        <div className={styles.choice} role="group" aria-label="Filtrar NCMs">
+                            <button
+                                type="button"
+                                className={cn(
+                                    styles.choiceButton,
+                                    !assignedOnly && styles.choiceButtonActive
+                                )}
+                                aria-pressed={!assignedOnly}
+                                onClick={() => setAssignedOnly(false)}
+                            >
+                                Todos
+                            </button>
+                            <button
+                                type="button"
+                                className={cn(
+                                    styles.choiceButton,
+                                    assignedOnly && styles.choiceButtonActive
+                                )}
+                                aria-pressed={assignedOnly}
+                                onClick={() => setAssignedOnly(true)}
+                            >
+                                Com SKU
+                            </button>
                         </div>
-                        <p className="text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                            A taxa é cobrada pelo governo por Declaração de Importação (DI/Duimp) e calculada 
-                            automaticamente pelo número de adições (NCMs únicos). O Pareto rateia essa despesa no 
-                            custo landed de cada item da operação.
-                        </p>
-                    </div>
-
-                    {/* Mini-Simulador Interativo */}
-                    <div className="card-surface-elevated flex flex-wrap items-center gap-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40 p-3">
-                        <div className="flex items-center gap-2">
-                            <Calculator className="size-4 text-zinc-500 dark:text-zinc-400" />
-                            <label htmlFor={simInputId} className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                                Simular adições na DI:
-                            </label>
-                            <Input
-                                id={simInputId}
-                                type="number"
-                                min={1}
-                                max={200}
-                                value={simulatedAdditions}
-                                onChange={(e) => setSimulatedAdditions(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                                className="h-8 w-16 text-center font-mono text-xs"
-                            />
-                        </div>
-
-                        <ArrowRight className="size-3.5 text-zinc-400 dark:text-zinc-500 hidden sm:block" />
-
-                        <div className="flex items-center gap-2 bg-white dark:bg-[#131316] px-3 py-1.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80">
-                            <span className="text-[11px] text-zinc-500 dark:text-zinc-400">Taxa estimada:</span>
-                            <span className="font-mono tabular-nums text-xs font-semibold text-zinc-950 dark:text-zinc-50">
-                                {fmtBrl(calculatedSiscomex)}
-                            </span>
-                        </div>
-
-                        <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setIsLegalModalOpen(true)}
-                            className="text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50"
-                        >
-                            <FileText className="size-3.5" />
-                            Ver faixas legais
-                        </Button>
-                    </div>
-                </div>
-            </div>
-
-            {/* Tabela Principal: Impostos por NCM */}
-            <DataTableShell
-                title={
-                    <span className="flex items-center gap-2">
-                        <Scale className="size-4 text-zinc-500 dark:text-zinc-400" />
-                        Alíquotas de importação por NCM
-                    </span>
-                }
-                count={
-                    <Badge variant="zinc" size="xs" className="font-mono">
-                        {loading ? 'Carregando...' : `${ncms.length} NCMs cadastrados`}
-                    </Badge>
-                }
-                isLoading={loading}
-                loadingRows={6}
-                loadingCols={9}
-                isEmpty={!loading && filteredNcms.length === 0}
-                emptyIcon={<Search />}
-                emptyTitle="Nenhum NCM encontrado"
-                emptyDescription={
-                    search
-                        ? `Nenhum NCM encontrado para "${search}".`
-                        : "Comece cadastrando um código NCM para gerenciar as alíquotas."
-                }
-                toolbar={
-                    <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="relative w-full sm:max-w-sm">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-zinc-400 dark:text-zinc-500" />
-                            <Input
+                        <span className={styles.push} aria-hidden="true" />
+                        <label className={styles.searchQuery} htmlFor={searchInputId}>
+                            <Search size={15} aria-hidden="true" />
+                            <input
                                 id={searchInputId}
                                 type="search"
+                                autoComplete="off"
+                                className={styles.searchInput}
+                                aria-label="Buscar NCM ou descrição"
+                                placeholder="Código ou descrição"
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
-                                placeholder="Buscar código NCM ou descrição..."
-                                className="h-8 w-full pl-8 pr-8 text-xs"
                             />
-                            {search && (
-                                <Button
+                        </label>
+                    </div>
+
+                    <div className={cn(styles.tariffGrid, styles.tariffHead)} aria-hidden="true">
+                        <span>NCM</span>
+                        <span>Descrição comercial</span>
+                        <span>SKUs</span>
+                        <span />
+                    </div>
+
+                    <div className={styles.taxList}>
+                        {isInitialLoading ? (
+                            <div className={styles.workFree} role="status">
+                                <Loader2 className={styles.spinner} size={26} aria-hidden="true" />
+                                <b>Carregando NCMs...</b>
+                            </div>
+                        ) : filteredNcms.length === 0 ? (
+                            <div className={styles.workFree}>
+                                <Search size={26} aria-hidden="true" />
+                                <b>
+                                    {assignedOnly && !searchTerm
+                                        ? 'Nenhum vínculo'
+                                        : 'Nenhum NCM encontrado'}
+                                </b>
+                                <button
                                     type="button"
-                                    variant="ghost"
-                                    size="icon-xs"
-                                    onClick={() => setSearch('')}
-                                    className="absolute right-1 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
-                                    aria-label="Limpar busca"
+                                    className={styles.plainButton}
+                                    onClick={() => {
+                                        setAssignedOnly(false);
+                                        setSearch('');
+                                    }}
                                 >
-                                    <X />
-                                </Button>
+                                    Mostrar todos
+                                </button>
+                            </div>
+                        ) : (
+                            filteredNcms.map((ncm) => {
+                                const active = ncm.ncm_code === selectedNcm?.ncm_code;
+                                const linkedCount =
+                                    linkedProductsByNcm.get(normalizeNcmCode(ncm.ncm_code))?.length ??
+                                    0;
+                                return (
+                                    <button
+                                        key={ncm.id ?? ncm.ncm_code}
+                                        type="button"
+                                        className={cn(
+                                            styles.tariffGrid,
+                                            styles.tariffRow,
+                                            active && styles.tariffRowActive
+                                        )}
+                                        aria-pressed={active}
+                                        onClick={() => handleSelectNcm(ncm.ncm_code)}
+                                    >
+                                        <b>{formatNcmCode(ncm.ncm_code)}</b>
+                                        <span>{ncm.description || '—'}</span>
+                                        <span>{linkedCount > 0 ? linkedCount : '—'}</span>
+                                        <ChevronRight size={15} aria-hidden="true" />
+                                    </button>
+                                );
+                            })
+                        )}
+                    </div>
+                </section>
+
+                <section
+                    ref={detailRef}
+                    className={styles.taxPanel}
+                    aria-label={
+                        selectedNcm
+                            ? `Detalhes do NCM ${formatNcmCode(selectedNcm.ncm_code)}`
+                            : 'Detalhes do NCM'
+                    }
+                >
+                    {selectedNcm ? (
+                        <>
+                            <button
+                                type="button"
+                                className={styles.mobileBack}
+                                onClick={() => scrollToPanel(listRef.current)}
+                            >
+                                ← Lista de NCMs
+                            </button>
+                            <div className={styles.customsPass}>
+                                <StampArt />
+                                <small>
+                                    <FileBadge size={16} aria-hidden="true" />
+                                    NCM
+                                </small>
+                                <strong>{formatNcmCode(selectedNcm.ncm_code)}</strong>
+                                <b>{selectedNcm.description || '—'}</b>
+                            </div>
+
+                            <div className={styles.sectionHead}>
+                                <h2 className={styles.sectionTitle}>Alíquotas</h2>
+                                <span className={styles.push} aria-hidden="true" />
+                                <button
+                                    type="button"
+                                    className={styles.addTask}
+                                    onClick={() => openEdit(selectedNcm)}
+                                >
+                                    <Pencil size={14} aria-hidden="true" />
+                                    Editar
+                                </button>
+                            </div>
+
+                            <div className={styles.dutyList}>
+                                {TAX_RATE_ROWS.map(({ key, label, color }) => {
+                                    const rate = selectedNcm[key];
+                                    const percentValue =
+                                        typeof rate === 'number' && Number.isFinite(rate)
+                                            ? rate * 100
+                                            : null;
+                                    const barWidth =
+                                        percentValue == null
+                                            ? 0
+                                            : Math.max(0, Math.min(100, percentValue));
+                                    return (
+                                        <div key={key} className={styles.dutyRate}>
+                                            <span>{label}</span>
+                                            <span className={styles.dutyBar} aria-hidden="true">
+                                                <i
+                                                    style={{
+                                                        width: `${barWidth}%`,
+                                                        background: color,
+                                                    }}
+                                                />
+                                            </span>
+                                            <b>{formatPercent(rate)}</b>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+
+                            <div className={styles.skuTies}>
+                                <div className={styles.sectionHead}>
+                                    <h2 className={styles.sectionTitle}>
+                                        Produtos
+                                        <span className={styles.count}>
+                                            {selectedProducts.length}
+                                        </span>
+                                    </h2>
+                                    <span className={styles.push} aria-hidden="true" />
+                                    <button
+                                        type="button"
+                                        className={styles.addTask}
+                                        onClick={() => openLinkDialog(selectedNcm)}
+                                    >
+                                        <Link2 size={15} aria-hidden="true" />
+                                        Vincular SKU
+                                    </button>
+                                </div>
+
+                                {selectedProducts.map((product) => (
+                                    <button
+                                        key={product.id}
+                                        type="button"
+                                        className={styles.detailOption}
+                                        onClick={() => router.push('/compras/catalogo')}
+                                        title="Abrir produto no catálogo"
+                                    >
+                                        <span className={styles.productLabel}>
+                                            <ProductThumbnail
+                                                src={product.photo_url}
+                                                alt={product.product_name || 'Produto'}
+                                                size="xs"
+                                            />
+                                            <span className={styles.productText}>
+                                                <b title={product.product_name}>
+                                                    {product.product_name || 'Produto sem nome'}
+                                                </b>
+                                                <small>
+                                                    {product.product_sku ||
+                                                        product.product_code ||
+                                                        '—'}
+                                                </small>
+                                            </span>
+                                        </span>
+                                        <span className={styles.push} aria-hidden="true" />
+                                        <ChevronRight size={15} aria-hidden="true" />
+                                    </button>
+                                ))}
+                            </div>
+
+                            <div className={styles.hubNote}>
+                                <Info size={15} aria-hidden="true" />
+                                <span>
+                                    Alíquotas cadastradas manualmente, sem validação fiscal. O
+                                    traço indica uma alíquota não informada.
+                                </span>
+                            </div>
+
+                            <div className={styles.panelActions}>
+                                <button
+                                    type="button"
+                                    className={styles.ghostAction}
+                                    onClick={() => setIsSimulatorOpen(true)}
+                                >
+                                    <Calculator size={14} aria-hidden="true" />
+                                    Taxa SISCOMEX
+                                </button>
+                                <button
+                                    type="button"
+                                    className={cn(styles.ghostAction, styles.ghostDanger)}
+                                    onClick={() => openDeleteNcm(selectedNcm.ncm_code)}
+                                >
+                                    <Trash2 size={14} aria-hidden="true" />
+                                    Excluir NCM
+                                </button>
+                            </div>
+                        </>
+                    ) : (
+                        <div className={styles.workFree}>
+                            {isInitialLoading ? (
+                                <Loader2
+                                    className={styles.spinner}
+                                    size={26}
+                                    aria-hidden="true"
+                                />
+                            ) : (
+                                <Scale size={26} aria-hidden="true" />
+                            )}
+                            {!isInitialLoading && (
+                                <button
+                                    type="button"
+                                    className={styles.plainButton}
+                                    onClick={openAdd}
+                                >
+                                    Novo NCM
+                                </button>
                             )}
                         </div>
-                        <Button type="button" size="sm" onClick={openAdd} className="w-full sm:w-auto">
-                            <Plus className="size-3.5" />
-                            Novo NCM
-                        </Button>
-                    </div>
-                }
-            >
-                <Table className="w-full text-left border-collapse">
-                    <TableHeader>
-                        <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                            <TableHead className="py-3 px-4">Código NCM</TableHead>
-                            <TableHead className="py-3 px-4">Descrição comercial</TableHead>
-                            <TableHead className="py-3 px-3 text-right">II</TableHead>
-                            <TableHead className="py-3 px-3 text-right">IPI</TableHead>
-                            <TableHead className="py-3 px-3 text-right">PIS</TableHead>
-                            <TableHead className="py-3 px-3 text-right">COFINS</TableHead>
-                            <TableHead className="py-3 px-3 text-right">ICMS</TableHead>
-                            <TableHead className="py-3 px-3 text-right">Carga fed.</TableHead>
-                            <TableHead className="py-3 px-4 text-center">Ações</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70 text-xs">
-                        {filteredNcms.map(ncm => {
-                            const federalTaxSum = (ncm.ii_rate + ncm.ipi_rate + ncm.pis_rate + ncm.cofins_rate) * 100;
-                            return (
-                                <TableRow key={ncm.id} className="group hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors">
-                                    <TableCell className="py-3 px-4">
-                                        <Badge variant="zinc" size="xs" className="font-mono">
-                                            {ncm.ncm_code}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="py-3 px-4 font-medium text-zinc-950 dark:text-zinc-50">
-                                        {ncm.description || '—'}
-                                    </TableCell>
-                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
-                                        {(ncm.ii_rate * 100).toFixed(2)}%
-                                    </TableCell>
-                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
-                                        {(ncm.ipi_rate * 100).toFixed(2)}%
-                                    </TableCell>
-                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
-                                        {(ncm.pis_rate * 100).toFixed(2)}%
-                                    </TableCell>
-                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
-                                        {(ncm.cofins_rate * 100).toFixed(2)}%
-                                    </TableCell>
-                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums font-medium text-zinc-950 dark:text-zinc-50">
-                                        {(ncm.icms_rate * 100).toFixed(2)}%
-                                    </TableCell>
-                                    <TableCell className="py-3 px-3 text-right font-mono tabular-nums text-zinc-600 dark:text-zinc-400">
-                                        <Badge variant="outline" size="xs" className="font-mono">
-                                            {federalTaxSum.toFixed(2)}%
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="py-3 px-4 text-center">
-                                        <div className="flex items-center justify-center gap-1">
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                onClick={() => openEdit(ncm)}
-                                                className="text-zinc-500 hover:text-zinc-950 dark:text-zinc-400 dark:hover:text-zinc-50"
-                                                title="Editar alíquotas"
-                                            >
-                                                <Edit2 className="size-3.5" />
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="icon-sm"
-                                                onClick={() => openDeleteNcm(ncm.ncm_code)}
-                                                className="text-zinc-500 hover:bg-rose-500/10 hover:text-rose-600"
-                                                title="Excluir NCM"
-                                            >
-                                                <Trash2 className="size-3.5" />
-                                            </Button>
-                                        </div>
-                                    </TableCell>
-                                </TableRow>
-                            );
-                        })}
-                    </TableBody>
-                </Table>
-            </DataTableShell>
+                    )}
+                </section>
+            </div>
 
-            {/* Modal: Tabela de Faixas Legais da Portaria ME nº 4.131/2021 */}
-            <Dialog open={isLegalModalOpen} onOpenChange={setIsLegalModalOpen}>
-                <DialogContent className="w-full max-w-lg overflow-hidden gap-0 rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-0 shadow-xl">
-                    <DialogTitle className="sr-only">Escala Oficial Taxa Siscomex</DialogTitle>
-                    <DialogDescription className="sr-only">Tabela de faixas oficiais da Portaria ME 4.131/2021</DialogDescription>
-                    
-                    <div className="p-6 border-b border-zinc-200/80 dark:border-zinc-800/80">
-                        <div className="flex items-center gap-2">
-                            <Scale className="size-4 text-zinc-500 dark:text-zinc-400" />
-                            <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-                                Tabela oficial da taxa SISCOMEX
-                            </h2>
+            {/* Modal: Cadastro / Edição de NCM */}
+            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                <DialogContent
+                    showCloseButton={false}
+                    overlayClassName={MODAL_OVERLAY_CLASS}
+                    className={cn(MODAL_CONTENT_CLASS, 'sm:max-w-[500px]')}
+                >
+                    <div className={styles.modalPanel}>
+                        <div className={styles.modalHeader}>
+                            <DialogTitle className={styles.modalTitle}>
+                                {editingNcm ? 'Editar NCM' : 'Novo NCM'}
+                            </DialogTitle>
+                            <DialogDescription className="sr-only">
+                                {editingNcm
+                                    ? `Edite a descrição e as alíquotas do NCM ${formatNcmCode(editingNcm.ncm_code)}.`
+                                    : 'Informe o código NCM, a descrição comercial e as alíquotas.'}
+                            </DialogDescription>
+                            <button
+                                type="button"
+                                className={styles.modalClose}
+                                onClick={() => setIsDialogOpen(false)}
+                                aria-label="Fechar"
+                                title="Fechar"
+                            >
+                                <X size={18} aria-hidden="true" />
+                            </button>
                         </div>
-                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                            Critérios de cálculo estabelecidos pela Portaria ME nº 4.131/2021 para registro de DI/Duimp.
-                        </p>
-                    </div>
 
-                    <div className="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
-                        <Table className="w-full text-xs text-left border-collapse">
-                            <TableHeader>
-                                <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
-                                    <TableHead className="py-2.5 px-3">Faixa de adições</TableHead>
-                                    <TableHead className="py-2.5 px-3">Valor / acréscimo</TableHead>
-                                    <TableHead className="py-2.5 px-3">Observação</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody className="divide-y divide-zinc-200/70 dark:divide-zinc-800/70">
-                                {SISCOMEX_LEGAL_TIERS.map((tier, idx) => (
-                                    <TableRow key={idx} className="hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40">
-                                        <TableCell className="py-2.5 px-3 font-medium text-zinc-950 dark:text-zinc-50">{tier.tier}</TableCell>
-                                        <TableCell className="py-2.5 px-3 font-mono tabular-nums text-zinc-950 dark:text-zinc-50 font-medium">{tier.fee}</TableCell>
-                                        <TableCell className="py-2.5 px-3 text-zinc-500 dark:text-zinc-400 text-[11px]">{tier.rule}</TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-
-                        <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/60 dark:bg-zinc-900/40 p-3.5 text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed flex items-start gap-2.5">
-                            <Info className="size-4 shrink-0 text-zinc-400 dark:text-zinc-500 mt-0.5" />
-                            <span>
-                                No Pareto, o valor exato é recalculado dinamicamente para cada operação com base na 
-                                contagem de itens/adições ativas, garantindo apuração precisa do custo unitário.
-                            </span>
-                        </div>
-                    </div>
-
-                    <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 p-4 flex justify-end">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setIsLegalModalOpen(false)}
+                        <form
+                            className={styles.form}
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                void handleSaveNcm();
+                            }}
                         >
-                            Fechar
-                        </Button>
+                            <label className={styles.fieldGroup} htmlFor={ncmCodeInputId}>
+                                <span>Código NCM</span>
+                                <input
+                                    id={ncmCodeInputId}
+                                    name="ncm_code"
+                                    className={styles.field}
+                                    inputMode="numeric"
+                                    autoComplete="off"
+                                    placeholder="0000.00.00"
+                                    maxLength={10}
+                                    required
+                                    readOnly={Boolean(editingNcm)}
+                                    value={formData.ncm_code}
+                                    onChange={(event) =>
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            ncm_code: event.target.value,
+                                        }))
+                                    }
+                                />
+                            </label>
+
+                            <label className={styles.fieldGroup} htmlFor={ncmDescInputId}>
+                                <span>Descrição comercial</span>
+                                <input
+                                    id={ncmDescInputId}
+                                    name="description"
+                                    className={styles.field}
+                                    autoComplete="off"
+                                    maxLength={120}
+                                    placeholder="Ex.: Air Fryer"
+                                    value={formData.description}
+                                    onChange={(event) =>
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            description: event.target.value,
+                                        }))
+                                    }
+                                />
+                            </label>
+
+                            <div className={styles.taxForm}>
+                                {TAX_RATE_ROWS.map(({ key, label }) => (
+                                    <label
+                                        key={key}
+                                        className={styles.fieldGroup}
+                                        htmlFor={ncmRateInputIds[key]}
+                                    >
+                                        <span>{label} (%)</span>
+                                        <input
+                                            id={ncmRateInputIds[key]}
+                                            name={key}
+                                            className={styles.field}
+                                            type="text"
+                                            inputMode="decimal"
+                                            autoComplete="off"
+                                            maxLength={9}
+                                            placeholder="—"
+                                            value={formData[key]}
+                                            onChange={(event) =>
+                                                setFormData((prev) => ({
+                                                    ...prev,
+                                                    [key]: event.target.value,
+                                                }))
+                                            }
+                                        />
+                                    </label>
+                                ))}
+                            </div>
+
+                            <div className={styles.hubNote}>
+                                <Info size={15} aria-hidden="true" />
+                                <span>Deixe em branco as alíquotas desconhecidas.</span>
+                            </div>
+
+                            <div className={styles.dialogActions}>
+                                <button
+                                    type="button"
+                                    className={styles.plainButton}
+                                    onClick={() => setIsDialogOpen(false)}
+                                    disabled={isSavingNcm}
+                                >
+                                    Cancelar
+                                </button>
+                                <span className={styles.push} aria-hidden="true" />
+                                <button
+                                    type="submit"
+                                    className={styles.primaryButton}
+                                    disabled={isSavingNcm}
+                                >
+                                    {isSavingNcm && (
+                                        <Loader2
+                                            className={styles.spinner}
+                                            size={15}
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                    Salvar NCM
+                                    <ArrowRight size={15} aria-hidden="true" />
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </DialogContent>
             </Dialog>
 
-            {/* Modal: Cadastro / Edição de NCM */}
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                <DialogContent className="w-full max-w-md overflow-hidden gap-0 rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-0 shadow-xl">
-                    <DialogTitle className="sr-only">
-                        {editingNcm ? 'Editar NCM e Alíquotas' : 'Novo Registro NCM'}
-                    </DialogTitle>
-                    <DialogDescription className="sr-only">
-                        {editingNcm ? `Ajustando código e alíquotas para ${editingNcm.ncm_code}` : 'Configure o código e as alíquotas para um novo NCM.'}
-                    </DialogDescription>
-                    
-                    <div className="px-6 pt-6 pb-4">
-                        <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-                            {editingNcm ? 'Editar NCM e Alíquotas' : 'Novo Registro NCM'}
-                        </h2>
-                        <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-                            {editingNcm ? `Ajustando código e alíquotas para ${editingNcm.ncm_code}` : 'Configure o código e as alíquotas padrão para um novo NCM.'}
-                        </p>
-                    </div>
-
-                    <div className="border-t border-zinc-200/80 dark:border-zinc-800/80" />
-
-                    <div className="px-6 py-5 space-y-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            <div>
-                                <label htmlFor={ncmCodeInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                                    Código NCM *
-                                </label>
-                                <Input
-                                    id={ncmCodeInputId}
-                                    placeholder="Ex: 8516.79.20 ou 85167920"
-                                    value={formData.ncm_code}
-                                    onChange={e => setFormData({ ...formData, ncm_code: e.target.value })}
-                                    className="font-mono text-xs"
-                                />
-                            </div>
-                            <div>
-                                <label htmlFor={ncmDescInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                                    Descrição curta
-                                </label>
-                                <Input
-                                    id={ncmDescInputId}
-                                    placeholder="Ex: Air Fryer"
-                                    value={formData.description}
-                                    onChange={e => setFormData({ ...formData, description: e.target.value })}
-                                    className="text-xs"
-                                />
-                            </div>
+            {/* Modal: Vincular produtos ao NCM */}
+            <Dialog open={isLinkDialogOpen} onOpenChange={setIsLinkDialogOpen}>
+                <DialogContent
+                    showCloseButton={false}
+                    overlayClassName={MODAL_OVERLAY_CLASS}
+                    className={cn(MODAL_CONTENT_CLASS, 'sm:max-w-[520px]')}
+                >
+                    <div className={styles.modalPanel}>
+                        <div className={styles.modalHeader}>
+                            <DialogTitle className={styles.modalTitle}>
+                                Vincular produtos
+                            </DialogTitle>
+                            <DialogDescription className="sr-only">
+                                Selecione os produtos do catálogo vinculados ao NCM{' '}
+                                {linkingNcm ? formatNcmCode(linkingNcm.ncm_code) : ''}.
+                            </DialogDescription>
+                            <button
+                                type="button"
+                                className={styles.modalClose}
+                                onClick={() => setIsLinkDialogOpen(false)}
+                                aria-label="Fechar"
+                                title="Fechar"
+                            >
+                                <X size={18} aria-hidden="true" />
+                            </button>
                         </div>
 
-                        <div className="grid grid-cols-3 gap-3 pt-2">
-                            <div>
-                                <label htmlFor={ncmIiInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                                    II (%)
-                                </label>
-                                <Input 
-                                    id={ncmIiInputId}
-                                    type="number" 
-                                    step="0.01"
-                                    value={Number(formData.ii_rate) === 0 ? '' : formData.ii_rate} 
-                                    placeholder="0"
-                                    onChange={e => setFormData({ ...formData, ii_rate: e.target.value })} 
-                                    className="font-mono text-xs"
-                                />
+                        {linkingNcm && (
+                            <div className={styles.taxId}>
+                                {formatNcmCode(linkingNcm.ncm_code)} ·{' '}
+                                {linkingNcm.description || '—'}
                             </div>
-                            <div>
-                                <label htmlFor={ncmIpiInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                                    IPI (%)
-                                </label>
-                                <Input 
-                                    id={ncmIpiInputId}
-                                    type="number" 
-                                    step="0.01"
-                                    value={Number(formData.ipi_rate) === 0 ? '' : formData.ipi_rate} 
-                                    placeholder="0"
-                                    onChange={e => setFormData({ ...formData, ipi_rate: e.target.value })} 
-                                    className="font-mono text-xs"
-                                />
-                            </div>
-                            <div>
-                                <label htmlFor={ncmPisInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                                    PIS (%)
-                                </label>
-                                <Input 
-                                    id={ncmPisInputId}
-                                    type="number" 
-                                    step="0.01"
-                                    value={Number(formData.pis_rate) === 0 ? '' : formData.pis_rate} 
-                                    placeholder="0"
-                                    onChange={e => setFormData({ ...formData, pis_rate: e.target.value })} 
-                                    className="font-mono text-xs"
-                                />
-                            </div>
-                            <div>
-                                <label htmlFor={ncmCofinsInputId} className="mb-1.5 block text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                                    COFINS (%)
-                                </label>
-                                <Input 
-                                    id={ncmCofinsInputId}
-                                    type="number" 
-                                    step="0.01"
-                                    value={Number(formData.cofins_rate) === 0 ? '' : formData.cofins_rate} 
-                                    placeholder="0"
-                                    onChange={e => setFormData({ ...formData, cofins_rate: e.target.value })} 
-                                    className="font-mono text-xs"
-                                />
-                            </div>
-                            <div className="col-span-2">
-                                <label htmlFor={ncmIcmsInputId} className="mb-1.5 block text-xs font-medium text-zinc-950 dark:text-zinc-50">
-                                    ICMS (%)
-                                </label>
-                                <Input 
-                                    id={ncmIcmsInputId}
-                                    type="number" 
-                                    step="0.01"
-                                    value={Number(formData.icms_rate) === 0 ? '' : formData.icms_rate} 
-                                    placeholder="0"
-                                    onChange={e => setFormData({ ...formData, icms_rate: e.target.value })} 
-                                    className="font-mono text-xs font-medium"
-                                />
-                            </div>
-                        </div>
-                    </div>
+                        )}
 
-                    <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 px-6 py-4 flex items-center justify-end gap-2 bg-zinc-50/50 dark:bg-zinc-900/30">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setIsDialogOpen(false)}
+                        <div className={styles.hubNote}>
+                            <Info size={15} aria-hidden="true" />
+                            <span>
+                                Selecionar um SKU que já tem outro código substitui o vínculo no
+                                catálogo.
+                            </span>
+                        </div>
+
+                        <form
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                void handleSaveLinks();
+                            }}
                         >
-                            Cancelar
-                        </Button>
-                        <Button
-                            type="button"
-                            size="sm"
-                            onClick={handleSaveNcm}
-                        >
-                            {editingNcm ? (
-                                <>
-                                    <Save className="size-3.5" />
-                                    Salvar Alterações
-                                </>
-                            ) : (
-                                <>
-                                    <Plus className="size-3.5" />
-                                    Cadastrar NCM
-                                </>
-                            )}
-                        </Button>
+                            <div className={styles.taxPicks}>
+                                {catalog.length === 0 ? (
+                                    <p className={styles.picksEmpty}>
+                                        Nenhum produto cadastrado no catálogo.
+                                    </p>
+                                ) : (
+                                    catalog.map((product) => {
+                                        const currentNorm = normalizeNcmCode(product.ncm_code);
+                                        const targetNorm = linkingNcm
+                                            ? normalizeNcmCode(linkingNcm.ncm_code)
+                                            : '';
+                                        const hasOtherCode =
+                                            Boolean(currentNorm) && currentNorm !== targetNorm;
+                                        return (
+                                            <label key={product.id} className={styles.pickLabel}>
+                                                <input
+                                                    type="checkbox"
+                                                    className={styles.pickCheckbox}
+                                                    checked={selectedProductIds.has(product.id)}
+                                                    onChange={() =>
+                                                        toggleProductSelection(product.id)
+                                                    }
+                                                />
+                                                <span className={styles.productLabel}>
+                                                    <ProductThumbnail
+                                                        src={product.photo_url}
+                                                        alt={product.product_name || 'Produto'}
+                                                        size="xs"
+                                                    />
+                                                    <span className={styles.productText}>
+                                                        <b title={product.product_name}>
+                                                            {product.product_name ||
+                                                                'Produto sem nome'}
+                                                        </b>
+                                                        <small>
+                                                            {product.product_sku ||
+                                                                product.product_code ||
+                                                                '—'}
+                                                        </small>
+                                                    </span>
+                                                </span>
+                                                {hasOtherCode && (
+                                                    <span className={styles.pickCode}>
+                                                        {formatNcmCode(product.ncm_code)}
+                                                    </span>
+                                                )}
+                                            </label>
+                                        );
+                                    })
+                                )}
+                            </div>
+
+                            <div className={styles.dialogActions}>
+                                <button
+                                    type="button"
+                                    className={styles.plainButton}
+                                    onClick={() => setIsLinkDialogOpen(false)}
+                                    disabled={isSavingLinks}
+                                >
+                                    Cancelar
+                                </button>
+                                <span className={styles.push} aria-hidden="true" />
+                                <button
+                                    type="submit"
+                                    className={styles.primaryButton}
+                                    disabled={isSavingLinks}
+                                >
+                                    {isSavingLinks && (
+                                        <Loader2
+                                            className={styles.spinner}
+                                            size={15}
+                                            aria-hidden="true"
+                                        />
+                                    )}
+                                    Salvar vínculos
+                                    <ArrowRight size={15} aria-hidden="true" />
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </DialogContent>
             </Dialog>
 
             {/* Modal: Exclusão de NCM */}
             <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <DialogContent className="w-full max-w-sm overflow-hidden gap-0 rounded-xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-0 shadow-xl">
-                    <DialogTitle className="sr-only">Confirmar Exclusão</DialogTitle>
-                    <DialogDescription className="sr-only">Confirmar exclusão do NCM {ncmToDelete}</DialogDescription>
-                    
-                    <div className="px-6 pt-6 pb-4">
-                        <h2 className="text-sm font-semibold tracking-tight text-zinc-950 dark:text-zinc-50">
-                            Excluir NCM
-                        </h2>
-                        <p className="mt-1.5 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
-                            Tem certeza que deseja excluir o NCM <span className="font-mono font-medium text-zinc-950 dark:text-zinc-50">{ncmToDelete}</span>? 
-                            Essa ação removerá os parâmetros fiscais padrão deste código.
-                        </p>
-                    </div>
+                <DialogContent
+                    showCloseButton={false}
+                    overlayClassName={MODAL_OVERLAY_CLASS}
+                    className={cn(MODAL_CONTENT_CLASS, 'sm:max-w-[380px]')}
+                >
+                    <div className={styles.modalPanel}>
+                        <div className={styles.modalHeader}>
+                            <DialogTitle className={styles.modalTitle}>Excluir NCM</DialogTitle>
+                            <DialogDescription className="sr-only">
+                                Confirmar exclusão do NCM{' '}
+                                {ncmToDelete ? formatNcmCode(ncmToDelete) : ''}.
+                            </DialogDescription>
+                            <button
+                                type="button"
+                                className={styles.modalClose}
+                                onClick={() => setIsDeleteDialogOpen(false)}
+                                aria-label="Fechar"
+                                title="Fechar"
+                            >
+                                <X size={18} aria-hidden="true" />
+                            </button>
+                        </div>
 
-                    <div className="border-t border-zinc-200/80 dark:border-zinc-800/80 px-6 py-4 flex items-center justify-end gap-2 bg-zinc-50/50 dark:bg-zinc-900/30">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => setIsDeleteDialogOpen(false)}
-                        >
-                            Cancelar
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            onClick={handleConfirmDelete}
-                        >
-                            <Trash2 className="size-3.5" />
-                            Excluir Registro
-                        </Button>
+                        <p className={styles.confirmText}>
+                            Tem certeza que deseja excluir o NCM{' '}
+                            <span className={styles.confirmCode}>
+                                {ncmToDelete ? formatNcmCode(ncmToDelete) : ''}
+                            </span>
+                            ? Essa ação removerá os parâmetros fiscais padrão deste código.
+                        </p>
+
+                        <div className={styles.dialogActions}>
+                            <button
+                                type="button"
+                                className={styles.plainButton}
+                                onClick={() => setIsDeleteDialogOpen(false)}
+                                disabled={isDeletingNcm}
+                            >
+                                Cancelar
+                            </button>
+                            <span className={styles.push} aria-hidden="true" />
+                            <button
+                                type="button"
+                                className={styles.dangerButton}
+                                onClick={() => void handleConfirmDelete()}
+                                disabled={isDeletingNcm}
+                            >
+                                {isDeletingNcm ? (
+                                    <Loader2
+                                        className={styles.spinner}
+                                        size={15}
+                                        aria-hidden="true"
+                                    />
+                                ) : (
+                                    <Trash2 size={15} aria-hidden="true" />
+                                )}
+                                Excluir NCM
+                            </button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* Modal: Taxa SISCOMEX (acesso discreto pelo rodapé do NCM) */}
+            <Dialog open={isSimulatorOpen} onOpenChange={setIsSimulatorOpen}>
+                <DialogContent
+                    showCloseButton={false}
+                    overlayClassName={MODAL_OVERLAY_CLASS}
+                    className={cn(MODAL_CONTENT_CLASS, 'sm:max-w-[560px]')}
+                >
+                    <div className={styles.modalPanel}>
+                        <div className={styles.modalHeader}>
+                            <DialogTitle className={styles.modalTitle}>
+                                Taxa de Utilização SISCOMEX
+                            </DialogTitle>
+                            <DialogDescription className="sr-only">
+                                Simulador e faixas oficiais da Taxa SISCOMEX conforme a Portaria ME
+                                nº 4.131/2021.
+                            </DialogDescription>
+                            <button
+                                type="button"
+                                className={styles.modalClose}
+                                onClick={() => setIsSimulatorOpen(false)}
+                                aria-label="Fechar"
+                                title="Fechar"
+                            >
+                                <X size={18} aria-hidden="true" />
+                            </button>
+                        </div>
+
+                        <p className={styles.simIntro}>
+                            Cobrada pelo governo por Declaração de Importação (DI/Duimp) conforme a
+                            Portaria ME nº 4.131/2021. O Pareto rateia essa despesa no custo landed
+                            de cada item da operação.
+                        </p>
+
+                        <div className={styles.simCard}>
+                            <div className={styles.simField}>
+                                <label htmlFor={simInputId} className={styles.simLabel}>
+                                    Adições na DI
+                                </label>
+                                <input
+                                    id={simInputId}
+                                    type="number"
+                                    min={1}
+                                    max={200}
+                                    className={styles.simInput}
+                                    value={simulatedAdditions}
+                                    onChange={(event) =>
+                                        setSimulatedAdditions(
+                                            Math.max(1, parseInt(event.target.value, 10) || 1)
+                                        )
+                                    }
+                                />
+                            </div>
+                            <div className={styles.simResult}>
+                                <span>Taxa estimada</span>
+                                <strong>{formatBrl(calculatedSiscomex)}</strong>
+                            </div>
+                        </div>
+
+                        <div className={styles.simTableWrap}>
+                            <table className={styles.simTable}>
+                                <thead>
+                                    <tr>
+                                        <th>Faixa de adições</th>
+                                        <th>Valor / acréscimo</th>
+                                        <th>Observação</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {SISCOMEX_LEGAL_TIERS.map((tier) => (
+                                        <tr key={tier.tier}>
+                                            <td>{tier.tier}</td>
+                                            <td>{tier.fee}</td>
+                                            <td>{tier.rule}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div className={styles.hubNote}>
+                            <Info size={15} aria-hidden="true" />
+                            <span>
+                                No Pareto, o valor exato é recalculado dinamicamente para cada
+                                operação com base na contagem de itens/adições ativas, garantindo
+                                apuração precisa do custo unitário.
+                            </span>
+                        </div>
+
+                        <div className={styles.dialogActions}>
+                            <span className={styles.push} aria-hidden="true" />
+                            <button
+                                type="button"
+                                className={styles.plainButton}
+                                onClick={() => setIsSimulatorOpen(false)}
+                            >
+                                Fechar
+                            </button>
+                        </div>
                     </div>
                 </DialogContent>
             </Dialog>

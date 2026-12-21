@@ -1,6 +1,23 @@
 use std::ffi::CString;
 use std::os::raw::c_char;
 
+/// Define functions returning lazily-compiled, process-wide `Regex` statics.
+///
+/// Compiling a `Regex` on every call is expensive; these helpers keep one
+/// `OnceLock<Regex>` per pattern so the pattern is compiled at most once.
+#[macro_export]
+macro_rules! static_regex {
+    ($($(#[$meta:meta])* $name:ident => $pattern:expr;)*) => {
+        $(
+            $(#[$meta])*
+            fn $name() -> &'static ::regex::Regex {
+                static RE: ::std::sync::OnceLock<::regex::Regex> = ::std::sync::OnceLock::new();
+                RE.get_or_init(|| ::regex::Regex::new($pattern).expect("invalid static regex"))
+            }
+        )*
+    };
+}
+
 /// Remove acentos e converte para maiúsculo
 pub fn remove_diacritics(s: &str) -> String {
     s.chars()

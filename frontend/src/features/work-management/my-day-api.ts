@@ -1,7 +1,6 @@
 import api from "@/services/api"
 
-import type { WorkItem } from "./types"
-import type { MyDayState, QuickCapturePayload, TaskFocusPlan, TaskFocusPlanUpdate } from "./my-day-types"
+import type { MyDayState, TaskFocusPlan, TaskFocusPlanUpdate } from "./my-day-types"
 
 export function localDateKey(date = new Date()): string {
   const year = date.getFullYear()
@@ -12,52 +11,6 @@ export function localDateKey(date = new Date()): string {
 
 export async function fetchMyDay(date: string): Promise<MyDayState> {
   const response = await api.get<MyDayState>("/tasks/my-day", { params: { date } })
-  return response.data
-}
-
-export async function fetchMyDayCandidates(date: string): Promise<WorkItem[]> {
-  const response = await api.get<WorkItem[]>("/tasks/my-day/candidates", { params: { date } })
-  return response.data
-}
-
-export async function addMyDayItem(taskId: number, date: string, position: number): Promise<MyDayState> {
-  await api.post("/tasks/my-day/items", {
-    task_id: taskId,
-    position,
-  }, { params: { date } })
-  return fetchMyDay(date)
-}
-
-export async function reorderMyDay(taskIds: number[], date: string): Promise<MyDayState> {
-  const response = await api.put<MyDayState>("/tasks/my-day/items", { task_ids: taskIds }, { params: { date } })
-  return response.data
-}
-
-export async function removeMyDayItem(taskId: number, date: string): Promise<MyDayState> {
-  const response = await api.delete<MyDayState>(`/tasks/my-day/items/${taskId}`, { params: { date } })
-  return response.data
-}
-
-export async function updateMyDayItemSchedule(
-  taskId: number,
-  date: string,
-  scheduledStartAt: string | null,
-  scheduledEndAt: string | null,
-): Promise<MyDayState> {
-  const response = await api.patch<MyDayState>(`/tasks/my-day/items/${taskId}`, {
-    scheduled_start_at: scheduledStartAt,
-    scheduled_end_at: scheduledEndAt,
-  }, { params: { date } })
-  return response.data
-}
-
-export async function quickCapture(payload: QuickCapturePayload): Promise<MyDayState> {
-  const response = await api.post<MyDayState>("/tasks/my-day/quick-capture", payload)
-  return response.data
-}
-
-export async function startFocus(taskId: number, date: string): Promise<MyDayState> {
-  const response = await api.post<MyDayState>("/tasks/focus/start", { task_id: taskId, local_date: date })
   return response.data
 }
 
@@ -73,10 +26,5 @@ export async function completeFocus(taskId: number, date: string): Promise<MyDay
 
 export async function updateFocusPlan(taskId: number, payload: TaskFocusPlanUpdate): Promise<TaskFocusPlan> {
   const response = await api.put<TaskFocusPlan>(`/tasks/${taskId}/focus-plan`, payload)
-  return response.data
-}
-
-export async function fetchFocusPlan(taskId: number): Promise<TaskFocusPlan> {
-  const response = await api.get<TaskFocusPlan>(`/tasks/${taskId}/focus-plan`)
   return response.data
 }

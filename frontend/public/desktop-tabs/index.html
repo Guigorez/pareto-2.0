@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Pareto</title>
+    <link rel="stylesheet" href="./tabs.css">
+    <script src="./tabs.js" defer></script>
+  </head>
+  <body>
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="app-title" data-tauri-drag-region="deep">
+        <img src="/logos/pareto.svg" alt="" width="22" height="22" draggable="false">
+        <span>Pareto</span>
+      </div>
+      <div class="drag-space" data-tauri-drag-region="deep"></div>
+      <span id="status" role="status"></span>
+      <div class="layout-controls" role="group" aria-label="Layout da janela">
+        <button id="toggle-maximize-pane" class="layout-btn" type="button" hidden aria-pressed="false" title="Maximizar painel em foco" aria-label="Maximizar painel em foco">
+          <svg class="expand-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9"/></svg>
+          <svg class="restore-pane-icon" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35"><path d="M13.5 6.5h-4v-4M9.5 6.5 14 2M2.5 9.5h4v4M6.5 9.5 2 14"/></svg>
+        </button>
+        <button id="toggle-split" class="layout-btn" type="button" aria-pressed="false" title="Dividir tela" aria-label="Dividir tela">
+          <svg viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.25"><rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M8 3v10"/></svg>
+        </button>
+      </div>
+      <div class="window-controls" role="group" aria-label="Controles da janela">
+        <button id="window-minimize" type="button" aria-label="Minimizar" title="Minimizar"><span class="caption-icon" aria-hidden="true">&#xE921;</span></button>
+        <button id="window-maximize" type="button" aria-label="Maximizar" title="Maximizar">
+          <span class="caption-icon maximize-icon" aria-hidden="true">&#xE922;</span>
+          <span class="caption-icon restore-icon" aria-hidden="true">&#xE923;</span>
+        </button>
+        <button id="window-close" type="button" aria-label="Fechar janela" title="Fechar janela"><span class="caption-icon" aria-hidden="true">&#xE8BB;</span></button>
+      </div>
+    </header>
+  </body>
+</html>

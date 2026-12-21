@@ -1057,10 +1057,10 @@ export function DocumentPreviewModal({
         <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
             <DialogContent className="max-w-screen-2xl sm:max-w-screen-2xl w-full h-[92vh] max-h-[960px] p-0 sm:p-0 gap-0 flex flex-col overflow-hidden bg-zinc-100 dark:bg-zinc-950 border-border">
                 {/* ── 1. Top Bar / Modal Header ── */}
-                <div className="flex items-center justify-between px-6 py-3.5 pr-14 border-b bg-card shrink-0 gap-4">
-                    <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center justify-between px-4 py-3 sm:px-6 sm:py-3.5 md:pr-14 border-b bg-card shrink-0 gap-3 md:gap-4">
+                    <div className="flex min-w-0 flex-1 items-center gap-3">
                         <div className={cn(
-                            "flex h-9 w-9 items-center justify-center rounded-lg",
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
                             docType === 'mold'
                                 ? "bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400"
                                 : "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
@@ -1071,15 +1071,15 @@ export function DocumentPreviewModal({
                                 <FileSpreadsheet className="h-5 w-5" />
                             )}
                         </div>
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <DialogTitle className="text-base font-semibold tracking-tight text-foreground">
+                        <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                                <DialogTitle className="text-sm font-semibold tracking-tight text-foreground sm:text-base">
                                     Studio de Documentos: {docType === 'mold' ? 'Proforma Mold (Molde)' : 'Proforma Invoice (PI)'}
                                 </DialogTitle>
                                 <Badge
                                     variant="outline"
                                     className={cn(
-                                        "text-[10px] uppercase font-bold tracking-wider",
+                                        "max-sm:hidden text-[10px] uppercase font-bold tracking-wider",
                                         docType === 'mold'
                                             ? "text-purple-600 border-purple-200 dark:border-purple-900 bg-purple-50/50"
                                             : "text-blue-600 border-blue-200 dark:border-blue-900 bg-blue-50/50"
@@ -1095,7 +1095,7 @@ export function DocumentPreviewModal({
                     </div>
 
                     {/* View Controls & Action Button */}
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:flex-nowrap sm:gap-2.5">
                         {/* View Mode Toggle */}
                         <SegmentedControl<'split' | 'preview' | 'edit'>
                             size="xs"
@@ -1119,14 +1119,15 @@ export function DocumentPreviewModal({
                             size="sm"
                             onClick={handleSaveAll}
                             disabled={isSaving}
-                            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer shadow-xs gap-1.5"
+                            className="max-sm:h-10 max-sm:flex-1 max-sm:px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer shadow-xs gap-1.5"
                         >
                             {isSaving ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : (
                                 <Save className="w-3.5 h-3.5" />
                             )}
-                            <span>{isSaving ? 'Salvando...' : 'Salvar Alterações'}</span>
+                            <span className="sm:hidden">{isSaving ? 'Salvando...' : 'Salvar'}</span>
+                            <span className="max-sm:hidden">{isSaving ? 'Salvando...' : 'Salvar Alterações'}</span>
                         </Button>
 
                         {/* Export Button */}
@@ -1135,7 +1136,7 @@ export function DocumentPreviewModal({
                             onClick={handleDownloadXlsx}
                             disabled={isExporting}
                             className={cn(
-                                "text-white font-semibold cursor-pointer shadow-xs",
+                                "max-sm:h-10 max-sm:flex-1 max-sm:px-2 text-white font-semibold cursor-pointer shadow-xs",
                                 docType === 'mold'
                                     ? "bg-purple-600 hover:bg-purple-700"
                                     : "bg-blue-600 hover:bg-blue-700"
@@ -1146,18 +1147,19 @@ export function DocumentPreviewModal({
                             ) : (
                                 <Download className="w-3.5 h-3.5 mr-1.5" />
                             )}
-                            <span>{isExporting ? 'Exportando...' : (docType === 'mold' ? 'Baixar Mold XLSX' : 'Baixar XLSX Oficial')}</span>
+                            <span className="sm:hidden">{isExporting ? 'Exportando...' : 'XLSX'}</span>
+                            <span className="max-sm:hidden">{isExporting ? 'Exportando...' : (docType === 'mold' ? 'Baixar Mold XLSX' : 'Baixar XLSX Oficial')}</span>
                         </Button>
                     </div>
                 </div>
 
                 {/* ── 2. Modal Body (Split Layout: Edit Form + Sheet Preview) ── */}
-                <div className="flex-1 flex overflow-hidden">
+                <div className="flex-1 flex flex-col overflow-y-auto md:flex-row md:overflow-hidden">
                     {/* LEFT PANEL: Controls & Fields */}
                     {(viewMode === 'split' || viewMode === 'edit') && (
                         <div className={cn(
-                            "border-r bg-card flex flex-col shrink-0 overflow-hidden transition-all duration-200",
-                            viewMode === 'edit' ? "w-full" : "w-[360px] md:w-[380px] lg:w-[420px]"
+                            "border-b bg-card flex flex-col shrink-0 overflow-visible md:border-b-0 md:border-r md:overflow-hidden transition-all duration-200",
+                            viewMode === 'edit' ? "w-full" : "w-full md:w-[380px] lg:w-[420px]"
                         )}>
                             {/* Tabs Navigation */}
                             <div className="p-3 border-b bg-muted/40 shrink-0">
@@ -1210,7 +1212,7 @@ export function DocumentPreviewModal({
                             </div>
 
                             {/* Tab Content Form */}
-                            <div className="flex-1 overflow-y-auto p-5 space-y-5 text-xs">
+                            <div className="flex-1 p-4 space-y-5 text-xs sm:p-5 md:overflow-y-auto">
                                 {/* TAB 1: BUYER / CONSIGNEE */}
                                 {activeTab === 'buyer' && (
                                     <BuyerTab
@@ -1335,7 +1337,7 @@ export function DocumentPreviewModal({
 
                     {/* RIGHT PANEL: Live Sheet Preview (Folha de PI Estilizada) */}
                     {(viewMode === 'split' || viewMode === 'preview') && (
-                        <div className="flex-1 min-w-0 overflow-y-auto p-4 md:p-6 lg:p-8 bg-zinc-200/60 dark:bg-zinc-900 flex justify-center items-start">
+                        <div className="flex-1 min-w-0 overflow-x-auto p-3 sm:p-4 md:overflow-y-auto md:p-6 lg:p-8 bg-zinc-200/60 dark:bg-zinc-900 flex justify-center items-start">
                             {docType === 'mold' ? (
                                 /* Dedicated Mold Sheet Canvas (Matching factory invoice standard) */
                                 <MoldSheet

@@ -3,20 +3,29 @@ import { BareButton } from "@/components/ui/button"
 
 import React, { useState, useMemo, useEffect } from "react"
 import dynamic from "next/dynamic"
-import { AlertCircle, Search, X } from "lucide-react"
+import Link from "next/link"
+import { AlertCircle, ArrowLeftRight, MessageSquare, X } from "lucide-react"
 import { DateRange } from "react-day-picker"
-import { differenceInCalendarDays } from "date-fns"
+import { differenceInCalendarDays, format } from "date-fns"
+import { ptBR } from "date-fns/locale"
 
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Spinner } from "@/components/ui/spinner"
-import { Input } from "@/components/ui/input"
+import { toast } from "sonner"
 import { SalesDashboardSkeleton } from "@/components/skeletons/SalesDashboardSkeleton"
 import { SalesKpiGrid } from "@/components/modules/sales/SalesKpiGrid"
 import { SalesProductsTable } from "@/components/modules/sales/SalesProductsTable"
 import { useSandbox } from "@/providers/SandboxProvider"
 import { useUserContext } from "@/context/UserContext"
 import { useDebounce } from "@/hooks/use-debounce"
-import { buildSalesChartSeries } from "@/lib/sales-chart-series"
+import {
+    buildSalesChartSeries,
+    buildSalesDayOfMonthChartSeries,
+    buildSalesHourlyChartSeries,
+    buildSalesHourlyCoverage,
+    resolveSalesChartGranularity,
+} from "@/lib/sales-chart-series"
+import type { SalesChartMetric } from "@/lib/sales-chart-series"
 import { cn } from "@/lib/utils"
 import { buildLocationPipelineData } from "@/features/sales-dashboard/location"
 import { SalesDistributionCard } from "@/features/sales-dashboard/components/SalesDistributionCard"
@@ -34,11 +43,9 @@ import {
     formatDateRange,
     formatFilterLabel,
     calcGrowth,
-    formatLocationCityName,
     searchPresets,
     exportDashboardToExcel,
     exportDashboardToImage,
-    BRAZIL_STATES_MAP,
     MONTH_DATA_NOT_NEEDED_FILTERS,
     ComparisonType,
     DatePresetItem,
@@ -113,6 +120,17 @@ export default function SalesPage() {
         location: true,
     })
 
+    // Selected metric drives the daily evolution chart. The KPI cards below are
+    // the actionable selectors, restoring the prototype's metric strip.
+    const [chartMetric, setChartMetric] = useState<SalesChartMetric>("revenue")
+
+    const handleChartMetricChange = (metric: SalesChartMetric) => {
+        setChartMetric(metric)
+        // Selecting a metric is an explicit request to read it; reveal the chart
+        // when the user had hidden the trend panel.
+        setVisibleCharts((prev) => (prev.trend ? prev : { ...prev, trend: true }))
+    }
+
     useEffect(() => {
         const mediaQuery = window.matchMedia("(max-width: 767px)")
         const updateViewport = () => setIsMobileViewport(mediaQuery.matches)
@@ -151,9 +169,15 @@ export default function SalesPage() {
     )
 
     const triggerDateDisplay = useMemo(() => {
-        if (!isComparing) return formattedDateRange
-        return `${formattedDateRange} vs. ${formattedCompareRange}`
-    }, [isComparing, formattedDateRange, formattedCompareRange])
+        if (isComparing) return `${formattedDateRange} vs. ${formattedCompareRange}`
+        // Single-day presets read better as a friendly label ("Hoje, 11 dez")
+        // than as the raw "14 Dez 2026" string.
+        if (dateFilter === "hoje" || dateFilter === "ontem") {
+            const dayMonth = format(startDate, "d MMM", { locale: ptBR }).replace(/\.$/, "")
+            return `${dateFilter === "hoje" ? "Hoje" : "Ontem"}, ${dayMonth}`
+        }
+        return formattedDateRange
+    }, [isComparing, dateFilter, startDate, formattedDateRange, formattedCompareRange])
 
     const filteredPresets = useMemo(
         () => searchPresets(presetSearchTerm),
@@ -215,8 +239,19 @@ export default function SalesPage() {
     const handleExportExcel = () => {
         if (data) exportDashboardToExcel(data, currentFilterLabel)
     }
-    const handleExportImage = () => {
-        return exportDashboardToImage("dashboard-content")
+    const [isCapturing, setIsCapturing] = useState(false)
+    const handleExportImage = async () => {
+        if (isCapturing) return
+        setIsCapturing(true)
+        try {
+            await exportDashboardToImage("dashboard-content")
+            toast.success("Imagem gerada. O download foi iniciado.")
+        } catch (error) {
+            console.error("Error generating image:", error)
+            toast.error("Não foi possível capturar a imagem. Tente novamente.")
+        } finally {
+            setIsCapturing(false)
+        }
     }
 
     // KPI Metrics calculation
@@ -260,15 +295,56 @@ export default function SalesPage() {
     }, [dateFilter, diffDays, debouncedProductSearch, selectedChannels])
 
     // Chart Series
+    const chartGranularity = useMemo(() => resolveSalesChartGranularity({
+        isComparing,
+        startDate,
+        endDate,
+        previousStartDate: prevStartDate,
+        previousEndDate: prevEndDate,
+        dateFilter,
+    }), [isComparing, startDate, endDate, prevStartDate, prevEndDate, dateFilter])
+
     const chartSeries = useMemo(() => {
+        if (chartGranularity === "hour") {
+            return buildSalesHourlyChartSeries(
+                data?.hourly_series?.total_revenue || [],
+                data?.hourly_series?.total_orders || [],
+                previous?.hourly_series?.total_revenue || [],
+                previous?.hourly_series?.total_orders || [],
+                isComparing,
+                data?.hourly_series?.average_ticket || [],
+                previous?.hourly_series?.average_ticket || [],
+            )
+        }
+        if (chartGranularity === "day_of_month") {
+            return buildSalesDayOfMonthChartSeries(
+                data?.kpi_series?.total_revenue || [],
+                data?.kpi_series?.total_orders || [],
+                previous?.kpi_series?.total_revenue || [],
+                previous?.kpi_series?.total_orders || [],
+                isComparing,
+                data?.kpi_series?.average_ticket || [],
+                previous?.kpi_series?.average_ticket || [],
+            )
+        }
         return buildSalesChartSeries(
             data?.kpi_series?.total_revenue || [],
             data?.kpi_series?.total_orders || [],
             previous?.kpi_series?.total_revenue || [],
             previous?.kpi_series?.total_orders || [],
             isComparing,
+            data?.kpi_series?.average_ticket || [],
+            previous?.kpi_series?.average_ticket || [],
         )
-    }, [data?.kpi_series, previous?.kpi_series, isComparing])
+    }, [data?.kpi_series, data?.hourly_series, previous?.kpi_series, previous?.hourly_series, isComparing, chartGranularity])
+
+    const hourlyCoverage = useMemo(() => {
+        if (chartGranularity !== "hour") return undefined
+        return {
+            current: buildSalesHourlyCoverage(data?.hourly_series),
+            previous: buildSalesHourlyCoverage(previous?.hourly_series),
+        }
+    }, [chartGranularity, data?.hourly_series, previous?.hourly_series])
 
     // Channel Pipeline
     const channelPerformance = data?.channel_performance
@@ -324,64 +400,94 @@ export default function SalesPage() {
     ])].sort((a, b) => a.localeCompare(b, "pt-BR"))
 
     return (
-        <div id="dashboard-content" className={styles.dashboard}>
-            <div className={styles.content}>
-                <header className={styles.pageHeader}>
-                    <div>
-                        <div className="flex items-center gap-3 flex-wrap">
-                            <h1 className={styles.title}>Vendas</h1>
-                            {isUpdating && <span className={styles.updating} role="status"><Spinner size="xs" />Atualizando dados…</span>}
-                        </div>
+        <div id="dashboard-content" className={styles.dashboard} data-aurora-full-bleed="true">
+            <header className={styles.coast}>
+                <div className={styles.coastVista} aria-hidden="true">
+                    <div style={{ backgroundImage: "url(/aurora/paisagens/vendas-claro.svg)" }} />
+                    <div style={{ backgroundImage: "url(/aurora/paisagens/vendas-escuro.svg)" }} />
+                </div>
+                <div className={styles.coastScrim} aria-hidden="true" />
+
+                <div className={styles.coastCopy}>
+                    <div className={styles.coastTitle}>
+                        <h1>Vendas</h1>
+                        <span className={styles.coastDivider} aria-hidden="true" />
+                        <Link
+                            href="/tarefas?tab=colaboracao&canal=comercial"
+                            className={styles.teamButton}
+                            title="Conversar em #comercial"
+                            aria-label="Conversar no canal comercial em Tarefas"
+                        >
+                            <MessageSquare className="size-3.5" aria-hidden="true" />
+                            <span>comercial</span>
+                        </Link>
+                        {isUpdating && (
+                            <span className={styles.updating}>
+                                <Spinner size="xs" variant="current" />
+                                Atualizando…
+                            </span>
+                        )}
                     </div>
-                    <div className={styles.toolbar}>
-                        <div className={styles.filters}>
-                            <div className={styles.search}>
-                                <Search aria-hidden="true" />
-                                <Input
-                                    aria-label="Filtrar toda a página por produto ou SKU"
-                                    placeholder="Buscar produto ou SKU"
-                                    value={productSearch}
-                                    onChange={(event) => setProductSearch(event.target.value)}
-                                />
-                                {productSearch && <BareButton type="button" aria-label="Limpar busca de produto" onClick={() => setProductSearch("")}><X className="size-3.5" /></BareButton>}
-                            </div>
-                            <ChannelFilterMenu channels={channelOptions} selectedChannels={selectedChannels} onToggleChannel={handleToggleChannel} onClearChannels={handleClearChannels} />
+
+                    <div className={styles.coastTools}>
+                        <div className={styles.coastDateFilter}>
+                            <DateFilterPopover
+                                open={calendarOpen}
+                                onOpenChange={setCalendarOpen}
+                                triggerDateDisplay={triggerDateDisplay}
+                                dateFilter={dateFilter}
+                                customRange={customRange}
+                                onSelectPreset={handleSelectPreset}
+                                onCustomRangeChange={handleCustomRangeChange}
+                                isComparing={isComparing}
+                                onComparingChange={setIsComparing}
+                                comparisonType={comparisonType}
+                                onComparisonTypeChange={setComparisonType}
+                                customCompareRange={customCompareRange}
+                                onCustomCompareRangeChange={setCustomCompareRange}
+                                presetSearchTerm={presetSearchTerm}
+                                onPresetSearchChange={setPresetSearchTerm}
+                                filteredPresets={filteredPresets}
+                                activeCalendarTab={activeCalendarTab}
+                                onActiveCalendarTabChange={setActiveCalendarTab}
+                                onApplyFilter={handleApplyFilter}
+                                isMobileViewport={isMobileViewport}
+                                size="sm"
+                            />
                         </div>
-                        <div data-slot="page-actions" className={styles.actions}>
-                        <DateFilterPopover
-                            open={calendarOpen}
-                            onOpenChange={setCalendarOpen}
-                            triggerDateDisplay={triggerDateDisplay}
-                            dateFilter={dateFilter}
-                            customRange={customRange}
-                            onSelectPreset={handleSelectPreset}
-                            onCustomRangeChange={handleCustomRangeChange}
-                            isComparing={isComparing}
-                            onComparingChange={setIsComparing}
-                            comparisonType={comparisonType}
-                            onComparisonTypeChange={setComparisonType}
-                            customCompareRange={customCompareRange}
-                            onCustomCompareRangeChange={setCustomCompareRange}
-                            presetSearchTerm={presetSearchTerm}
-                            onPresetSearchChange={setPresetSearchTerm}
-                            filteredPresets={filteredPresets}
-                            activeCalendarTab={activeCalendarTab}
-                            onActiveCalendarTabChange={setActiveCalendarTab}
-                            onApplyFilter={handleApplyFilter}
-                            isMobileViewport={isMobileViewport}
-                            size="sm"
+
+                        <ChannelFilterMenu
+                            channels={channelOptions}
+                            selectedChannels={selectedChannels}
+                            onToggleChannel={handleToggleChannel}
+                            onClearChannels={handleClearChannels}
+                            triggerClassName={styles.coastButton}
                         />
+
+                        <BareButton
+                            type="button"
+                            aria-pressed={isComparing}
+                            aria-label={isComparing ? "Desativar comparação com o período anterior" : "Comparar com o período anterior"}
+                            onClick={() => setIsComparing((prev) => !prev)}
+                            title="Comparar com o período anterior"
+                            className={cn(styles.coastButton, isComparing && styles.coastButtonToggled)}
+                        >
+                            <ArrowLeftRight className="size-[15px]" aria-hidden="true" />
+                            <span>Comparar</span>
+                        </BareButton>
+
                         <ChartsVisibilityMenu
                             visibleCharts={visibleCharts}
                             onChange={setVisibleCharts}
                             onSetAll={(value) => setVisibleCharts({ trend: value, channels: value, location: value })}
-                            size="sm"
+                            iconOnly
+                            triggerClassName={cn(styles.coastButton, styles.coastButtonSquare)}
                         />
-                        <ExportMenu onExportExcel={handleExportExcel} onExportImage={handleExportImage} size="sm" />
-                        </div>
                     </div>
-                </header>
+                </div>
+            </header>
 
+            <div className={styles.commercialBody}>
                 {selectedChannels.length > 0 && (
                     <div className={styles.activeFilters} aria-label="Canais selecionados">
                         {selectedChannels.map((channel) => (
@@ -414,6 +520,8 @@ export default function SalesPage() {
                     revenueGrowth={revenueGrowth}
                     ticketGrowth={ticketGrowth}
                     isUpdating={isUpdating}
+                    chartMetric={chartMetric}
+                    onChartMetricChange={handleChartMetricChange}
                 />
 
                 {(visibleCharts.trend || hasDistribution) && (
@@ -425,7 +533,11 @@ export default function SalesPage() {
                                 formattedCompareDateRange={formattedCompareRange || ""}
                                 formattedDateRange={formattedDateRange}
                                 isComparing={isComparing}
+                                metric={chartMetric}
+                                granularity={chartGranularity}
+                                hourlyCoverage={hourlyCoverage}
                                 isUpdating={isUpdating}
+                                isMobileViewport={isMobileViewport}
                             />
                         )}
                         {hasDistribution && (
@@ -435,13 +547,14 @@ export default function SalesPage() {
                                 showChannels={visibleCharts.channels}
                                 showLocation={visibleCharts.location}
                                 isUpdating={isUpdating}
+                                selectedChannels={selectedChannels}
+                                onSelectChannel={handleToggleChannel}
                             />
                         )}
                     </div>
                 )}
 
                 <SalesProductsTable
-                    key={JSON.stringify([startDate.getTime(), endDate.getTime(), debouncedProductSearch, selectedChannels])}
                     dataUpdatedAt={dataUpdatedAt}
                     endDate={endDate}
                     products={data.top_products || []}
@@ -449,8 +562,16 @@ export default function SalesPage() {
                     isUpdating={isUpdating}
                     productSearch={productSearch}
                     onProductSearchChange={setProductSearch}
-                    hideSearch
+                    hideSearch={false}
                     selectedChannels={selectedChannels}
+                    exportAction={
+                        <ExportMenu
+                            onExportExcel={handleExportExcel}
+                            onExportImage={handleExportImage}
+                            isCapturing={isCapturing}
+                            iconOnly
+                        />
+                    }
                 />
             </div>
         </div>

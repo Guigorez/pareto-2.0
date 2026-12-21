@@ -2,33 +2,36 @@
 import { Input } from "@/components/ui/input"
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import React, { useState, useRef, useEffect } from "react"
-import { Trash2, ChevronDown, ChevronUp, Tag, X, Plus, Search, Check, Bot } from "lucide-react"
-import { GoalMarginSimulator } from "./GoalMarginSimulator"
+import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
+import { useRouter } from "next/navigation"
+import { CircleMinus, ChevronDown, ChevronUp, Tag, X, Plus, Search, Check, Package } from "lucide-react"
+import { ProductThumbnail } from "@/components/ui/product-thumbnail"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import {
     simulateChannelEconomics,
     type MarketplaceConfig,
 } from "@/lib/marketplace-rules"
-import { marketplaces, type GlobalConfigsShape, calcMarketplacePrices, distributeVolume } from "./goal-utils"
+import { marketplaces, type GlobalConfigsShape, calcMarketplacePrices } from "./goal-utils"
 import { ParetoDelete } from "@/components/ui/pareto-delete"
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
-import { BareButton, Button } from "@/components/ui/button"
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
+import { BareButton } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { SegmentedControl } from "@/components/ui/segmented-control"
 import { TagBadge, TagBadgeButton } from "@/components/ui/tag-badge"
 import { SortArrow } from "@/components/ui/sort-arrow"
 import { cn } from "@/lib/utils"
+import styles from "./LunetaTable.module.css"
 
 export interface LunetaProduct {
     materialId: string
     name: string
     sku: string
+    imageUrl?: string | null
     stock: number
     cost: number
     taxCredit: number
     billedWeightKg?: number | null
     targetVolume: number
+    weeklyTargetVolumes: number[]
     weeklyTargetMargins: number[]
     weeklySpendMargins: number[]
     weeklyTargetPrices: number[]
@@ -81,6 +84,7 @@ interface LunetaTableProps {
     periods: LunetaPeriod[]
     currentPeriodNumber: number
     onVolumeChange: (productIndex: number, value: number) => void
+    onWeeklyVolumeChange: (productIndex: number, periodIndex: number, value: number) => void
     onMarginChange: (productIndex: number, periodIndex: number, value: number) => void
     onSpendMarginChange: (productIndex: number, periodIndex: number, value: number) => void
     onTargetPriceChange: (productIndex: number, periodIndex: number, value: number) => void
@@ -90,6 +94,7 @@ interface LunetaTableProps {
     onCalculationModeChange: (mode: 'margin' | 'price') => void
     onTagUpdate?: (sku: string, tags: string[]) => void
     marketplaces?: Record<string, MarketplaceConfig>
+    initialExpandedSku?: string | null
 }
 
 export const STRATEGY_TAGS: Record<string, { color: string }> = {
@@ -105,9 +110,21 @@ const LUNETA_TAG_COLOR_VALUES: Record<string, string> = {
     'bg-emerald-500': '#10b981',
     'bg-amber-500': '#f59e0b',
     'bg-rose-500': '#f43f5e',
+    // Paleta Aurora (novas tags) + chave legada preservada para tags já salvas.
+    'bg-violet-500': '#7c3aed',
     'bg-indigo-500': '#6366f1',
     'bg-purple-500': '#6366f1',
     'bg-zinc-500': '#71717a',
+}
+
+// Chaves canônicas de canal usadas pela Margem Rápida (MarketplaceId).
+const QUICK_MARGIN_CHANNEL_KEYS: Record<string, string> = {
+    mgl: 'MAGALU',
+    amz: 'AMAZON',
+    ml: 'ML',
+    sho: 'SHOPEE',
+    site: 'SITE',
+    tiktok: 'TIKTOK',
 }
 
 export const SUGGESTION_MATRIX: Record<string, Record<string, number>> = {
@@ -134,8 +151,34 @@ export function getProductStrategy(tags: string[]): string {
 }
 
 const fmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+const intFmt = new Intl.NumberFormat('pt-BR')
 
-// distributeVolume imported from goal-utils
+const MONTH_ABBR = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+function formatPeriodRange(start?: string, end?: string): string | null {
+    if (!start || !end) return null
+    const startDay = start.slice(8, 10)
+    const startMonth = Number(start.slice(5, 7))
+    const endDay = end.slice(8, 10)
+    const endMonth = Number(end.slice(5, 7))
+    if (!startDay || !endDay || !startMonth || !endMonth) return null
+    if (startMonth === endMonth) {
+        return `${startDay} – ${endDay} ${MONTH_ABBR[startMonth - 1]}`
+    }
+    return `${startDay} ${MONTH_ABBR[startMonth - 1]} – ${endDay} ${MONTH_ABBR[endMonth - 1]}`
+}
+
+const formatPct1 = (value: number) => `${value.toFixed(1).replace('.', ',')}%`
+
+export function getMarginToneClass(marginPct: number, targetMargin: number, finalMinMargin: number): string {
+    if (marginPct <= 0 || marginPct < 5) return styles.subMarketLoss
+    const healthyTarget = targetMargin > 0 ? targetMargin : 15
+    if (marginPct >= healthyTarget) return styles.subMarketGain
+    if (marginPct < finalMinMargin) return styles.subMarketWarn
+    return 'text-[var(--aurora-ink)]'
+}
+
+// distributeVolume e reconciliação semanal vivem em goal-utils
 
 
 
@@ -171,7 +214,7 @@ interface ProductCompactRowProps {
     product: LunetaProduct
     productIndex: number
     isExpanded: boolean
-    onExpand: () => void
+    onToggleRow: (id: string) => void
     onRemove: (productIndex: number) => void
     onVolumeChange: (productIndex: number, value: number) => void
     totalRealVol: number
@@ -216,7 +259,8 @@ function ProductTagEditor({
         onTagUpdate?.(sku, tags.filter(t => t !== tagToRemove))
     }
     
-    const availableTags = allTags.filter(t => !tags.includes(t))
+    const tagSet = new Set(tags)
+    const availableTags = allTags.filter(t => !tagSet.has(t))
 
     return (
         <div className="flex flex-wrap gap-1 items-center" onClick={(e) => e.stopPropagation()}>
@@ -246,9 +290,9 @@ function ProductTagEditor({
                 </TagBadgeButton>
                 
                 {open && (
-                    <div className="absolute z-50 left-0 top-full mt-1.5 w-44 bg-card border border-border rounded-lg shadow-xl overflow-hidden p-1">
+                    <div className={cn(styles.popover, "absolute z-50 left-0 top-full mt-1.5 w-44 rounded-lg shadow-xl overflow-hidden p-1")}>
                         {availableTags.length === 0 ? (
-                            <div className="px-2.5 py-2 text-[11px] text-muted-foreground text-center">Nenhuma tag disponível</div>
+                            <div className="px-2.5 py-2 text-[11px] text-[var(--aurora-muted)] text-center">Nenhuma tag disponível</div>
                         ) : (
                             <div className="max-h-48 overflow-y-auto space-y-0.5">
                                 {availableTags.map(t => (
@@ -270,38 +314,55 @@ function ProductTagEditor({
     )
 }
 
-function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemove, onVolumeChange, totalRealVol, onTagUpdate, allTags }: ProductCompactRowProps) {
+const ProductCompactRow = React.memo(function ProductCompactRow({ product, productIndex, isExpanded, onToggleRow, onRemove, onVolumeChange, totalRealVol, onTagUpdate, allTags }: ProductCompactRowProps) {
     const [deleteOpen, setDeleteOpen] = useState(false)
+    const targetVolume = product.targetVolume
+    const completionPct = targetVolume > 0 ? Math.round((totalRealVol / targetVolume) * 100) : 0
+    const isComplete = targetVolume > 0 && totalRealVol >= targetVolume
+    const progressWidth = targetVolume > 0 ? Math.min((totalRealVol / targetVolume) * 100, 100) : 0
 
     return (
-        <TableRow className={cn("group/row", isExpanded && "bg-zinc-50/40 dark:bg-zinc-900/20")}>
-            <TableCell className="min-w-[240px] border-r border-border/70 px-4 py-3 text-xs">
-                <div className="flex min-w-0 items-center gap-3">
+        <TableRow className={cn("group/row", styles.row, isExpanded && styles.rowExpanded)}>
+            <TableCell className={cn(styles.td, "min-w-[260px]")}>
+                <div className={styles.productRow}>
                 <BareButton
                     type="button"
                     onClick={(e) => {
                         e.stopPropagation()
-                        onExpand()
+                        onToggleRow(product.sku)
                     }}
-                    className="w-6 h-6 rounded-md bg-zinc-100/80 dark:bg-zinc-900/60 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-center text-muted-foreground shrink-0 transition-colors cursor-pointer"
-                    title={isExpanded ? "Recolher canais" : "Expandir canais"}
+                    className={styles.expandToggle}
+                    title={isExpanded ? "Recolher semanas" : "Expandir semanas"}
+                    aria-expanded={isExpanded}
+                    aria-label={isExpanded ? `Recolher semanas de ${product.name}` : `Expandir semanas de ${product.name}`}
                 >
-                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5 text-foreground" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                 </BareButton>
-                <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between md:justify-start gap-2 flex-wrap">
-                        <span className="table-product-name text-xs sm:text-sm font-normal text-foreground truncate transition-colors">
-                            {product.name}
-                        </span>
-                        <span className="text-[11px] font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
-                            {product.sku}
-                        </span>
-                    </div>
-                </div>
+                <BareButton
+                    type="button"
+                    onClick={(e) => {
+                        e.stopPropagation()
+                        onToggleRow(product.sku)
+                    }}
+                    className={cn(styles.productCell, styles.productCellAction)}
+                    title={isExpanded ? `Recolher semanas de ${product.name}` : `Expandir semanas de ${product.name}`}
+                >
+                    <ProductThumbnail
+                        size="sm"
+                        src={product.imageUrl ?? null}
+                        alt={product.name}
+                        className="size-9 rounded-[8px] border-0 bg-[#f3f1f7] dark:bg-white/[0.06]"
+                        fallbackIcon={<Package className="size-4 text-[#9a94ab] stroke-[1.5]" />}
+                    />
+                    <span className={styles.productMeta}>
+                        <b title={product.name}>{product.name}</b>
+                        <small>{product.sku}</small>
+                    </span>
+                </BareButton>
                 </div>
             </TableCell>
 
-            <TableCell className="w-[120px] border-r border-border/70 px-2 py-2 text-xs">
+            <TableCell className={cn(styles.td, "w-[120px]")}>
                     <ProductTagEditor
                         tags={product.tags || []}
                         sku={product.sku}
@@ -311,14 +372,14 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
             </TableCell>
 
             <TableCell
-                    className="w-[112px] border-r border-border/70 px-3 py-2 text-left text-xs"
+                    className={cn(styles.td, "w-[112px] text-left")}
                     title={`Vendas 30d: ${Math.round(product.salesPeriod || 0)} un | Cobertura: ${Math.round(product.coverageDays || 0)} dias`}
                 >
-                    <span className="whitespace-nowrap font-mono text-xs font-normal tabular-nums text-foreground">
+                    <span className="whitespace-nowrap font-mono text-xs font-normal tabular-nums text-[var(--aurora-ink)]">
                         {product.stock} un
                     </span>
                     {product.coverageDays !== undefined && (
-                        <span className="ml-1 inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] tabular-nums text-muted-foreground">
+                        <span className="ml-1 inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] tabular-nums text-[var(--aurora-muted)]">
                             <span className={cn(
                                 "w-1.5 h-1.5 rounded-full shrink-0",
                                 product.coverageDays < (product.leadTime || 45) * 0.5
@@ -332,38 +393,40 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                     )}
             </TableCell>
 
-            <TableCell className="w-[80px] border-r border-border/70 px-2 py-2 text-xs">
-                    <Input 
-                        type="number" 
-                        step="any"
-                        value={product.targetVolume === 0 ? 0 : (product.targetVolume || '')}
-                        onChange={(e) => onVolumeChange(productIndex, e.target.value === '' ? 0 : Number(e.target.value))}
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-16 md:w-14 text-center font-mono tabular-nums text-xs sm:text-sm font-normal bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded-md px-1 py-1 text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors"
-                    />
-            </TableCell>
-
-            <TableCell className="w-[144px] border-r border-border/70 px-3 py-2 text-xs">
-                    <div className="mb-1 flex items-center justify-between font-mono text-[10px] font-normal text-muted-foreground">
-                        <span className={cn("tabular-nums", totalRealVol > product.targetVolume ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
-                            {totalRealVol} / {product.targetVolume}
-                        </span>
-                        <span className="text-[10px] tabular-nums text-muted-foreground ml-1">
-                            {product.targetVolume > 0 ? Math.round((totalRealVol / product.targetVolume) * 100) : 0}%
-                        </span>
-                    </div>
-                    <div className="w-full h-1.5 bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                        <div 
-                            className={cn(
-                                "h-full transition-all duration-500 rounded-full",
-                                totalRealVol > product.targetVolume ? "bg-rose-500" : "bg-emerald-500"
-                            )} 
-                            style={{ width: `${Math.min((totalRealVol / Math.max(product.targetVolume, 1)) * 100, 100)}%` }} 
+            <TableCell className={cn(styles.td, "w-[124px]")}>
+                    <div className={styles.numberBox}>
+                        <span className={styles.numberBoxUnit}>un.</span>
+                        <input
+                            type="number"
+                            step="any"
+                            value={product.targetVolume === 0 ? 0 : (product.targetVolume || '')}
+                            onChange={(e) => onVolumeChange(productIndex, e.target.value === '' ? 0 : Number(e.target.value))}
+                            onClick={(e) => e.stopPropagation()}
+                            aria-label={`Meta mensal de ${product.name}`}
+                            className={styles.numberBoxInput}
                         />
                     </div>
             </TableCell>
 
-            <TableCell className="w-10 px-2 py-2 text-center" onClick={(e) => e.stopPropagation()}>
+            <TableCell className={cn(styles.td, "w-[144px]")}>
+                    <div className={styles.progressTop}>
+                        <span className={styles.progressFigures}>
+                            {intFmt.format(totalRealVol)}
+                            <span className={styles.progressTarget}>/ {intFmt.format(targetVolume)}</span>
+                        </span>
+                        <span className={cn(styles.progressPct, isComplete ? styles.pctComplete : styles.pctPending)}>
+                            {completionPct}%
+                        </span>
+                    </div>
+                    <div className={styles.progressTrack}>
+                        <div
+                            className={cn(styles.progressFill, isComplete ? styles.fillComplete : styles.fillPending)}
+                            style={{ width: `${progressWidth}%` }}
+                        />
+                    </div>
+            </TableCell>
+
+            <TableCell className={cn(styles.td, "w-10 text-center")} onClick={(e) => e.stopPropagation()}>
                     <ParetoDelete
                         severity="medium"
                         open={deleteOpen}
@@ -373,17 +436,17 @@ function ProductCompactRow({ product, productIndex, isExpanded, onExpand, onRemo
                         title="Remover Produto?"
                         trigger={
                             <BareButton 
-                                className="p-1.5 rounded-md text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                                title="Excluir Produto"
+                                className="p-1.5 rounded-md text-[var(--aurora-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                title="Remover produto"
                             >
-                                <Trash2 className="w-4 h-4" />
+                                <CircleMinus className="w-4 h-4" strokeWidth={1.75} />
                             </BareButton>
                         }
                     />
             </TableCell>
         </TableRow>
     )
-}
+})
 
 export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: LunetaProduct[], onTagUpdate?: (sku: string, tags: string[]) => void, trigger?: React.ReactNode }) {
     const [open, setOpen] = useState(false)
@@ -397,9 +460,12 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
         { bg: 'bg-emerald-500', name: 'Verde' },
         { bg: 'bg-amber-500', name: 'Amarelo' },
         { bg: 'bg-rose-500', name: 'Vermelho' },
-        { bg: 'bg-indigo-500', name: 'Índigo' },
+        { bg: 'bg-violet-500', name: 'Violeta' },
         { bg: 'bg-zinc-500', name: 'Cinza' },
     ]
+
+    const productsBySku = useMemo(() => new Map(products.map(p => [p.sku, p])), [products])
+    const selectedSkuSet = useMemo(() => new Set(selectedSkus), [selectedSkus])
 
     const handleSave = () => {
         const name = tagName.trim()
@@ -408,7 +474,7 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
         const finalTag = selectedColor ? `${name}|${selectedColor}` : name;
         
         selectedSkus.forEach(sku => {
-            const product = products.find(p => p.sku === sku)
+            const product = productsBySku.get(sku)
             if (product) {
                 const newTags = Array.from(new Set([...(product.tags || []), finalTag]))
                 onTagUpdate?.(sku, newTags)
@@ -426,129 +492,193 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
         setSelectedSkus(prev => prev.includes(sku) ? prev.filter(s => s !== sku) : [...prev, sku])
     }
 
-    const filteredProducts = products.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || p.sku.toLowerCase().includes(search.toLowerCase()))
+    const filteredProducts = useMemo(() => {
+        const lowerSearch = search.toLowerCase()
+        return products.filter(p => p.name.toLowerCase().includes(lowerSearch) || p.sku.toLowerCase().includes(lowerSearch))
+    }, [products, search])
+
+    const handleOpenChange = (nextOpen: boolean) => {
+        setOpen(nextOpen)
+        if (!nextOpen) {
+            setTagName("")
+            setSelectedColor("")
+            setSelectedSkus([])
+            setSearch("")
+        }
+    }
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
                 {trigger || (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-8 gap-1.5 px-3 text-xs font-medium rounded-lg cursor-pointer"
+                    <BareButton
+                        type="button"
+                        className={styles.plainButton}
                     >
-                        <Plus className="w-3.5 h-3.5 text-indigo-500" />
+                        <Tag className="w-3.5 h-3.5" />
                         Nova Tag
-                    </Button>
+                    </BareButton>
                 )}
             </DialogTrigger>
-            <DialogContent className="sm:max-w-md bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl">
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
-                        <Tag className="h-4 w-4 text-indigo-500" />
-                        Criar Nova Tag
-                    </DialogTitle>
-                    <DialogDescription className="text-xs text-muted-foreground">
-                        Crie uma etiqueta e associe aos produtos selecionados.
-                    </DialogDescription>
+            <DialogContent
+                showCloseButton={false}
+                className={cn(styles.tagDialog, "gap-0 overflow-hidden p-0 sm:max-w-[540px] sm:p-0")}
+            >
+                <DialogHeader className={styles.tagDialogHead}>
+                    <div className={styles.tagDialogHeadRow}>
+                        <div className={styles.tagDialogHeading}>
+                            <span className={styles.tagDialogMark} aria-hidden="true">
+                                <Tag className="size-[17px]" />
+                            </span>
+                            <div className={styles.tagDialogTitles}>
+                                <DialogTitle className={styles.tagDialogTitle}>
+                                    Criar Nova Tag
+                                </DialogTitle>
+                                <DialogDescription className={styles.tagDialogSubtitle}>
+                                    Nomeie, escolha uma cor e atribua aos produtos selecionados.
+                                </DialogDescription>
+                            </div>
+                        </div>
+                        <DialogClose asChild>
+                            <BareButton
+                                type="button"
+                                className={styles.tagDialogClose}
+                                aria-label="Fechar"
+                                title="Fechar"
+                            >
+                                <X className="size-4" aria-hidden="true" />
+                            </BareButton>
+                        </DialogClose>
+                    </div>
                 </DialogHeader>
-                
-                <div className="space-y-4 py-2">
-                    <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-muted-foreground">Nome da Tag</label>
+
+                <div className={styles.tagDialogBody}>
+                    <div className={styles.tagField}>
+                        <label htmlFor="create-tag-name" className={styles.tagLabel}>Nome da Tag</label>
                         <Input
+                            id="create-tag-name"
                             type="text"
                             value={tagName}
                             onChange={e => setTagName(e.target.value)}
                             placeholder="Ex: Oferta Relâmpago"
-                            className="w-full h-9 px-3 text-xs rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18181b] text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500/30"
+                            className={cn(styles.tagInput, "w-full")}
                         />
                     </div>
-                    
-                    <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-muted-foreground">Cor da Tag (Opcional)</label>
-                        <div className="flex gap-2">
-                            {TAG_COLORS.map(c => (
-                                <BareButton
-                                    key={c.bg}
-                                    type="button"
-                                    onClick={() => setSelectedColor(c.bg === selectedColor ? "" : c.bg)}
-                                    className={cn(
-                                        "w-6 h-6 rounded-full border-2 transition-all cursor-pointer",
-                                        c.bg,
-                                        selectedColor === c.bg ? "ring-2 ring-indigo-500 ring-offset-2 border-white scale-110" : "border-transparent opacity-80 hover:opacity-100"
-                                    )}
-                                    title={c.name}
-                                />
-                            ))}
+
+                    <div className={styles.tagField}>
+                        <div className={styles.tagLabelRow}>
+                            <span className={styles.tagLabel}>Cor da Tag</span>
+                            <span className={styles.tagOptional}>Opcional</span>
                         </div>
-                    </div>
-                    
-                    <div className="space-y-1.5">
-                        <label className="block text-xs font-medium text-muted-foreground">Selecione os Produtos</label>
-                        <div className="relative mb-2">
-                            <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2" />
-                            <Input
-                                type="text"
-                                placeholder="Buscar por nome ou SKU..."
-                                value={search}
-                                onChange={e => setSearch(e.target.value)}
-                                className="w-full pl-8 pr-3 h-8 text-xs rounded-lg border border-zinc-200/80 dark:border-zinc-800 bg-white dark:bg-[#18181b] text-foreground focus:outline-none focus:ring-1 focus:ring-indigo-500/30"
-                            />
-                        </div>
-                        <div className="card-surface-elevated h-44 overflow-y-auto border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl bg-zinc-50/40 dark:bg-[#18181b] p-1 space-y-0.5">
-                            {filteredProducts.map(p => {
-                                const isSelected = selectedSkus.includes(p.sku)
+                        <div className={styles.tagSwatches} role="group" aria-label="Cor da tag">
+                            {TAG_COLORS.map(c => {
+                                const isSelected = selectedColor === c.bg
                                 return (
                                     <BareButton
-                                        key={p.sku}
+                                        key={c.bg}
                                         type="button"
-                                        onClick={() => toggleSku(p.sku)}
-                                        className={cn(
-                                            "w-full flex items-center justify-between p-2 rounded-lg text-left transition-colors cursor-pointer",
-                                            isSelected ? "bg-indigo-500/10 text-foreground font-medium" : "hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 text-muted-foreground hover:text-foreground"
-                                        )}
+                                        onClick={() => setSelectedColor(isSelected ? "" : c.bg)}
+                                        className={cn(styles.tagSwatch, isSelected && styles.tagSwatchSelected)}
+                                        style={{ backgroundColor: LUNETA_TAG_COLOR_VALUES[c.bg] }}
+                                        title={c.name}
+                                        aria-label={`Cor ${c.name}`}
+                                        aria-pressed={isSelected}
                                     >
-                                        <div className="truncate pr-2">
-                                            <div className="text-xs truncate">{p.name}</div>
-                                            <div className="text-[10px] font-mono tabular-nums text-muted-foreground mt-0.5">{p.sku}</div>
-                                        </div>
-                                        <div className={cn(
-                                            "w-4 h-4 shrink-0 rounded flex items-center justify-center border transition-colors",
-                                            isSelected ? "bg-indigo-600 border-indigo-600 text-white" : "border-zinc-300 dark:border-zinc-700 bg-white dark:bg-[#131316]"
-                                        )}>
-                                            {isSelected && <Check className="w-3 h-3 text-white" />}
-                                        </div>
+                                        {isSelected && (
+                                            <Check className={styles.tagSwatchCheck} strokeWidth={2.75} aria-hidden="true" />
+                                        )}
                                     </BareButton>
                                 )
                             })}
                         </div>
-                        <div className="text-[11px] text-muted-foreground mt-1.5 text-right font-mono tabular-nums">
-                            {selectedSkus.length} produtos selecionados
+                    </div>
+
+                    <div className={styles.tagField}>
+                        <div className={styles.tagLabelRow}>
+                            <label htmlFor="create-tag-search" className={styles.tagLabel}>Selecione os Produtos</label>
+                            <span className={cn(styles.tagCount, selectedSkus.length > 0 && styles.tagCountActive)}>
+                                {selectedSkus.length} produtos selecionados
+                            </span>
+                        </div>
+                        <div className={styles.tagProductPicker}>
+                            <div className={styles.tagSearchRow}>
+                                <Search className={styles.tagSearchIcon} aria-hidden="true" />
+                                <input
+                                    id="create-tag-search"
+                                    type="text"
+                                    placeholder="Buscar por nome ou SKU..."
+                                    value={search}
+                                    onChange={e => setSearch(e.target.value)}
+                                    className={styles.tagSearchInput}
+                                />
+                                {search && (
+                                    <BareButton
+                                        type="button"
+                                        onClick={() => setSearch("")}
+                                        className={styles.tagSearchClear}
+                                        aria-label="Limpar busca"
+                                    >
+                                        <X className="size-3.5" aria-hidden="true" />
+                                    </BareButton>
+                                )}
+                            </div>
+                            <div
+                                className={styles.tagProductList}
+                                role="listbox"
+                                aria-label="Produtos"
+                                aria-multiselectable="true"
+                            >
+                                {filteredProducts.length === 0 ? (
+                                    <div className={styles.tagProductEmpty}>
+                                        Nenhum produto encontrado.
+                                    </div>
+                                ) : (
+                                    filteredProducts.map(p => {
+                                        const isSelected = selectedSkuSet.has(p.sku)
+                                        return (
+                                            <BareButton
+                                                key={p.sku}
+                                                type="button"
+                                                role="option"
+                                                aria-selected={isSelected}
+                                                onClick={() => toggleSku(p.sku)}
+                                                className={cn(styles.tagProductRow, isSelected && styles.tagProductRowSelected)}
+                                            >
+                                                <span className={styles.tagProductCopy}>
+                                                    <span className={styles.tagProductName}>{p.name}</span>
+                                                    <span className={styles.tagProductSku}>{p.sku}</span>
+                                                </span>
+                                                <span className={cn(styles.tagCheckbox, isSelected && styles.tagCheckboxSelected)}>
+                                                    {isSelected && (
+                                                        <Check className="size-3" strokeWidth={3} aria-hidden="true" />
+                                                    )}
+                                                </span>
+                                            </BareButton>
+                                        )
+                                    })
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>
-                
-                <DialogFooter className="flex items-center justify-end gap-2 pt-4 border-t border-zinc-200/80 dark:border-zinc-800/80 mt-4">
-                    <Button 
+
+                <DialogFooter className={styles.tagDialogFooter}>
+                    <BareButton
                         type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setOpen(false)} 
-                        className="h-8 px-3 text-xs font-medium rounded-lg cursor-pointer"
+                        onClick={() => handleOpenChange(false)}
+                        className={styles.tagCancelButton}
                     >
                         Cancelar
-                    </Button>
-                    <Button 
+                    </BareButton>
+                    <BareButton
                         type="button"
-                        size="sm"
-                        onClick={handleSave} 
+                        onClick={handleSave}
                         disabled={!tagName.trim() || selectedSkus.length === 0}
-                        className="h-8 px-3.5 text-xs font-medium rounded-lg gap-1.5 cursor-pointer"
+                        className={styles.tagSubmitButton}
                     >
-                        <Plus className="h-3.5 w-3.5" />
+                        <Plus className="size-3.5" aria-hidden="true" />
                         Criar e Atribuir Tag
-                    </Button>
+                    </BareButton>
                 </DialogFooter>
             </DialogContent>
         </Dialog>
@@ -557,34 +687,39 @@ export function CreateTagDialog({ products, onTagUpdate, trigger }: { products: 
 
 export function LunetaTable({
     products, periods, currentPeriodNumber,
-    onVolumeChange, onMarginChange, onSpendMarginChange, onTargetPriceChange, onRemoveProduct,
+    onVolumeChange, onWeeklyVolumeChange, onMarginChange, onSpendMarginChange, onTargetPriceChange, onRemoveProduct,
     performanceData, calculationMode, onCalculationModeChange, onTagUpdate,
+    initialExpandedSku,
 }: LunetaTableProps) {
-    const [expandedRows, setExpandedRows] = useState<string[]>([])
+    const [expandedRows, setExpandedRows] = useState<string[]>(() => (initialExpandedSku ? [initialExpandedSku] : []))
+    const [trackedInitialSku, setTrackedInitialSku] = useState<string | null | undefined>(initialExpandedSku)
+
+    if (initialExpandedSku !== trackedInitialSku) {
+        setTrackedInitialSku(initialExpandedSku)
+        if (initialExpandedSku && !expandedRows.includes(initialExpandedSku)) {
+            setExpandedRows(prev => [...prev, initialExpandedSku])
+        }
+    }
     const [mobileDeleteIdx, setMobileDeleteIdx] = useState<number | null>(null)
-    const [simulatingPeriod, setSimulatingPeriod] = useState<{
-        productIndex: number;
-        periodIndex: number;
-        marketplaceId?: string;
-        productName: string;
-        sku: string;
-        weekNumber: number;
-        volumeGoal: number;
-        currentMargin: number;
-        cost: number;
-        taxCredit: number;
-    } | null>(null)
+    const router = useRouter()
     const configs = useFinancialConfigs()
     const { marketplaceConfigs } = useMarketplaceConfigs()
 
     const [search, setSearch] = useState("")
     const [sort, setSort] = useState<{ column: 'product' | 'volume' | 'stock' | 'progress' | null, direction: 'asc' | 'desc' }>({ column: null, direction: 'asc' })
 
-    const toggleRow = (id: string) => {
+    const openInQuickMargin = (sku: string, marketplaceId: string) => {
+        const channel = QUICK_MARGIN_CHANNEL_KEYS[marketplaceId] ?? marketplaceId
+        router.push(
+            `/vendas/viabilidade-margem?sku=${encodeURIComponent(sku)}&channel=${encodeURIComponent(channel)}`
+        )
+    }
+
+    const toggleRow = useCallback((id: string) => {
         setExpandedRows(prev =>
             prev.includes(id) ? prev.filter(r => r !== id) : [...prev, id]
         )
-    }
+    }, [])
 
     const handleSort = (column: 'product' | 'volume' | 'stock' | 'progress') => {
         if (sort.column === column) {
@@ -594,7 +729,58 @@ export function LunetaTable({
         }
     }
 
-    const processedProducts = React.useMemo(() => {
+    // Índices pré-computados: evitam .indexOf()/.find() O(N) dentro de sort e render.
+    const indexBySku = useMemo(() => {
+        const map = new Map<string, number>()
+        products.forEach((product, index) => {
+            if (!map.has(product.sku)) map.set(product.sku, index)
+        })
+        return map
+    }, [products])
+
+    const performanceBySku = useMemo(() => {
+        const map = new Map<string, ProductPerformance>()
+        for (const perf of performanceData?.products ?? []) {
+            const key = perf.product_code?.trim()
+            if (key && !map.has(key)) map.set(key, perf)
+        }
+        return map
+    }, [performanceData])
+
+    const progressBySku = useMemo(() => {
+        const map = new Map<string, {
+            totalRealVol: number
+            periodByNumber: Map<number, ProductPerformance['periods'][number]>
+        }>()
+        for (const [sku, perf] of performanceBySku) {
+            let totalRealVol = 0
+            const periodByNumber = new Map<number, ProductPerformance['periods'][number]>()
+            for (const periodPerf of perf.periods) {
+                totalRealVol += periodPerf.real_vol || 0
+                if (!periodByNumber.has(periodPerf.period)) periodByNumber.set(periodPerf.period, periodPerf)
+            }
+            map.set(sku, { totalRealVol, periodByNumber })
+        }
+        return map
+    }, [performanceBySku])
+
+    const expandedSkuSet = useMemo(() => new Set(expandedRows), [expandedRows])
+
+    const rowHandlersRef = useRef({ onRemoveProduct, onVolumeChange, onTagUpdate })
+    useEffect(() => {
+        rowHandlersRef.current = { onRemoveProduct, onVolumeChange, onTagUpdate }
+    }, [onRemoveProduct, onVolumeChange, onTagUpdate])
+    const handleRowRemove = useCallback((index: number) => rowHandlersRef.current.onRemoveProduct(index), [])
+    const handleRowVolumeChange = useCallback(
+        (index: number, value: number) => rowHandlersRef.current.onVolumeChange(index, value),
+        []
+    )
+    const handleRowTagUpdate = useCallback(
+        (sku: string, tags: string[]) => rowHandlersRef.current.onTagUpdate?.(sku, tags),
+        []
+    )
+
+    const processedProducts = useMemo(() => {
         let result = [...products]
 
         if (search) {
@@ -617,10 +803,8 @@ export function LunetaTable({
                     aVal = a.stock
                     bVal = b.stock
                 } else if (sort.column === 'progress') {
-                    const aPerf = performanceData?.products?.find(p => p.product_code?.trim() === a.sku?.trim())
-                    const bPerf = performanceData?.products?.find(p => p.product_code?.trim() === b.sku?.trim())
-                    const aVol = aPerf?.periods?.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
-                    const bVol = bPerf?.periods?.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
+                    const aVol = progressBySku.get(a.sku?.trim() ?? '')?.totalRealVol ?? 0
+                    const bVol = progressBySku.get(b.sku?.trim() ?? '')?.totalRealVol ?? 0
                     aVal = a.targetVolume > 0 ? (aVol / a.targetVolume) * 100 : 0
                     bVal = b.targetVolume > 0 ? (bVol / b.targetVolume) * 100 : 0
                 }
@@ -632,7 +816,7 @@ export function LunetaTable({
         }
 
         return result
-    }, [products, search, sort, performanceData])
+    }, [products, search, sort, progressBySku])
 
     const allTags = React.useMemo(() => {
         const tags = new Set<string>()
@@ -643,116 +827,141 @@ export function LunetaTable({
     if (products.length === 0) return null
 
     return (
-        <div className="space-y-4">
-            <div className="card-surface-elevated overflow-hidden rounded-xl border border-border bg-card">
-                {/* ── Top Toolbar ── */}
-                <div className="px-3.5 py-3 sm:px-4 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5 sm:gap-3 bg-white dark:bg-[#131316]">
-                    {/* Product search */}
-                    <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-0 sm:min-w-[240px]">
-                        <div className="w-full sm:w-80 relative">
-                            <Input
-                                type="text"
-                                placeholder="Filtrar produtos..."
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                className="h-8 pl-3 pr-8 text-xs bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded-lg placeholder:text-muted-foreground text-foreground shadow-none w-full outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/20 transition-all"
-                            />
-                            {search && (
-                                <BareButton
-                                    onClick={() => setSearch('')}
-                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground cursor-pointer"
-                                >
-                                    <X className="w-3.5 h-3.5" />
-                                </BareButton>
-                            )}
-                        </div>
+        <div className={styles.root}>
+            {/* ── Cabeçalho editorial da seção ── */}
+            <div className={styles.sectionHead}>
+                <h3 className={styles.sectionTitle}>
+                    Metas por produto
+                    <span className={styles.count}>{processedProducts.length}</span>
+                </h3>
 
+                <div className={styles.toolbar}>
+                    <div className={styles.searchWrap}>
+                        <Search className={styles.searchIcon} aria-hidden="true" />
+                        <Input
+                            type="text"
+                            placeholder="Buscar produto ou SKU"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            className={styles.searchInput}
+                        />
                         {search && (
                             <BareButton
+                                type="button"
                                 onClick={() => setSearch('')}
-                                className="text-[11px] text-rose-600 dark:text-rose-400 hover:text-rose-700 flex items-center gap-1 transition-colors font-medium cursor-pointer"
+                                className={styles.clearSearch}
+                                aria-label="Limpar busca"
                             >
-                                <X className="w-3 h-3" />
-                                Limpar filtros
+                                <X className="w-3.5 h-3.5" />
                             </BareButton>
                         )}
                     </div>
 
-                    {/* Right: Mode Toggle + Create Tag */}
-                    <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 shrink-0">
-                        <SegmentedControl
-                            size="sm"
-                            layoutId="luneta-calc-mode"
-                            value={calculationMode}
-                            onChange={(val) => onCalculationModeChange(val as 'price' | 'margin')}
-                            items={[
-                                { id: 'price', label: 'Preço (R$)' },
-                                { id: 'margin', label: 'Margem (%)' },
-                            ]}
-                        />
-
-                        {/* Create Tag Dialog Button */}
-                        <CreateTagDialog 
-                            products={products} 
-                            onTagUpdate={onTagUpdate}
-                            trigger={
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-8 gap-1.5 px-3 text-xs font-medium rounded-lg cursor-pointer"
-                                >
-                                    <Tag className="w-3.5 h-3.5 text-muted-foreground" />
-                                    Nova Tag
-                                </Button>
-                            }
-                        />
+                    <div className={styles.choice} role="group" aria-label="Modo de cálculo">
+                        <BareButton
+                            type="button"
+                            aria-pressed={calculationMode === 'price'}
+                            onClick={() => onCalculationModeChange('price')}
+                            className={cn(styles.choiceButton, calculationMode === 'price' && styles.chosen)}
+                        >
+                            Preço (R$)
+                        </BareButton>
+                        <BareButton
+                            type="button"
+                            aria-pressed={calculationMode === 'margin'}
+                            onClick={() => onCalculationModeChange('margin')}
+                            className={cn(styles.choiceButton, calculationMode === 'margin' && styles.chosen)}
+                        >
+                            Margem (%)
+                        </BareButton>
                     </div>
-                </div>
 
-                <div className="hidden md:block w-full overflow-x-auto">
-                <Table className="w-full min-w-[1076px] border-collapse text-left text-xs [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
-                    <TableHeader>
-                        <TableRow className="border-b border-border bg-muted/30 text-[11px] font-medium text-muted-foreground">
-                            <TableHead className="min-w-[240px] px-3 py-3.5">
-                                <div className="flex items-center gap-3.5">
-                                    <span className="w-6 shrink-0" aria-hidden="true" />
+                    {/* Create Tag Dialog Button */}
+                    <CreateTagDialog 
+                        products={products} 
+                        onTagUpdate={onTagUpdate}
+                        trigger={
+                            <BareButton
+                                type="button"
+                                className={styles.plainButton}
+                            >
+                                <Tag className="w-3.5 h-3.5" />
+                                Nova Tag
+                            </BareButton>
+                        }
+                    />
+                </div>
+            </div>
+
+            <div className={cn("hidden md:block", styles.desktopTableWrap)}>
+                <Table className={cn(styles.table, "w-full")}>
+                    <TableHeader className={styles.thead}>
+                        <TableRow className={styles.headRow}>
+                            <TableHead className={cn(styles.th, "min-w-[260px]")}>
+                                <div className={styles.productHead}>
+                                    <span className={styles.productHeadSpacer} aria-hidden="true" />
                                     <BareButton
                                         onClick={() => handleSort('product')}
-                                        className="flex items-center gap-1 font-medium transition-colors hover:text-foreground"
+                                        className="flex items-center gap-1 font-medium"
                                     >
                                         <span>Produto / SKU</span>
                                         <SortArrow active={sort.column === 'product'} direction={sort.direction} />
                                     </BareButton>
                                 </div>
                             </TableHead>
-                            <TableHead className="w-[120px] px-2 py-3.5">Tag</TableHead>
-                            <TableHead className="w-[112px] px-3 py-3.5 text-left">
-                                <BareButton onClick={() => handleSort('stock')} className="flex items-center gap-1 font-medium transition-colors hover:text-foreground">
+                            <TableHead className={cn(styles.th, "w-[120px]")}>Tag</TableHead>
+                            <TableHead className={cn(styles.th, "w-[112px]")}>
+                                <BareButton onClick={() => handleSort('stock')} className="flex items-center gap-1 font-medium">
                                     <span>Estoque</span>
                                     <SortArrow active={sort.column === 'stock'} direction={sort.direction} />
                                 </BareButton>
                             </TableHead>
-                            <TableHead className="w-[80px] px-2 py-3.5 text-left">
-                                <BareButton onClick={() => handleSort('volume')} className="flex items-center gap-1 font-medium transition-colors hover:text-foreground">
+                            <TableHead className={cn(styles.th, "w-[124px]")}>
+                                <BareButton onClick={() => handleSort('volume')} className="flex items-center gap-1 font-medium">
                                     <span>Meta</span>
                                     <SortArrow active={sort.column === 'volume'} direction={sort.direction} />
                                 </BareButton>
                             </TableHead>
-                            <TableHead className="w-[144px] px-3 py-3.5 text-left">
-                                <BareButton onClick={() => handleSort('progress')} className="flex items-center gap-1 font-medium transition-colors hover:text-foreground">
+                            <TableHead className={cn(styles.th, "w-[144px]")}>
+                                <BareButton onClick={() => handleSort('progress')} className="flex items-center gap-1 font-medium">
                                     <span>Progresso</span>
                                     <SortArrow active={sort.column === 'progress'} direction={sort.direction} />
                                 </BareButton>
                             </TableHead>
-                            <TableHead className="w-10 px-2 py-3.5" aria-label="Ações" />
+                            <TableHead className={cn(styles.th, "w-10")} aria-label="Ações" />
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                    {processedProducts.map((product, pi) => {
-                        const isExpanded = expandedRows.includes(product.sku)
-                        const volumes = distributeVolume(product.targetVolume, periods.length)
-                        const perf = performanceData?.products?.find(p => p.product_code?.trim() === product.sku?.trim())
-                        const totalRealVol = perf?.periods.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
+                    {processedProducts.map((product, processedIdx) => {
+                        // Índice estável no array original: busca/ordenação não podem
+                        // redirecionar edições e simulações para outra linha.
+                        const productIndex = indexBySku.get(product.sku)
+                        const pi = productIndex !== undefined ? productIndex : processedIdx
+                        const isExpanded = expandedSkuSet.has(product.sku)
+                        const skuKey = product.sku?.trim() ?? ''
+                        const progress = progressBySku.get(skuKey)
+                        const totalRealVol = progress?.totalRealVol ?? 0
+                        const weeklyTotal = product.weeklyTargetVolumes?.reduce((sum, value) => sum + (Number(value) || 0), 0) ?? 0
+                        const weeklyVolumes = periods.map((_, wi) => {
+                            const value = Number(product.weeklyTargetVolumes?.[wi] ?? 0)
+                            return Number.isFinite(value) ? value : 0
+                        })
+                        const totalUnits = weeklyVolumes.reduce((sum, value) => sum + value, 0)
+                        const allZeroWeeks = periods.every((_, wi) => !(weeklyVolumes[wi] > 0))
+                        let totalRevenue = 0
+                        let totalProfit = 0
+                        periods.forEach((_, wi) => {
+                            const vol = weeklyVolumes[wi] ?? 0
+                            const priceRaw = Number(product.weeklyTargetPrices?.[wi] ?? 0)
+                            const marginRaw = Number(product.weeklyTargetMargins?.[wi] ?? 0)
+                            const price = Number.isFinite(priceRaw) ? priceRaw : 0
+                            const margin = Number.isFinite(marginRaw) ? marginRaw : 0
+                            const revenue = vol * price
+                            totalRevenue += revenue
+                            totalProfit += (revenue * margin) / 100
+                        })
+                        const avgPrice = totalUnits > 0 ? totalRevenue / totalUnits : 0
+                        const weightedMargin = totalRevenue > 0 ? (totalProfit / totalRevenue) * 100 : 0
 
                         return (
                             <React.Fragment key={product.materialId + pi}>
@@ -760,51 +969,113 @@ export function LunetaTable({
                                     product={product} 
                                     productIndex={pi}
                                     isExpanded={isExpanded}
-                                    onExpand={() => toggleRow(product.sku)}
-                                    onRemove={onRemoveProduct}
-                                    onVolumeChange={onVolumeChange}
+                                    onToggleRow={toggleRow}
+                                    onRemove={handleRowRemove}
+                                    onVolumeChange={handleRowVolumeChange}
                                     totalRealVol={totalRealVol}
-                                    onTagUpdate={onTagUpdate}
+                                    onTagUpdate={handleRowTagUpdate}
                                     allTags={allTags}
                                 />
                                 
                                 {isExpanded && (
-                                    <TableRow className="hover:bg-transparent">
-                                        <TableCell colSpan={6} className="border-r-0 p-0">
-                                            <div className={cn(
-                                                "border-t border-zinc-200/80 dark:border-zinc-800/80 pb-3 pt-0 sm:pb-4 animate-in slide-in-from-top-2 duration-300",
-                                                "bg-zinc-50/40 dark:bg-zinc-900/20"
-                                            )}>
-                                                <Table className="w-full min-w-[1350px] table-fixed border-collapse text-left text-xs whitespace-nowrap [&_th:not(:last-child)]:border-r [&_th:not(:last-child)]:border-border/70 [&_td:not(:last-child)]:border-r [&_td:not(:last-child)]:border-border/50">
-                                                    <TableHeader>
-                                                        <TableRow className="border-b border-zinc-200/80 dark:border-zinc-800/80 text-[11px] font-medium text-zinc-500 dark:text-zinc-400 bg-zinc-50/50 dark:bg-zinc-900/30">
-                                                            <TableHead className="px-4 py-2.5">Período</TableHead>
-                                                            <TableHead className="px-2 py-2.5 text-left w-16">Vendas</TableHead>
-                                                            <TableHead className="px-2 py-2.5 text-left w-16">Meta</TableHead>
+                                    <TableRow className={styles.detailRow}>
+                                        <TableCell colSpan={6} className={cn(styles.detailCell, "p-0")}>
+                                            <div className={cn(styles.expandedPanel, "pt-0 animate-in slide-in-from-top-2 duration-300")}>
+                                                <div className={styles.expandedBody}>
+                                                <div className={styles.expandedTotals}>
+                                                    <div className={styles.expandedMetrics}>
+                                                        <div className={styles.expandedMetric}>
+                                                            <span className={styles.expandedMetricLabel}>Volume</span>
+                                                            <strong className={styles.expandedMetricValue}>
+                                                                {intFmt.format(totalUnits)} un.
+                                                            </strong>
+                                                        </div>
+                                                        <div className={styles.expandedMetric}>
+                                                            <span className={styles.expandedMetricLabel}>Receita prevista</span>
+                                                            <strong className={styles.expandedMetricValue}>
+                                                                {fmt.format(totalRevenue)}
+                                                            </strong>
+                                                        </div>
+                                                        <div className={styles.expandedMetric}>
+                                                            <span className={styles.expandedMetricLabel}>Preço médio</span>
+                                                            <strong className={styles.expandedMetricValue}>
+                                                                {fmt.format(avgPrice)}
+                                                            </strong>
+                                                        </div>
+                                                        <div className={styles.expandedMetric}>
+                                                            <span className={styles.expandedMetricLabel}>Margem prevista</span>
+                                                            <strong className={styles.expandedMetricValue}>
+                                                                {formatPct1(weightedMargin)}
+                                                            </strong>
+                                                        </div>
+                                                    </div>
+                                                    <div className={styles.expandedActions}>
+                                                        <span className={styles.expandedSum}>
+                                                            Soma:{' '}
+                                                            <strong className={cn("font-semibold", weeklyTotal === product.targetVolume ? styles.expandedSumOk : styles.expandedSumWarn)}>
+                                                                {weeklyTotal}
+                                                            </strong>{' '}
+                                                            / {product.targetVolume} un
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                                <div className={styles.expandedAllocation}>
+                                                    {periods.map((period, wi) => {
+                                                        const vol = weeklyVolumes[wi] ?? 0
+                                                        const flexValue = allZeroWeeks ? 1 : Math.max(vol, 0.001)
+                                                        const sharePct = totalUnits > 0
+                                                            ? formatPct1((vol * 100) / totalUnits)
+                                                            : '—'
+                                                        const mixPercent = Math.max(15, 100 - wi * 21)
+                                                        return (
+                                                            <div
+                                                                key={period.number}
+                                                                className={styles.expandedAllocationSlice}
+                                                                style={{ flex: flexValue }}
+                                                                title={`P${period.number} · ${intFmt.format(vol)} un.`}
+                                                            >
+                                                                <i
+                                                                    style={{
+                                                                        background: `color-mix(in srgb, var(--aurora-purple) ${mixPercent}%, #ff9763)`,
+                                                                    }}
+                                                                />
+                                                                <b>P{period.number}</b> {sharePct}
+                                                            </div>
+                                                        )
+                                                    })}
+                                                </div>
+                                                </div>
+                                                <div className={styles.subTableScroll}>
+                                                <Table className={cn(styles.subTable, "w-full table-fixed text-xs whitespace-nowrap")}>
+                                                    <TableHeader className={styles.thead}>
+                                                        <TableRow className={styles.subHeadRow}>
+                                                            <TableHead className={cn(styles.subTh, "w-[168px] min-w-[168px]")}>Período</TableHead>
+                                                            <TableHead className={cn(styles.subTh, "w-[56px]")}>Vendas</TableHead>
+                                                            <TableHead className={cn(styles.subTh, "w-[88px]")}>Meta</TableHead>
                                                             {calculationMode === 'margin' ? (
                                                                 <>
-                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Margem Alvo</TableHead>
-                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Queda tolerada</TableHead>
-                                                                    <TableHead className="w-20 px-3 py-2.5 text-left">Piso</TableHead>
+                                                                    <TableHead className={cn(styles.subTh, "w-[106px]")}>Margem Alvo</TableHead>
+                                                                    <TableHead className={cn(styles.subTh, "w-[88px]")}>Queda tolerada</TableHead>
+                                                                    <TableHead className={cn(styles.subTh, "w-[54px]")}>Piso</TableHead>
                                                                 </>
                                                             ) : (
                                                                 <>
-                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Preço Alvo</TableHead>
-                                                                    <TableHead className="px-4 py-2.5 text-left w-32">Queda tolerada</TableHead>
-                                                                    <TableHead className="w-20 px-3 py-2.5 text-left">Piso</TableHead>
+                                                                    <TableHead className={cn(styles.subTh, "w-[106px]")}>Preço Alvo</TableHead>
+                                                                    <TableHead className={cn(styles.subTh, "w-[88px]")}>Queda tolerada</TableHead>
+                                                                    <TableHead className={cn(styles.subTh, "w-[54px]")}>Piso</TableHead>
                                                                 </>
                                                             )}
                                                             {marketplaces.map((marketplace) => (
-                                                                <TableHead key={marketplace.id} scope="col" className="w-[120px] px-2 py-2.5 text-left font-medium" title={`${calculationMode === 'margin' ? 'Preço' : 'Margem'} · ${marketplace.displayName}`}>
+                                                                <TableHead key={marketplace.id} scope="col" className={cn(styles.subTh, "w-[68px] px-1.5")} title={`${calculationMode === 'margin' ? 'Preço' : 'Margem'} · ${marketplace.displayName}`}>
                                                                     {marketplace.displayName}
                                                                 </TableHead>
                                                             ))}
                                                         </TableRow>
                                                     </TableHeader>
-                                                    <TableBody className="divide-y divide-zinc-200/60 dark:divide-zinc-800/60">
+                                                    <TableBody className={styles.subBody}>
                                                         {periods.map((period, wi) => {
                                                             const isCurrent = period.number === currentPeriodNumber
-                                                            const planVol = volumes[wi]
+                                                            const planVol = product.weeklyTargetVolumes?.[wi] ?? 0
                                                             const targetMargin = product.weeklyTargetMargins?.[wi] || 0
                                                             const targetSpendMargin = product.weeklySpendMargins?.[wi] || 0
                                                             const targetPrice = product.weeklyTargetPrices?.[wi] || 0
@@ -823,31 +1094,32 @@ export function LunetaTable({
                                                                 ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs, product.billedWeightKg)
                                                                 : []
 
-                                                            const pPerf = perf?.periods.find(p => p.period === period.number)
+                                                            const priceById = new Map(calculatedPrices.map((item) => [item.id, item]))
+                                                            const minPriceById = new Map(calculatedMinPrices.map((item) => [item.id, item]))
+                                                            const marginById = new Map(calculatedMargins.map((item) => [item.id, item]))
+                                                            const pPerf = progress?.periodByNumber.get(period.number)
 
                                                             return (
                                                                 <TableRow 
                                                                     key={period.number} 
                                                                     className={cn(
-                                                                        "hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40 transition-colors",
-                                                                        isCurrent && "bg-indigo-500/8 dark:bg-indigo-500/12 font-medium"
+                                                                        isCurrent && styles.subRowCurrent
                                                                     )}
                                                                 >
-                                                                    <TableCell className="px-4 py-2.5">
-                                                                        <div className="flex items-center gap-2">
-                                                                            <span className="font-medium text-foreground">
-                                                                                {period.label.replace(' - ', ' até ')} (P{period.number})
+                                                                    <TableCell className={cn(styles.subTd, "w-[168px] min-w-[168px] whitespace-nowrap")}>
+                                                                        <div className={styles.weekIdentifier}>
+                                                                            <b>P{period.number}</b>
+                                                                            <span className={styles.weekDates}>
+                                                                                {formatPeriodRange(period.start, period.end) ?? period.label.replace(' - ', ' – ')}
                                                                             </span>
                                                                             {isCurrent && (
-                                                                                <Badge variant="indigo" size="xs">
-                                                                                    Atual
-                                                                                </Badge>
+                                                                                <span className={styles.currentBadge}>Atual</span>
                                                                             )}
                                                                         </div>
                                                                     </TableCell>
-                                                                    <TableCell className="px-2 py-2.5 text-left">
+                                                                    <TableCell className={cn(styles.subTd, "w-[56px] text-left")}>
                                                                         <div className="flex items-center justify-start gap-1.5">
-                                                                            <span className="font-mono font-semibold tabular-nums text-foreground">{pPerf?.real_vol || 0}</span>
+                                                                            <span className="font-mono font-semibold tabular-nums text-[var(--aurora-ink)]">{pPerf?.real_vol || 0}</span>
                                                                             {pPerf && (
                                                                                 <div 
                                                                                     className="w-1.5 h-1.5 rounded-full shrink-0" 
@@ -856,87 +1128,103 @@ export function LunetaTable({
                                                                             )}
                                                                         </div>
                                                                     </TableCell>
-                                                                    <TableCell className="px-2 py-2.5 text-left font-mono tabular-nums font-medium text-muted-foreground">
-                                                                        {planVol} un
+                                                                    <TableCell className={cn(styles.subTd, "w-[88px] text-left")}>
+                                                                        <div className={cn(styles.numberBox, styles.subNumberBoxCompact)}>
+                                                                            <span className={styles.numberBoxUnit}>un.</span>
+                                                                            <input
+                                                                                type="number"
+                                                                                min={0}
+                                                                                step="1"
+                                                                                value={planVol === 0 ? 0 : planVol}
+                                                                                onChange={(e) => onWeeklyVolumeChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                                aria-label={`Meta semanal de ${product.name} em ${period.label}`}
+                                                                                className={styles.numberBoxInput}
+                                                                            />
+                                                                        </div>
                                                                     </TableCell>
                                                                     
                                                                     {calculationMode === 'margin' ? (
-                                                                        <TableCell className="px-4 py-2">
-                                                                            <div className="relative flex items-center max-w-[100px]">
-                                                                                <Input 
+                                                                        <TableCell className={cn(styles.subTd, "w-[106px] py-2")}>
+                                                                            <div className={cn(styles.numberBox, styles.subNumberBox)}>
+                                                                                <span className={styles.numberBoxUnit}>%</span>
+                                                                                <input
                                                                                     type="number"
                                                                                     step="any"
                                                                                     value={targetMargin === 0 ? 0 : (targetMargin || '')}
                                                                                     onChange={(e) => onMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                                    className="w-full font-mono tabular-nums text-foreground font-semibold bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded pr-6 pl-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-colors text-left"
+                                                                                    aria-label={`Margem alvo de ${product.name} em ${period.label}`}
+                                                                                    className={styles.numberBoxInput}
                                                                                 />
-                                                                                <span className="absolute right-2 text-[11px] font-semibold text-muted-foreground pointer-events-none">%</span>
                                                                             </div>
                                                                         </TableCell>
                                                                     ) : (
-                                                                        <TableCell className="px-4 py-2">
-                                                                            <div className="relative flex items-center max-w-[110px]">
-                                                                                <span className="absolute left-2 text-[11px] font-semibold text-muted-foreground pointer-events-none">R$</span>
-                                                                                <Input 
+                                                                        <TableCell className={cn(styles.subTd, "w-[106px] py-2")}>
+                                                                            <div className={cn(styles.numberBox, styles.subNumberBox)}>
+                                                                                <span className={styles.numberBoxUnit}>R$</span>
+                                                                                <input
                                                                                     type="number"
                                                                                     step="any"
                                                                                     value={targetPrice === 0 ? 0 : (targetPrice || '')}
                                                                                     onChange={(e) => onTargetPriceChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                                    className="w-full font-mono tabular-nums text-foreground font-semibold bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 rounded pl-7 pr-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500/30 transition-colors text-left"
+                                                                                    aria-label={`Preço alvo de ${product.name} em ${period.label}`}
+                                                                                    className={styles.numberBoxInput}
                                                                                 />
                                                                             </div>
                                                                         </TableCell>
                                                                     )}
                                                                     
-                                                                    <TableCell className="px-3 py-2">
-                                                                        <div className="flex max-w-[120px] flex-col items-start gap-1">
-                                                                            <div className="relative w-full">
-                                                                                <Input
-                                                                                    type="number"
-                                                                                    step="any"
-                                                                                    value={targetSpendMargin === 0 && !product.isSuggestedSpendMargin?.[wi] ? '' : targetSpendMargin}
-                                                                                    placeholder={product.isSuggestedSpendMargin?.[wi] ? String(targetSpendMargin) : "0"}
-                                                                                    onChange={(e) => onSpendMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                                    aria-label={`Queda tolerada da margem para ${period.label}`}
-                                                                                    className={cn(
-                                                                                        "w-full rounded border py-1.5 pl-2 pr-8 text-left font-mono font-semibold tabular-nums transition-colors focus:outline-none focus:ring-1 focus:ring-indigo-500/30",
-                                                                                        product.isSuggestedSpendMargin?.[wi]
-                                                                                            ? "text-indigo-600 dark:text-indigo-400 border-indigo-500/30 bg-indigo-500/5 dark:bg-indigo-500/10"
-                                                                                            : "text-amber-600 dark:text-amber-400 bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800"
-                                                                                    )}
-                                                                                    title={`Redução tolerada sobre a margem alvo. Ex.: 20% alvo − 5 p.p. = piso de 15%.${product.isSuggestedSpendMargin?.[wi] ? ` Sugestão baseada em estratégia (${getProductStrategy(product.tags || [])}) e estoque.` : ''}`}
-                                                                                />
-                                                                                <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-[10px] font-semibold text-muted-foreground">p.p.</span>
-                                                                            </div>
+                                                                    <TableCell className={cn(styles.subTd, "w-[88px] py-2")}>
+                                                                        <div
+                                                                            className={cn(
+                                                                                styles.numberBox,
+                                                                                styles.subNumberBoxCompact,
+                                                                                product.isSuggestedSpendMargin?.[wi] && styles.numberBoxSuggested
+                                                                            )}
+                                                                            title={`Redução tolerada sobre a margem alvo. Ex.: 20% alvo − 5 p.p. = piso de 15%.${product.isSuggestedSpendMargin?.[wi] ? ` Sugestão baseada em estratégia (${getProductStrategy(product.tags || [])}) e estoque.` : ''}`}
+                                                                        >
+                                                                            <span className={styles.numberBoxUnit}>p.p.</span>
+                                                                            <input
+                                                                                type="number"
+                                                                                step="any"
+                                                                                value={targetSpendMargin === 0 && !product.isSuggestedSpendMargin?.[wi] ? '' : targetSpendMargin}
+                                                                                placeholder={product.isSuggestedSpendMargin?.[wi] ? String(targetSpendMargin) : "0"}
+                                                                                onChange={(e) => onSpendMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                                aria-label={`Queda tolerada da margem para ${period.label}`}
+                                                                                className={cn(
+                                                                                    styles.numberBoxInput,
+                                                                                    !product.isSuggestedSpendMargin?.[wi] && "text-amber-600 dark:text-amber-400"
+                                                                                )}
+                                                                            />
                                                                         </div>
                                                                     </TableCell>
 
-                                                                    <TableCell className="w-20 px-3 py-2 font-mono text-xs font-medium tabular-nums text-muted-foreground">
-                                                                        {targetMargin > 0 ? `${finalMinMargin.toFixed(1).replace('.', ',')}%` : '—'}
+                                                                    <TableCell className={cn(styles.subTd, "w-[54px] font-mono text-xs font-medium tabular-nums text-[var(--aurora-muted)]")}>
+                                                                        {targetMargin > 0 ? formatPct1(finalMinMargin) : '—'}
                                                                     </TableCell>
 
                                                                     {marketplaces.map((marketplace) => {
-                                                                        const price = calculatedPrices.find((item) => item.id === marketplace.id)
-                                                                        const minPrice = calculatedMinPrices.find((item) => item.id === marketplace.id)
-                                                                        const margin = calculatedMargins.find((item) => item.id === marketplace.id)
+                                                                        const price = priceById.get(marketplace.id)
+                                                                        const minPrice = minPriceById.get(marketplace.id)
+                                                                        const margin = marginById.get(marketplace.id)
                                                                         return (
-                                                                            <TableCell key={marketplace.id} className="w-[120px] p-0 align-middle">
+                                                                            <TableCell key={marketplace.id} className={cn(styles.subTd, styles.subTdFlush, "w-[68px] align-middle")}>
                                                                                 <BareButton
                                                                                     type="button"
-                                                                                    onClick={() => setSimulatingPeriod({ productIndex: pi, periodIndex: wi, marketplaceId: marketplace.id, productName: product.name, sku: product.sku, weekNumber: period.number, volumeGoal: planVol, currentMargin: targetMargin, cost: product.cost, taxCredit: product.taxCredit || 0 })}
-                                                                                    className="flex w-full h-full min-h-[44px] flex-col justify-center items-start gap-0 px-2 py-1.5 text-left text-xs hover:bg-zinc-100/70 dark:hover:bg-zinc-800/50 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-500"
-                                                                                    aria-label={`Simular ${marketplace.name}, ${period.label}`}
+                                                                                    onClick={() => openInQuickMargin(product.sku, marketplace.id)}
+                                                                                    className={cn(styles.subMarketButton, "flex w-full h-full min-h-[44px] flex-col justify-center items-start gap-0 px-1.5 py-1.5 text-left text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-violet-500")}
+                                                                                    title="Abrir na Margem Rápida"
+                                                                                    aria-label="Abrir na Margem Rápida"
                                                                                 >
                                                                                     {calculationMode === 'margin' ? (
                                                                                         <>
-                                                                                            <span className="text-xs font-mono font-semibold tabular-nums text-foreground">{price ? fmt.format(price.price) : '—'}</span>
+                                                                                            <span className="text-xs font-mono font-semibold tabular-nums text-[var(--aurora-ink)]">{price ? fmt.format(price.price) : '—'}</span>
                                                                                             {targetSpendMargin > 0 && minPrice && (
-                                                                                                <span className="text-[11px] text-muted-foreground">Mín. <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">{fmt.format(minPrice.price)}</span></span>
+                                                                                                <span className="text-[11px] text-[var(--aurora-muted)]">Mín. <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">{fmt.format(minPrice.price)}</span></span>
                                                                                             )}
                                                                                         </>
                                                                                     ) : (
-                                                                                        <span className={cn('font-mono font-semibold tabular-nums', margin && margin.marginPct < finalMinMargin ? 'text-rose-600 dark:text-rose-400' : 'text-foreground')}>
-                                                                                            {margin ? `${margin.marginPct.toFixed(1)}%` : '—'}
+                                                                                        <span className={cn('font-mono font-semibold tabular-nums', margin ? getMarginToneClass(margin.marginPct, targetMargin, finalMinMargin) : 'text-[var(--aurora-ink)]')}>
+                                                                                            {margin ? formatPct1(margin.marginPct) : '—'}
                                                                                         </span>
                                                                                     )}
                                                                                 </BareButton>
@@ -948,6 +1236,7 @@ export function LunetaTable({
                                                         })}
                                                     </TableBody>
                                                 </Table>
+                                                </div>
                                             </div>
                                         </TableCell>
                                     </TableRow>
@@ -960,27 +1249,29 @@ export function LunetaTable({
                 </div>
 
                 {/* Mobile Product Goal Cards */}
-                <div className="md:hidden divide-y divide-border">
+                <div className={cn("md:hidden", styles.mobileList)}>
                     {processedProducts.length === 0 ? (
-                        <div className="px-4 py-8 text-center text-xs text-muted-foreground">
+                        <div className="px-4 py-8 text-center text-xs text-[var(--aurora-muted)]">
                             Nenhum produto corresponde à busca.
                         </div>
                     ) : (
                         processedProducts.map((product, processedIdx) => {
-                            const productIndex = products.indexOf(product)
-                            const pi = productIndex >= 0 ? productIndex : processedIdx
-                            const isExpanded = expandedRows.includes(product.sku)
-                            const volumes = distributeVolume(product.targetVolume, periods.length)
-                            const perf = performanceData?.products?.find(p => p.product_code?.trim() === product.sku?.trim())
-                            const totalRealVol = perf?.periods.reduce((sum, p) => sum + (p.real_vol || 0), 0) || 0
+                            const productIndex = indexBySku.get(product.sku)
+                            const pi = productIndex !== undefined ? productIndex : processedIdx
+                            const isExpanded = expandedSkuSet.has(product.sku)
+                            const skuKey = product.sku?.trim() ?? ''
+                            const progress = progressBySku.get(skuKey)
+                            const totalRealVol = progress?.totalRealVol ?? 0
                             const progressPct = product.targetVolume > 0 ? Math.round((totalRealVol / product.targetVolume) * 100) : 0
+                            const isMobileComplete = product.targetVolume > 0 && totalRealVol >= product.targetVolume
+                            const mobileProgressWidth = product.targetVolume > 0 ? Math.min((totalRealVol / product.targetVolume) * 100, 100) : 0
 
                             return (
                                 <div key={`mob-${product.materialId}-${pi}`} className="p-3.5 space-y-3">
                                     {/* Card Header */}
                                     <div className="flex items-start justify-between gap-2">
                                         <div className="min-w-0 flex-1 space-y-1">
-                                            <p className="text-xs font-semibold leading-snug text-foreground line-clamp-2">
+                                            <p className="text-xs font-semibold leading-snug text-[var(--aurora-ink)] line-clamp-2">
                                                 {product.name}
                                             </p>
                                             <div className="flex flex-wrap items-center gap-1.5">
@@ -1008,25 +1299,25 @@ export function LunetaTable({
                                             trigger={
                                                 <BareButton
                                                     type="button"
-                                                    className="p-1.5 rounded-md text-muted-foreground hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
-                                                    title="Excluir Produto"
+                                                    className="p-1.5 rounded-md text-[var(--aurora-muted)] hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                                                    title="Remover produto"
                                                     aria-label={`Remover ${product.name}`}
                                                 >
-                                                    <Trash2 className="w-4 h-4" />
+                                                    <CircleMinus className="w-4 h-4" strokeWidth={1.75} />
                                                 </BareButton>
                                             }
                                         />
                                     </div>
 
                                     {/* Metrics & Quick Target Volume Edit */}
-                                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-lg border border-border/60 bg-zinc-50/60 dark:bg-zinc-900/40 p-2.5">
+                                    <div className={cn(styles.mobileMetrics, "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-2.5")}>
                                         <div className="space-y-1.5 min-w-0">
                                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                                                <span className="font-mono tabular-nums text-foreground">
+                                                <span className="font-mono tabular-nums text-[var(--aurora-ink)]">
                                                     {product.stock} un
                                                 </span>
                                                 {product.coverageDays !== undefined && (
-                                                    <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                                    <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-[var(--aurora-muted)]">
                                                         <span className={cn(
                                                             "w-1.5 h-1.5 rounded-full shrink-0",
                                                             product.coverageDays < (product.leadTime || 45) * 0.5
@@ -1040,26 +1331,26 @@ export function LunetaTable({
                                                 )}
                                             </div>
                                             <div>
-                                                <div className="mb-1 flex items-center justify-between font-mono text-[10px] text-muted-foreground">
-                                                    <span className={cn("tabular-nums", totalRealVol > product.targetVolume ? "text-rose-600 dark:text-rose-400" : "text-foreground")}>
-                                                        Realizado: {totalRealVol} / {product.targetVolume}
+                                                <div className={styles.progressTop}>
+                                                    <span className={styles.progressFigures}>
+                                                        {intFmt.format(totalRealVol)}
+                                                        <span className={styles.progressTarget}>/ {intFmt.format(product.targetVolume)}</span>
                                                     </span>
-                                                    <span className="tabular-nums">{progressPct}%</span>
+                                                    <span className={cn(styles.progressPct, isMobileComplete ? styles.pctComplete : styles.pctPending)}>
+                                                        {progressPct}%
+                                                    </span>
                                                 </div>
-                                                <div className="w-full h-1.5 bg-zinc-200/70 dark:bg-zinc-800 rounded-full overflow-hidden">
+                                                <div className={styles.progressTrack}>
                                                     <div
-                                                        className={cn(
-                                                            "h-full transition-all duration-500 rounded-full",
-                                                            totalRealVol > product.targetVolume ? "bg-rose-500" : "bg-emerald-500"
-                                                        )}
-                                                        style={{ width: `${Math.min((totalRealVol / Math.max(product.targetVolume, 1)) * 100, 100)}%` }}
+                                                        className={cn(styles.progressFill, isMobileComplete ? styles.fillComplete : styles.fillPending)}
+                                                        style={{ width: `${mobileProgressWidth}%` }}
                                                     />
                                                 </div>
                                             </div>
                                         </div>
 
                                         <div className="flex flex-col items-end gap-1 shrink-0">
-                                            <span className="text-[10px] font-medium text-muted-foreground">Meta mensal (un)</span>
+                                            <span className="text-[10px] font-medium text-[var(--aurora-muted)]">Meta mensal (un)</span>
                                             <Input
                                                 type="number"
                                                 step="any"
@@ -1067,7 +1358,7 @@ export function LunetaTable({
                                                 value={product.targetVolume === 0 ? 0 : (product.targetVolume || '')}
                                                 onChange={(e) => onVolumeChange(pi, e.target.value === '' ? 0 : Number(e.target.value))}
                                                 aria-label={`Meta mensal de ${product.name}`}
-                                                className="h-8 w-20 text-center font-mono tabular-nums text-xs bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded-md px-2 text-foreground"
+                                                className={cn(styles.input, "h-8 w-20 text-center font-mono text-xs px-2")}
                                             />
                                         </div>
                                     </div>
@@ -1077,10 +1368,10 @@ export function LunetaTable({
                                         type="button"
                                         onClick={() => toggleRow(product.sku)}
                                         aria-expanded={isExpanded}
-                                        className="flex w-full items-center justify-between rounded-lg border border-border/70 bg-white dark:bg-[#18181b] px-3 py-2 text-xs font-medium text-foreground hover:bg-muted/40 transition-colors cursor-pointer"
+                                        className="flex w-full items-center justify-between rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 py-2 text-xs font-medium text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)] transition-colors cursor-pointer"
                                     >
                                         <span>Ver períodos semanais ({periods.length})</span>
-                                        {isExpanded ? <ChevronUp className="size-3.5 text-muted-foreground" /> : <ChevronDown className="size-3.5 text-muted-foreground" />}
+                                        {isExpanded ? <ChevronUp className="size-3.5 text-[var(--aurora-muted)]" /> : <ChevronDown className="size-3.5 text-[var(--aurora-muted)]" />}
                                     </BareButton>
 
                                     {/* Weekly Periods Accordion */}
@@ -1088,7 +1379,7 @@ export function LunetaTable({
                                         <div className="space-y-2.5 pt-1">
                                             {periods.map((period, wi) => {
                                                 const isCurrent = period.number === currentPeriodNumber
-                                                const planVol = volumes[wi]
+                                                const planVol = product.weeklyTargetVolumes?.[wi] ?? 0
                                                 const targetMargin = product.weeklyTargetMargins?.[wi] || 0
                                                 const targetSpendMargin = product.weeklySpendMargins?.[wi] || 0
                                                 const targetPrice = product.weeklyTargetPrices?.[wi] || 0
@@ -1103,37 +1394,56 @@ export function LunetaTable({
                                                 const calculatedMargins = calculationMode === 'price'
                                                     ? calcMarketplaceMargins(targetPrice, product.cost, product.taxCredit, configs, marketplaceConfigs, product.billedWeightKg)
                                                     : []
-                                                const pPerf = perf?.periods.find(p => p.period === period.number)
+                                                const priceById = new Map(calculatedPrices.map((item) => [item.id, item]))
+                                                const minPriceById = new Map(calculatedMinPrices.map((item) => [item.id, item]))
+                                                const marginById = new Map(calculatedMargins.map((item) => [item.id, item]))
+                                                const pPerf = progress?.periodByNumber.get(period.number)
 
                                                 return (
                                                     <div
                                                         key={period.number}
                                                         className={cn(
-                                                            "rounded-lg border p-3 space-y-3",
-                                                            isCurrent
-                                                                ? "border-indigo-500/30 bg-indigo-500/[0.04] dark:bg-indigo-500/[0.08]"
-                                                                : "border-border/80 bg-zinc-50/40 dark:bg-zinc-900/20"
+                                                            "rounded-lg p-3 space-y-3",
+                                                            styles.mobilePeriod,
+                                                            isCurrent && styles.mobilePeriodCurrent
                                                         )}
                                                     >
                                                         <div className="flex flex-wrap items-center justify-between gap-2">
-                                                            <div className="flex items-center gap-1.5">
-                                                                <span className="text-xs font-semibold text-foreground">
-                                                                    P{period.number} · {period.label}
+                                                            <div className={styles.weekIdentifier}>
+                                                                <b>P{period.number}</b>
+                                                                <span className={styles.weekDates}>
+                                                                    {formatPeriodRange(period.start, period.end) ?? period.label.replace(' - ', ' – ')}
                                                                 </span>
                                                                 {isCurrent && (
-                                                                    <Badge variant="indigo" size="xs">Atual</Badge>
+                                                                    <span className={styles.currentBadge}>Atual</span>
                                                                 )}
                                                             </div>
-                                                            <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-muted-foreground">
+                                                            <div className="flex items-center gap-2 font-mono text-[11px] tabular-nums text-[var(--aurora-muted)]">
                                                                 <span>
-                                                                    Vendas: <strong className="text-foreground">{pPerf?.real_vol || 0}</strong> / Meta: {planVol} un
+                                                                    Vendas: <strong className="text-[var(--aurora-ink)]">{pPerf?.real_vol || 0}</strong>
                                                                 </span>
+                                                                <label className="flex items-center gap-1">
+                                                                    <span>Meta:</span>
+                                                                    <span className="relative flex items-center">
+                                                                        <Input
+                                                                            type="number"
+                                                                            min={0}
+                                                                            step="1"
+                                                                            size="sm"
+                                                                            value={planVol === 0 ? 0 : planVol}
+                                                                            onChange={(e) => onWeeklyVolumeChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
+                                                                            aria-label={`Meta semanal de ${product.name} em ${period.label}`}
+                                                                            className={cn(styles.input, "h-7 w-16 pl-2 pr-5 text-left text-xs font-mono font-semibold")}
+                                                                        />
+                                                                        <span className="pointer-events-none absolute right-1.5 text-[10px] font-semibold text-[var(--aurora-muted)]">un</span>
+                                                                    </span>
+                                                                </label>
                                                             </div>
                                                         </div>
 
                                                         <div className="grid grid-cols-2 gap-2.5">
                                                             {calculationMode === 'margin' ? (
-                                                                <label className="space-y-1 text-[11px] font-medium text-muted-foreground block">
+                                                                <label className="space-y-1 text-[11px] font-medium text-[var(--aurora-muted)] block">
                                                                     <span>Margem Alvo (%)</span>
                                                                     <div className="relative flex items-center">
                                                                         <Input
@@ -1142,29 +1452,29 @@ export function LunetaTable({
                                                                             size="sm"
                                                                             value={targetMargin === 0 ? 0 : (targetMargin || '')}
                                                                             onChange={(e) => onMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                            className="h-8 w-full font-mono tabular-nums text-foreground font-semibold bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded pr-6 pl-2 text-left"
+                                                                            className={cn(styles.input, "h-8 w-full pr-6 pl-2 text-left text-xs font-mono font-semibold")}
                                                                         />
-                                                                        <span className="absolute right-2 text-[11px] font-semibold text-muted-foreground pointer-events-none">%</span>
+                                                                        <span className="absolute right-2 text-[11px] font-semibold text-[var(--aurora-muted)] pointer-events-none">%</span>
                                                                     </div>
                                                                 </label>
                                                             ) : (
-                                                                <label className="space-y-1 text-[11px] font-medium text-muted-foreground block">
+                                                                <label className="space-y-1 text-[11px] font-medium text-[var(--aurora-muted)] block">
                                                                     <span>Preço Alvo (R$)</span>
                                                                     <div className="relative flex items-center">
-                                                                        <span className="absolute left-2 text-[11px] font-semibold text-muted-foreground pointer-events-none">R$</span>
+                                                                        <span className="absolute left-2 text-[11px] font-semibold text-[var(--aurora-muted)] pointer-events-none">R$</span>
                                                                         <Input
                                                                             type="number"
                                                                             step="any"
                                                                             size="sm"
                                                                             value={targetPrice === 0 ? 0 : (targetPrice || '')}
                                                                             onChange={(e) => onTargetPriceChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
-                                                                            className="h-8 w-full font-mono tabular-nums text-foreground font-semibold bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800 rounded pl-7 pr-2 text-left"
+                                                                            className={cn(styles.input, "h-8 w-full pl-7 pr-2 text-left text-xs font-mono font-semibold")}
                                                                         />
                                                                     </div>
                                                                 </label>
                                                             )}
 
-                                                            <label className="space-y-1 text-[11px] font-medium text-muted-foreground block">
+                                                            <label className="space-y-1 text-[11px] font-medium text-[var(--aurora-muted)] block">
                                                                 <span className="flex items-center justify-between gap-1">
                                                                     <span>Queda tolerada</span>
                                                                     <span className="font-mono text-[10px]">
@@ -1181,51 +1491,42 @@ export function LunetaTable({
                                                                         onChange={(e) => onSpendMarginChange(pi, wi, e.target.value === '' ? 0 : Number(e.target.value))}
                                                                         aria-label={`Queda tolerada da margem para ${period.label}`}
                                                                         className={cn(
-                                                                            "h-8 w-full rounded border pl-2 pr-8 text-left font-mono font-semibold tabular-nums",
+                                                                            styles.input,
+                                                                            "h-8 w-full pl-2 pr-8 text-left text-xs font-mono font-semibold",
                                                                             product.isSuggestedSpendMargin?.[wi]
-                                                                                ? "text-indigo-600 dark:text-indigo-400 border-indigo-500/30 bg-indigo-500/5 dark:bg-indigo-500/10"
-                                                                                : "text-amber-600 dark:text-amber-400 bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800"
+                                                                                ? styles.inputSuggested
+                                                                                : "text-amber-600 dark:text-amber-400"
                                                                         )}
                                                                     />
-                                                                    <span className="pointer-events-none absolute right-2 text-[10px] font-semibold text-muted-foreground">p.p.</span>
+                                                                    <span className="pointer-events-none absolute right-2 text-[10px] font-semibold text-[var(--aurora-muted)]">p.p.</span>
                                                                 </div>
                                                             </label>
                                                         </div>
 
                                                         <div className="grid grid-cols-2 min-[420px]:grid-cols-3 gap-1.5 pt-1">
                                                             {marketplaces.map((marketplace) => {
-                                                                const price = calculatedPrices.find((item) => item.id === marketplace.id)
-                                                                const minPrice = calculatedMinPrices.find((item) => item.id === marketplace.id)
-                                                                const margin = calculatedMargins.find((item) => item.id === marketplace.id)
+                                                                const price = priceById.get(marketplace.id)
+                                                                const minPrice = minPriceById.get(marketplace.id)
+                                                                const margin = marginById.get(marketplace.id)
                                                                 return (
                                                                     <BareButton
                                                                         key={marketplace.id}
                                                                         type="button"
-                                                                        onClick={() => setSimulatingPeriod({
-                                                                            productIndex: pi,
-                                                                            periodIndex: wi,
-                                                                            marketplaceId: marketplace.id,
-                                                                            productName: product.name,
-                                                                            sku: product.sku,
-                                                                            weekNumber: period.number,
-                                                                            volumeGoal: planVol,
-                                                                            currentMargin: targetMargin,
-                                                                            cost: product.cost,
-                                                                            taxCredit: product.taxCredit || 0,
-                                                                        })}
-                                                                        className="flex flex-col items-start justify-center rounded-md border border-border/70 bg-white dark:bg-[#131316] px-2.5 py-2 text-left hover:border-indigo-500/40 transition-colors cursor-pointer"
-                                                                        aria-label={`Simular ${marketplace.name}, ${period.label}`}
+                                                                        onClick={() => openInQuickMargin(product.sku, marketplace.id)}
+                                                                        className={cn(styles.mobileMarketButton, "flex flex-col items-start justify-center rounded-md px-2.5 py-2 text-left cursor-pointer")}
+                                                                        title="Abrir na Margem Rápida"
+                                                                        aria-label="Abrir na Margem Rápida"
                                                                     >
-                                                                        <span className="text-[10px] font-medium text-muted-foreground truncate w-full">
+                                                                        <span className="text-[10px] font-medium text-[var(--aurora-muted)] truncate w-full">
                                                                             {marketplace.displayName}
                                                                         </span>
                                                                         {calculationMode === 'margin' ? (
                                                                             <>
-                                                                                <span className="text-xs font-mono font-semibold tabular-nums text-foreground">
+                                                                                <span className="text-xs font-mono font-semibold tabular-nums text-[var(--aurora-ink)]">
                                                                                     {price ? fmt.format(price.price) : '—'}
                                                                                 </span>
                                                                                 {targetSpendMargin > 0 && minPrice && (
-                                                                                    <span className="text-[10px] text-muted-foreground">
+                                                                                    <span className="text-[10px] text-[var(--aurora-muted)]">
                                                                                         Mín. <span className="font-mono tabular-nums text-amber-600 dark:text-amber-400">{fmt.format(minPrice.price)}</span>
                                                                                     </span>
                                                                                 )}
@@ -1233,9 +1534,9 @@ export function LunetaTable({
                                                                         ) : (
                                                                             <span className={cn(
                                                                                 'text-xs font-mono font-semibold tabular-nums',
-                                                                                margin && margin.marginPct < finalMinMargin ? 'text-rose-600 dark:text-rose-400' : 'text-foreground'
+                                                                                margin ? getMarginToneClass(margin.marginPct, targetMargin, finalMinMargin) : 'text-[var(--aurora-ink)]'
                                                                             )}>
-                                                                                {margin ? `${margin.marginPct.toFixed(1)}%` : '—'}
+                                                                                {margin ? formatPct1(margin.marginPct) : '—'}
                                                                             </span>
                                                                         )}
                                                                     </BareButton>
@@ -1252,27 +1553,6 @@ export function LunetaTable({
                         })
                     )}
                 </div>
-                {simulatingPeriod && (
-                    <GoalMarginSimulator
-                        key={`${simulatingPeriod.sku}-${simulatingPeriod.weekNumber}-${simulatingPeriod.currentMargin}`}
-                        isOpen={!!simulatingPeriod}
-                        onOpenChange={(open) => !open && setSimulatingPeriod(null)}
-                        productName={simulatingPeriod.productName}
-                        sku={simulatingPeriod.sku}
-                        weekNumber={simulatingPeriod.weekNumber}
-                        volumeGoal={simulatingPeriod.volumeGoal}
-                        currentMargin={simulatingPeriod.currentMargin}
-                        cost={simulatingPeriod.cost}
-                        taxCredit={simulatingPeriod.taxCredit}
-                        initialMarketplaceId={simulatingPeriod.marketplaceId}
-                        lockMarketplace={!!simulatingPeriod.marketplaceId}
-                        onSave={(newMargin) => {
-                            onMarginChange(simulatingPeriod.productIndex, simulatingPeriod.periodIndex, newMargin)
-                            setSimulatingPeriod(null)
-                        }}
-                    />
-                )}
-            </div>
         </div>
     )
 }

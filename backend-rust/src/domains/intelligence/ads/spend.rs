@@ -9,7 +9,10 @@ use chrono::NaiveDate;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::{Postgres, Row, Transaction};
-use std::sync::Arc;
+use std::{
+    collections::{BTreeSet, HashMap},
+    sync::Arc,
+};
 
 use crate::AppState;
 
@@ -166,10 +169,48 @@ async fn batch_upsert(
     let mut skus = Vec::with_capacity(payload.entries.len());
     let mut spent_total = 0.0;
     let mut budget_total = 0.0;
+    let group_ids: Vec<i64> = payload
+        .entries
+        .iter()
+        .filter_map(|entry| entry.ads_group_id)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let mut group_rows: HashMap<i64, Vec<(String, bool)>> = HashMap::new();
+    if !group_ids.is_empty() {
+        let rows = db(sqlx::query(
+            "SELECT group_id::bigint AS group_id,btrim(product_sku) AS sku,is_primary FROM ads_product_group_items WHERE company_id=$1 AND group_id=ANY($2) ORDER BY group_id,is_primary DESC,id",
+        )
+        .bind(company)
+        .bind(&group_ids)
+        .fetch_all(&mut *tx)
+        .await)?;
+        for row in rows {
+            let group_id: i64 = db(row.try_get("group_id"))?;
+            let member: String = db(row.try_get("sku"))?;
+            let primary: bool = db(row.try_get("is_primary"))?;
+            group_rows
+                .entry(group_id)
+                .or_default()
+                .push((member, primary));
+        }
+    }
 
     for entry in payload.entries {
         let date = parse_date(&entry.spend_date)?;
-        let sku = resolve_sku(&mut tx, company, entry.ads_group_id, &entry.product_sku).await?;
+        let fallback = entry.product_sku.trim();
+        let sku = if let Some(group_id) = entry.ads_group_id {
+            let rows = group_rows.get(&group_id).map(Vec::as_slice).unwrap_or(&[]);
+            if let Some((primary_sku, _)) = rows.iter().find(|(_, primary)| *primary) {
+                primary_sku.clone()
+            } else if !fallback.is_empty() {
+                fallback.to_owned()
+            } else {
+                rows.first().map(|(member, _)| member.clone()).unwrap_or_default()
+            }
+        } else {
+            fallback.to_owned()
+        };
         let channel = normalize(entry.marketplace.as_deref())
             .or_else(|| normalize(Some(&entry.channel)))
             .unwrap_or_else(|| "GLOBAL".into());
@@ -246,8 +287,26 @@ async fn batch_upsert(
             marketplace: db(row.try_get("marketplace"))?,
         };
         if spend.orders_with_ads > 0 && spend.spent >= 0.0 {
-            let members =
-                group_members(&mut tx, company, spend.ads_group_id, &spend.product_sku).await?;
+            let members = if let Some(group_id) = spend.ads_group_id {
+                let members: Vec<String> = group_rows
+                    .get(&group_id)
+                    .map(|rows| {
+                        rows.iter()
+                            .filter(|(member, _)| !member.is_empty())
+                            .map(|(member, _)| member.clone())
+                            .collect::<BTreeSet<_>>()
+                            .into_iter()
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if members.is_empty() {
+                    vec![spend.product_sku.clone()]
+                } else {
+                    members
+                }
+            } else {
+                vec![spend.product_sku.clone()]
+            };
             super::weekly::apply_ads_cost(&mut tx, company, &members, &spend).await?;
         }
         results.push(response);

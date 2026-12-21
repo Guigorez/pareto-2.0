@@ -10,6 +10,7 @@ import {
   getWeekdayShort,
   groupAdsProducts,
   isSingleMonSunWeek,
+  summarizeAdsRange,
 } from "../ads-utils";
 
 function row(channel: string, spent: number, reported: number, total: number): AdSpendWeeklyGrid {
@@ -147,5 +148,39 @@ describe("ADS consolidated product metrics", () => {
     expect(buildExcelColumnName(1)).toBe("A");
     expect(buildExcelColumnName(78)).toBe("BZ");
     expect(buildExcelColumnName(2 + 31 * 7)).toBe("HK");
+  });
+});
+
+describe("ADS range summary", () => {
+  const reference = new Date("2026-12-14T12:00:00");
+
+  it("explicita a semana de destino quando o filtro é de um dia", () => {
+    const summary = summarizeAdsRange({ start: "2026-12-10", end: "2026-12-10" }, reference);
+    expect(summary.isWeek).toBe(false);
+    expect(summary.isSingleDay).toBe(true);
+    expect(summary.badgeLabel).toBe("1 dia");
+    expect(summary.weekStart).toBe("2026-12-07");
+    expect(summary.weekEnd).toBe("2026-12-13");
+    expect(summary.weekLabel).toBe("07/12 – 13/12");
+  });
+
+  it("usa a semana que contém o fim do filtro de 30 dias", () => {
+    const summary = summarizeAdsRange({ start: "2026-11-15", end: "2026-12-14" }, reference);
+    expect(summary.isWeek).toBe(false);
+    expect(summary.badgeLabel).toBe("30 dias");
+    expect(summary.weekStart).toBe("2026-12-14");
+    expect(summary.weekEnd).toBe("2026-12-20");
+  });
+
+  it("reconhece a semana atual e uma semana passada", () => {
+    const current = summarizeAdsRange({ start: "2026-12-14", end: "2026-12-20" }, reference);
+    expect(current.isWeek).toBe(true);
+    expect(current.isCurrentWeek).toBe(true);
+    expect(current.badgeLabel).toBe("Semana atual");
+
+    const past = summarizeAdsRange({ start: "2026-12-07", end: "2026-12-13" }, reference);
+    expect(past.isWeek).toBe(true);
+    expect(past.isCurrentWeek).toBe(false);
+    expect(past.badgeLabel).toBe("Semana");
   });
 });

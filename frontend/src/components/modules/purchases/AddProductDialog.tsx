@@ -626,8 +626,8 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
             <DialogContent className="sm:max-w-6xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white text-foreground border border-border shadow-2xl rounded-xl">
                 
                 {/* ── Dialog Header (Pareto Standard) ── */}
-                <div className="px-6 py-4 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-3">
+                <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-muted/20 border-b border-border flex flex-wrap items-center justify-between gap-3 shrink-0">
+                    <div className="flex min-w-0 items-center gap-3">
                         <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
                             <Box className="w-4 h-4" />
                         </div>
@@ -641,14 +641,14 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                         </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex max-sm:w-full items-center gap-2">
                         {(!container || container.id === -1) && allContainers.filter(c => c.id !== -1).length > 0 ? (
-                            <div className="flex items-center gap-1.5 text-xs">
+                            <div className="flex max-sm:w-full items-center gap-1.5 text-xs">
                                 <span className="text-[11px] text-muted-foreground font-medium">Destino:</span>
                                 <NativeSelect
                                     value={selectedContainerId}
                                     onChange={(e) => setSelectedContainerId(e.target.value === "operation" ? "operation" : Number(e.target.value))}
-                                    className="h-7 text-xs bg-white dark:bg-zinc-800 border border-border rounded-md px-2 py-0.5 font-medium text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary"
+                                    className="h-7 max-sm:h-10 max-sm:flex-1 text-xs bg-white dark:bg-zinc-800 border border-border rounded-md px-2 py-0.5 font-medium text-foreground cursor-pointer focus:outline-none focus:ring-1 focus:ring-primary"
                                 >
                                     <option value="operation">Operação (Geral)</option>
                                     {allContainers.filter(c => c.id !== -1).map(c => (
@@ -665,7 +665,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                 </div>
 
                 {/* ── Scrollable Dialog Body ── */}
-                <div className="flex-1 overflow-y-auto px-6 py-6">
+                <div className="flex-1 overflow-y-auto p-4 sm:px-6 sm:py-6">
                     <form onSubmit={handleInitialSubmit}>
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                             
@@ -1007,7 +1007,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                             </div>
 
                             {/* ── Right 4 Columns (Executive Summary & Live Preview) ── */}
-                            <div className="lg:col-span-4 sticky top-0 space-y-4">
+                            <div className="lg:col-span-4 lg:sticky lg:top-0 space-y-4">
                                 <div className="card-surface-elevated bg-card border border-border rounded-xl p-5 space-y-4">
                                     
                                     {/* Sidebar Header */}
@@ -1079,7 +1079,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                         type="button"
                                         disabled={loading}
                                         onClick={handleInitialSubmit as any}
-                                        className="w-full h-9 mt-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                        className="w-full h-9 max-sm:h-11 mt-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                         {loading ? (
                                             <>

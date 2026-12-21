@@ -1,9 +1,5 @@
-'use client'
-
-import { HomeOverview } from '@/features/home/home-overview'
-import { useUserContext } from '@/context/UserContext'
+import { AuroraHomePage } from "@/features/aurora-work/AuroraHomePage"
 
 export default function HomePage() {
-  const { activeCompanySlug, currentUser } = useUserContext()
-  return <HomeOverview key={`${activeCompanySlug}:${currentUser?.id || ''}`} />
+  return <AuroraHomePage />
 }

@@ -1,0 +1,450 @@
+{
+  "generatedAt": "2026-12-17T18:03:10.085Z",
+  "viewport": {
+    "width": 1920,
+    "height": 1020
+  },
+  "deviceScaleFactor": 2,
+  "results": [
+    {
+      "name": "inicio",
+      "theme": "light",
+      "path": "/home",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-inicio.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Boa tarde, Matheus.",
+        "innerTextLength": 907,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "dia",
+      "theme": "light",
+      "path": "/tarefas/meu-dia",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-dia.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Meu dia",
+        "innerTextLength": 1411,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "kanban",
+      "theme": "light",
+      "path": "/tarefas",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-kanban.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Kanban",
+        "innerTextLength": 1152,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "calendario",
+      "theme": "light",
+      "path": "/tarefas/calendario",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-calendario.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Calendário",
+        "innerTextLength": 1636,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "entrada",
+      "theme": "light",
+      "path": "/tarefas?tab=entrada",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-entrada.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Caixa de entrada",
+        "innerTextLength": 956,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "kanban-escuro",
+      "theme": "dark",
+      "path": "/tarefas",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-kanban-escuro.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Kanban",
+        "innerTextLength": 1152,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "nova-tarefa",
+      "theme": "light",
+      "path": "/home",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-nova-tarefa.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Nova tarefa",
+        "h1": "Boa tarde, Matheus.",
+        "innerTextLength": 1239,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "nova-tarefa-escuro",
+      "theme": "dark",
+      "path": "/home",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-nova-tarefa-escuro.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Nova tarefa",
+        "h1": "Boa tarde, Matheus.",
+        "innerTextLength": 1239,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "dia-vazio",
+      "theme": "light",
+      "path": "/tarefas/meu-dia",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-dia-vazio.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Meu dia",
+        "innerTextLength": 613,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "nova-tarefa-dia",
+      "theme": "light",
+      "path": "/tarefas/meu-dia",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-modal-meu-dia.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Nova tarefa",
+        "h1": "Meu dia",
+        "innerTextLength": 945,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "nova-tarefa-dia-escuro",
+      "theme": "dark",
+      "path": "/tarefas/meu-dia",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-modal-meu-dia-escuro.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Nova tarefa",
+        "h1": "Meu dia",
+        "innerTextLength": 945,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "kanban-detalhe",
+      "theme": "light",
+      "path": "/tarefas",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-kanban-detalhe.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Tarefa",
+        "h1": "Kanban",
+        "innerTextLength": 1480,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "kanban-editar",
+      "theme": "light",
+      "path": "/tarefas",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-kanban-editar.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Editar tarefa",
+        "h1": "Kanban",
+        "innerTextLength": 1432,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "kanban-tabela",
+      "theme": "light",
+      "path": "/tarefas",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-kanban-tabela.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Kanban",
+        "innerTextLength": 1246,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "kanban-lista",
+      "theme": "light",
+      "path": "/tarefas",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-kanban-lista.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Kanban",
+        "innerTextLength": 1140,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "kanban-detalhe-escuro",
+      "theme": "dark",
+      "path": "/tarefas",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-kanban-detalhe-escuro.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Tarefa",
+        "h1": "Kanban",
+        "innerTextLength": 1480,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "calendario-compromisso",
+      "theme": "light",
+      "path": "/tarefas/calendario",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-calendario-compromisso.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Novo compromisso",
+        "h1": "Calendário",
+        "innerTextLength": 1969,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "calendario-compromisso-escuro",
+      "theme": "dark",
+      "path": "/tarefas/calendario",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-calendario-compromisso-escuro.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Novo compromisso",
+        "h1": "Calendário",
+        "innerTextLength": 1969,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "calendario-detalhe",
+      "theme": "light",
+      "path": "/tarefas/calendario",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-calendario-detalhe.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Tarefa",
+        "h1": "Calendário",
+        "innerTextLength": 2034,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "calendario-evento-detalhe",
+      "theme": "light",
+      "path": "/tarefas/calendario",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-calendario-evento-detalhe.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": true,
+        "dialogTitle": "Compromisso",
+        "h1": "Calendário",
+        "innerTextLength": 1745,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "calendario-vazio",
+      "theme": "light",
+      "path": "/tarefas/calendario",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-calendario-vazio.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Calendário",
+        "innerTextLength": 915,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "calendario-semana",
+      "theme": "light",
+      "path": "/tarefas/calendario",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-calendario-semana.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Calendário",
+        "innerTextLength": 1245,
+        "scrollHeight": 1020
+      },
+      "console": []
+    },
+    {
+      "name": "calendario-dia",
+      "theme": "light",
+      "path": "/tarefas/calendario",
+      "file": "D:\\Pareto\\docs\\aurora\\capturas-desktop\\trab-aurora-calendario-dia.png",
+      "ok": true,
+      "pageErrors": 0,
+      "metrics": {
+        "title": "Pareto Aurora · Trabalho",
+        "hasBanner": false,
+        "hasMain": true,
+        "dialogOpen": false,
+        "dialogTitle": null,
+        "h1": "Calendário",
+        "innerTextLength": 1618,
+        "scrollHeight": 1020
+      },
+      "console": []
+    }
+  ],
+  "pageErrors": [],
+  "console": [],
+  "missing": []
+}

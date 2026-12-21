@@ -21,8 +21,10 @@ pub(super) async fn resolve(
     state: &AppState,
     company_id: i64,
     user_id: &str,
-    _unused: bool,
 ) -> Result<Value, ApiError> {
+    if let Some(cached) = crate::db::auth_cache::get_access(company_id, user_id) {
+        return Ok(cached);
+    }
     let now = Utc::now();
     let company_role =
         sqlx::query("SELECT role FROM user_companies WHERE company_id=$1 AND user_id=$2")
@@ -133,7 +135,7 @@ pub(super) async fn resolve(
                 .map(str::to_owned)
         })
         .collect();
-    Ok(
-        json!({"user_id":user_id,"company_id":company_id,"team_ids":team_ids.into_iter().collect::<Vec<_>>(),"capabilities":capabilities,"grants":grants,"evaluated_at":now}),
-    )
+    let resolved = json!({"user_id":user_id,"company_id":company_id,"team_ids":team_ids.into_iter().collect::<Vec<_>>(),"capabilities":capabilities,"grants":grants,"evaluated_at":now});
+    crate::db::auth_cache::put_access(company_id, user_id, resolved.clone());
+    Ok(resolved)
 }

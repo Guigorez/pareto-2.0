@@ -209,7 +209,7 @@ async fn my_access(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Ap
         .map_err(|_| failure(StatusCode::UNAUTHORIZED, "Não autenticado."))?;
     let user_id = user_id_for_subject(&state, &subject).await?;
     let company_id = selected_company(&headers, &state).await?;
-    access::resolve(&state, company_id, &user_id, false)
+    access::resolve(&state, company_id, &user_id)
         .await
         .map(Json)
 }
@@ -231,7 +231,7 @@ async fn user_access(
     if rows.is_none() {
         return Err(failure(StatusCode::NOT_FOUND, "Membro não encontrado"));
     }
-    access::resolve(&state, company_id, &user_id, false)
+    access::resolve(&state, company_id, &user_id)
         .await
         .map(Json)
 }
@@ -259,7 +259,8 @@ async fn members(State(state): State<Arc<AppState>>, headers: HeaderMap) -> ApiR
         .map_err(|_| failure(StatusCode::UNAUTHORIZED, "Não autenticado."))?;
     let actor_id = user_id_for_subject(&state, &subject).await?;
     require_company_admin(&state, company_id, &actor_id).await?;
-    let rows = sqlx::query(r#"SELECT id,email,name AS full_name,nickname,COALESCE(is_active,TRUE) AS is_active,FALSE AS is_superuser,NULL::integer AS role_id,image AS avatar_base64 FROM "user" ORDER BY name,email"#)
+    let rows = sqlx::query(r#"SELECT u.id,u.email,u.name AS full_name,u.nickname,COALESCE(u.is_active,TRUE) AS is_active,FALSE AS is_superuser,NULL::integer AS role_id,u.image AS avatar_base64 FROM "user" u WHERE EXISTS (SELECT 1 FROM user_companies uc WHERE uc.user_id = u.id AND uc.company_id = $1) OR EXISTS (SELECT 1 FROM team_members tm JOIN team_companies tc ON tc.team_id = tm.team_id WHERE tm.user_id = u.id AND tc.company_id = $1) ORDER BY u.name,u.email"#)
+        .bind(company_id)
         .fetch_all(&state.db).await.map_err(|_| failure(StatusCode::INTERNAL_SERVER_ERROR, "internal server error"))?;
     Ok(Json(rows.into_iter().map(|r| json!({
         "id": r.try_get::<String,_>("id").unwrap_or_default(), "email": r.try_get::<String,_>("email").unwrap_or_default(),
@@ -403,7 +404,7 @@ async fn audit_list(
     let limit = q
         .limit
         .unwrap_or(50)
-        .clamp(1, if request_id_path.is_some() { 100 } else { 100 });
+        .clamp(1, 100);
     let request_id = request_id_path.or(q.request_id);
     let rows = sqlx::query(r#"SELECT * FROM audit_events WHERE company_id=$1 AND ($2::bigint IS NULL OR id<$2) AND ($3::text IS NULL OR actor_id=$3) AND ($4::text IS NULL OR actor_type=$4) AND ($5::text IS NULL OR action=$5) AND ($6::text IS NULL OR entity_type=$6) AND ($7::text IS NULL OR entity_id=$7) AND ($8::text IS NULL OR outcome=$8) AND ($9::text IS NULL OR request_id=$9) AND ($10::timestamptz IS NULL OR occurred_at >= $10) AND ($11::timestamptz IS NULL OR occurred_at <= $11) ORDER BY occurred_at DESC,id DESC LIMIT $12"#)
         .bind(company_id).bind(q.before_id).bind(q.actor_id).bind(q.actor_type).bind(q.action).bind(q.entity_type).bind(q.entity_id).bind(q.outcome).bind(request_id).bind(q.date_from).bind(q.date_to).bind(limit + 1).fetch_all(&state.db).await

@@ -9,7 +9,10 @@ use chrono::{Datelike, Duration, NaiveDate, NaiveDateTime, Utc};
 use jsonwebtoken::{decode, decode_header, Algorithm, DecodingKey, Validation};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use sqlx::{postgres::PgPoolOptions, PgPool, Row};
+use sqlx::{
+    postgres::{PgConnectOptions, PgPoolOptions},
+    PgPool, Row,
+};
 use std::{
     collections::{BTreeMap, HashMap},
     env,
@@ -23,6 +26,7 @@ use tower_http::{
     trace::TraceLayer,
 };
 
+mod db;
 mod domains;
 mod infra_http;
 
@@ -100,6 +104,7 @@ fn yes() -> bool {
 #[derive(Clone)]
 struct Sale {
     id: i64,
+    #[allow(dead_code)]
     company_id: i64,
     day: NaiveDate,
     order_hour: Option<i32>,
@@ -117,6 +122,7 @@ struct Sale {
     uf: Option<String>,
     city: Option<String>,
     raw_items: Value,
+    parsed_items: OnceLock<Vec<Item>>,
 }
 #[derive(Clone, Default)]
 struct Item {
@@ -318,7 +324,7 @@ async fn fetch_jwks_keys(
 }
 
 async fn decoding_key_for_kid(s: &AppState, kid: &str) -> Result<DecodingKey, ApiError> {
-    {
+    let is_miss_refresh = {
         let cache = jwks_cache().read().await;
         if let Some(entry) = cache.get(&s.jwks_url) {
             if entry.fetched_at.elapsed() < JWKS_CACHE_TTL {
@@ -331,34 +337,21 @@ async fn decoding_key_for_kid(s: &AppState, kid: &str) -> Result<DecodingKey, Ap
                 {
                     return Err(ApiError::Unauthorized);
                 }
+                true
+            } else {
+                false
             }
-        }
-    }
-
-    let mut cache = jwks_cache().write().await;
-    let is_miss_refresh = if let Some(entry) = cache.get(&s.jwks_url) {
-        if entry.fetched_at.elapsed() < JWKS_CACHE_TTL {
-            if let Some(key) = entry.keys.get(kid) {
-                return Ok(key.clone());
-            }
-            if entry
-                .last_miss_refresh_at
-                .is_some_and(|ts| ts.elapsed() < JWKS_REFRESH_COOLDOWN)
-            {
-                return Err(ApiError::Unauthorized);
-            }
-            true
         } else {
             false
         }
-    } else {
-        false
     };
 
+    // Never hold the cache lock across the network fetch.
     let keys = match fetch_jwks_keys(&s.client, &s.jwks_url).await {
         Ok(keys) => keys,
         Err(err) => {
             if is_miss_refresh {
+                let mut cache = jwks_cache().write().await;
                 if let Some(entry) = cache.get_mut(&s.jwks_url) {
                     entry.last_miss_refresh_at = Some(Instant::now());
                 }
@@ -374,14 +367,17 @@ async fn decoding_key_for_kid(s: &AppState, kid: &str) -> Result<DecodingKey, Ap
     } else {
         None
     };
-    cache.insert(
-        s.jwks_url.clone(),
-        CachedJwks {
-            keys,
-            fetched_at: now,
-            last_miss_refresh_at,
-        },
-    );
+    {
+        let mut cache = jwks_cache().write().await;
+        cache.insert(
+            s.jwks_url.clone(),
+            CachedJwks {
+                keys,
+                fetched_at: now,
+                last_miss_refresh_at,
+            },
+        );
+    }
     found.ok_or(ApiError::Unauthorized)
 }
 
@@ -441,7 +437,7 @@ fn oauth_client_allowed(claims: &Claims) -> bool {
             .as_str(),
         "1" | "true" | "yes"
     ) || expected == "*";
-    if !dynamic && !expected.is_empty() && client_id != expected {
+    if !dynamic && (expected.is_empty() || client_id != expected) {
         return false;
     }
     let resource = env::var("PARETO_MCP_HTTP_RESOURCE_URL").unwrap_or_default();
@@ -519,14 +515,32 @@ pub(crate) struct AuthorizedActor {
     pub company_id: i64,
     pub is_superuser: bool,
 }
+
+#[allow(dead_code)]
+pub(crate) fn invalidate_auth_caches() {
+    db::auth_cache::clear();
+}
+
+pub(crate) async fn cached_principal(
+    s: &AppState,
+    subject: &str,
+) -> Result<(String, Option<String>, bool), ApiError> {
+    if let Some(user) = db::auth_cache::get_user(subject) {
+        let is_superuser = is_explicit_superuser_email(user.email.as_deref());
+        return Ok((user.id, user.email, is_superuser));
+    }
+    let user_id = resolve_user_id(s, subject).await?;
+    let email = user_email(s, &user_id).await?;
+    let is_superuser = is_explicit_superuser_email(email.as_deref());
+    Ok((user_id, email, is_superuser))
+}
+
 pub(crate) async fn authorized_actor(
     headers: &HeaderMap,
     s: &AppState,
 ) -> Result<AuthorizedActor, ApiError> {
     let subject = authenticate(headers, s).await?;
-    let user_id = resolve_user_id(s, &subject).await?;
-    let email = user_email(s, &user_id).await?;
-    let is_superuser = is_explicit_superuser_email(email.as_deref());
+    let (user_id, _email, is_superuser) = cached_principal(s, &subject).await?;
     let company_id = resolve_company_id(headers, s, &user_id, is_superuser).await?;
     Ok(AuthorizedActor {
         user_id,
@@ -541,22 +555,40 @@ fn is_explicit_superuser_email(email: Option<&str>) -> bool {
     )
 }
 async fn user_email(s: &AppState, user_id: &str) -> Result<Option<String>, ApiError> {
-    sqlx::query_scalar::<_, Option<String>>(r#"SELECT email FROM "user" WHERE id=$1"#)
+    if let Some(email) = db::auth_cache::get_user_email(user_id) {
+        return Ok(email);
+    }
+    let email = sqlx::query_scalar::<_, Option<String>>(r#"SELECT email FROM "user" WHERE id=$1"#)
         .bind(user_id)
         .fetch_optional(&s.db)
         .await
         .map_err(|_| ApiError::Internal)?
-        .ok_or(ApiError::Forbidden)
+        .ok_or(ApiError::Forbidden)?;
+    db::auth_cache::put_user_email(user_id, email.clone());
+    Ok(email)
 }
 pub(crate) async fn resolve_user_id(s: &AppState, clerk_id: &str) -> Result<String, ApiError> {
+    if let Some(user) = db::auth_cache::get_user(clerk_id) {
+        return Ok(user.id);
+    }
     // Resolve Clerk subject through the same account -> user mapping as Python, including its strict legacy ID fallback.
-    let users=sqlx::query(r#"SELECT u.id AS user_id FROM "account" a JOIN "user" u ON a."userId"=u.id WHERE a."accountId"=$1 AND a."providerId"='clerk'"#).bind(&clerk_id).fetch_all(&s.db).await.map_err(|_|ApiError::Internal)?;
-    let user_id: String = if users.len() == 1 {
-        users[0]
-            .try_get("user_id")
-            .map_err(|_| ApiError::Internal)?
+    let users = sqlx::query(r#"SELECT u.id AS user_id, u.email AS email FROM "account" a JOIN "user" u ON a."userId"=u.id WHERE a."accountId"=$1 AND a."providerId"='clerk'"#)
+        .bind(&clerk_id)
+        .fetch_all(&s.db)
+        .await
+        .map_err(|_| ApiError::Internal)?;
+    let (user_id, email): (String, Option<String>) = if users.len() == 1 {
+        (
+            users[0]
+                .try_get("user_id")
+                .map_err(|_| ApiError::Internal)?,
+            users[0]
+                .try_get::<Option<String>, _>("email")
+                .ok()
+                .flatten(),
+        )
     } else if users.is_empty() {
-        let legacy = sqlx::query(r#"SELECT id FROM "user" WHERE id=$1"#)
+        let legacy = sqlx::query(r#"SELECT id, email FROM "user" WHERE id=$1"#)
             .bind(&clerk_id)
             .fetch_all(&s.db)
             .await
@@ -564,19 +596,33 @@ pub(crate) async fn resolve_user_id(s: &AppState, clerk_id: &str) -> Result<Stri
         if legacy.len() != 1 {
             return Err(ApiError::Forbidden);
         }
-        legacy[0].try_get(0).map_err(|_| ApiError::Internal)?
+        (
+            legacy[0]
+                .try_get::<String, _>("id")
+                .map_err(|_| ApiError::Internal)?,
+            legacy[0]
+                .try_get::<Option<String>, _>("email")
+                .ok()
+                .flatten(),
+        )
     } else {
         return Err(ApiError::Forbidden);
     };
+    db::auth_cache::put_user(
+        clerk_id,
+        db::auth_cache::CachedUser {
+            id: user_id.clone(),
+            email,
+        },
+    );
     Ok(user_id)
 }
-async fn authorized_company_for_subject(
+pub(crate) async fn authorized_company_for_subject(
     headers: &HeaderMap,
     s: &AppState,
     subject: &str,
 ) -> Result<i64, ApiError> {
-    let user_id = resolve_user_id(s, subject).await?;
-    let is_superuser = is_explicit_superuser_email(user_email(s, &user_id).await?.as_deref());
+    let (user_id, _email, is_superuser) = cached_principal(s, subject).await?;
     resolve_company_id(headers, s, &user_id, is_superuser).await
 }
 async fn resolve_company_id(
@@ -590,24 +636,57 @@ async fn resolve_company_id(
         .and_then(|v| v.to_str().ok())
         .map(str::trim)
         .filter(|v| !v.is_empty());
+    if let Some(cached) = db::auth_cache::get_company(user_id, slug) {
+        return Ok(cached.id);
+    }
     let rows = if is_superuser {
-        sqlx::query("SELECT id FROM companies WHERE is_active=TRUE AND ($1::text IS NULL OR slug=$1) ORDER BY name,id LIMIT 1").bind(slug).fetch_all(&s.db).await
+        sqlx::query("SELECT id, slug FROM companies WHERE is_active=TRUE AND ($1::text IS NULL OR slug=$1) ORDER BY name,id LIMIT 1")
+            .bind(slug)
+            .fetch_all(&s.db)
+            .await
     } else {
-        sqlx::query(r#"SELECT c.id FROM companies c WHERE c.is_active=TRUE AND ($1::text IS NULL OR c.slug=$1) AND (EXISTS(SELECT 1 FROM user_companies uc WHERE uc.company_id=c.id AND uc.user_id=$2) OR EXISTS(SELECT 1 FROM team_companies tc JOIN team_members tm ON tm.team_id=tc.team_id WHERE tc.company_id=c.id AND tm.user_id=$2)) ORDER BY c.name,c.id LIMIT 1"#).bind(slug).bind(user_id).fetch_all(&s.db).await
-    }.map_err(|_| ApiError::Internal)?;
+        sqlx::query(
+            r#"WITH accessible AS (
+                SELECT uc.company_id FROM user_companies uc WHERE uc.user_id=$2
+                UNION
+                SELECT tc.company_id FROM team_companies tc JOIN team_members tm ON tm.team_id=tc.team_id WHERE tm.user_id=$2
+            )
+            SELECT c.id, c.slug FROM companies c JOIN accessible a ON a.company_id=c.id
+            WHERE c.is_active=TRUE AND ($1::text IS NULL OR c.slug=$1)
+            ORDER BY c.name,c.id LIMIT 1"#,
+        )
+        .bind(slug)
+        .bind(user_id)
+        .fetch_all(&s.db)
+        .await
+    }
+    .map_err(|_| ApiError::Internal)?;
     if rows.len() != 1 {
         return Err(ApiError::Forbidden);
     }
-    rows[0]
-        .try_get::<i32, _>(0)
+    let company_id = rows[0]
+        .try_get::<i32, _>("id")
         .map(i64::from)
-        .map_err(|_| ApiError::Internal)
+        .map_err(|_| ApiError::Internal)?;
+    let company_slug = rows[0]
+        .try_get::<String, _>("slug")
+        .map_err(|_| ApiError::Internal)?;
+    db::auth_cache::put_company(
+        user_id,
+        slug,
+        db::auth_cache::CachedCompany {
+            id: company_id,
+            slug: company_slug,
+        },
+    );
+    Ok(company_id)
 }
 async fn sales_for(
     s: &AppState,
     company: i64,
     start: NaiveDate,
     end: NaiveDate,
+    catalog: &db::catalog::CatalogSnapshot,
 ) -> Result<Vec<Sale>, ApiError> {
     let q=String::from("SELECT id,company_id,issue_date,order_hour,channel,total_value::float8 AS total_value,total_cost::float8 AS total_cost,items_count,freight_value::float8 AS freight_value,real_freight::float8 AS real_freight,difal_amount::float8 AS difal_amount,consolidated_at,real_ads_cost::float8 AS real_ads_cost,uf,city,items FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $4 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $5 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $6 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $7 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $8 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $9 AND UPPER(TRIM(COALESCE(status,''))) NOT IN ($10,$11) ORDER BY issue_date,id");
     let rows = sqlx::query(&q)
@@ -683,121 +762,109 @@ async fn sales_for(
             uf: r.try_get("uf").ok().flatten(),
             city: r.try_get("city").ok().flatten(),
             raw_items,
+            parsed_items: OnceLock::new(),
         });
     }
     if out.is_empty() {
         return Ok(out);
     }
     let ids: Vec<i64> = out.iter().map(|x| x.id).collect();
-    if let Ok(items)=sqlx::query("SELECT sale_id,code,name,quantity::float8 AS quantity,price::float8 AS price,cost::float8 AS cost,real_commission::float8 AS real_commission FROM sale_items WHERE company_id=$1 AND sale_id=ANY($2)").bind(company).bind(&ids).fetch_all(&s.db).await {
-        let mut map:HashMap<i64,Vec<Value>>=HashMap::new(); for r in items { let id=i64::from(r.try_get::<i32,_>(0).map_err(|_|ApiError::Internal)?); map.entry(id).or_default().push(serde_json::json!({"code":r.try_get::<Option<String>,_>(1).ok().flatten(),"name":r.try_get::<Option<String>,_>(2).ok().flatten(),"quantity":r.try_get::<Option<f64>,_>(3).ok().flatten().unwrap_or(0.),"price":r.try_get::<Option<f64>,_>(4).ok().flatten().unwrap_or(0.),"cost":r.try_get::<Option<f64>,_>(5).ok().flatten().unwrap_or(0.),"real_commission":r.try_get::<Option<f64>,_>(6).ok().flatten()})); }
-        for sale in &mut out { if let Some(v)=map.remove(&sale.id) {sale.raw_items=Value::Array(v)} }
+    let (item_rows, ads_rows, group_rows_raw) = tokio::join!(
+        async {
+            sqlx::query("SELECT sale_id,code,name,quantity::float8 AS quantity,price::float8 AS price,cost::float8 AS cost,real_commission::float8 AS real_commission FROM sale_items WHERE company_id=$1 AND sale_id=ANY($2)")
+                .bind(company)
+                .bind(&ids)
+                .fetch_all(&s.db)
+                .await
+                .unwrap_or_default()
+        },
+        async {
+            sqlx::query("SELECT product_sku,UPPER(channel) AS channel,SUM(spent)::float8 AS spent FROM ad_spend WHERE company_id=$1 AND spend_date >= $2 AND spend_date <= $3 GROUP BY product_sku,UPPER(channel)")
+                .bind(company)
+                .bind(start)
+                .bind(end)
+                .fetch_all(&s.db)
+                .await
+                .unwrap_or_default()
+        },
+        async {
+            sqlx::query("SELECT g.id,g.code,g.channel,g.status,gi.product_sku,gi.is_primary FROM ads_product_groups g JOIN ads_product_group_items gi ON gi.group_id=g.id AND gi.company_id=g.company_id WHERE g.company_id=$1 AND g.status='active' AND g.code NOT LIKE 'CAMP-%' ORDER BY (UPPER(g.channel)='GLOBAL') DESC,gi.is_primary DESC,g.id,gi.id")
+                .bind(company)
+                .fetch_all(&s.db)
+                .await
+                .unwrap_or_default()
+        },
+    );
+
+    let mut item_map: HashMap<i64, Vec<Value>> = HashMap::new();
+    for r in item_rows {
+        let id = i64::from(r.try_get::<i32, _>(0).map_err(|_| ApiError::Internal)?);
+        item_map.entry(id).or_default().push(serde_json::json!({"code":r.try_get::<Option<String>,_>(1).ok().flatten(),"name":r.try_get::<Option<String>,_>(2).ok().flatten(),"quantity":r.try_get::<Option<f64>,_>(3).ok().flatten().unwrap_or(0.),"price":r.try_get::<Option<f64>,_>(4).ok().flatten().unwrap_or(0.),"cost":r.try_get::<Option<f64>,_>(5).ok().flatten().unwrap_or(0.),"real_commission":r.try_get::<Option<f64>,_>(6).ok().flatten()}));
     }
+    for sale in &mut out {
+        if let Some(v) = item_map.remove(&sale.id) {
+            sale.raw_items = Value::Array(v);
+        }
+    }
+
+    let costs = catalog.inventory_costs();
+    let inventory_material_by_sku = catalog.inventory_material_by_sku();
     // Match SalesAnalyticsService.calculate_sale_costs: an absent order CMV falls
     // back to inventory by material id/SKU, then to the item's stored cost.
-    if let Ok(rows) = sqlx::query(
-        "SELECT material_id::text AS material_id, sku, cost_price::float8 AS cost_price FROM inventory WHERE company_id=$1",
-    )
-    .bind(company)
-    .fetch_all(&s.db)
-    .await
-    {
-        let mut costs = HashMap::<String, f64>::new();
-        for row in rows {
-            let cost = row.try_get::<Option<f64>, _>("cost_price").ok().flatten().unwrap_or(0.);
-            if let Some(id) = row.try_get::<Option<String>, _>("material_id").ok().flatten() {
-                costs.insert(id, cost);
-            }
-            if let Some(sku) = row.try_get::<Option<String>, _>("sku").ok().flatten() {
-                costs.insert(sku.trim().to_owned(), cost);
-            }
-        }
-        for sale in &mut out {
-            if let Some(values) = sale.raw_items.as_array_mut() {
-                for value in values {
-                    let code = value.get("code").or_else(|| value.get("sku")).and_then(Value::as_str).unwrap_or("").trim();
-                    let item_cost = value.get("cost").and_then(Value::as_f64).unwrap_or(0.0);
-                    if item_cost <= 0.0 {
-                        if let Some(inventory_cost) = costs.get(code) {
-                            value["cost"] = serde_json::json!(inventory_cost);
-                        }
+    for sale in &mut out {
+        if let Some(values) = sale.raw_items.as_array_mut() {
+            for value in values {
+                let code = value
+                    .get("code")
+                    .or_else(|| value.get("sku"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("")
+                    .trim();
+                let item_cost = value.get("cost").and_then(Value::as_f64).unwrap_or(0.0);
+                if item_cost <= 0.0 {
+                    if let Some(inventory_cost) = costs.get(code) {
+                        value["cost"] = serde_json::json!(inventory_cost);
                     }
                 }
             }
-            if sale.cost <= 0. {
-                sale.cost = items(sale).iter().map(|item| {
+        }
+        if sale.cost <= 0. {
+            sale.cost = items(sale)
+                .iter()
+                .map(|item| {
                     let code = item.sku.as_deref().unwrap_or("").trim();
                     costs.get(code).copied().unwrap_or(item.cost) * item.qty
-                }).sum();
-            }
+                })
+                .sum();
         }
     }
-    let configs: HashMap<String, String> =
-        sqlx::query("SELECT key,value FROM app_config WHERE company_id=$1")
-            .bind(company)
-            .fetch_all(&s.db)
-            .await
-            .unwrap_or_default()
-            .into_iter()
-            .filter_map(|row| {
-                Some((
-                    row.try_get::<String, _>("key").ok()?,
-                    row.try_get::<Option<String>, _>("value").ok().flatten()?,
-                ))
-            })
-            .collect();
-    let mut tax_credits: HashMap<String, f64> = sqlx::query("SELECT product_sku,tax_credit::float8 AS tax_credit FROM product_profiles WHERE company_id=$1")
-        .bind(company).fetch_all(&s.db).await.unwrap_or_default().into_iter().filter_map(|row| {
-            Some((row.try_get::<String,_>("product_sku").ok()?, row.try_get::<Option<f64>,_>("tax_credit").ok().flatten()?))
-        }).collect();
-    let inventory_material_by_sku: HashMap<String, String> = sqlx::query(
-        "SELECT sku,material_id::text AS material_id FROM inventory WHERE company_id=$1 AND sku IS NOT NULL",
-    )
-    .bind(company)
-    .fetch_all(&s.db)
-    .await
-    .unwrap_or_default()
-    .into_iter()
-    .filter_map(|row| {
-        Some((
-            row.try_get::<String, _>("sku").ok()?.trim().to_owned(),
-            row.try_get::<String, _>("material_id").ok()?,
-        ))
-    })
-    .collect();
-    for (sku, material_id) in &inventory_material_by_sku {
-        if let Some(credit) = tax_credits.get(sku).copied() {
-            tax_credits.insert(material_id.clone(), credit);
-        }
-    }
-    let ads_lookup: HashMap<(String, String), f64> = sqlx::query(
-        "SELECT product_sku,UPPER(channel) AS channel,SUM(spent)::float8 AS spent FROM ad_spend WHERE company_id=$1 AND spend_date >= $2 AND spend_date <= $3 GROUP BY product_sku,UPPER(channel)",
-    )
-    .bind(company)
-    .bind(start)
-    .bind(end)
-    .fetch_all(&s.db)
-    .await
-    .unwrap_or_default()
-    .into_iter()
-    .filter_map(|row| {
-        Some((
-            row.try_get::<String, _>("product_sku").ok()?.trim().to_owned(),
-            row.try_get::<String, _>("channel").ok()?.trim().to_owned(),
-            row.try_get::<Option<f64>, _>("spent").ok().flatten().unwrap_or(0.0),
-        ))
-    })
-    .map(|(sku, channel, spent)| ((sku, channel), spent))
-    .collect();
+    let configs = &catalog.configs;
+    let tax_credits = catalog.tax_credits(&inventory_material_by_sku);
+    let ads_lookup: HashMap<(String, String), f64> = ads_rows
+        .into_iter()
+        .filter_map(|row| {
+            Some((
+                row.try_get::<String, _>("product_sku").ok()?.trim().to_owned(),
+                row.try_get::<String, _>("channel").ok()?.trim().to_owned(),
+                row.try_get::<Option<f64>, _>("spent")
+                    .ok()
+                    .flatten()
+                    .unwrap_or(0.0),
+            ))
+        })
+        .map(|(sku, channel, spent)| ((sku, channel), spent))
+        .collect();
     // Match AnalyticsContext's active, non-campaign product-group lookup. Ads
     // attached to the primary member are split only across group members that
     // actually sold in the same channel during this result set.
     let mut group_rows: HashMap<i64, Vec<(String, bool)>> = HashMap::new();
-    for row in sqlx::query("SELECT g.id,g.code,g.channel,g.status,gi.product_sku,gi.is_primary FROM ads_product_groups g JOIN ads_product_group_items gi ON gi.group_id=g.id AND gi.company_id=g.company_id WHERE g.company_id=$1 AND g.status='active' AND g.code NOT LIKE 'CAMP-%' ORDER BY (UPPER(g.channel)='GLOBAL') DESC,gi.is_primary DESC,g.id,gi.id")
-        .bind(company).fetch_all(&s.db).await.unwrap_or_default()
-    {
+    for row in group_rows_raw {
         let id = i64::from(row.try_get::<i32, _>("id").unwrap_or_default());
-        let sku = row.try_get::<String, _>("product_sku").unwrap_or_default().trim().to_owned();
+        let sku = row
+            .try_get::<String, _>("product_sku")
+            .unwrap_or_default()
+            .trim()
+            .to_owned();
         let primary = row.try_get::<bool, _>("is_primary").unwrap_or(false);
         group_rows.entry(id).or_default().push((sku, primary));
     }
@@ -853,58 +920,11 @@ async fn sales_for(
             }
         }
     }
-    let mut product_weights = HashMap::<String, f64>::new();
-    for row in sqlx::query(
-        "SELECT product_sku,weight_kg,length_cm,width_cm,height_cm FROM product_profiles WHERE company_id=$1",
-    )
-    .bind(company)
-    .fetch_all(&s.db)
-    .await
-    .unwrap_or_default()
-    {
-        let Some(sku) = row.try_get::<String, _>("product_sku").ok() else {
-            continue;
-        };
-        let physical = row
-            .try_get::<Option<f64>, _>("weight_kg")
-            .ok()
-            .flatten()
-            .unwrap_or(0.0);
-        let (length, width, height) = (
-            row.try_get::<Option<f64>, _>("length_cm")
-                .ok()
-                .flatten()
-                .unwrap_or(0.0),
-            row.try_get::<Option<f64>, _>("width_cm")
-                .ok()
-                .flatten()
-                .unwrap_or(0.0),
-            row.try_get::<Option<f64>, _>("height_cm")
-                .ok()
-                .flatten()
-                .unwrap_or(0.0),
-        );
-        let cubic = if length > 0.0 && width > 0.0 && height > 0.0 {
-            length * width * height / 6000.0
-        } else {
-            0.0
-        };
-        let billed = if cubic >= 5.0 {
-            physical.max(cubic)
-        } else {
-            physical
-        };
-        if billed > 0.0 {
-            let clean_sku = sku.trim().to_owned();
-            product_weights.insert(clean_sku.clone(), billed);
-            if let Some(material_id) = inventory_material_by_sku.get(&clean_sku) {
-                product_weights.insert(material_id.clone(), billed);
-            }
-        }
-    }
+    let product_weights = catalog.product_weights(&inventory_material_by_sku);
     for sale in &mut out {
+        let item_values = items(sale);
         if sale.cost <= 0.0 {
-            sale.cost = items(sale).iter().map(|item| item.cost * item.qty).sum();
+            sale.cost = item_values.iter().map(|item| item.cost * item.qty).sum();
         }
         let channel = sales_config_channel(&sale.channel);
         let base_tax = config_number(&configs, "tax_percent", 8.5);
@@ -934,9 +954,8 @@ async fn sales_for(
         );
         let logistics_order = config_number(&configs, "logistics_fixed_per_order", 0.0);
         let logistics_item = config_number(&configs, "logistics_fixed_per_item", 0.0);
-        let merchandise_total: f64 = items(sale).iter().map(|item| item.price * item.qty).sum();
+        let merchandise_total: f64 = item_values.iter().map(|item| item.price * item.qty).sum();
         if merchandise_total > 0.0 {
-            let item_values = items(sale);
             for (index, item) in item_values.iter().enumerate() {
                 let ratio = (item.price * item.qty / merchandise_total).clamp(0.0, 1.0);
                 let revenue = sale.revenue * ratio;
@@ -1149,6 +1168,9 @@ fn sales_config_channel(raw: &str) -> String {
         clean
     }
 }
+fn cached_items(s: &Sale) -> &[Item] {
+    s.parsed_items.get_or_init(|| items(s))
+}
 fn items(s: &Sale) -> Vec<Item> {
     let mut out = Vec::new();
     let arr = s.raw_items.as_array();
@@ -1200,7 +1222,7 @@ fn matching(s: &Sale, search: Option<&str>, channels: &[String]) -> bool {
         channels.is_empty() || channels.iter().any(|c| c.eq_ignore_ascii_case(&s.channel));
     let search_ok = search
         .map(|needle| {
-            items(s).iter().any(|i| {
+            cached_items(s).iter().any(|i| {
                 i.name.to_lowercase().contains(&needle.to_lowercase())
                     || i.sku
                         .as_deref()
@@ -1219,7 +1241,7 @@ fn filtered_sale(s: &Sale, search: Option<&str>, channels: &[String]) -> Option<
     let Some(needle) = search.map(str::trim).filter(|value| !value.is_empty()) else {
         return Some(s.clone());
     };
-    let all = items(s);
+    let all = cached_items(s).to_vec();
     let total_weight: f64 = all.iter().map(|item| item.price * item.qty).sum();
     let matched: Vec<Item> = all
         .into_iter()
@@ -1243,6 +1265,7 @@ fn filtered_sale(s: &Sale, search: Option<&str>, channels: &[String]) -> Option<
         1.0
     };
     let mut filtered = s.clone();
+    filtered.parsed_items = OnceLock::new();
     filtered.revenue = round(s.revenue * ratio);
     // Python's filtered KPI marks all allocated revenue as item revenue and
     // reports zero buyer freight in the product-search path.
@@ -1280,6 +1303,7 @@ fn filtered_sale(s: &Sale, search: Option<&str>, channels: &[String]) -> Option<
     filtered.tax_credit = matched.iter().map(|item| item.dashboard_tax_credit).sum();
     Some(filtered)
 }
+#[cfg(test)]
 fn only_company(rows: Vec<Sale>, company_id: i64) -> Vec<Sale> {
     rows.into_iter()
         .filter(|sale| sale.company_id == company_id)
@@ -1299,7 +1323,7 @@ fn agg(rows: &[Sale]) -> Agg {
     let mut ads_seen = std::collections::HashSet::<(String, String)>::new();
     for s in rows {
         a.revenue += s.revenue;
-        let line_items = items(s);
+        let line_items = cached_items(s);
         let line_cost = if line_items.is_empty() {
             s.cost
         } else {
@@ -1323,7 +1347,7 @@ fn agg(rows: &[Sale]) -> Agg {
                 continue;
             }
             let key = (
-                item.sku.unwrap_or_default().trim().to_owned(),
+                item.sku.as_deref().unwrap_or_default().trim().to_owned(),
                 sales_config_channel(&s.channel),
             );
             if ads_seen.insert(key) {
@@ -1393,7 +1417,7 @@ fn channels(rows: &[Sale], total: f64) -> Vec<Channel> {
         let name = s.channel.replace(" ANIMO SHOP", "").trim().to_string();
         let a = m.entry(name.clone()).or_default();
         a.revenue += s.revenue;
-        let line_items = items(s);
+        let line_items = cached_items(s);
         let line_cost = if line_items.is_empty() {
             s.cost
         } else {
@@ -1410,7 +1434,10 @@ fn channels(rows: &[Sale], total: f64) -> Vec<Channel> {
             if item.dashboard_ads_spend <= 0. {
                 continue;
             }
-            let key = (item.sku.unwrap_or_default().trim().to_owned(), name.clone());
+            let key = (
+                item.sku.as_deref().unwrap_or_default().trim().to_owned(),
+                name.clone(),
+            );
             if ads_seen.insert(key) {
                 a.ads += item.dashboard_ads_spend;
             }
@@ -1460,7 +1487,7 @@ fn series(rows: &[Sale], start: NaiveDate, end: NaiveDate) -> Series {
         a.cost += if s.cost > 0. {
             s.cost
         } else {
-            items(s).iter().map(|item| item.cost * item.qty).sum()
+            cached_items(s).iter().map(|item| item.cost * item.qty).sum()
         };
     }
     let mut rev = vec![];
@@ -1514,7 +1541,7 @@ fn hourly_series(rows: &[Sale], day: NaiveDate) -> HourlySeries {
         let sale_cost = if sale.cost > 0. {
             sale.cost
         } else {
-            items(sale)
+            cached_items(sale)
                 .iter()
                 .map(|item| item.cost * item.qty)
                 .sum()
@@ -1579,20 +1606,27 @@ fn products(rows: &[Sale]) -> Vec<Product> {
     > = BTreeMap::new();
     let mut ads_seen = std::collections::HashSet::<(String, String, String)>::new();
     for s in rows {
-        for i in items(s) {
+        let sale_items = cached_items(s);
+        // Python allocates the full order total (including buyer freight) across
+        // products by each item's share of the merchandise value.
+        let order_weight: f64 = sale_items.iter().map(|item| item.price * item.qty).sum();
+        let channel_key = s
+            .channel
+            .to_uppercase()
+            .replace(" ANIMO SHOP", "")
+            .trim()
+            .to_owned();
+        for i in sale_items {
             let name = if i.name.is_empty() {
-                "(sem nome)".into()
+                "(sem nome)".to_owned()
             } else {
-                i.name
+                i.name.clone()
             };
-            let sku_key = i.sku.unwrap_or_default();
+            let sku_key = i.sku.clone().unwrap_or_default();
             let e = m
                 .entry((sku_key.clone(), name.clone()))
                 .or_insert_with(|| (0., 0., 0., 0., 0., 0, std::collections::HashSet::new()));
-            // Python allocates the full order total (including buyer freight) across
-            // products by each item's share of the merchandise value.
             let item_weight = i.price * i.qty;
-            let order_weight: f64 = items(s).iter().map(|item| item.price * item.qty).sum();
             let item_revenue = if order_weight > 0. {
                 s.revenue * item_weight / order_weight
             } else {
@@ -1602,13 +1636,9 @@ fn products(rows: &[Sale]) -> Vec<Product> {
             e.1 += i.cost * i.qty;
             e.2 += i.dashboard_deductions;
             e.3 += i.dashboard_tax_credit;
-            let channel_key = s
-                .channel
-                .to_uppercase()
-                .replace(" ANIMO SHOP", "")
-                .trim()
-                .to_owned();
-            if i.dashboard_ads_spend > 0. && ads_seen.insert((sku_key, channel_key, name.clone())) {
+            if i.dashboard_ads_spend > 0.
+                && ads_seen.insert((sku_key, channel_key.clone(), name.clone()))
+            {
                 e.4 += i.dashboard_ads_spend;
             }
             e.5 += i.qty as i64;
@@ -1647,7 +1677,7 @@ fn geo(rows: &[Sale]) -> (Vec<City>, Vec<StatePerf>) {
     for (index, s) in rows.iter().enumerate() {
         let uf = s.uf.clone().unwrap_or_default().trim().to_uppercase();
         let uf = if uf.is_empty() {
-            "NÃO INFORMADO".into()
+            "NÃƒÆ’Ã†â€™O INFORMADO".into()
         } else {
             uf
         };
@@ -1655,14 +1685,14 @@ fn geo(rows: &[Sale]) -> (Vec<City>, Vec<StatePerf>) {
         st.0 += s.revenue;
         st.1 += 1;
         let city = s.city.as_deref().unwrap_or("").trim();
-        let city_label = if !city.is_empty() && uf != "NÃO INFORMADO" {
+        let city_label = if !city.is_empty() && uf != "NÃƒÆ’Ã†â€™O INFORMADO" {
             format!("{city}, {uf}")
         } else if !city.is_empty() {
             city.to_owned()
-        } else if uf != "NÃO INFORMADO" {
+        } else if uf != "NÃƒÆ’Ã†â€™O INFORMADO" {
             uf.clone()
         } else {
-            "Não Informado".to_owned()
+            "NÃƒÆ’Ã‚Â£o Informado".to_owned()
         };
         let e = cities
             .entry((city_label, uf.clone()))
@@ -1737,7 +1767,89 @@ pub(crate) async fn dashboard_for_company(
             "start_date must be on or before end_date".into(),
         ));
     }
-    let raw = only_company(sales_for(&s, company, start, end).await?, company);
+    let ss = if start == end {
+        end - Duration::days(6)
+    } else {
+        start
+    };
+    let previous_bounds = if p.include_previous {
+        Some(
+            if p.comparison_type.as_deref() == Some("same_period_last_year")
+                && p.previous_start.is_none()
+            {
+                (same_day_last_year(start), same_day_last_year(end))
+            } else if let (Some(a), Some(b)) = (p.previous_start, p.previous_end) {
+                (a, b)
+            } else {
+                let days = (end - start).num_days() + 1;
+                (start - Duration::days(days), start - Duration::days(1))
+            },
+        )
+    } else {
+        None
+    };
+    let month_start = if p.include_month {
+        Some(NaiveDate::from_ymd_opt(end.year(), end.month(), 1).unwrap())
+    } else {
+        None
+    };
+    let include_goal = p.include_goal;
+
+    // Load app_config/inventory/product_profiles once and reuse the snapshot
+    // across every date-range query in this dashboard response.
+    let catalog = db::catalog::load_cached_catalog_snapshot(&s.db, company).await;
+    let catalog_ref = catalog.as_ref();
+    let applied_ads_percent = catalog_ref
+        .config_value("ads_percent")
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .unwrap_or(0.0);
+
+    // Fetch every independent range in parallel instead of serializing roundtrips.
+    let main_fut = sales_for(&s, company, start, end, catalog_ref);
+    let series_fut = async {
+        if ss < start {
+            Ok::<Option<Vec<Sale>>, ApiError>(Some(
+                sales_for(&s, company, ss, end, catalog_ref).await?,
+            ))
+        } else {
+            Ok(None)
+        }
+    };
+    let previous_fut = async {
+        match previous_bounds {
+            Some((ps, pe)) => Ok::<Option<(NaiveDate, NaiveDate, Vec<Sale>)>, ApiError>(Some((
+                ps,
+                pe,
+                sales_for(&s, company, ps, pe, catalog_ref).await?,
+            ))),
+            None => Ok(None),
+        }
+    };
+    let month_fut = async {
+        match month_start {
+            Some(ms) => Ok::<Option<(NaiveDate, Vec<Sale>)>, ApiError>(Some((
+                ms,
+                sales_for(&s, company, ms, end, catalog_ref).await?,
+            ))),
+            None => Ok(None),
+        }
+    };
+    let goal_fut = async {
+        if include_goal {
+            sqlx::query("SELECT year,month,target_revenue::float8 AS target_revenue,target_orders,target_items,status FROM smart_goals WHERE company_id=$1 AND year=$2 AND month=$3 LIMIT 1")
+                .bind(company)
+                .bind(end.year() as i32)
+                .bind(end.month() as i32)
+                .fetch_optional(&s.db)
+                .await
+                .map_err(|_| ApiError::Internal)
+        } else {
+            Ok::<Option<sqlx::postgres::PgRow>, ApiError>(None)
+        }
+    };
+    let (raw, series_raw, previous_raw, month_raw, goal_row) =
+        tokio::try_join!(main_fut, series_fut, previous_fut, month_fut, goal_fut)?;
+
     let search = p
         .product_search
         .as_deref()
@@ -1782,113 +1894,72 @@ pub(crate) async fn dashboard_for_company(
     } else {
         vec![]
     };
-    let ss = if start == end {
-        end - Duration::days(6)
-    } else {
-        start
-    };
-    let series_rows = if ss < start {
-        only_company(sales_for(&s, company, ss, end).await?, company)
+    let series_rows = match series_raw {
+        Some(rows) => rows
             .into_iter()
             .filter_map(|x| filtered_sale(&x, search, &ch))
-            .collect::<Vec<_>>()
-    } else {
-        filtered.clone()
+            .collect::<Vec<_>>(),
+        None => filtered.clone(),
     };
-    let previous = if p.include_previous {
-        let (ps, pe) = if p.comparison_type.as_deref() == Some("same_period_last_year")
-            && p.previous_start.is_none()
-        {
-            (same_day_last_year(start), same_day_last_year(end))
-        } else if let (Some(a), Some(b)) = (p.previous_start, p.previous_end) {
-            (a, b)
-        } else {
-            let days = (end - start).num_days() + 1;
-            (start - Duration::days(days), start - Duration::days(1))
-        };
-        let rows = only_company(sales_for(&s, company, ps, pe).await?, company)
-            .into_iter()
-            .filter_map(|x| filtered_sale(&x, search, &ch))
-            .collect::<Vec<_>>();
-        Some(period(&rows, ps, pe, p.include_products))
-    } else {
-        None
-    };
-    let current_month = if p.include_month {
-        let ms = NaiveDate::from_ymd_opt(end.year(), end.month(), 1).unwrap();
-        let rows = only_company(sales_for(&s, company, ms, end).await?, company)
-            .into_iter()
-            .filter_map(|x| filtered_sale(&x, search, &ch))
-            .collect::<Vec<_>>();
-        Some(period(&rows, ms, end, p.include_products))
-    } else {
-        None
-    };
-    let period_comparison = if p.include_previous && p.include_products {
-        let (ps, pe) = if p.comparison_type.as_deref() == Some("same_period_last_year")
-            && p.previous_start.is_none()
-        {
-            (same_day_last_year(start), same_day_last_year(end))
-        } else if let (Some(a), Some(b)) = (p.previous_start, p.previous_end) {
-            (a, b)
-        } else {
-            let days = (end - start).num_days() + 1;
-            (start - Duration::days(days), start - Duration::days(1))
-        };
-        let previous_rows = only_company(sales_for(&s, company, ps, pe).await?, company)
-            .into_iter()
-            .filter_map(|sale| filtered_sale(&sale, search, &ch))
-            .collect::<Vec<_>>();
-        let current_products = products(&filtered);
-        let previous_products = products(&previous_rows);
-        Some(period_comparison_value(
-            &filtered,
-            &previous_rows,
-            &current_products,
-            &previous_products,
-            start,
-            end,
+    let previous_filtered = previous_raw.map(|(ps, pe, rows)| {
+        (
             ps,
             pe,
-            a.revenue,
-            agg(&previous_rows).revenue,
-        ))
-    } else {
-        None
-    };
-    let goal = if p.include_goal {
-        sqlx::query("SELECT year,month,target_revenue::float8 AS target_revenue,target_orders,target_items,status FROM smart_goals WHERE company_id=$1 AND year=$2 AND month=$3 LIMIT 1")
-            .bind(company).bind(end.year() as i32).bind(end.month() as i32)
-            .fetch_optional(&s.db).await.map_err(|_| ApiError::Internal)?
-            .map(|row| {
-                let target = row.try_get::<Option<f64>, _>("target_revenue").ok().flatten().unwrap_or(0.0);
-                let actual = round(a.revenue);
-                serde_json::json!({
-                    "year": row.try_get::<i32, _>("year").unwrap_or(end.year()),
-                    "month": row.try_get::<i32, _>("month").unwrap_or(end.month() as i32),
-                    "target_revenue": target,
-                    "target_orders": row.try_get::<i32, _>("target_orders").unwrap_or(0),
-                    "target_items": row.try_get::<i32, _>("target_items").unwrap_or(0),
-                    "status": row.try_get::<String, _>("status").unwrap_or_default(),
-                    "actual_revenue": actual,
-                    "achievement_percent": if target > 0.0 { Some(round(actual / target * 100.0)) } else { None::<f64> },
-                    "revenue_gap": round(actual - target)
-                })
+            rows.into_iter()
+                .filter_map(|x| filtered_sale(&x, search, &ch))
+                .collect::<Vec<_>>(),
+        )
+    });
+    let previous = previous_filtered
+        .as_ref()
+        .map(|(ps, pe, rows)| period(rows, *ps, *pe, p.include_products));
+    let current_month = month_raw.map(|(ms, rows)| {
+        let rows = rows
+            .into_iter()
+            .filter_map(|x| filtered_sale(&x, search, &ch))
+            .collect::<Vec<_>>();
+        period(&rows, ms, end, p.include_products)
+    });
+    let period_comparison = if p.include_previous && p.include_products {
+        previous_filtered
+            .as_ref()
+            .map(|(ps, pe, previous_rows)| {
+                let previous_products = products(previous_rows);
+                period_comparison_value(
+                    &filtered,
+                    previous_rows,
+                    &top,
+                    &previous_products,
+                    start,
+                    end,
+                    *ps,
+                    *pe,
+                    a.revenue,
+                    agg(previous_rows).revenue,
+                )
             })
     } else {
         None
     };
-    let applied_ads_percent = sqlx::query_scalar::<_, Option<String>>(
-        "SELECT value FROM app_config WHERE company_id=$1 AND key='ads_percent' LIMIT 1",
-    )
-    .bind(company)
-    .fetch_optional(&s.db)
-    .await
-    .ok()
-    .flatten()
-    .flatten()
-    .and_then(|value| value.trim().parse::<f64>().ok())
-    .unwrap_or(0.0);
+    let goal = goal_row.map(|row| {
+        let target = row
+            .try_get::<Option<f64>, _>("target_revenue")
+            .ok()
+            .flatten()
+            .unwrap_or(0.0);
+        let actual = round(a.revenue);
+        serde_json::json!({
+            "year": row.try_get::<i32, _>("year").unwrap_or(end.year()),
+            "month": row.try_get::<i32, _>("month").unwrap_or(end.month() as i32),
+            "target_revenue": target,
+            "target_orders": row.try_get::<i32, _>("target_orders").unwrap_or(0),
+            "target_items": row.try_get::<i32, _>("target_items").unwrap_or(0),
+            "status": row.try_get::<String, _>("status").unwrap_or_default(),
+            "actual_revenue": actual,
+            "achievement_percent": if target > 0.0 { Some(round(actual / target * 100.0)) } else { None::<f64> },
+            "revenue_gap": round(actual - target)
+        })
+    });
     Ok(Json(Dashboard {
         kpis: kpis(&a),
         top_products: top,
@@ -2086,6 +2157,7 @@ fn resolve_issuer() -> Result<String, String> {
     )
 }
 
+#[cfg(test)]
 fn resolve_db_pool_max_connections_from(raw: Option<&str>) -> u32 {
     raw.and_then(|v| v.trim().parse::<u32>().ok())
         .map(|n| n.clamp(1, 100))
@@ -2093,9 +2165,98 @@ fn resolve_db_pool_max_connections_from(raw: Option<&str>) -> u32 {
 }
 
 fn resolve_db_pool_max_connections() -> u32 {
-    resolve_db_pool_max_connections_from(env::var("DB_POOL_MAX_CONNECTIONS").ok().as_deref())
+    let raw = env::var("DB_POOL_MAX")
+        .ok()
+        .or_else(|| env::var("DB_POOL_MAX_CONNECTIONS").ok());
+    raw.and_then(|v| v.trim().parse::<u32>().ok())
+        .map(|n| n.clamp(1, 100))
+        .unwrap_or(20)
 }
 
+#[derive(Debug, Clone)]
+struct CorsConfig {
+    allowed: Vec<String>,
+    is_prod: bool,
+}
+
+impl CorsConfig {
+    fn parse(configured_env: Option<&str>, is_prod: bool) -> Self {
+        let configured = configured_env.map(str::to_owned).unwrap_or_else(|| {
+            if is_prod {
+                "[\"https://pareto-2-0.vercel.app\",\"https://pareto-2-0-git-main-guigorezs-projects.vercel.app\",\"http://tauri.localhost\",\"tauri://localhost\"]".into()
+            } else {
+                "[\"http://localhost:3000\",\"http://127.0.0.1:3000\",\"https://pareto-2-0.vercel.app\",\"https://pareto-2-0-git-main-guigorezs-projects.vercel.app\",\"http://tauri.localhost\",\"tauri://localhost\"]".into()
+            }
+        });
+        let configured_origins =
+            serde_json::from_str::<Vec<String>>(&configured).unwrap_or_else(|_| {
+                configured
+                    .split(',')
+                    .map(str::trim)
+                    .map(str::to_owned)
+                    .collect()
+            });
+        let allowed: Vec<String> = configured_origins
+            .into_iter()
+            .map(|allowed| {
+                allowed
+                    .trim()
+                    .trim_matches(['\'', '"'])
+                    .trim_end_matches('/')
+                    .to_owned()
+            })
+            .filter(|allowed| !allowed.is_empty())
+            .collect();
+        Self { allowed, is_prod }
+    }
+
+    fn allows(&self, origin: &str) -> bool {
+        if origin.is_empty() {
+            return false;
+        }
+        if matches!(
+            origin,
+            "http://tauri.localhost" | "https://tauri.localhost" | "tauri://localhost"
+        ) {
+            return true;
+        }
+        if self.allowed.iter().any(|allowed| allowed == origin) {
+            return true;
+        }
+        if self.is_prod {
+            return false;
+        }
+        let Some((scheme, authority)) = origin.split_once("://") else {
+            return false;
+        };
+        if authority.is_empty() || authority.contains('/') || authority.contains('@') {
+            return false;
+        }
+        if scheme != "http" {
+            return false;
+        }
+        ["localhost", "127.0.0.1"].iter().any(|host| {
+            authority == *host
+                || authority
+                    .strip_prefix(&format!("{host}:"))
+                    .is_some_and(|port| {
+                        !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit())
+                    })
+        })
+    }
+}
+
+fn cors_config() -> &'static CorsConfig {
+    static CONFIG: OnceLock<CorsConfig> = OnceLock::new();
+    CONFIG.get_or_init(|| {
+        CorsConfig::parse(
+            env::var("BACKEND_CORS_ORIGINS").ok().as_deref(),
+            is_production_env(),
+        )
+    })
+}
+
+#[cfg(test)]
 fn cors_origin_allowed_with(
     origin: &HeaderValue,
     configured_env: Option<&str>,
@@ -2104,69 +2265,19 @@ fn cors_origin_allowed_with(
     let Ok(origin) = origin.to_str() else {
         return false;
     };
-    if origin.is_empty() {
-        return false;
-    }
-    if matches!(
-        origin,
-        "http://tauri.localhost" | "https://tauri.localhost" | "tauri://localhost"
-    ) {
-        return true;
-    }
-    let configured = configured_env.map(str::to_owned).unwrap_or_else(|| {
-        if is_prod {
-            "[\"https://pareto-2-0.vercel.app\",\"https://pareto-2-0-git-main-guigorezs-projects.vercel.app\",\"http://tauri.localhost\",\"tauri://localhost\"]".into()
-        } else {
-            "[\"http://localhost:3000\",\"http://127.0.0.1:3000\",\"https://pareto-2-0.vercel.app\",\"https://pareto-2-0-git-main-guigorezs-projects.vercel.app\",\"http://tauri.localhost\",\"tauri://localhost\"]".into()
-        }
-    });
-    let configured_origins =
-        serde_json::from_str::<Vec<String>>(&configured).unwrap_or_else(|_| {
-            configured
-                .split(',')
-                .map(str::trim)
-                .map(str::to_owned)
-                .collect()
-        });
-    if configured_origins.iter().any(|allowed| {
-        let normalized = allowed.trim().trim_matches(['\'', '"']).trim_end_matches('/');
-        !normalized.is_empty() && normalized == origin
-    }) {
-        return true;
-    }
-
-    if is_prod {
-        return false;
-    }
-
-    let Some((scheme, authority)) = origin.split_once("://") else {
-        return false;
-    };
-    if authority.is_empty() || authority.contains('/') || authority.contains('@') {
-        return false;
-    }
-    if scheme != "http" {
-        return false;
-    }
-    ["localhost", "127.0.0.1"].iter().any(|host| {
-        authority == *host
-            || authority
-                .strip_prefix(&format!("{host}:"))
-                .is_some_and(|port| {
-                    !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit())
-                })
-    })
+    CorsConfig::parse(configured_env, is_prod).allows(origin)
 }
 
 fn cors_origin_allowed(origin: &HeaderValue) -> bool {
-    cors_origin_allowed_with(
-        origin,
-        env::var("BACKEND_CORS_ORIGINS").ok().as_deref(),
-        is_production_env(),
-    )
+    let Ok(origin) = origin.to_str() else {
+        return false;
+    };
+    cors_config().allows(origin)
 }
 
 fn build_app(state: Arc<AppState>) -> Router {
+    let _ = cors_config();
+    infra_http::register_app_state(&state);
     let cors = CorsLayer::new()
         .allow_origin(AllowOrigin::predicate(|origin, _| {
             cors_origin_allowed(origin)
@@ -2186,7 +2297,6 @@ fn build_app(state: Arc<AppState>) -> Router {
     Router::<Arc<AppState>>::new()
         .route("/api/v1/sales/dashboard", get(dashboard))
         .merge(domains::router())
-        .merge(domains::desktop_update::router())
         .merge(domains::realtime_events::routes())
         .merge(infra_http::router())
         .with_state(state.clone())
@@ -2198,7 +2308,6 @@ fn build_app(state: Arc<AppState>) -> Router {
         .layer(TraceLayer::new_for_http())
         .layer(cors)
 }
-
 async fn shutdown_signal() {
     let ctrl_c = async {
         tokio::signal::ctrl_c()
@@ -2249,6 +2358,78 @@ fn normalize_database_url(raw: &str) -> String {
     format!("{base}?{normalized_query}")
 }
 
+fn build_pg_connect_options(db_url: &str) -> Result<PgConnectOptions, sqlx::Error> {
+    Ok(db_url
+        .parse::<PgConnectOptions>()?
+        // Neon PgBouncer runs in transaction pooling mode: cached prepared
+        // statements can point at a different backend session.
+        .statement_cache_capacity(0)
+        .application_name("pareto-rust")
+        .options([
+            ("statement_timeout", "30000"),
+            ("lock_timeout", "5000"),
+            ("idle_in_transaction_session_timeout", "60000"),
+        ]))
+}
+
+fn is_pooled_database_url(url: &str) -> bool {
+    let host_part = url
+        .split_once("://")
+        .map(|(_, rest)| rest)
+        .unwrap_or(url)
+        .split(['/', '?'])
+        .next()
+        .unwrap_or("");
+    host_part.to_ascii_lowercase().contains("-pooler")
+}
+
+fn listener_database_url(pooled_db_url: &str) -> String {
+    let direct = ["DATABASE_URL_DIRECT", "DATABASE_URL_UNPOOLED"]
+        .into_iter()
+        .find_map(|name| {
+            env::var(name)
+                .ok()
+                .map(|raw| raw.trim().to_owned())
+                .filter(|raw| !raw.is_empty())
+        })
+        .map(|raw| normalize_database_url(&raw));
+    match direct {
+        Some(url) => {
+            if url == pooled_db_url || is_pooled_database_url(&url) {
+                tracing::warn!(
+                    "PostgreSQL LISTEN is using a pooled endpoint; set DATABASE_URL_DIRECT to a non-pooled URL for reliable LISTEN/NOTIFY"
+                );
+            }
+            url
+        }
+        None => {
+            tracing::warn!(
+                "DATABASE_URL_DIRECT/DATABASE_URL_UNPOOLED is not set; falling back to pooled DATABASE_URL for PostgreSQL LISTEN"
+            );
+            pooled_db_url.to_owned()
+        }
+    }
+}
+
+fn env_flag_true(name: &str) -> bool {
+    matches!(
+        env::var(name)
+            .ok()
+            .map(|value| value.trim().to_ascii_lowercase())
+            .as_deref(),
+        Some("1" | "true" | "yes")
+    )
+}
+
+async fn aurora_schema_present(db: &PgPool) -> bool {
+    sqlx::query_scalar::<_, bool>(
+        "SELECT to_regclass('public.aurora_channels') IS NOT NULL AND to_regclass('public.aurora_decisions') IS NOT NULL",
+    )
+    .fetch_one(db)
+    .await
+    .unwrap_or(false)
+}
+
 #[tokio::main]
 async fn main() {
     dotenvy::dotenv().ok();
@@ -2256,28 +2437,27 @@ async fn main() {
         .with_env_filter(env::var("RUST_LOG").unwrap_or_else(|_| "info".into()))
         .init();
     let db_url = normalize_database_url(&env::var("DATABASE_URL").expect("DATABASE_URL is required"));
+    let db_options = build_pg_connect_options(&db_url).expect("invalid DATABASE_URL");
     let max_connections = resolve_db_pool_max_connections();
     let db = PgPoolOptions::new()
         .max_connections(max_connections)
-        .test_before_acquire(true)
+        .test_before_acquire(false)
+        .min_connections(max_connections.min(5))
         .idle_timeout(StdDuration::from_secs(300))
         .max_lifetime(StdDuration::from_secs(1800))
         .acquire_timeout(StdDuration::from_secs(8))
-        .connect(&db_url)
+        .connect_with(db_options)
         .await
         .expect("cannot connect to PostgreSQL");
-    domains::realtime_events::spawn_pg_listener(db_url.clone());
-    if let Err(err) = domains::aurora_collab::ensure_schema(&db).await {
-        tracing::warn!(
-            %err,
-            "aurora_collab schema is unavailable; /api/v1/aurora collaboration routes will answer 503 until the schema is versioned and provisioned"
-        );
-    }
-    if let Err(err) = domains::aurora_intelligence::ensure_schema(&db).await {
-        tracing::warn!(
-            %err,
-            "aurora_intelligence schema is unavailable; /api/v1/aurora intelligence routes will answer 503 until the schema is versioned and provisioned"
-        );
+    domains::realtime_events::spawn_pg_listener(listener_database_url(&db_url));
+    let force_aurora_ddl = env_flag_true("RUN_AURORA_STARTUP_DDL");
+    if force_aurora_ddl || !aurora_schema_present(&db).await {
+        if let Err(err) = domains::aurora_collab::ensure_schema(&db).await {
+            tracing::warn!(
+                %err,
+                "aurora_collab schema is unavailable; /api/v1/aurora collaboration routes will answer 503 until the schema is versioned and provisioned"
+            );
+        }
     }
     let issuer = resolve_issuer().expect("invalid CLERK_ISSUER configuration");
     let jwks_url = env::var("CLERK_JWKS_URL")
@@ -2381,6 +2561,7 @@ mod tests {
                     uf: None,
                     city: None,
                     raw_items: Value::Null,
+                    parsed_items: OnceLock::new(),
                 });
             }
         }
@@ -2442,6 +2623,7 @@ mod tests {
             uf: None,
             city: None,
             raw_items: Value::Null,
+            parsed_items: OnceLock::new(),
         };
         let rows = vec![
             row(1, Some(9), 100., 40.),
@@ -2500,6 +2682,7 @@ mod tests {
             uf: None,
             city: None,
             raw_items: serde_json::json!([{"sku":"X1","name":"Produto X","quantity":2,"price":50,"cost":15}]),
+            parsed_items: OnceLock::new(),
         };
         assert!(matching(&sale, Some("x1"), &["shopee".into()]));
         assert!(!matching(&sale, Some("x1"), &["amazon".into()]));
@@ -2540,6 +2723,7 @@ mod tests {
                 {"code":"SKU-B","name":"Beta","quantity":1,"price":20,"cost":0,
                  "__dashboard_deductions":3,"__dashboard_tax_credit":1}
             ]),
+            parsed_items: OnceLock::new(),
         };
 
         let all = agg(&[sale.clone()]);
@@ -2583,6 +2767,7 @@ mod tests {
                 {"sku":"SKU-A","name":"Alfa","quantity":2,"price":50,"cost":30},
                 {"sku":"SKU-B","name":"Beta","quantity":1,"price":50,"cost":40}
             ]),
+            parsed_items: OnceLock::new(),
         };
         let grouped = products(&[sale.clone()]);
         let by_sku: HashMap<_, _> = grouped
@@ -2632,6 +2817,7 @@ mod tests {
             uf: Some(uf.into()),
             city: Some(city.into()),
             raw_items: serde_json::json!([{"code":sku,"name":name,"quantity":qty,"price":price,"cost":cost / qty as f64}]),
+            parsed_items: OnceLock::new(),
         };
         let rows = vec![
             sale(

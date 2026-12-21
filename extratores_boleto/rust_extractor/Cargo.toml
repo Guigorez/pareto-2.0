@@ -9,15 +9,16 @@ description = "Extrator de boletos bancários brasileiros em Rust de alta perfor
 name = "boleto_extractor_rust"
 crate-type = ["cdylib", "rlib"]
 
-[[bin]]
-name = "boleto_cli"
-path = "src/main.rs"
-
 [dependencies]
 lopdf = "0.33"
 regex = "1.10"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 chrono = { version = "=0.4.38", default-features = false, features = ["alloc"] }
-rayon = "1.8" # Paralelismo de CPU para processamento em lote
 pdf-extract = "0.12.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

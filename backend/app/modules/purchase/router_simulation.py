@@ -7,7 +7,7 @@ from app.modules.purchase.access import require_procurement_capability
 from app.modules.purchase.schemas import SimulationRequest, SimulationResponse, PurchaseItemResponse
 from app.modules.config.models import AppConfig
 from app.modules.purchase.math_logic import calculate_operation_math
-from app.modules.purchase.service import get_ncm_tax_by_code
+from app.modules.purchase.models import NcmTax
 
 router = APIRouter()
 
@@ -60,24 +60,40 @@ async def simulate_purchase(
     op = SimOp(**op_params)
     usd_rate = op.exchange_rate if getattr(op, "exchange_rate", 0) > 0 else 1.0
 
-    # Prepare Items
+    # Prepare Items and batch-fetch NCM rates
+    prepared_items = [(p_item, p_item.model_dump()) for p_item in sim_data.items]
+    ncm_codes = {
+        data["ncm_code"]
+        for _p_item, data in prepared_items
+        if data.get("ncm_code")
+    }
+    ncm_by_code = {}
+    if ncm_codes:
+        ncm_res = await db.execute(
+            select(NcmTax).where(
+                NcmTax.company_id == company["id"],
+                NcmTax.ncm_code.in_(ncm_codes),
+            )
+        )
+        for ncm in ncm_res.scalars().all():
+            ncm_by_code.setdefault(ncm.ncm_code, ncm)
+
     sim_items = []
-    for p_item in sim_data.items:
-        data = p_item.model_dump()
+    for p_item, data in prepared_items:
         # Add necessary defaults for math logic if missing
         if "id" not in data or data["id"] is None:
             data["id"] = id(data) # fake ID for item_shares logic
-            
-        # Fetch NCM rates from DB if present and rates are 0
+
+        # Fetch NCM rates from the batch map if present and rates are 0
         if data.get("ncm_code"):
-            ncm_tax = await get_ncm_tax_by_code(db, data["ncm_code"], company["id"])
+            ncm_tax = ncm_by_code.get(data["ncm_code"])
             if ncm_tax:
                 if not data.get("ii_tax_rate"): data["ii_tax_rate"] = ncm_tax.ii_rate or 0.0
                 if not data.get("ipi_tax_rate"): data["ipi_tax_rate"] = ncm_tax.ipi_rate or 0.0
                 if not data.get("pis_tax_rate"): data["pis_tax_rate"] = ncm_tax.pis_rate or 0.0
                 if not data.get("cofins_tax_rate"): data["cofins_tax_rate"] = ncm_tax.cofins_rate or 0.0
                 if not data.get("icms_rate"): data["icms_rate"] = ncm_tax.icms_rate or 0.0
-                
+
         sim_items.append(SimItem(**data))
 
     # Run core calculation!

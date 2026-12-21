@@ -1,5 +1,4 @@
-import React, { useState } from "react"
-import { toast } from "sonner"
+import React from "react"
 import { FolderUp, ChevronDown, Download, Image as ImageIcon } from "lucide-react"
 import {
     DropdownMenu,
@@ -8,48 +7,65 @@ import {
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
+import styles from "../sales-dashboard.module.css"
 
 interface ExportMenuProps {
     onExportExcel: () => void
     onExportImage: () => void | Promise<void>
+    isCapturing: boolean
     size?: "default" | "sm"
+    /** Renderiza apenas o botão quadrado com o ícone de download. */
+    iconOnly?: boolean
+    /** Permite aplicar a superfície translúcida do banner (.coastButton). */
+    triggerClassName?: string
 }
 
-export function ExportMenu({ onExportExcel, onExportImage, size = "default" }: ExportMenuProps) {
-    const [isCapturing, setIsCapturing] = useState(false)
-
-    const handleCapture = async () => {
-        if (isCapturing) return
-        setIsCapturing(true)
-        try {
-            await onExportImage()
-            toast.success("Imagem gerada. O download foi iniciado.")
-        } catch (error) {
-            console.error("Error generating image:", error)
-            toast.error("Não foi possível capturar a imagem. Tente novamente.")
-        } finally {
-            setIsCapturing(false)
-        }
-    }
+export function ExportMenu({
+    onExportExcel,
+    onExportImage,
+    isCapturing,
+    size = "default",
+    iconOnly = false,
+    triggerClassName,
+}: ExportMenuProps) {
+    const trigger = iconOnly ? (
+        <Button
+            variant="unstyled"
+            size="unstyled"
+            type="button"
+            aria-label="Exportar dados de vendas"
+            title="Exportar"
+            isLoading={isCapturing}
+            data-capture-ignore
+            className={cn(
+                "flex size-[34px] items-center justify-center rounded-[8px] border border-[var(--sales-border)] bg-[var(--sales-surface)] text-[var(--sales-muted)] transition-colors hover:bg-[var(--sales-subtle)] hover:text-[var(--sales-ink)] data-[state=open]:bg-[var(--sales-subtle)] data-[state=open]:text-[var(--sales-ink)]",
+                styles.exportTriggerMobile,
+                triggerClassName,
+            )}
+        >
+            <Download className="size-4" aria-hidden="true" />
+        </Button>
+    ) : (
+        <Button variant="outline" size={size} className={cn("w-full sm:w-auto", triggerClassName)} isLoading={isCapturing} loadingText="Capturando…" data-capture-ignore>
+            <FolderUp className="w-3.5 h-3.5 text-muted-foreground" />
+            Exportar
+            <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
+        </Button>
+    )
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="outline" size={size} className="w-full sm:w-auto" isLoading={isCapturing} loadingText="Capturando…" data-capture-ignore>
-                    <FolderUp className="w-3.5 h-3.5 text-muted-foreground" />
-                    Exportar
-                    <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
-                </Button>
-            </DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
             <DropdownMenuContent
                 align="end"
-                className="w-auto min-w-[180px]"
+                className="w-auto min-w-[180px] max-md:min-w-[min(15rem,calc(100vw-36px))] max-md:p-1.5"
             >
-                <DropdownMenuItem onClick={onExportExcel}>
+                <DropdownMenuItem onClick={onExportExcel} className="max-md:min-h-11 max-md:text-[13px]">
                     <Download className="size-4" />
                     <span>Planilha Excel (.xlsx)</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => void handleCapture()} disabled={isCapturing}>
+                <DropdownMenuItem onSelect={() => void onExportImage()} disabled={isCapturing} className="max-md:min-h-11 max-md:text-[13px]">
                     <ImageIcon className="size-4" />
                     <span>Capturar Imagem</span>
                 </DropdownMenuItem>

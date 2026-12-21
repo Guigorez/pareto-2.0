@@ -22,28 +22,6 @@ export function useMembers() {
     })
 }
 
-export function useUpdateMember() {
-    const qc = useQueryClient()
-    return useMutation({
-        mutationFn: async ({ id, ...data }: { id: string; full_name?: string; email?: string; avatar_base64?: string }) => {
-            const res = await api.put(`/members/${id}`, data)
-            return res.data
-        },
-        onSuccess: () => qc.invalidateQueries({ queryKey: ['members'] })
-    })
-}
-
-export function useAssignRole() {
-    const qc = useQueryClient()
-    return useMutation({
-        mutationFn: async ({ userId, roleId }: { userId: string; roleId: number | null }) => {
-            const res = await api.put(`/members/${userId}/role`, { role_id: roleId })
-            return res.data
-        },
-        onSuccess: () => qc.invalidateQueries({ queryKey: ['members'] })
-    })
-}
-
 export function useCreateMember() {
     const qc = useQueryClient()
     return useMutation({

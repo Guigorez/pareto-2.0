@@ -216,19 +216,33 @@ async fn create_coverage(
             "Dados da cobertura inválidos",
         ));
     }
-    if !user_belongs_to_company(&state, company_id, &payload.absent_user_id).await? {
+    let mut required_users = Vec::with_capacity(payload.assignments.len() + 1);
+    required_users.push(payload.absent_user_id.as_str());
+    required_users.extend(
+        payload
+            .assignments
+            .iter()
+            .map(|assignment| assignment.target_user_id.as_str()),
+    );
+    let found_users: std::collections::HashSet<String> =
+        sqlx::query_scalar("SELECT user_id FROM user_companies WHERE company_id=$1 AND user_id=ANY($2)")
+            .bind(company_id)
+            .bind(&required_users)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|_| db_error())?
+            .into_iter()
+            .collect();
+    if !found_users.contains(payload.absent_user_id.as_str())
+        || payload
+            .assignments
+            .iter()
+            .any(|assignment| !found_users.contains(assignment.target_user_id.as_str()))
+    {
         return Err(failure(
             StatusCode::NOT_FOUND,
             "Pessoa não encontrada nesta empresa.",
         ));
-    }
-    for assignment in &payload.assignments {
-        if !user_belongs_to_company(&state, company_id, &assignment.target_user_id).await? {
-            return Err(failure(
-                StatusCode::NOT_FOUND,
-                "Pessoa não encontrada nesta empresa.",
-            ));
-        }
     }
     if payload.assignments.is_empty() {
         return Err(failure(
@@ -261,11 +275,31 @@ async fn create_coverage(
         .bind(company_id).bind(&payload.absent_user_id).bind(payload.starts_at.naive_utc()).bind(payload.ends_at.naive_utc()).bind(&payload.reason).bind(&actor_id)
         .fetch_one(&mut *tx).await.map_err(|e| if is_unique_violation(&e) { failure(StatusCode::CONFLICT, "A cobertura contém atribuições duplicadas.") } else { db_error() })?;
     let plan_id: i32 = inserted.try_get("id").map_err(|_| db_error())?;
-    for assignment in &payload.assignments {
-        let mode: String = assignment.mode.clone().into();
-        sqlx::query("INSERT INTO coverage_assignments(coverage_plan_id,responsibility_id,source_user_id,target_user_id,mode,created_at) VALUES($1,$2,$3,$4,$5,now())")
-            .bind(plan_id).bind(assignment.responsibility_id).bind(&payload.absent_user_id).bind(&assignment.target_user_id).bind(mode)
-            .execute(&mut *tx).await.map_err(|e| if is_unique_violation(&e) { failure(StatusCode::CONFLICT, "A cobertura contém atribuições duplicadas.") } else { db_error() })?;
+    if !payload.assignments.is_empty() {
+        let assignment_responsibility_ids: Vec<i32> = payload
+            .assignments
+            .iter()
+            .map(|assignment| assignment.responsibility_id)
+            .collect();
+        let target_user_ids: Vec<&str> = payload
+            .assignments
+            .iter()
+            .map(|assignment| assignment.target_user_id.as_str())
+            .collect();
+        let modes: Vec<String> = payload
+            .assignments
+            .iter()
+            .map(|assignment| assignment.mode.clone().into())
+            .collect();
+        sqlx::query("INSERT INTO coverage_assignments(coverage_plan_id,responsibility_id,source_user_id,target_user_id,mode,created_at) SELECT $1, t.responsibility_id, $2, t.target_user_id, t.mode, now() FROM unnest($3::integer[], $4::text[], $5::text[]) AS t(responsibility_id, target_user_id, mode)")
+            .bind(plan_id)
+            .bind(&payload.absent_user_id)
+            .bind(&assignment_responsibility_ids)
+            .bind(&target_user_ids)
+            .bind(&modes)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| if is_unique_violation(&e) { failure(StatusCode::CONFLICT, "A cobertura contém atribuições duplicadas.") } else { db_error() })?;
     }
     let snapshot = serde_json::to_value(&payload).map_err(|_| db_error())?;
     record_audit(
@@ -329,21 +363,6 @@ async fn assignment_rows(
             let mode: String = row.try_get("mode").map_err(|_| db_error())?;
             Ok(CoverageAssignmentInput { responsibility_id: row.try_get("responsibility_id").map_err(|_| db_error())?, target_user_id: row.try_get("target_user_id").map_err(|_| db_error())?, mode: mode.parse().map_err(|_| db_error())? })
         }).collect()
-}
-
-async fn user_belongs_to_company(
-    state: &AppState,
-    company_id: i64,
-    user_id: &str,
-) -> Result<bool, ApiError> {
-    sqlx::query_scalar(
-        "SELECT EXISTS(SELECT 1 FROM user_companies WHERE company_id=$1 AND user_id=$2)",
-    )
-    .bind(company_id)
-    .bind(user_id)
-    .fetch_one(&state.db)
-    .await
-    .map_err(|_| db_error())
 }
 
 async fn record_audit(

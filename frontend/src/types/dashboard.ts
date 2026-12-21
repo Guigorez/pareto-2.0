@@ -24,6 +24,13 @@ export interface KPISeries {
     average_cost: DailyMetricPoint[]
 }
 
+export interface HourlySeries extends KPISeries {
+    orders_total: number
+    orders_with_hour: number
+    orders_without_hour: number
+    revenue_without_hour: number
+}
+
 export interface ProductChannelStats {
     channel: string
     orders_count: number
@@ -132,6 +139,7 @@ export interface CityPerformance {
 export interface DashboardComparison {
     kpis: DashboardKPIs
     kpi_series?: KPISeries | null
+    hourly_series?: HourlySeries | null
     channel_performance?: ChannelPerformance[] | null
 }
 
@@ -140,6 +148,7 @@ export interface DashboardResponse {
     top_products: ProductPerformance[]
     channel_performance: ChannelPerformance[]
     kpi_series: KPISeries
+    hourly_series?: HourlySeries | null
     city_performance: CityPerformance[]
     state_performance?: StatePerformance[]
     previous?: DashboardComparison | null

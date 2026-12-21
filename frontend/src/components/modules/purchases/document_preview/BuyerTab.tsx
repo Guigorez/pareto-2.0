@@ -17,7 +17,7 @@ export interface BuyerTabProps {
 export function BuyerTab({ docType, buyerData, setBuyerData }: BuyerTabProps) {
     return (
         <div className="space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Empresa Compradora (Buyer / Consignee)
                 </Label>

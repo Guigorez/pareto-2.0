@@ -14,8 +14,61 @@ import {
     CategoryUpdate,
     DRESubcategoryDefinition,
     PostingComment,
-    PostingAuditItem,
 } from "@/types/finance";
+
+/**
+ * Campos planos de recorrência usados historicamente pelo formulário.
+ * Ficam fora do `PostingCreate` porque o backend (Python e, de forma estrita,
+ * o Rust com `deny_unknown_fields`) só entende `recurrence: { count, period }`.
+ */
+export interface PostingCreateFormInput extends Omit<PostingCreate, "recurrence"> {
+    is_recurrent?: boolean;
+    recurrence_period?: string | null;
+    recurrence_count?: number | string | null;
+    recurrence?: PostingCreate["recurrence"];
+}
+
+const RECURRENCE_MIN_COUNT = 1;
+const RECURRENCE_MAX_COUNT = 60;
+
+/**
+ * FIN-124/125 — normaliza o payload para o contrato real da API.
+ *
+ * Antes o formulário enviava `is_recurrent` / `recurrence_period` /
+ * `recurrence_count` planos: o Python os ignorava (criava 1 lançamento em vez
+ * de N) e o Rust respondia 422 por causa de campos desconhecidos. Aqui a
+ * recorrência é sempre serializada como objeto aninhado e os campos legados são
+ * descartados.
+ */
+export function buildPostingCreatePayload(input: PostingCreateFormInput): PostingCreate {
+    const {
+        is_recurrent,
+        recurrence_period,
+        recurrence_count,
+        recurrence,
+        ...base
+    } = input;
+
+    const payload: PostingCreate = { ...base };
+
+    const nestedCount = Number(recurrence?.count);
+    const flatCount = Number(recurrence_count);
+    const rawCount = Number.isFinite(nestedCount) && nestedCount > 0 ? nestedCount : flatCount;
+    const wantsRecurrence = recurrence != null || is_recurrent === true;
+
+    if (wantsRecurrence && Number.isFinite(rawCount) && rawCount > 1) {
+        const count = Math.min(
+            RECURRENCE_MAX_COUNT,
+            Math.max(RECURRENCE_MIN_COUNT, Math.trunc(rawCount)),
+        );
+        payload.recurrence = {
+            count,
+            period: recurrence?.period || recurrence_period || "monthly",
+        };
+    }
+
+    return payload;
+}
 
 // --- Keys ---
 export const postingKeys = {
@@ -70,8 +123,11 @@ const fetchPosting = async (id: number) => {
     return data ? normalizePosting(data) : data;
 };
 
-const createPosting = async (posting: PostingCreate) => {
-    const { data } = await api.post<FinancialPosting>("/finance/postings", posting);
+const createPosting = async (posting: PostingCreateFormInput) => {
+    const { data } = await api.post<FinancialPosting>(
+        "/finance/postings",
+        buildPostingCreatePayload(posting)
+    );
     return data ? normalizePosting(data) : data;
 };
 
@@ -224,11 +280,6 @@ const deletePostingComment = async ({ postingId, commentId }: { postingId: numbe
     await api.delete(`/finance/postings/${postingId}/comments/${commentId}`);
 };
 
-const fetchPostingAudit = async (postingId: number): Promise<PostingAuditItem[]> => {
-    const { data } = await api.get<PostingAuditItem[]>(`/finance/postings/${postingId}/audit`);
-    return data || [];
-};
-
 export function usePostingComments(postingId?: number | null, enabled = true) {
     return useQuery({
         queryKey: postingId ? postingKeys.comments(postingId) : ["postings", "none", "comments"],
@@ -257,14 +308,6 @@ export function useDeletePostingComment() {
         onSuccess: (_, variables) => {
             queryClient.invalidateQueries({ queryKey: postingKeys.comments(variables.postingId) });
         },
-    });
-}
-
-export function usePostingAudit(postingId?: number | null, enabled = true) {
-    return useQuery({
-        queryKey: postingId ? postingKeys.audit(postingId) : ["postings", "none", "audit"],
-        queryFn: () => (postingId ? fetchPostingAudit(postingId) : Promise.resolve([])),
-        enabled: Boolean(postingId && enabled),
     });
 }
 

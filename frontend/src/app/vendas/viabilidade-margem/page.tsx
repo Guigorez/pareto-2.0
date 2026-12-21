@@ -1,27 +1,19 @@
 'use client'
 
-import React, { useState, useMemo } from "react"
+import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import Image from "next/image"
-import { motion } from "framer-motion"
-import { 
-  DollarSign, 
-  Package, 
-  Store, 
-  Boxes, 
-  Check, 
-  ChevronDown, 
-  SlidersHorizontal,
-  Scale,
-  Truck,
-  X,
+import Link from "next/link"
+import { useSearchParams } from "next/navigation"
+import {
+  Check,
+  ChevronDown,
+  MessageSquare,
+  RotateCcw,
+  Store,
 } from "lucide-react"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { BareButton, Button } from "@/components/ui/button"
-import { Label } from "@/components/ui/label"
-import { SegmentedControl } from "@/components/ui/segmented-control"
+import { BareButton } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command"
+import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
 import { useInventory } from "@/hooks/use-inventory"
 import { useProductProfileCatalog } from "@/hooks/use-product-profile"
@@ -32,24 +24,77 @@ import {
   simulateChannelEconomics,
   estimateMarketplaceTargetPrice,
 } from "@/lib/marketplace-rules"
-import { PageShell, PageHeader } from "@/components/layout/page"
-import { MarginBadge } from "@/components/ui/margin-badge"
 import { ShippingCalculatorModal } from "@/components/modules/shipping/ShippingCalculatorModal"
+import { findInventoryItemBySku } from "@/features/sales-dashboard/sku-prefill"
+import styles from "@/components/modules/sales/quick-margin/quick-margin.module.css"
+import {
+  MARKETPLACE_CHANNELS,
+  getMarketplaceChannel,
+  type MarketplaceId,
+  type QuickMarginBasis,
+  type QuickMarginInputMode,
+  type QuickMarginProductOption,
+} from "@/components/modules/sales/quick-margin/quick-margin.types"
+import { QuickMarginSimulator } from "@/components/modules/sales/quick-margin/QuickMarginSimulator"
+import { QuickMarginFlow } from "@/components/modules/sales/quick-margin/QuickMarginFlow"
+import {
+  QuickMarginCompareTable,
+  type CompareChannelRow,
+} from "@/components/modules/sales/quick-margin/QuickMarginCompareTable"
+import { QuickMarginBreakdownDialog } from "@/components/modules/sales/quick-margin/QuickMarginDialogs"
 
-const formatCurrency = (val: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(val)
+const MARKETPLACE_ALIASES: Record<string, MarketplaceId> = {
+  ml: "ML",
+  meli: "ML",
+  mercadolivre: "ML",
+  amazon: "AMAZON",
+  shopee: "SHOPEE",
+  magalu: "MAGALU",
+  magazineluiza: "MAGALU",
+  site: "SITE",
+  siteproprio: "SITE",
+  tiktok: "TIKTOK",
+  tiktokshop: "TIKTOK",
+  geral: "GERAL",
+  erp: "GERAL",
+}
 
-const MARKETPLACE_OPTIONS = [
-  { id: 'GERAL', label: 'Geral / ERP', logo: undefined, activeStyles: 'bg-zinc-100 dark:bg-zinc-800 border-zinc-900 dark:border-zinc-100 text-foreground ring-2 ring-zinc-500/20 font-bold', bg: 'hover:border-zinc-500' },
-  { id: 'ML', label: 'Mercado Livre', logo: '/logos/mercado-libre.svg', activeStyles: 'bg-yellow-500/10 dark:bg-yellow-500/20 border-yellow-500 text-yellow-900 dark:text-yellow-200 ring-2 ring-yellow-500/30 font-bold', bg: 'hover:border-yellow-500' },
-  { id: 'SHOPEE', label: 'Shopee', logo: '/logos/shopee.svg', activeStyles: 'bg-orange-500/10 dark:bg-orange-500/20 border-orange-500 text-orange-900 dark:text-orange-200 ring-2 ring-orange-500/30 font-bold', bg: 'hover:border-orange-500' },
-  { id: 'AMAZON', label: 'Amazon', logo: '/logos/amazon.svg', activeStyles: 'bg-amber-500/10 dark:bg-amber-500/20 border-amber-500 text-amber-900 dark:text-amber-200 ring-2 ring-amber-500/30 font-bold', bg: 'hover:border-amber-500' },
-  { id: 'MAGALU', label: 'Magalu', logo: '/logos/magalu.svg', activeStyles: 'bg-blue-500/10 dark:bg-blue-500/20 border-blue-500 text-blue-900 dark:text-blue-200 ring-2 ring-blue-500/30 font-bold', bg: 'hover:border-blue-500' },
-  { id: 'SITE', label: 'Site', logo: '/logos/site.svg', activeStyles: 'bg-emerald-500/10 dark:bg-emerald-500/20 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-2 ring-emerald-500/30 font-bold', bg: 'hover:border-emerald-500' },
-  { id: 'TIKTOK', label: 'TikTok', logo: '/logos/tiktok.svg', activeStyles: 'bg-zinc-500/10 dark:bg-zinc-500/20 border-zinc-700 text-zinc-900 dark:text-zinc-100 ring-2 ring-zinc-500/30 font-bold', bg: 'hover:border-zinc-700' },
-] as const
+function resolveRequestedMarketplace(raw: string): MarketplaceId | null {
+  const normalized = raw
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+  if (!normalized) return null
+  const direct = MARKETPLACE_CHANNELS.find(
+    (channel) => channel.id.toLowerCase() === normalized
+  )
+  if (direct) return direct.id
+  return MARKETPLACE_ALIASES[normalized] ?? null
+}
 
 export default function RevenueCalculatorPage() {
-  // Estado do formulário
+  return (
+    <Suspense
+      fallback={
+        <div className={styles.page} data-aurora-full-bleed="true">
+          <div className="flex min-h-[320px] items-center justify-center py-16">
+            <Spinner size="lg" />
+          </div>
+        </div>
+      }
+    >
+      <RevenueCalculatorContent />
+    </Suspense>
+  )
+}
+
+function RevenueCalculatorContent() {
+  const searchParams = useSearchParams()
+  const requestedSku = (searchParams.get("sku") || "").trim()
+  const requestedChannel = (searchParams.get("channel") || "").trim()
+
+  // Estado do formulário — valores de exemplo iniciais.
   const [price, setPrice] = useState<number>(99.90)
   const [volume, setVolume] = useState<number>(100)
   const [cmv, setCmv] = useState<number>(30.00)
@@ -57,52 +102,129 @@ export default function RevenueCalculatorPage() {
   const [taxCreditOverride, setTaxCreditOverride] = useState<number | null>(null)
   const [ads, setAds] = useState<number>(500)
   const [otherCosts, setOtherCosts] = useState<number>(100)
-  const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU' | 'SITE' | 'TIKTOK'>('GERAL')
-  const [isCompareMode, setIsCompareMode] = useState(false)
-  const [inputType, setInputType] = useState<'price' | 'margin'>('price')
+  const [marketplace, setMarketplace] = useState<MarketplaceId>('ML')
+  const [inputMode, setInputMode] = useState<QuickMarginInputMode>('price')
   const [marginInput, setMarginInput] = useState<number>(20)
-  
-  const [comboboxOpen, setComboboxOpen] = useState(false)
+  const [basis, setBasis] = useState<QuickMarginBasis>('lot')
+
   const [productName, setProductName] = useState("")
   const [selectedSku, setSelectedSku] = useState<string | null>(null)
+  const [skuLinkStatus, setSkuLinkStatus] = useState<"idle" | "applied" | "missing">("idle")
+  const appliedSkuRef = useRef<string | null>(null)
+
+  const [channelMenuOpen, setChannelMenuOpen] = useState(false)
+  const [breakdownOpen, setBreakdownOpen] = useState(false)
+  const [shippingModalOpen, setShippingModalOpen] = useState(false)
+  const [customFreightPerUnit, setCustomFreightPerUnit] = useState<number | null>(null)
+  const [selectedFreightName, setSelectedFreightName] = useState<string | null>(null)
 
   const { data: inventory = [], isLoading } = useInventory(200)
   const { data: catalogData = [] } = useProductProfileCatalog('', true)
   const configs = useFinancialConfigs()
   const { marketplaceConfigs } = useMarketplaceConfigs()
-  
+
+  // The Vendas table shortcut passes the SKU so the simulator opens with the
+  // right product, CMV and tax-credit lookup. It applies once per URL value and
+  // never overwrites a product the user picked manually afterwards.
+  useEffect(() => {
+    if (!requestedSku || isLoading) return
+    if (appliedSkuRef.current === requestedSku) return
+
+    appliedSkuRef.current = requestedSku
+    const item = findInventoryItemBySku(inventory, requestedSku)
+    if (!item) {
+      // URL + async inventory are external inputs for this form; applying them
+      // once on arrival is the intended synchronization, not a derived render.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSkuLinkStatus("missing")
+      return
+    }
+
+    setProductName(item.product_name || "")
+    setSelectedSku(item.material_id.toString())
+    setCmv(item.cost_price || 0)
+    setTaxCreditOverride(null)
+    setSkuLinkStatus("applied")
+  }, [requestedSku, inventory, isLoading])
+
+  // The Meta de Vendas margin shortcut passes ?sku=...&channel=..., so the
+  // simulator opens already on that channel. Applies once per URL value.
+  const appliedChannelRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!requestedChannel) return
+    if (appliedChannelRef.current === requestedChannel) return
+
+    const resolved = resolveRequestedMarketplace(requestedChannel)
+    if (!resolved) return
+
+    appliedChannelRef.current = requestedChannel
+    // URL params are external inputs applied once on arrival, mirroring the
+    // SKU deep-link effect above.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMarketplace(resolved)
+  }, [requestedChannel])
+
+  const productOptions = useMemo<QuickMarginProductOption[]>(() => {
+    const catalogBySku = new Map<string, (typeof catalogData)[number]>()
+    catalogData.forEach((entry) => {
+      const key = entry.product_sku?.trim()
+      if (key) catalogBySku.set(key, entry)
+    })
+
+    return inventory.map((item) => {
+      const sku = (item.sku || "").trim()
+      const catalog = sku ? catalogBySku.get(sku) : undefined
+      return {
+        materialId: item.material_id.toString(),
+        sku: sku || item.material_id.toString(),
+        name: catalog?.display_name?.trim() || item.product_name || `Produto ${item.material_id}`,
+        cost: catalog?.cost_price ?? item.cost_price ?? 0,
+        imageUrl: catalog?.image_url ?? null,
+        taxCredit: catalog?.tax_credit ?? 0,
+      }
+    })
+  }, [inventory, catalogData])
+
   const taxCreditMap = useMemo(() => {
-      const m: Record<string, number> = {}
-      catalogData.forEach((item) => {
-          if (item.product_sku) m[item.product_sku.trim()] = item.tax_credit || 0
-      })
-      return m
+    const m: Record<string, number> = {}
+    catalogData.forEach((item) => {
+      if (item.product_sku) m[item.product_sku.trim()] = item.tax_credit || 0
+    })
+    return m
   }, [catalogData])
 
   const selectedTaxCredit = useMemo(() => {
-      if (!selectedSku) return null
-      const currentItem = inventory.find(i => i.material_id.toString() === selectedSku)
-      const skuToLook = currentItem?.sku?.trim() || selectedSku
-      return taxCreditMap[skuToLook] ?? 0
+    if (!selectedSku) return null
+    const currentItem = inventory.find((i) => i.material_id.toString() === selectedSku)
+    const skuToLook = currentItem?.sku?.trim() || selectedSku
+    return taxCreditMap[skuToLook] ?? 0
   }, [selectedSku, inventory, taxCreditMap])
 
   const selectedProfile = useMemo(() => {
-      if (!selectedSku) return null
-      const currentItem = inventory.find(i => i.material_id.toString() === selectedSku)
-      const skuToLook = currentItem?.sku?.trim() || selectedSku
-      const nameToLook = (productName || currentItem?.product_name || "").trim().toLowerCase()
+    if (!selectedSku) return null
+    const currentItem = inventory.find((i) => i.material_id.toString() === selectedSku)
+    const skuToLook = currentItem?.sku?.trim() || selectedSku
+    const nameToLook = (productName || currentItem?.product_name || "").trim().toLowerCase()
 
-      return (
-        catalogData.find(c => c.product_sku?.trim() === skuToLook) ||
-        catalogData.find(c => c.product_sku?.trim().toLowerCase() === skuToLook.toLowerCase()) ||
-        catalogData.find(c => nameToLook && c.erp_name?.trim().toLowerCase() === nameToLook) ||
-        catalogData.find(c => nameToLook && c.erp_name?.trim().toLowerCase().includes(nameToLook))
-      )
+    return (
+      catalogData.find((c) => c.product_sku?.trim() === skuToLook) ||
+      catalogData.find((c) => c.product_sku?.trim().toLowerCase() === skuToLook.toLowerCase()) ||
+      catalogData.find((c) => nameToLook && c.erp_name?.trim().toLowerCase() === nameToLook) ||
+      catalogData.find((c) => nameToLook && c.erp_name?.trim().toLowerCase().includes(nameToLook))
+    )
   }, [selectedSku, inventory, catalogData, productName])
 
+  const selectedProduct = useMemo(
+    () =>
+      selectedSku
+        ? productOptions.find((option) => option.materialId === selectedSku) ?? null
+        : null,
+    [selectedSku, productOptions]
+  )
+
   const effectiveTaxCredit = selectedSku
-      ? (taxCreditOverride ?? selectedTaxCredit ?? 0)
-      : taxCredit
+    ? (taxCreditOverride ?? selectedTaxCredit ?? 0)
+    : taxCredit
 
   const selectedBilledWeightKg = useMemo(
     () =>
@@ -115,28 +237,24 @@ export default function RevenueCalculatorPage() {
     [selectedProfile]
   )
 
-  // Estado para cotação e frete customizado (ex: Correios)
-  const [shippingModalOpen, setShippingModalOpen] = useState(false)
-  const [customFreightPerUnit, setCustomFreightPerUnit] = useState<number | null>(null)
-  const [selectedFreightName, setSelectedFreightName] = useState<string | null>(null)
-  
   const currentMktData = useMemo(
     () => resolveChannelConfig(marketplace, marketplaceConfigs, configs),
     [marketplace, marketplaceConfigs, configs]
   )
   const freightRate = currentMktData.freightRate
-  const baseTaxPercent = currentMktData.baseTaxPercent
-  const channelDifalPercent = currentMktData.channelDifalPercent
-  const effectiveTaxPercent = currentMktData.effectiveTaxPercent
   const taxRate = currentMktData.taxRate
-  const logisticsPerUnit = (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
-  
+  const logisticsPerUnit =
+    (configs.logistics_fixed_per_order || 0) + (configs.logistics_fixed_per_item || 0)
+
+  const activeChannel = getMarketplaceChannel(marketplace)
+
   const calculatedPrice = useMemo(() => {
-    if (inputType !== 'margin' || volume <= 0) return price
+    if (inputMode === 'price') return price > 0 ? price : null
+    if (volume <= 0) return null
 
     const targetMargin = marginInput / 100
     const customFreightTotal = customFreightPerUnit !== null ? customFreightPerUnit * volume : 0
-    const fixedOtherPerUnit = (ads + otherCosts + customFreightTotal) / (volume > 0 ? volume : 1)
+    const fixedOtherPerUnit = (ads + otherCosts + customFreightTotal) / volume
     const fixedUnitCosts = cmv + logisticsPerUnit - effectiveTaxCredit + fixedOtherPerUnit
     const activeFreightRate = customFreightPerUnit !== null ? 0 : freightRate
 
@@ -153,16 +271,88 @@ export default function RevenueCalculatorPage() {
       weightKg: customFreightPerUnit !== null ? null : selectedBilledWeightKg,
     })
 
-    return targetPrice > 0 ? Number(targetPrice.toFixed(2)) : price
-  }, [inputType, marginInput, volume, cmv, logisticsPerUnit, effectiveTaxCredit, ads, otherCosts, freightRate, taxRate, price, customFreightPerUnit, currentMktData, selectedBilledWeightKg])
+    if (!Number.isFinite(targetPrice) || targetPrice <= 0) return null
+    const roundedPrice = Number(targetPrice.toFixed(2))
+    return roundedPrice > 0 ? roundedPrice : null
+  }, [
+    inputMode,
+    price,
+    marginInput,
+    volume,
+    cmv,
+    logisticsPerUnit,
+    effectiveTaxCredit,
+    ads,
+    otherCosts,
+    freightRate,
+    taxRate,
+    customFreightPerUnit,
+    currentMktData,
+    selectedBilledWeightKg,
+  ])
 
   const simulation = useMemo(
     () =>
-      simulateChannelEconomics({
+      calculatedPrice !== null && calculatedPrice > 0 && volume > 0
+        ? simulateChannelEconomics({
+            price: calculatedPrice,
+            volume,
+            cmv,
+            channel: marketplace,
+            marketplaceConfigs,
+            globalConfigs: configs,
+            taxCreditPerUnit: effectiveTaxCredit,
+            weightKg: selectedBilledWeightKg,
+            adsTotal: ads,
+            otherCostsTotal: otherCosts,
+            customFreightPerUnit,
+          })
+        : null,
+    [
+      calculatedPrice,
+      volume,
+      cmv,
+      marketplace,
+      marketplaceConfigs,
+      configs,
+      effectiveTaxCredit,
+      selectedBilledWeightKg,
+      ads,
+      otherCosts,
+      customFreightPerUnit,
+    ]
+  )
+
+  const freightDisplayValue = useMemo(() => {
+    if (customFreightPerUnit !== null) return customFreightPerUnit
+    const fallback = calculatedPrice ? calculatedPrice * currentMktData.freightRate : 0
+    return Number((simulation?.resolvedFreight.amount ?? fallback).toFixed(2))
+  }, [customFreightPerUnit, simulation, calculatedPrice, currentMktData.freightRate])
+
+  const defaultFreightHint = useMemo(() => {
+    if (simulation?.resolvedFreight.isRuleApplied) {
+      if (simulation.resolvedFreight.belowFreeShippingMinPrice) {
+        return "Frete por peso (isento abaixo do valor mínimo)"
+      }
+      const weightLabel =
+        selectedBilledWeightKg !== null && Number.isFinite(selectedBilledWeightKg)
+          ? new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(selectedBilledWeightKg)
+          : "0"
+      return `Frete por peso (${weightLabel} kg)`
+    }
+    return `Padrão do canal: ${(freightRate * 100).toFixed(1).replace('.', ',')}%`
+  }, [simulation, selectedBilledWeightKg, freightRate])
+
+  const compareRows = useMemo<CompareChannelRow[]>(() => {
+    if (calculatedPrice === null || calculatedPrice <= 0 || volume <= 0) return []
+
+    return MARKETPLACE_CHANNELS.map((channel) => ({
+      channel,
+      simulation: simulateChannelEconomics({
         price: calculatedPrice,
         volume,
         cmv,
-        channel: marketplace,
+        channel: channel.id,
         marketplaceConfigs,
         globalConfigs: configs,
         taxCreditPerUnit: effectiveTaxCredit,
@@ -171,592 +361,284 @@ export default function RevenueCalculatorPage() {
         otherCostsTotal: otherCosts,
         customFreightPerUnit,
       }),
-    [calculatedPrice, volume, cmv, marketplace, marketplaceConfigs, configs, effectiveTaxCredit, selectedBilledWeightKg, ads, otherCosts, customFreightPerUnit]
-  )
+    }))
+  }, [
+    calculatedPrice,
+    volume,
+    cmv,
+    marketplaceConfigs,
+    configs,
+    effectiveTaxCredit,
+    selectedBilledWeightKg,
+    ads,
+    otherCosts,
+    customFreightPerUnit,
+  ])
+
+  const handleInputModeChange = (mode: QuickMarginInputMode) => {
+    if (mode === 'price' && inputMode === 'margin' && calculatedPrice !== null) {
+      setPrice(calculatedPrice)
+    }
+    setInputMode(mode)
+  }
+
+  const handleSelectProduct = (product: QuickMarginProductOption) => {
+    setProductName(product.name)
+    setSelectedSku(product.materialId)
+    setCmv(product.cost)
+    setTaxCreditOverride(null)
+  }
+
+  const handleClearProduct = () => {
+    setProductName("")
+    setSelectedSku(null)
+    setTaxCreditOverride(null)
+  }
+
+  const handleResetFreight = () => {
+    setCustomFreightPerUnit(null)
+    setSelectedFreightName(null)
+  }
+
+  const handleFreightChange = (value: number) => {
+    setCustomFreightPerUnit(value)
+    setSelectedFreightName(null)
+  }
+
+  const handleResetDefaults = () => {
+    setPrice(99.90)
+    setVolume(100)
+    setCmv(30.00)
+    setTaxCredit(2.50)
+    setTaxCreditOverride(null)
+    setAds(500)
+    setOtherCosts(100)
+    setMarketplace('ML')
+    setInputMode('price')
+    setMarginInput(20)
+    setBasis('lot')
+    setCustomFreightPerUnit(null)
+    setSelectedFreightName(null)
+    setProductName("")
+    setSelectedSku(null)
+    setSkuLinkStatus("idle")
+  }
 
   return (
-    <PageShell className="space-y-5 sm:space-y-6">
-      
-      {/* ── 1. Top Header Executivo ── */}
-      <PageHeader
-        title="Margem Rápida"
-        actions={
-          <div className="flex items-center gap-2 flex-wrap text-xs">
-            <div className="px-3 py-1.5 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex items-center gap-2">
-              <span className="text-muted-foreground">Impostos Ativos:</span>
-              <span className="font-mono font-semibold tabular-nums text-foreground">
-                {effectiveTaxPercent.toFixed(2).replace('.', ',')}%
-                {channelDifalPercent > 0 ? ` (${baseTaxPercent.toFixed(2).replace('.', ',')}% + ${channelDifalPercent.toFixed(2).replace('.', ',')}% DIFAL)` : ''}
-              </span>
-            </div>
-            <div className="px-3 py-1.5 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex items-center gap-2">
-              <span className="text-muted-foreground">Logística/Pedido:</span>
-              <span className="font-mono font-semibold tabular-nums text-foreground">{formatCurrency(logisticsPerUnit)}</span>
-            </div>
-          </div>
-        }
-      />
-
-      {/* ── 2. Grid Principal: 2 Colunas ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        
-        {/* Coluna da Esquerda (4 cols): Inputs de Modelagem */}
-        <div className="lg:col-span-4 space-y-4">
-          
-          {/* Card: Seleção de Produto */}
-          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-3">
-            <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
-              <Package className="w-3.5 h-3.5 text-muted-foreground" />
-              <span>1. Produto Base</span>
-            </h3>
-
-            <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">Buscar no Inventário / Catálogo</Label>
-              <Popover open={comboboxOpen} onOpenChange={setComboboxOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    role="combobox"
-                    aria-expanded={comboboxOpen}
-                    className="w-full justify-between h-8 px-3 text-xs bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 text-foreground font-normal cursor-pointer"
-                  >
-                    <span className="truncate">
-                      {productName ? productName : isLoading ? "Carregando produtos..." : "Selecionar produto..."}
-                    </span>
-                    <ChevronDown className="ml-2 h-3.5 w-3.5 shrink-0 opacity-50" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[var(--radix-popover-trigger-width)] p-0 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-lg" align="start">
-                  <Command className="w-full bg-transparent">
-                    <CommandInput 
-                      placeholder="Buscar por nome ou SKU..." 
-                      className="h-8 text-xs border-none focus:ring-0 text-foreground placeholder:text-muted-foreground" 
-                    />
-                    <CommandList className="max-h-56 overflow-y-auto">
-                      <CommandEmpty className="py-4 text-center text-xs text-muted-foreground">Nenhum produto encontrado.</CommandEmpty>
-                      <CommandGroup>
-                        {inventory.map((item) => (
-                          <CommandItem
-                            key={item.material_id}
-                            value={`${item.product_name} ${item.sku || ""}`}
-                            onSelect={() => {
-                              setProductName(item.product_name || "")
-                              setSelectedSku(item.material_id.toString())
-                               setCmv(item.cost_price || 0)
-                               setTaxCreditOverride(null)
-                              setComboboxOpen(false)
-                            }}
-                            className="cursor-pointer text-xs"
-                          >
-                            <Check
-                              className={cn(
-                                "mr-2 h-3.5 w-3.5 shrink-0",
-                                selectedSku === item.material_id.toString() ? "opacity-100 text-primary" : "opacity-0"
-                              )}
-                            />
-                            <div className="flex flex-col min-w-0">
-                              <span className="font-semibold truncate text-foreground">
-                                {item.product_name || `Produto ${item.material_id}`}
-                              </span>
-                              {item.sku && (
-                                <span className="text-[10px] text-muted-foreground font-mono">
-                                  SKU: {item.sku} • CMV: {formatCurrency(item.cost_price || 0)}
-                                </span>
-                              )}
-                            </div>
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    </CommandList>
-                  </Command>
-                </PopoverContent>
-              </Popover>
-              <p className="text-[10px] text-muted-foreground leading-tight">
-                Preenche automaticamente CMV base e crédito de ICMS vinculado ao produto.
-              </p>
-            </div>
-          </div>
-
-          {/* Card: Pricing e Volume */}
-          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
-                <DollarSign className="w-3.5 h-3.5 text-muted-foreground" />
-                <span>2. Preço & Volume</span>
-              </h3>
-
-              {/* Toggle Definir por Preço vs Margem */}
-              <SegmentedControl
-                size="xs"
-                layoutId="quick-margin-input-mode"
-                items={[
-                  { id: 'price', label: 'Preço' },
-                  { id: 'margin', label: 'Margem %' },
-                ]}
-                value={inputType}
-                onChange={(mode) => {
-                  if (mode === 'price') {
-                    setPrice(calculatedPrice)
-                  }
-                  setInputType(mode)
-                }}
-              />
-            </div>
-
-            <div className="space-y-3">
-              {/* Input Preço ou Margem */}
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  {inputType === 'price' ? 'Preço de Venda Unitário' : 'Margem Alvo Desejada (%)'}
-                </Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-semibold">
-                    {inputType === 'price' ? 'R$' : '%'}
-                  </span>
-                  <Input 
-                    type="number"
-                    step="0.01"
-                    value={inputType === 'price' ? price : marginInput}
-                    onChange={(e) => {
-                      const val = Number(e.target.value)
-                      if (inputType === 'price') setPrice(val)
-                      else setMarginInput(val)
-                    }}
-                    className="pl-9 h-8 text-xs font-mono tabular-nums font-semibold bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
-                  />
-                </div>
-              </div>
-
-              {/* Input Volume */}
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">Volume de Vendas Mensal Estimado</Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono font-semibold">
-                    UN
-                  </span>
-                  <Input 
-                    type="number"
-                    value={volume}
-                    onChange={(e) => setVolume(Number(e.target.value))}
-                    className="pl-9 h-8 text-xs font-mono tabular-nums font-semibold bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Card: Custos da Mercadoria & Operação */}
-          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-3">
-            <h3 className="font-semibold text-xs text-foreground flex items-center gap-2">
-              <Boxes className="w-3.5 h-3.5 text-muted-foreground" />
-              <span>3. Custos & Deduções</span>
-            </h3>
-
-            <div className="grid grid-cols-2 gap-3">
-              {/* CMV */}
-              <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">Custo Unitário (CMV)</Label>
-                <div className="relative">
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono">R$</span>
-                  <Input 
-                    type="number"
-                    step="0.01"
-                    value={cmv}
-                    onChange={(e) => setCmv(Number(e.target.value))}
-                    className="pl-8 h-8 text-xs font-mono tabular-nums bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
-                  />
-                </div>
-              </div>
-
-              {/* Crédito ICMS */}
-              <div className="space-y-1.5">
-                <Label className="text-[11px] text-emerald-600 dark:text-emerald-400">Crédito ICMS (Unit.)</Label>
-                <div className="relative">
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-emerald-600 dark:text-emerald-400 text-xs font-mono">R$</span>
-                  <Input 
-                    type="number"
-                    step="0.01"
-                    value={effectiveTaxCredit}
-                    onChange={(e) => {
-                      const value = Number(e.target.value)
-                      if (selectedSku) setTaxCreditOverride(value)
-                      else setTaxCredit(value)
-                    }}
-                    className="pl-8 h-8 text-xs font-mono tabular-nums font-semibold text-emerald-600 dark:text-emerald-400 bg-white dark:bg-[#18181b] border-emerald-500/30" 
-                  />
-                </div>
-              </div>
-
-              {/* ADS */}
-              <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">Investimento ADS (Total)</Label>
-                <div className="relative">
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono">R$</span>
-                  <Input 
-                    type="number"
-                    value={ads}
-                    onChange={(e) => setAds(Number(e.target.value))}
-                    className="pl-8 h-8 text-xs font-mono tabular-nums bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
-                  />
-                </div>
-              </div>
-
-              {/* Outros Custos */}
-              <div className="space-y-1.5">
-                <Label className="text-[11px] text-muted-foreground">Outros Custos (Total)</Label>
-                <div className="relative">
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground text-xs font-mono">R$</span>
-                  <Input 
-                    type="number"
-                    value={otherCosts}
-                    onChange={(e) => setOtherCosts(Number(e.target.value))}
-                    className="pl-8 h-8 text-xs font-mono tabular-nums bg-white dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80" 
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Frete Unitário & Cotação Correios */}
-            <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-2">
-              <div className="flex items-center justify-between">
-                <Label className="text-[11px] font-semibold text-foreground flex items-center gap-1.5">
-                  <Truck className="w-3.5 h-3.5 text-muted-foreground" />
-                  Frete por Envio
-                </Label>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setShippingModalOpen(true)}
-                  className="h-8 px-2.5 text-xs gap-1.5"
-                >
-                  <Truck className="w-3.5 h-3.5 text-indigo-500" />
-                  Calcular Correios
-                </Button>
-              </div>
-
-              {customFreightPerUnit !== null ? (
-                <div className="p-2.5 bg-amber-500/10 border border-amber-500/25 rounded-lg flex items-center justify-between text-xs">
-                  <div className="flex flex-col min-w-0">
-                    <span className="font-semibold text-amber-800 dark:text-amber-300 truncate">
-                      {selectedFreightName || "Frete Correios"}
-                    </span>
-                    <span className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                      {formatCurrency(customFreightPerUnit)}/un • Total: {formatCurrency(customFreightPerUnit * volume)}
-                    </span>
-                  </div>
-                  <BareButton
-                    type="button"
-                    onClick={() => {
-                      setCustomFreightPerUnit(null)
-                      setSelectedFreightName(null)
-                    }}
-                    className="p-1 hover:bg-amber-500/20 rounded text-muted-foreground hover:text-foreground cursor-pointer shrink-0 ml-2"
-                    title="Restaurar frete padrão do canal"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </BareButton>
-                </div>
-              ) : (
-                <div className="p-2 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg flex items-center justify-between text-xs text-muted-foreground">
-                  <span>Padrão do canal ({marketplace}):</span>
-                  <span className="font-mono tabular-nums font-semibold text-foreground">
-                    {simulation.resolvedFreight.isRuleApplied
-                      ? simulation.resolvedFreight.belowFreeShippingMinPrice
-                        ? "Frete Peso (< R$ 79 — isento)"
-                        : `${selectedBilledWeightKg} kg (${formatCurrency(simulation.resolvedFreight.amount)}/un)`
-                      : `${(freightRate * 100).toFixed(1)}% (${formatCurrency(calculatedPrice * freightRate)}/un)`}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
+    <div className={styles.page} data-aurora-full-bleed="true">
+      <header className={styles.coast}>
+        <div className={styles.coastVista} aria-hidden="true">
+          <div style={{ backgroundImage: "url(/aurora/paisagens/porto-claro.svg)" }} />
+          <div style={{ backgroundImage: "url(/aurora/paisagens/porto-escuro.svg)" }} />
         </div>
+        <div className={styles.coastScrim} aria-hidden="true" />
 
-        {/* Coluna da Direita (8 cols): Painel de Resultados & Economia */}
-        <div className="lg:col-span-8 space-y-5">
-          
-          {/* 1. Hero KPI Cards do Cenário */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            
-            {/* Lucro Total Estimado */}
-            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-1 relative overflow-hidden">
-              <div className="flex justify-between items-start gap-2">
-                <span className="text-xs font-medium text-muted-foreground">Lucro Líquido (Mês)</span>
-                <MarginBadge value={simulation.marginPct} suffix="% margem" />
-              </div>
-              <div className={cn(
-                "text-2xl font-semibold font-mono tabular-nums pt-1",
-                simulation.netProfit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400"
-              )}>
-                {formatCurrency(simulation.netProfit)}
-              </div>
-              <p className="text-[11px] text-muted-foreground tabular-nums">
-                Receita bruta: {formatCurrency(simulation.grossRevenue)}
-              </p>
-            </div>
-
-            {/* Lucro Unitário por Venda */}
-            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Lucro por Unidade</span>
-              <div className={cn(
-                "text-2xl font-semibold font-mono tabular-nums pt-1",
-                simulation.profitPerUnit >= 0 ? "text-foreground" : "text-rose-600 dark:text-rose-400"
-              )}>
-                {formatCurrency(simulation.profitPerUnit)}
-              </div>
-              <p className="text-[11px] text-muted-foreground tabular-nums">
-                Custo total: {formatCurrency(simulation.costPerUnit)}/un
-              </p>
-            </div>
-
-            {/* Ponto de Equilíbrio */}
-            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Break-Even Point</span>
-              <div className="text-2xl font-semibold font-mono text-foreground tabular-nums pt-1">
-                {simulation.breakEven} <span className="text-xs font-sans font-normal text-muted-foreground">unidades</span>
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                Volume mínimo para zerar custos
-              </p>
-            </div>
-
-            {/* Receita Projetada Anual */}
-            <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-4 space-y-1">
-              <span className="text-xs font-medium text-muted-foreground">Receita Anualizada</span>
-              <div className="text-2xl font-semibold font-mono text-foreground tabular-nums pt-1">
-                {formatCurrency(simulation.annualRevenue)}
-              </div>
-              <p className="text-[11px] text-muted-foreground tabular-nums">
-                Projeção 12 meses ({simulation.volume * 12} un)
-              </p>
-            </div>
-
+        <div className={styles.coastCopy}>
+          <div className={styles.coastTitle}>
+            <h1>Margem rápida</h1>
+            <span className={styles.coastDivider} aria-hidden="true" />
+            <Link
+              href="/tarefas?tab=colaboracao&canal=comercial"
+              className={styles.teamButton}
+              title="Conversar em #comercial"
+            >
+              <MessageSquare className="size-3.5" aria-hidden="true" />
+              <span>comercial</span>
+            </Link>
           </div>
 
-          {/* 2. Seletor de Marketplace & Comparador */}
-          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                  <Store className="w-4 h-4 text-muted-foreground" />
-                  <span>Canal de Venda & Marketplace</span>
-                </h3>
-                <p className="text-[11px] text-muted-foreground font-mono tabular-nums mt-0.5">
-                  Taxas aplicadas: {simulation.resolvedComm.appliedRule ? (
-                    <>
-                      Comissão {simulation.resolvedComm.commissionPercent}%
-                      {simulation.resolvedComm.fixedFee > 0 && ` + R$ ${simulation.resolvedComm.fixedFee.toFixed(2)}`}
-                      {simulation.resolvedComm.pixSubsidyPercent > 0 && ` + ${simulation.resolvedComm.pixSubsidyPercent}% Afiliados`}
-                      {calculatedPrice > 0 && ` (${simulation.resolvedComm.effectiveRatePercent.toFixed(1)}% efetiva)`}
-                    </>
-                  ) : (
-                    <>Comissão {simulation.resolvedComm.commissionPercent.toFixed(1)}%</>
-                  )} • {simulation.resolvedFreight.isRuleApplied
-                    ? simulation.resolvedFreight.belowFreeShippingMinPrice
-                      ? "Frete Peso (< R$ 79 — isento)"
-                      : `Frete por Peso (${selectedBilledWeightKg} kg — ${formatCurrency(simulation.resolvedFreight.amount)}/un)`
-                    : `Frete ${(freightRate * 100).toFixed(1)}%`}
-                </p>
-              </div>
-
-              {/* Botão Comparar */}
-              <Button
-                type="button"
-                variant={isCompareMode ? "default" : "outline"}
-                size="sm"
-                onClick={() => setIsCompareMode(!isCompareMode)}
-                className="gap-1.5 self-start sm:self-auto"
-              >
-                <Scale className="w-3.5 h-3.5" />
-                <span>{isCompareMode ? "Ocultar Comparativo" : "Comparar Todos os Canais"}</span>
-              </Button>
-            </div>
-
-            {/* Botões dos Canais */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
-              {MARKETPLACE_OPTIONS.map(mkt => {
-                const isSelected = marketplace === mkt.id
-                return (
-                  <BareButton
-                    key={mkt.id}
-                    type="button"
-                    onClick={() => setMarketplace(mkt.id)}
+          <div className={styles.coastTools}>
+            <Popover open={channelMenuOpen} onOpenChange={setChannelMenuOpen}>
+              <PopoverTrigger asChild>
+                <BareButton
+                  type="button"
+                  className={cn(styles.coastButton, styles.shopButton)}
+                  title="Selecionar canal de venda"
+                  aria-label={`Canal de venda: ${activeChannel.label}`}
+                >
+                  <span
                     className={cn(
-                      "h-9 px-3 rounded-lg border text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer",
-                      isSelected
-                        ? mkt.activeStyles
-                        : "bg-zinc-50/50 dark:bg-[#18181b] border-zinc-200/80 dark:border-zinc-800/80 text-muted-foreground hover:text-foreground hover:bg-zinc-100/70 dark:hover:bg-zinc-900/60",
-                      mkt.bg
+                      styles.marketMark,
+                      activeChannel.darkBg && styles.marketMarkDark
                     )}
+                    style={
+                      activeChannel.logo
+                        ? undefined
+                        : { background: 'var(--aurora-tint)', color: 'var(--aurora-deep)' }
+                    }
+                    aria-hidden="true"
                   >
-                    {mkt.logo ? (
+                    {activeChannel.logo ? (
                       <Image
-                        src={mkt.logo} 
-                        alt={mkt.label} 
-                        width={100}
-                        height={24}
-                        className="h-5 w-auto max-w-[85px] object-contain transition-transform duration-200" 
+                        src={activeChannel.logo}
+                        alt=""
+                        width={19}
+                        height={19}
+                        className="size-full object-contain"
                       />
                     ) : (
-                      <span>{mkt.label}</span>
+                      <Store className="size-3.5" />
                     )}
-                  </BareButton>
-                )
-              })}
-            </div>
-
-            {/* Comparador Expandido */}
-            {isCompareMode && (
-              <div className="card-surface-elevated p-4 bg-zinc-50/70 dark:bg-[#18181b] rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 space-y-3 animate-in slide-in-from-top-2 duration-300">
-                <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-semibold text-foreground">Matriz Comparativa de Lucratividade</h4>
-                  <span className="text-[11px] font-mono tabular-nums text-muted-foreground">Preço base: {formatCurrency(calculatedPrice)} ({volume} un)</span>
+                  </span>
+                  <span>{activeChannel.label}</span>
+                  <ChevronDown
+                    className={cn(
+                      "size-3.5 shrink-0 transition-transform",
+                      channelMenuOpen && "rotate-180"
+                    )}
+                    aria-hidden="true"
+                  />
+                </BareButton>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-[var(--radix-popover-trigger-width)] p-1.5 bg-[var(--aurora-canvas)] border border-[var(--aurora-line)] text-[var(--aurora-ink)] rounded-xl shadow-lg"
+              >
+                <div className="px-2 py-1 text-[11px] font-medium text-[var(--aurora-muted)]">
+                  Canal de venda
                 </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-2.5">
-                  {['GERAL', 'ML', 'SHOPEE', 'AMAZON', 'MAGALU', 'SITE', 'TIKTOK'].map(mkt => {
-                    const mktSim = simulateChannelEconomics({
-                      price: calculatedPrice,
-                      volume,
-                      cmv,
-                      channel: mkt,
-                      marketplaceConfigs,
-                      globalConfigs: configs,
-                      taxCreditPerUnit: effectiveTaxCredit,
-                      weightKg: selectedBilledWeightKg,
-                      adsTotal: ads,
-                      otherCostsTotal: otherCosts,
-                    })
-                    const mktComm = mktSim.resolvedComm
-                    const mktFreight = mktSim.resolvedFreight
-                    const nProfit = mktSim.netProfit
-                    const mPct = mktSim.marginPct
-                    
+                <div className="max-h-64 overflow-y-auto space-y-0.5 mt-1">
+                  {MARKETPLACE_CHANNELS.map((channel) => {
+                    const isSelected = channel.id === marketplace
                     return (
-                      <div 
-                        key={mkt} 
+                      <BareButton
+                        key={channel.id}
+                        type="button"
+                        onClick={() => {
+                          setMarketplace(channel.id)
+                          setChannelMenuOpen(false)
+                        }}
                         className={cn(
-                          "p-3 rounded-lg border text-xs space-y-1 transition-colors",
-                          marketplace === mkt
-                            ? "bg-white dark:bg-[#131316] border-indigo-500/50 ring-1 ring-indigo-500/20"
-                            : "bg-white/70 dark:bg-[#131316]/70 border-zinc-200/80 dark:border-zinc-800/80"
+                          "w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-left cursor-pointer transition-colors",
+                          isSelected
+                            ? "bg-[var(--aurora-hover)] text-[var(--aurora-ink)] font-semibold"
+                            : "text-[var(--aurora-muted)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)]"
                         )}
                       >
-                        <div className="flex justify-between items-center text-[11px] font-semibold text-muted-foreground">
-                          <span>{mkt}</span>
-                          <Badge variant={mPct >= 15 ? "emerald" : "amber"} size="xs" className="font-mono tabular-nums">
-                            {mPct.toFixed(1)}%
-                          </Badge>
-                        </div>
-                        <div className={cn("font-mono tabular-nums font-semibold text-xs truncate", nProfit >= 0 ? "text-foreground" : "text-rose-600 dark:text-rose-400")}>
-                          {formatCurrency(nProfit)}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground font-mono tabular-nums">
-                          Taxas: {(mktComm.effectiveRatePercent + mktFreight.effectivePercent).toFixed(0)}%
-                        </div>
-                      </div>
+                        <span
+                          className={cn(
+                            styles.marketMark,
+                            channel.darkBg && styles.marketMarkDark
+                          )}
+                          style={
+                            channel.logo
+                              ? undefined
+                              : { background: 'var(--aurora-tint)', color: 'var(--aurora-deep)' }
+                          }
+                          aria-hidden="true"
+                        >
+                          {channel.logo ? (
+                            <Image
+                              src={channel.logo}
+                              alt=""
+                              width={19}
+                              height={19}
+                              className="size-full object-contain"
+                            />
+                          ) : (
+                            <Store className="size-3.5" />
+                          )}
+                        </span>
+                        <span className="flex-1 truncate">{channel.label}</span>
+                        {isSelected && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+                      </BareButton>
                     )
                   })}
                 </div>
-              </div>
-            )}
+              </PopoverContent>
+            </Popover>
+
+            <BareButton
+              type="button"
+              className={styles.coastButton}
+              onClick={handleResetDefaults}
+              title="Restaurar valores de exemplo"
+              aria-label="Restaurar valores de exemplo"
+            >
+              <RotateCcw className="size-[15px]" aria-hidden="true" />
+            </BareButton>
           </div>
+        </div>
+      </header>
 
-          {/* 3. Detalhamento de Custos (Waterfall Progress Breakdown) */}
-          <div className="card-surface-elevated bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xs p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                <SlidersHorizontal className="w-4 h-4 text-muted-foreground" />
-                <span>Composição e Detalhamento da Receita</span>
-              </h3>
-              <span className="text-xs font-mono tabular-nums font-semibold text-foreground">
-                Total Custos: <strong className="text-rose-600 dark:text-rose-400">{formatCurrency(simulation.totalCosts)}</strong>
-              </span>
-            </div>
+      <div className={styles.marginBody}>
+        <div className={styles.lab}>
+          <QuickMarginSimulator
+            inputMode={inputMode}
+            onInputModeChange={handleInputModeChange}
+            price={price}
+            onPriceChange={setPrice}
+            marginInput={marginInput}
+            onMarginInputChange={setMarginInput}
+            volume={volume}
+            onVolumeChange={setVolume}
+            cmv={cmv}
+            onCmvChange={setCmv}
+            taxCredit={effectiveTaxCredit}
+            onTaxCreditChange={(value) => {
+              if (selectedSku) setTaxCreditOverride(value)
+              else setTaxCredit(value)
+            }}
+            freightDisplayValue={freightDisplayValue}
+            isCustomFreight={customFreightPerUnit !== null}
+            customFreightLabel={
+              selectedFreightName || (customFreightPerUnit !== null ? "Frete informado" : null)
+            }
+            defaultFreightHint={defaultFreightHint}
+            onFreightChange={handleFreightChange}
+            onResetFreight={handleResetFreight}
+            onOpenShippingCalculator={() => setShippingModalOpen(true)}
+            ads={ads}
+            onAdsChange={setAds}
+            otherCosts={otherCosts}
+            onOtherCostsChange={setOtherCosts}
+            derivedMarginPct={simulation ? simulation.marginPct : null}
+            derivedPrice={calculatedPrice}
+            isLoss={simulation === null || simulation.netProfit < 0}
+            selectedProduct={selectedProduct}
+            products={productOptions}
+            isLoadingProducts={isLoading}
+            onSelectProduct={handleSelectProduct}
+            onClearProduct={handleClearProduct}
+            skuLinkStatus={skuLinkStatus}
+            requestedSku={requestedSku}
+          />
 
-            <div className="space-y-3.5 pt-1 text-xs">
-              {[
-                { 
-                  label: simulation.resolvedComm.appliedRule && (simulation.resolvedComm.fixedFee > 0 || simulation.resolvedComm.pixSubsidyPercent > 0)
-                    ? `Comissão do Canal (${simulation.resolvedComm.commissionPercent}% + R$ ${simulation.resolvedComm.fixedFee.toFixed(0)}${simulation.resolvedComm.pixSubsidyPercent > 0 ? ` + ${simulation.resolvedComm.pixSubsidyPercent}% Afiliados` : ''})`
-                    : `Comissão do Canal (${simulation.resolvedComm.commissionPercent.toFixed(1)}%)`, 
-                  value: simulation.commissionCost, 
-                  color: "bg-rose-500" 
-                },
-                { 
-                  label: customFreightPerUnit !== null 
-                    ? `Frete (${selectedFreightName || 'Correios'} - ${formatCurrency(customFreightPerUnit)}/un)` 
-                    : simulation.resolvedFreight.isRuleApplied
-                      ? simulation.resolvedFreight.belowFreeShippingMinPrice
-                        ? `Frete Peso (< R$ 79 — isento)`
-                        : `Frete por Peso (${selectedBilledWeightKg} kg — ${formatCurrency(simulation.resolvedFreight.amount)}/un)`
-                      : `Frete Retido (${(freightRate * 100).toFixed(1)}%)`, 
-                  value: simulation.freightCost, 
-                  color: "bg-amber-500" 
-                },
-                {
-                  label: channelDifalPercent > 0
-                    ? `Tributos & Impostos (${effectiveTaxPercent.toFixed(2).replace('.', ',')}% — ${baseTaxPercent.toFixed(2).replace('.', ',')}% + ${channelDifalPercent.toFixed(2).replace('.', ',')}% DIFAL)`
-                    : `Tributos & Impostos (${effectiveTaxPercent.toFixed(2).replace('.', ',')}%)`,
-                  value: simulation.taxCost,
-                  color: "bg-orange-500"
-                },
-                { label: 'Custo da Mercadoria (CMV)', value: simulation.totalCmv, color: "bg-zinc-600 dark:bg-zinc-400" },
-                { label: 'Investimento em Tráfego (ADS)', value: simulation.adsCost, color: "bg-blue-500" },
-                { label: 'Manuseio e Logística de Pedidos', value: simulation.logisticsCost, color: "bg-indigo-500" },
-                { label: 'Outros Custos Fixos/Operacionais', value: simulation.otherCostTotal, color: "bg-zinc-400" },
-                { label: 'Crédito de ICMS (Abatimento)', value: simulation.totalTaxCredit, isCredit: true, color: "bg-emerald-500" }
-              ].map((item, idx) => {
-                const percentOfRevenue = simulation.grossRevenue > 0 ? (Math.abs(item.value) / simulation.grossRevenue) * 100 : 0
-
-                return (
-                  <div key={idx} className="space-y-1.5">
-                    <div className="flex justify-between items-center">
-                      <span className={cn("font-medium", item.isCredit ? "text-emerald-700 dark:text-emerald-300 font-semibold" : "text-muted-foreground")}>
-                        {item.label}
-                      </span>
-                      <div className="flex items-center gap-2 font-mono">
-                        <span className="text-[10px] text-muted-foreground tabular-nums">({percentOfRevenue.toFixed(1)}%)</span>
-                        <span className={cn("font-semibold tabular-nums", item.isCredit ? "text-emerald-600 dark:text-emerald-400" : "text-foreground")}>
-                          {item.isCredit ? "+" : "-"}{formatCurrency(item.value)}
-                        </span>
-                      </div>
-                    </div>
-
-                    {!item.isCredit && (
-                      <div className="h-1.5 w-full bg-zinc-100 dark:bg-zinc-800 rounded-full overflow-hidden">
-                        <motion.div 
-                          initial={{ width: 0 }}
-                          animate={{ width: `${Math.min(100, percentOfRevenue)}%` }}
-                          transition={{ duration: 0.4, ease: 'easeOut' }}
-                          className={cn("h-full rounded-full", item.color)} 
-                        />
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-
-              <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 flex justify-between items-center font-semibold text-sm">
-                <span className="text-foreground">Margem Líquida Final (Resultado)</span>
-                <span className={cn("font-mono text-base tabular-nums", simulation.netProfit >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400")}>
-                  {formatCurrency(simulation.netProfit)} ({simulation.marginPct.toFixed(1)}%)
-                </span>
-              </div>
-            </div>
+          <div className={styles.marginOutput}>
+            <QuickMarginFlow
+              simulation={simulation}
+              basis={basis}
+              onBasisChange={setBasis}
+              onOpenBreakdown={() => setBreakdownOpen(true)}
+            />
           </div>
-
         </div>
 
+        <QuickMarginCompareTable
+          price={calculatedPrice}
+          rows={compareRows}
+          activeMarketplace={marketplace}
+          onSelectMarketplace={setMarketplace}
+        />
       </div>
 
-      {/* Modal de Cotação de Frete Correios */}
+      <QuickMarginBreakdownDialog
+        open={breakdownOpen}
+        onOpenChange={setBreakdownOpen}
+        channel={activeChannel}
+        simulation={simulation}
+        customFreightName={customFreightPerUnit !== null ? selectedFreightName : null}
+        billedWeightKg={selectedBilledWeightKg}
+      />
+
       <ShippingCalculatorModal
         open={shippingModalOpen}
         onOpenChange={setShippingModalOpen}
-        productSku={selectedProfile?.product_sku || (inventory.find(i => i.material_id.toString() === selectedSku)?.sku) || selectedSku}
+        productSku={
+          selectedProfile?.product_sku ||
+          inventory.find((i) => i.material_id.toString() === selectedSku)?.sku ||
+          selectedSku
+        }
         productName={productName || selectedProfile?.display_name || selectedProfile?.erp_name}
         initialWeight={selectedProfile?.weight_kg}
         initialLength={selectedProfile?.length_cm}
@@ -768,7 +650,6 @@ export default function RevenueCalculatorPage() {
           setSelectedFreightName(option.service_name)
         }}
       />
-
-    </PageShell>
+    </div>
   )
 }

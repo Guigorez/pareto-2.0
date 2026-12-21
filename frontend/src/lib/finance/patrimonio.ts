@@ -12,6 +12,8 @@
  * como novo aporte externo.
  */
 
+import { normalizeCompanySlug } from "./company";
+
 export type PatrimonioScope = "propria" | "animoshop" | "consolidado";
 
 export const PATRIMONIO_SCOPE_LABELS: Record<PatrimonioScope, string> = {
@@ -101,6 +103,26 @@ export const SPEC_ANIMOSHOP_PORTFOLIO: AnimoshopPortfolio = {
     estoqueAssistencia: 0,
     vendasTotal: 367386.45,
 };
+
+/**
+ * Carteira vazia. Substitui o antigo preenchimento automático com valores da
+ * especificação: um campo sem registro deve aparecer como zero/vazio, nunca
+ * como saldo de exemplo.
+ */
+export function createEmptyAnimoshopPortfolio(): AnimoshopPortfolio {
+    return {
+        aporteContainer: 0,
+        aporteDespesas: 0,
+        capitalDevolvido: 0,
+        freteInterno: 0,
+        despesasDiversasAbsorvidas: 0,
+        correiosProporcional: 0,
+        resultadoOperacional: 0,
+        estoqueLisa: 0,
+        estoqueAssistencia: 0,
+        vendasTotal: 0,
+    };
+}
 
 export const SPEC_OWN_DEFAULTS = {
     inmetrosEmAndamento: 20000.0,
@@ -281,19 +303,40 @@ export function diffNumericRecords(
 import { parsePtBrNumber } from "@/lib/utils";
 import {
     AVAILABLE_BANKS,
-    INITIAL_BANK_ACCOUNTS,
     CONTAINER_ACTIVE_STATUSES,
     type BankAccount,
     type MetricOverrides,
 } from "@/types/finance";
 
-export const PATRIMONIO_STORAGE_KEYS = {
-    scope: "financeiro_patrimonio_scope",
-    animoshopPortfolio: "financeiro_animoshop_portfolio",
-    history: "financeiro_patrimonio_history",
-    metricOverrides: "financeiro_metric_overrides",
-    bankAccounts: "financeiro_bank_accounts",
-} as const;
+/**
+ * As chaves locais antigas (`financeiro_*`) não tinham empresa e misturavam
+ * dados entre contas. Elas não são mais lidas. O prefixo abaixo é derivado do
+ * slug ativo; sem slug resolvido, nenhuma leitura/escrita local acontece.
+ */
+export const PATRIMONIO_STORAGE_PREFIX = "pareto:patrimonio";
+
+export interface PatrimonioStorageKeys {
+    scope: string;
+    animoshopPortfolio: string;
+    history: string;
+    metricOverrides: string;
+    bankAccounts: string;
+}
+
+export function buildPatrimonioStorageKeys(
+    companySlug?: string | null,
+): PatrimonioStorageKeys | null {
+    const company = normalizeCompanySlug(companySlug);
+    if (!company) return null;
+    const prefix = `${PATRIMONIO_STORAGE_PREFIX}:${company}`;
+    return {
+        scope: `${prefix}:scope`,
+        animoshopPortfolio: `${prefix}:animoshop_portfolio`,
+        history: `${prefix}:history`,
+        metricOverrides: `${prefix}:metric_overrides`,
+        bankAccounts: `${prefix}:bank_accounts`,
+    };
+}
 
 export const PATRIMONIO_UPDATED_EVENT = "pareto-patrimonio-updated";
 
@@ -311,6 +354,16 @@ export interface StoredPatrimonioState {
     accounts: BankAccount[];
 }
 
+export function createEmptyPatrimonioState(): StoredPatrimonioState {
+    return {
+        scope: "propria",
+        animoshopPortfolio: createEmptyAnimoshopPortfolio(),
+        history: [],
+        metricOverrides: {},
+        accounts: [],
+    };
+}
+
 export function sanitizeMetricOverrides(raw: unknown): MetricOverrides {
     if (!raw || typeof raw !== "object") return {};
     const parsed = raw as Record<string, unknown>;
@@ -325,31 +378,37 @@ export function sanitizeMetricOverrides(raw: unknown): MetricOverrides {
     return sanitized;
 }
 
-export function loadPatrimonioStorage(): StoredPatrimonioState {
-    const fallback: StoredPatrimonioState = {
-        scope: "propria",
-        animoshopPortfolio: { ...SPEC_ANIMOSHOP_PORTFOLIO },
-        history: [],
-        metricOverrides: {},
-        accounts: INITIAL_BANK_ACCOUNTS,
-    };
+/**
+ * Lê apenas o espelho local da empresa informada. Devolve `null` sem empresa,
+ * para que o chamador não exiba estado de outra conta. O espelho nunca contém
+ * contas de exemplo.
+ */
+export function loadPatrimonioStorage(
+    companySlug?: string | null,
+): StoredPatrimonioState | null {
+    const keys = buildPatrimonioStorageKeys(companySlug);
+    if (!keys) return null;
 
+    const fallback = createEmptyPatrimonioState();
     if (typeof window === "undefined") return fallback;
 
     try {
-        const savedScope = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.scope);
+        const savedScope = localStorage.getItem(keys.scope);
         if (savedScope === "propria" || savedScope === "animoshop" || savedScope === "consolidado") {
             fallback.scope = savedScope;
         }
 
-        const savedAnimo = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.animoshopPortfolio);
+        const savedAnimo = localStorage.getItem(keys.animoshopPortfolio);
         if (savedAnimo) {
             try {
-                fallback.animoshopPortfolio = { ...SPEC_ANIMOSHOP_PORTFOLIO, ...JSON.parse(savedAnimo) };
+                fallback.animoshopPortfolio = {
+                    ...createEmptyAnimoshopPortfolio(),
+                    ...JSON.parse(savedAnimo),
+                };
             } catch {}
         }
 
-        const savedHistory = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.history);
+        const savedHistory = localStorage.getItem(keys.history);
         if (savedHistory) {
             try {
                 const parsed = JSON.parse(savedHistory);
@@ -357,7 +416,7 @@ export function loadPatrimonioStorage(): StoredPatrimonioState {
             } catch {}
         }
 
-        const savedOverrides = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.metricOverrides);
+        const savedOverrides = localStorage.getItem(keys.metricOverrides);
         if (savedOverrides) {
             try {
                 fallback.metricOverrides = sanitizeMetricOverrides(JSON.parse(savedOverrides));
@@ -366,7 +425,7 @@ export function loadPatrimonioStorage(): StoredPatrimonioState {
             }
         }
 
-        const savedAccounts = localStorage.getItem(PATRIMONIO_STORAGE_KEYS.bankAccounts);
+        const savedAccounts = localStorage.getItem(keys.bankAccounts);
         if (savedAccounts) {
             try {
                 const parsedAccounts: BankAccount[] = JSON.parse(savedAccounts);
@@ -390,61 +449,92 @@ export function upgradeBankAccountsLogos(accounts: BankAccount[]): BankAccount[]
 export function hasSubstantiveLocalPatrimonio(state: StoredPatrimonioState): boolean {
     if (Object.keys(state.metricOverrides).length > 0) return true;
     if (state.history.length > 0) return true;
+    if (state.accounts.length > 0) return true;
+    const empty = createEmptyAnimoshopPortfolio();
     return ANIMOSHOP_PORTFOLIO_FIELDS.some(
-        (f) => state.animoshopPortfolio[f.key] !== SPEC_ANIMOSHOP_PORTFOLIO[f.key],
+        (f) => state.animoshopPortfolio[f.key] !== empty[f.key],
     );
 }
 
-export function mirrorPatrimonioToStorage(state: StoredPatrimonioState): void {
-    if (typeof window === "undefined") return;
+export function mirrorPatrimonioToStorage(
+    companySlug: string | null | undefined,
+    state: StoredPatrimonioState,
+): void {
+    const keys = buildPatrimonioStorageKeys(companySlug);
+    if (!keys || typeof window === "undefined") return;
     try {
-        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.scope, state.scope);
-        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.animoshopPortfolio, JSON.stringify(state.animoshopPortfolio));
-        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.history, JSON.stringify(state.history));
+        localStorage.setItem(keys.scope, state.scope);
+        localStorage.setItem(keys.animoshopPortfolio, JSON.stringify(state.animoshopPortfolio));
+        localStorage.setItem(keys.history, JSON.stringify(state.history));
         if (Object.keys(state.metricOverrides).length === 0) {
-            localStorage.removeItem(PATRIMONIO_STORAGE_KEYS.metricOverrides);
+            localStorage.removeItem(keys.metricOverrides);
         } else {
-            localStorage.setItem(PATRIMONIO_STORAGE_KEYS.metricOverrides, JSON.stringify(state.metricOverrides));
+            localStorage.setItem(keys.metricOverrides, JSON.stringify(state.metricOverrides));
         }
-        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.bankAccounts, JSON.stringify(state.accounts));
+        localStorage.setItem(keys.bankAccounts, JSON.stringify(state.accounts));
     } catch {}
 }
 
-export function savePatrimonioScope(scope: PatrimonioScope): void {
+export function savePatrimonioScope(
+    companySlug: string | null | undefined,
+    scope: PatrimonioScope,
+): void {
+    const keys = buildPatrimonioStorageKeys(companySlug);
+    if (!keys || typeof window === "undefined") return;
     try {
-        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.scope, scope);
+        localStorage.setItem(keys.scope, scope);
         notifyPatrimonioUpdated();
     } catch {}
 }
 
-export function saveMetricOverrides(overrides: MetricOverrides): void {
+export function saveMetricOverrides(
+    companySlug: string | null | undefined,
+    overrides: MetricOverrides,
+): void {
+    const keys = buildPatrimonioStorageKeys(companySlug);
+    if (!keys || typeof window === "undefined") return;
     try {
         if (Object.keys(overrides).length === 0) {
-            localStorage.removeItem(PATRIMONIO_STORAGE_KEYS.metricOverrides);
+            localStorage.removeItem(keys.metricOverrides);
         } else {
-            localStorage.setItem(PATRIMONIO_STORAGE_KEYS.metricOverrides, JSON.stringify(overrides));
+            localStorage.setItem(keys.metricOverrides, JSON.stringify(overrides));
         }
         notifyPatrimonioUpdated();
     } catch {}
 }
 
-export function saveAnimoshopPortfolio(portfolio: AnimoshopPortfolio): void {
+export function saveAnimoshopPortfolio(
+    companySlug: string | null | undefined,
+    portfolio: AnimoshopPortfolio,
+): void {
+    const keys = buildPatrimonioStorageKeys(companySlug);
+    if (!keys || typeof window === "undefined") return;
     try {
-        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.animoshopPortfolio, JSON.stringify(portfolio));
+        localStorage.setItem(keys.animoshopPortfolio, JSON.stringify(portfolio));
         notifyPatrimonioUpdated();
     } catch {}
 }
 
-export function savePatrimonioHistory(history: PatrimonioHistoryEntry[]): void {
+export function savePatrimonioHistory(
+    companySlug: string | null | undefined,
+    history: PatrimonioHistoryEntry[],
+): void {
+    const keys = buildPatrimonioStorageKeys(companySlug);
+    if (!keys || typeof window === "undefined") return;
     try {
-        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.history, JSON.stringify(history));
+        localStorage.setItem(keys.history, JSON.stringify(history));
         notifyPatrimonioUpdated();
     } catch {}
 }
 
-export function saveBankAccounts(accounts: BankAccount[]): void {
+export function saveBankAccounts(
+    companySlug: string | null | undefined,
+    accounts: BankAccount[],
+): void {
+    const keys = buildPatrimonioStorageKeys(companySlug);
+    if (!keys || typeof window === "undefined") return;
     try {
-        localStorage.setItem(PATRIMONIO_STORAGE_KEYS.bankAccounts, JSON.stringify(accounts));
+        localStorage.setItem(keys.bankAccounts, JSON.stringify(accounts));
         notifyPatrimonioUpdated();
     } catch {}
 }
@@ -492,8 +582,22 @@ export function buildOwnOperationInputs(params: {
     totalContainersValue: number;
     totalStockValue: number;
     totalFutureReceivables: number;
+    /**
+     * Usa os valores aprovados da especificação Novoon (06/11/2026) apenas
+     * quando o campo nunca foi preenchido. Deve ser `true` somente para a
+     * empresa Novoon; em qualquer outra empresa os campos sem registro são 0.
+     */
+    applySpecDefaults?: boolean;
 }): OwnOperationInputs {
-    const { metricOverrides, currentBankBalance, totalContainersValue, totalStockValue, totalFutureReceivables } = params;
+    const {
+        metricOverrides,
+        currentBankBalance,
+        totalContainersValue,
+        totalStockValue,
+        totalFutureReceivables,
+        applySpecDefaults = false,
+    } = params;
+    const spec = applySpecDefaults ? SPEC_OWN_DEFAULTS : null;
     const initialNum = (val: number | null | undefined, fallback: number) => {
         if (val === undefined) return fallback;
         if (val === null) return 0;
@@ -507,21 +611,31 @@ export function buildOwnOperationInputs(params: {
         receivablesPending:
             metricOverrides.marketplaceReceivablesPending !== undefined
                 ? metricOverrides.marketplaceReceivablesPending
-                : SPEC_OWN_DEFAULTS.marketplaceReceivablesPending,
+                : spec
+                ? spec.marketplaceReceivablesPending
+                : null,
         receivablesAvailable:
             metricOverrides.marketplaceReceivablesAvailable !== undefined
                 ? metricOverrides.marketplaceReceivablesAvailable
-                : SPEC_OWN_DEFAULTS.marketplaceReceivablesAvailable,
+                : spec
+                ? spec.marketplaceReceivablesAvailable
+                : null,
         receivablesTotal: initialNum(
             metricOverrides.marketplaceReceivables ?? metricOverrides.futureReceivables,
             totalFutureReceivables,
         ),
-        inmetros: initialNum(metricOverrides.inmetrosEmAndamento, SPEC_OWN_DEFAULTS.inmetrosEmAndamento),
-        equipamentos: initialNum(metricOverrides.equipamentosEscritorio, SPEC_OWN_DEFAULTS.equipamentosEscritorio),
+        inmetros: initialNum(metricOverrides.inmetrosEmAndamento, spec?.inmetrosEmAndamento ?? 0),
+        equipamentos: initialNum(
+            metricOverrides.equipamentosEscritorio,
+            spec?.equipamentosEscritorio ?? 0,
+        ),
         devedoresSocio: initialNum(metricOverrides.devedoresSocio, 0),
         debtSocioAngelo: initialNum(metricOverrides.debtSocioAngelo, 0),
         debtFinimp: initialNum(metricOverrides.debtFinimp, 0),
-        aporteHistorico: initialNum(metricOverrides.totalAporteHistorico, SPEC_OWN_DEFAULTS.totalAporteHistorico),
-        lucroHistorico: initialNum(metricOverrides.lucroHistorico, SPEC_OWN_DEFAULTS.lucroHistorico),
+        aporteHistorico: initialNum(
+            metricOverrides.totalAporteHistorico,
+            spec?.totalAporteHistorico ?? 0,
+        ),
+        lucroHistorico: initialNum(metricOverrides.lucroHistorico, spec?.lucroHistorico ?? 0),
     };
 }

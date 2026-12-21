@@ -1,0 +1,70 @@
+.frame {
+  position: relative;
+  width: 100%;
+  min-height: 180px;
+  aspect-ratio: 1160 / 300;
+  overflow: hidden;
+  background: var(--aurora-sky-mid, #f79b91);
+  isolation: isolate;
+}
+
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--aurora-sky-top, #a698d9) 18%, transparent) 0%,
+    transparent 42%,
+    color-mix(in srgb, var(--aurora-sea3, #7a6ab2) 22%, transparent) 100%
+  );
+}
+
+.scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: inherit;
+}
+
+.daylight,
+.starlight {
+  transition: opacity 620ms var(--aurora-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+}
+
+.starlight {
+  opacity: 0;
+}
+
+:global(.dark) .daylight,
+:global([data-theme="dark"]) .daylight {
+  opacity: 0;
+}
+
+:global(.dark) .starlight,
+:global([data-theme="dark"]) .starlight {
+  opacity: 1;
+}
+
+.wisps,
+.hills,
+.ripples,
+.pines {
+  transition: opacity 620ms var(--aurora-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+}
+
+:global(.dark) .wisps {
+  opacity: 0.3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daylight,
+  .starlight,
+  .wisps,
+  .hills,
+  .ripples,
+  .pines {
+    transition: none;
+  }
+}

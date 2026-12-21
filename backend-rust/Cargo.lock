@@ -235,7 +235,6 @@ dependencies = [
  "chrono",
  "lopdf 0.33.0",
  "pdf-extract",
- "rayon",
  "regex",
  "serde",
  "serde_json",

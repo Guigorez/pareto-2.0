@@ -264,7 +264,7 @@ class AdsImportService:
                              "has_divergent_collision": False, "divergent_collision_skus": [],
                              "has_manual_collision": False, "manual_collision_skus": [],
                              "has_ambiguous_collision": False, "has_regressive_collision": False,
-                             "has_updates": False, "before_after_preview": [], "ignored_rows_count": 0}
+                             "has_updates": False, "before_after_preview": []}
         result["reconciliation"] = {
             "resolution": resolution, "preview_token": plan["token"], "errors": plan["errors"],
             "requires_distinct_confirmation": plan["requires_distinct"],
@@ -273,7 +273,9 @@ class AdsImportService:
             "same_source_skus": plan["same_source_skus"],
             "manual_or_unproven_skus": plan["manual_or_unproven_skus"],
             "existing_sources": plan["existing_sources"],
-            "duplicate": not plan["errors"] and not plan["operations"], "rows": plan["rows"],
+            "duplicate": not plan["errors"] and not plan["operations"],
+            "skipped_count": plan["skipped"],
+            "rows": plan["rows"],
             "sources": sorted({LABELS[item["kind"]] + (f" · {item['source_key'].split(':', 2)[2]}" if not item["source_key"].endswith(":default") else "") for item in plan["incoming"].values()}),
         }
         for match in result["matches"]:

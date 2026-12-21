@@ -1,10 +1,12 @@
 import { Input } from "@/components/ui/input"
 import React, { useState, useMemo } from "react"
-import { Calendar as CalendarIcon, Search, Check } from "lucide-react"
+import { Calendar as CalendarIcon, ChevronDown, Search, Check, X } from "lucide-react"
 import { DateRange } from "react-day-picker"
 import { ptBR } from "date-fns/locale"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
 import { Calendar } from "@/components/ui/calendar"
+import styles from "./DateFilterPopover.module.css"
 import { BareButton, Button } from "@/components/ui/button"
 import { SegmentedControl } from "@/components/ui/segmented-control"
 import { Switch } from "@/components/ui/switch"
@@ -42,6 +44,34 @@ interface DateFilterPopoverProps {
     onApplyFilter?: (payload: DateFilterApplyPayload) => void
     isMobileViewport?: boolean
     size?: "default" | "sm"
+}
+
+const auroraCalendarClassNames: NonNullable<
+    React.ComponentProps<typeof Calendar>["classNames"]
+> = {
+    root: styles.calendarRoot,
+    months: styles.months,
+    month: styles.month,
+    nav: styles.nav,
+    button_previous: styles.navButton,
+    button_next: styles.navButton,
+    chevron: styles.chevron,
+    month_caption: styles.monthCaption,
+    caption_label: styles.captionLabel,
+    month_grid: styles.monthGrid,
+    weekdays: styles.weekdays,
+    weekday: styles.weekday,
+    weeks: styles.weeks,
+    week: styles.week,
+    day: styles.day,
+    day_button: styles.dayButton,
+    range_start: styles.rangeStart,
+    range_middle: styles.rangeMiddle,
+    range_end: styles.rangeEnd,
+    today: styles.today,
+    outside: styles.outside,
+    disabled: styles.disabled,
+    hidden: styles.hidden,
 }
 
 interface DateFilterPopoverPanelProps {
@@ -218,15 +248,28 @@ function DateFilterPopoverPanel({
     }
 
     return (
-        <div className="flex flex-col">
-            <div className="flex flex-col sm:flex-row divide-y sm:divide-y-0 sm:divide-x divide-zinc-200/80 dark:divide-zinc-800/80">
+        <div className={cn(styles.root, isMobileViewport && styles.sheetRoot)}>
+            {isMobileViewport && (
+                <div className={styles.sheetTop}>
+                    <span className={styles.sheetTopTitle}>Período</span>
+                    <BareButton
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Fechar seletor de datas"
+                        className={styles.sheetClose}
+                    >
+                        <X className="size-4" aria-hidden="true" />
+                    </BareButton>
+                </div>
+            )}
+            <div className={cn(styles.body, isMobileViewport && styles.sheetBody)}>
                 {/* Left sidebar: Search Input + Presets List + Compare Toggle */}
-                <div className="w-full sm:w-[195px] flex flex-col justify-between shrink-0 bg-zinc-50/40 dark:bg-zinc-900/20">
-                    <div>
+                <aside className={styles.sidebar}>
+                    <div className={styles.sidebarTop}>
                         {/* Search Input Bar */}
-                        <div className="p-2.5 pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40">
-                            <div className="relative">
-                                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/70" />
+                        <div className={styles.searchSection}>
+                            <div className={styles.searchField}>
+                                <Search className={styles.searchIcon} aria-hidden="true" />
                                 <Input
                                     type="text"
                                     aria-label="Buscar período"
@@ -239,13 +282,13 @@ function DateFilterPopoverPanel({
                                             handleSelectDraftPreset(filteredPresets[0])
                                         }
                                     }}
-                                    className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-lg outline-none focus:border-indigo-500/60 focus:ring-1 focus:ring-indigo-500/30 transition-all placeholder:text-muted-foreground/70"
+                                    className={styles.searchInput}
                                 />
                             </div>
                         </div>
 
                         {/* Presets List */}
-                        <div className="p-2 flex flex-col gap-0.5 max-h-[250px] overflow-y-auto">
+                        <div className={styles.presets}>
                             {filteredPresets.map((preset) => {
                                 const isSelected = draftDateFilter === preset.key
                                 return (
@@ -254,30 +297,27 @@ function DateFilterPopoverPanel({
                                         type="button"
                                         onClick={() => handleSelectDraftPreset(preset)}
                                         className={cn(
-                                            "w-full flex items-center justify-between px-3 py-1.5 text-xs rounded-lg transition-colors cursor-pointer select-none text-left",
-                                            preset.description ? "min-h-[42px]" : "h-8",
-                                            isSelected
-                                                ? "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 font-semibold"
-                                                : "text-foreground/80 hover:bg-zinc-100/70 dark:hover:bg-zinc-900/50 hover:text-foreground font-normal",
-                                            preset.parsed && !isSelected && "bg-indigo-500/[0.04] border border-indigo-500/20",
+                                            styles.preset,
+                                            isSelected && styles.presetSelected,
+                                            preset.parsed && !isSelected && styles.presetParsed,
                                         )}
                                     >
-                                        <div className="flex flex-col min-w-0 pr-1">
-                                            <span className="truncate">{preset.label}</span>
+                                        <span className={styles.presetText}>
+                                            <span className={styles.presetLabel}>{preset.label}</span>
                                             {preset.description && (
-                                                <span className="text-[10px] text-muted-foreground font-normal truncate">
+                                                <span className={styles.presetDescription}>
                                                     {preset.description}
                                                 </span>
                                             )}
-                                        </div>
+                                        </span>
                                         {isSelected && (
-                                            <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400 stroke-[2.5] shrink-0" />
+                                            <Check className={styles.presetCheck} aria-hidden="true" />
                                         )}
                                     </BareButton>
                                 )
                             })}
                             {filteredPresets.length === 0 && (
-                                <div className="p-4 text-center text-xs text-muted-foreground">
+                                <div className={styles.emptyState}>
                                     Nenhum período encontrado
                                 </div>
                             )}
@@ -285,27 +325,24 @@ function DateFilterPopoverPanel({
                     </div>
 
                     {/* Comparative Mode Toggle & Options */}
-                    <div className="p-2.5 pt-2 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40 flex flex-col gap-2">
-                        <div className="flex items-center justify-between px-1">
-                            <span className="text-xs font-semibold text-foreground">
-                                Comparar
-                            </span>
+                    <div className={styles.compareSection}>
+                        <div className={styles.compareToggle}>
+                            <span className={styles.compareLabel}>Comparar</span>
                             <Switch
                                 checked={draftIsComparing}
                                 onCheckedChange={setDraftIsComparing}
+                                className="data-[state=checked]:bg-[var(--aurora-purple)] data-[state=unchecked]:bg-[var(--aurora-neutral)] data-[state=unchecked]:border-[var(--aurora-line)] focus-visible:ring-[var(--aurora-tint)]"
                             />
                         </div>
 
                         {draftIsComparing && (
-                            <div className="flex flex-col gap-1 bg-zinc-100/80 dark:bg-[#18181b] p-1 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80">
+                            <div className={styles.compareOptions}>
                                 <BareButton
                                     type="button"
                                     onClick={() => setDraftComparisonType("previous_period")}
                                     className={cn(
-                                        "w-full h-8 text-left px-2 py-1.5 text-xs rounded-md transition-colors cursor-pointer",
-                                        draftComparisonType === "previous_period"
-                                            ? "bg-white dark:bg-[#131316] text-foreground font-semibold shadow-2xs border border-zinc-200/80 dark:border-zinc-700/80"
-                                            : "text-muted-foreground hover:text-foreground",
+                                        styles.compareOption,
+                                        draftComparisonType === "previous_period" && styles.compareOptionActive,
                                     )}
                                 >
                                     Período anterior
@@ -314,10 +351,8 @@ function DateFilterPopoverPanel({
                                     type="button"
                                     onClick={() => setDraftComparisonType("same_period_last_year")}
                                     className={cn(
-                                        "w-full h-8 text-left px-2 py-1.5 text-xs rounded-md transition-colors cursor-pointer",
-                                        draftComparisonType === "same_period_last_year"
-                                            ? "bg-white dark:bg-[#131316] text-foreground font-semibold shadow-2xs border border-zinc-200/80 dark:border-zinc-700/80"
-                                            : "text-muted-foreground hover:text-foreground",
+                                        styles.compareOption,
+                                        draftComparisonType === "same_period_last_year" && styles.compareOptionActive,
                                     )}
                                 >
                                     Ano anterior (YoY)
@@ -325,18 +360,32 @@ function DateFilterPopoverPanel({
                             </div>
                         )}
                     </div>
-                </div>
+                </aside>
 
                 {/* Right side: Calendar & Tabs */}
-                <div className="flex flex-col">
+                <section className={cn(styles.calendarPane, !isMobileViewport && styles.calendarPaneDesktop)}>
                     {draftIsComparing && (
-                        <div className="p-2.5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 flex items-center justify-center">
+                        <div className={styles.compareTabs}>
                             <SegmentedControl
                                 size="xs"
                                 layoutId="sales-date-compare-tab"
+                                className="max-w-full border border-[var(--aurora-line)] bg-[var(--aurora-neutral)] text-[var(--aurora-muted)]"
+                                itemClassName="max-sm:px-1.5"
                                 items={[
-                                    { id: "primary", label: "Período Principal" },
-                                    { id: "compare", label: "Período de Comparação" },
+                                    {
+                                        id: "primary",
+                                        label: isMobileViewport ? "Principal" : "Período Principal",
+                                        selectedClassName: "text-[var(--aurora-ink)]",
+                                        inactiveClassName: "text-[var(--aurora-muted)] hover:text-[var(--aurora-ink)]",
+                                        indicatorClassName: "bg-[var(--aurora-canvas)] ring-[var(--aurora-line)]",
+                                    },
+                                    {
+                                        id: "compare",
+                                        label: isMobileViewport ? "Comparação" : "Período de Comparação",
+                                        selectedClassName: "text-[var(--aurora-ink)]",
+                                        inactiveClassName: "text-[var(--aurora-muted)] hover:text-[var(--aurora-ink)]",
+                                        indicatorClassName: "bg-[var(--aurora-canvas)] ring-[var(--aurora-line)]",
+                                    },
                                 ]}
                                 value={draftActiveCalendarTab}
                                 onChange={handleTabChange}
@@ -344,7 +393,7 @@ function DateFilterPopoverPanel({
                         </div>
                     )}
 
-                    <div className="p-2">
+                    <div className={styles.calendarWrap}>
                         {(!draftIsComparing || draftActiveCalendarTab === "primary") ? (
                             <Calendar
                                 initialFocus
@@ -356,6 +405,8 @@ function DateFilterPopoverPanel({
                                 onSelect={handleSelectPrimaryCalendar}
                                 numberOfMonths={isMobileViewport ? 1 : 2}
                                 locale={ptBR}
+                                className={styles.calendar}
+                                classNames={auroraCalendarClassNames}
                             />
                         ) : (
                             <Calendar
@@ -368,31 +419,36 @@ function DateFilterPopoverPanel({
                                 onSelect={handleSelectCompareCalendar}
                                 numberOfMonths={isMobileViewport ? 1 : 2}
                                 locale={ptBR}
+                                className={styles.calendar}
+                                classNames={auroraCalendarClassNames}
                             />
                         )}
                     </div>
-                </div>
+                </section>
             </div>
 
             {/* Footer Controls */}
-            <div className="p-3 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/30 flex items-center justify-between gap-3">
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground truncate max-w-[200px] sm:max-w-[260px]">
-                    <span className="font-semibold text-foreground font-mono tabular-nums truncate">
+            <div className={styles.footer}>
+                <div className={styles.footerSummary}>
+                    <span className={styles.footerDate} title={draftFooterDisplay}>
                         {draftFooterDisplay}
                     </span>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className={styles.footerActions}>
                     <Button
                         type="button"
-                        variant="ghost"
+                        variant="outline"
                         size="sm"
                         onClick={onClose}
+                        className={styles.cancelButton}
                     >
                         Cancelar
                     </Button>
                     <Button
+                        type="button"
                         size="sm"
                         onClick={handleApply}
+                        className={styles.applyButton}
                     >
                         Aplicar
                     </Button>
@@ -425,48 +481,77 @@ export function DateFilterPopover({
     isMobileViewport = false,
     size = "default",
 }: DateFilterPopoverProps) {
+    const panel = open ? (
+        <DateFilterPopoverPanel
+            key={String(open)}
+            dateFilter={dateFilter}
+            customRange={customRange}
+            isComparing={isComparing}
+            comparisonType={comparisonType}
+            customCompareRange={customCompareRange}
+            activeCalendarTab={activeCalendarTab}
+            onActiveCalendarTabChange={onActiveCalendarTabChange}
+            onApplyFilter={onApplyFilter}
+            onSelectPreset={onSelectPreset}
+            onCustomRangeChange={onCustomRangeChange}
+            onComparingChange={onComparingChange}
+            onComparisonTypeChange={onComparisonTypeChange}
+            onCustomCompareRangeChange={onCustomCompareRangeChange}
+            presetSearchTerm={presetSearchTerm}
+            onPresetSearchChange={onPresetSearchChange}
+            filteredPresets={filteredPresets}
+            onClose={() => onOpenChange(false)}
+            isMobileViewport={isMobileViewport}
+        />
+    ) : null
+
+    const trigger = (
+        <Button
+            size={size}
+            variant="outline"
+            title={triggerDateDisplay}
+            className={cn(
+                "col-span-2 sm:col-span-1 w-full sm:w-auto min-w-0 max-w-full justify-start gap-2 max-md:h-11 max-md:min-h-11 border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:ring-[var(--aurora-tint)] dark:border-[var(--aurora-line)] dark:bg-[var(--aurora-canvas)] dark:text-[var(--aurora-ink)] dark:hover:bg-[var(--aurora-hover)] data-[state=open]:bg-[var(--aurora-hover)] dark:data-[state=open]:bg-[var(--aurora-hover)]",
+                isComparing && "border-[var(--aurora-purple)] bg-[var(--aurora-tint)] ring-1 ring-[var(--aurora-tint)] hover:bg-[var(--aurora-tint)] dark:border-[var(--aurora-purple)] dark:bg-[var(--aurora-tint)] dark:hover:bg-[var(--aurora-tint)]",
+            )}
+        >
+            <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-[var(--aurora-purple)]" />
+            <span className="min-w-0 truncate">{triggerDateDisplay}</span>
+            <ChevronDown className="size-3.5 opacity-60 shrink-0 ml-auto sm:ml-0.5" aria-hidden="true" />
+        </Button>
+    )
+
+    if (isMobileViewport) {
+        return (
+            <Sheet open={open} onOpenChange={onOpenChange}>
+                <SheetTrigger asChild>{trigger}</SheetTrigger>
+                <SheetContent side="bottom" showCloseButton={false} className={styles.sheetContent}>
+                    <SheetHeader className="sr-only">
+                        <SheetTitle>Selecionar período</SheetTitle>
+                        <SheetDescription>
+                            Escolha um período, pesquise uma data ou configure a comparação.
+                        </SheetDescription>
+                    </SheetHeader>
+                    {panel}
+                </SheetContent>
+            </Sheet>
+        )
+    }
+
     return (
         <Popover open={open} onOpenChange={onOpenChange}>
-            <PopoverTrigger asChild>
-                <Button
-                    size={size}
-                    variant="outline"
-                    className={cn(
-                        "col-span-2 sm:col-span-1 w-full sm:w-auto justify-start gap-2",
-                        isComparing && "border-indigo-500/50 ring-1 ring-indigo-500/20 bg-indigo-500/[0.04]",
-                    )}
-                >
-                    <CalendarIcon className="w-3.5 h-3.5 text-foreground/80" />
-                    {triggerDateDisplay}
-                </Button>
-            </PopoverTrigger>
+            <PopoverTrigger asChild>{trigger}</PopoverTrigger>
             <PopoverContent
-                className="w-[calc(100vw-1.5rem)] sm:w-auto sm:max-w-none max-h-[calc(100dvh-1rem)] overflow-y-auto overflow-x-hidden p-0 bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl"
-                align="end"
-            >
-                {open && (
-                    <DateFilterPopoverPanel
-                        key={String(open)}
-                        dateFilter={dateFilter}
-                        customRange={customRange}
-                        isComparing={isComparing}
-                        comparisonType={comparisonType}
-                        customCompareRange={customCompareRange}
-                        activeCalendarTab={activeCalendarTab}
-                        onActiveCalendarTabChange={onActiveCalendarTabChange}
-                        onApplyFilter={onApplyFilter}
-                        onSelectPreset={onSelectPreset}
-                        onCustomRangeChange={onCustomRangeChange}
-                        onComparingChange={onComparingChange}
-                        onComparisonTypeChange={onComparisonTypeChange}
-                        onCustomCompareRangeChange={onCustomCompareRangeChange}
-                        presetSearchTerm={presetSearchTerm}
-                        onPresetSearchChange={onPresetSearchChange}
-                        filteredPresets={filteredPresets}
-                        onClose={() => onOpenChange(false)}
-                        isMobileViewport={isMobileViewport}
-                    />
+                side="bottom"
+                align="start"
+                sideOffset={8}
+                collisionPadding={16}
+                className={cn(
+                    "w-auto max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden p-0 rounded-[18px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-ink)] shadow-[0_24px_60px_-24px_rgba(39,35,54,0.32)] dark:shadow-[0_24px_60px_-24px_rgba(0,0,0,0.65)]",
+                    styles.popoverContent,
                 )}
+            >
+                {panel}
             </PopoverContent>
         </Popover>
     )

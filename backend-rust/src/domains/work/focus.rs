@@ -139,14 +139,35 @@ async fn plan_id(
     db(sqlx::query_scalar("INSERT INTO daily_plans(company_id,user_id,local_date,timezone,created_at,updated_at) VALUES($1,$2,$3,'America/Sao_Paulo',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(company_id,user_id,local_date) DO UPDATE SET updated_at=daily_plans.updated_at RETURNING id")
         .bind(company_id).bind(user_id).bind(date).fetch_one(&mut **tx).await)
 }
-async fn plan_id_pool(
+async fn find_plan_id(
+    tx: &mut Transaction<'_, Postgres>,
+    company_id: i64,
+    user_id: &str,
+    date: NaiveDate,
+) -> Result<Option<i32>, Failure> {
+    db(sqlx::query_scalar(
+        "SELECT id FROM daily_plans WHERE company_id=$1 AND user_id=$2 AND local_date=$3",
+    )
+    .bind(company_id)
+    .bind(user_id)
+    .bind(date)
+    .fetch_optional(&mut **tx)
+    .await)
+}
+async fn find_plan_id_pool(
     state: &crate::AppState,
     company_id: i64,
     user_id: &str,
     date: NaiveDate,
-) -> Result<i32, Failure> {
-    db(sqlx::query_scalar("INSERT INTO daily_plans(company_id,user_id,local_date,timezone,created_at,updated_at) VALUES($1,$2,$3,'America/Sao_Paulo',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(company_id,user_id,local_date) DO UPDATE SET updated_at=daily_plans.updated_at RETURNING id")
-        .bind(company_id).bind(user_id).bind(date).fetch_one(&state.db).await)
+) -> Result<Option<i32>, Failure> {
+    db(sqlx::query_scalar(
+        "SELECT id FROM daily_plans WHERE company_id=$1 AND user_id=$2 AND local_date=$3",
+    )
+    .bind(company_id)
+    .bind(user_id)
+    .bind(date)
+    .fetch_optional(&state.db)
+    .await)
 }
 
 async fn get_task(
@@ -309,36 +330,31 @@ async fn state_value(
     company: i64,
     user: &str,
     date: NaiveDate,
+    create_plan: bool,
 ) -> Result<Value, Failure> {
-    let id = plan_id(tx, company, user, date).await?;
-    let rows = db(sqlx::query("SELECT i.*,t.* FROM daily_plan_items i JOIN tasks t ON t.id=i.task_id AND t.company_id=$2 WHERE i.daily_plan_id=$1 AND t.archived_at IS NULL ORDER BY i.position,i.created_at")
-        .bind(id).bind(company).fetch_all(&mut **tx).await)?;
-    // Avoid duplicate column ambiguity from SELECT i.*,t.* by fetch task separately.
+    let id = if create_plan {
+        Some(plan_id(tx, company, user, date).await?)
+    } else {
+        find_plan_id(tx, company, user, date).await?
+    };
     let mut next = Vec::new();
     let mut completed = Vec::new();
-    for item in rows {
-        let task_id: i32 = item
-            .try_get("task_id")
-            .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
-        let task = db(sqlx::query(
-            "SELECT * FROM tasks WHERE id=$1 AND company_id=$2 AND archived_at IS NULL",
-        )
-        .bind(task_id)
-        .bind(company)
-        .fetch_optional(&mut **tx)
-        .await)?;
-        let Some(task) = task else { continue };
-        if !visible(&task, user)? {
-            continue;
-        }
-        let value = plan_item_response(&item, task_response(&task)?);
-        let status: String = item
-            .try_get("commitment_status")
-            .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
-        if status == "completed" {
-            completed.push(value)
-        } else if !matches!(status.as_str(), "blocked" | "displaced") {
-            next.push(value)
+    if let Some(id) = id {
+        let rows = db(sqlx::query("SELECT t.*, i.id AS item_id, i.task_id AS item_task_id, i.position AS item_position, i.commitment_status AS item_commitment_status, i.source AS item_source, i.scheduled_start_at AS item_scheduled_start_at, i.scheduled_end_at AS item_scheduled_end_at FROM daily_plan_items i JOIN tasks t ON t.id=i.task_id AND t.company_id=$2 WHERE i.daily_plan_id=$1 AND t.archived_at IS NULL ORDER BY i.position,i.created_at")
+            .bind(id).bind(company).fetch_all(&mut **tx).await)?;
+        for item in rows {
+            if !visible(&item, user)? {
+                continue;
+            }
+            let value = plan_item_response_joined(&item, task_response(&item)?);
+            let status: String = item
+                .try_get("item_commitment_status")
+                .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
+            if status == "completed" {
+                completed.push(value)
+            } else if !matches!(status.as_str(), "blocked" | "displaced") {
+                next.push(value)
+            }
         }
     }
     let blocked_rows=db(sqlx::query("SELECT * FROM tasks WHERE company_id=$1 AND archived_at IS NULL AND status='blocked' ORDER BY due_date,updated_at DESC").bind(company).fetch_all(&mut **tx).await)?;
@@ -380,6 +396,9 @@ async fn state_value(
 fn plan_item_response(row: &sqlx::postgres::PgRow, task: Value) -> Value {
     json!({"id":row.try_get::<i32,_>("id").ok(),"task_id":row.try_get::<i32,_>("task_id").ok(),"position":row.try_get::<i32,_>("position").ok(),"commitment_status":row.try_get::<String,_>("commitment_status").ok(),"source":row.try_get::<String,_>("source").ok(),"scheduled_start_at":row.try_get::<Option<NaiveDateTime>,_>("scheduled_start_at").ok().flatten(),"scheduled_end_at":row.try_get::<Option<NaiveDateTime>,_>("scheduled_end_at").ok().flatten(),"task":task})
 }
+fn plan_item_response_joined(row: &sqlx::postgres::PgRow, task: Value) -> Value {
+    json!({"id":row.try_get::<i32,_>("item_id").ok(),"task_id":row.try_get::<i32,_>("item_task_id").ok(),"position":row.try_get::<i32,_>("item_position").ok(),"commitment_status":row.try_get::<String,_>("item_commitment_status").ok(),"source":row.try_get::<String,_>("item_source").ok(),"scheduled_start_at":row.try_get::<Option<NaiveDateTime>,_>("item_scheduled_start_at").ok().flatten(),"scheduled_end_at":row.try_get::<Option<NaiveDateTime>,_>("item_scheduled_end_at").ok().flatten(),"task":task})
+}
 async fn state(
     state: &crate::AppState,
     company: i64,
@@ -387,7 +406,7 @@ async fn state(
     date: NaiveDate,
 ) -> Result<Value, Failure> {
     let mut tx = db(state.db.begin().await)?;
-    let value = state_value(&mut tx, company, user, date).await?;
+    let value = state_value(&mut tx, company, user, date, false).await?;
     db(tx.commit().await)?;
     Ok(value)
 }
@@ -433,7 +452,7 @@ async fn start(
             .try_get("task_id")
             .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
         if active_task == task_id {
-            let value = state_value(&mut tx, actor.company_id, &actor.user_id, date).await?;
+            let value = state_value(&mut tx, actor.company_id, &actor.user_id, date, true).await?;
             db(tx.commit().await)?;
             return Ok((StatusCode::OK, Json(value)).into_response());
         }
@@ -503,7 +522,7 @@ async fn start(
         Value::Null,
     )
     .await?;
-    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date).await?;
+    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date, true).await?;
     db(tx.commit().await)?;
     Ok((StatusCode::OK, Json(value)).into_response())
 }
@@ -556,7 +575,7 @@ async fn pause(
         Value::Null,
     )
     .await?;
-    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date).await?;
+    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date, true).await?;
     db(tx.commit().await)?;
     Ok(Json(value))
 }
@@ -672,10 +691,87 @@ async fn complete(
         actor.company_id,
         &actor.user_id,
         payload.local_date.unwrap_or_else(|| now.date()),
+        true,
     )
     .await?;
     db(tx.commit().await)?;
     Ok(Json(value))
+}
+
+fn assignees_include(row: &sqlx::postgres::PgRow, user_id: &str) -> Result<bool, Failure> {
+    let assignees: Option<String> = row
+        .try_get("assignees")
+        .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
+    Ok(assignees
+        .as_deref()
+        .and_then(|s| serde_json::from_str::<Value>(s).ok())
+        .and_then(|v| v.as_array().cloned())
+        .is_some_and(|a| a.iter().any(|v| v["id"].as_str() == Some(user_id))))
+}
+
+async fn editable_team_ids(
+    state: &crate::AppState,
+    actor: &super::ActorContext,
+    team_ids: &[String],
+) -> Result<std::collections::HashSet<String>, Failure> {
+    if actor.is_superuser || team_ids.is_empty() {
+        return Ok(std::collections::HashSet::new());
+    }
+    let ids = db(sqlx::query_scalar::<_, String>(
+        r#"SELECT DISTINCT t.team_id FROM unnest($3::text[]) AS t(team_id)
+           WHERE EXISTS (
+             SELECT 1 FROM user_access_role_assignments ura
+             JOIN access_roles ar ON ar.id=ura.role_id
+             JOIN access_role_capabilities arc ON arc.role_id=ar.id
+             JOIN access_capabilities ac ON ac.id=arc.capability_id
+             WHERE ura.company_id=$1 AND ura.user_id=$2 AND ura.is_active
+               AND ar.company_id=$1 AND ar.is_active AND ac.key='tasks.edit'
+               AND (ura.starts_at IS NULL OR ura.starts_at<=CURRENT_TIMESTAMP)
+               AND (ura.ends_at IS NULL OR ura.ends_at>CURRENT_TIMESTAMP)
+               AND (ar.default_scope='global' OR (ar.default_scope='team' AND EXISTS(
+                 SELECT 1 FROM organization_team_memberships otm
+                 WHERE otm.company_id=$1 AND otm.user_id=$2 AND otm.team_id::text=t.team_id
+                   AND otm.is_active AND (otm.starts_at IS NULL OR otm.starts_at<=CURRENT_TIMESTAMP)
+                   AND (otm.ends_at IS NULL OR otm.ends_at>CURRENT_TIMESTAMP))))
+           )
+           OR EXISTS (
+             SELECT 1 FROM user_responsibility_assignments ura
+             JOIN operational_responsibilities r ON r.id=ura.responsibility_id
+             JOIN responsibility_capabilities rc ON rc.responsibility_id=r.id
+             JOIN access_capabilities ac ON ac.id=rc.capability_id
+             WHERE ura.company_id=$1 AND ura.user_id=$2 AND ura.is_active
+               AND r.company_id=$1 AND r.is_active AND ac.key='tasks.edit'
+               AND (ura.starts_at IS NULL OR ura.starts_at<=CURRENT_TIMESTAMP)
+               AND (ura.ends_at IS NULL OR ura.ends_at>CURRENT_TIMESTAMP)
+               AND (r.default_scope='global' OR (r.default_scope='team' AND r.team_id::text=t.team_id))
+           )
+           OR EXISTS (
+             SELECT 1 FROM coverage_assignments ca
+             JOIN coverage_plans cp ON cp.id=ca.coverage_plan_id
+             JOIN operational_responsibilities r ON r.id=ca.responsibility_id
+             JOIN responsibility_capabilities rc ON rc.responsibility_id=r.id
+             JOIN access_capabilities ac ON ac.id=rc.capability_id
+             WHERE cp.company_id=$1 AND cp.status='active' AND ca.target_user_id=$2
+               AND cp.starts_at<=CURRENT_TIMESTAMP AND cp.ends_at>CURRENT_TIMESTAMP
+               AND r.is_active AND ac.key='tasks.edit'
+               AND NOT (ca.mode='read_only' AND ac.action NOT IN ('view','view_own','view_team','view_company'))
+               AND (r.default_scope='global' OR (r.default_scope='team' AND r.team_id::text=t.team_id))
+           )
+           OR EXISTS (
+             SELECT 1 FROM organization_team_memberships otm
+             WHERE otm.company_id=$1 AND otm.user_id=$2 AND otm.team_id::text=t.team_id
+               AND otm.is_active
+               AND otm.authority_level IN ('supervision','management','director')
+               AND (otm.starts_at IS NULL OR otm.starts_at<=CURRENT_TIMESTAMP)
+               AND (otm.ends_at IS NULL OR otm.ends_at>CURRENT_TIMESTAMP)
+           )"#,
+    )
+    .bind(actor.company_id)
+    .bind(&actor.user_id)
+    .bind(team_ids)
+    .fetch_all(&state.db)
+    .await)?;
+    Ok(ids.into_iter().collect())
 }
 
 async fn candidates(
@@ -685,11 +781,72 @@ async fn candidates(
 ) -> Result<Json<Vec<Value>>, Failure> {
     let actor = actor_context(&headers, &state).await?;
     let date = query.date.unwrap_or_else(|| Utc::now().date_naive());
-    let pid = plan_id_pool(&state, actor.company_id, &actor.user_id, date).await?;
+    let pid = find_plan_id_pool(&state, actor.company_id, &actor.user_id, date).await?;
     let rows=db(sqlx::query("SELECT t.* FROM tasks t WHERE t.company_id=$1 AND t.archived_at IS NULL AND t.owner_id=$2 AND t.status NOT IN ('done','canceled','blocked') AND NOT EXISTS(SELECT 1 FROM daily_plan_items i WHERE i.daily_plan_id=$3 AND i.task_id=t.id AND i.commitment_status IN ('queued','active')) ORDER BY CASE t.priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 9 END,t.due_date NULLS LAST,t.created_at LIMIT 30").bind(actor.company_id).bind(&actor.user_id).bind(pid).fetch_all(&state.db).await)?;
+    let can_edit_company = if actor.is_superuser {
+        true
+    } else {
+        super::has_capability_using(&state.db, &actor, "tasks.edit", "company", None)
+            .await
+            .map_err(Failure::Api)?
+    };
+    let team_ids: Vec<String> = rows
+        .iter()
+        .filter_map(|row| {
+            let scope: String = row.try_get("visibility_scope").ok()?;
+            if matches!(scope.as_str(), "personal" | "private" | "general") {
+                None
+            } else {
+                row.try_get::<Option<String>, _>("team_id").ok().flatten()
+            }
+        })
+        .collect::<std::collections::HashSet<_>>()
+        .into_iter()
+        .collect();
+    let editable_teams = editable_team_ids(&state, &actor, &team_ids).await?;
+    let needs_team_without_id = !actor.is_superuser
+        && rows.iter().any(|row| {
+            let scope: String = row.try_get("visibility_scope").unwrap_or_default();
+            !matches!(scope.as_str(), "personal" | "private" | "general")
+                && row
+                    .try_get::<Option<String>, _>("team_id")
+                    .ok()
+                    .flatten()
+                    .is_none()
+        });
+    let can_edit_team_without_id = if needs_team_without_id {
+        super::has_capability_using(&state.db, &actor, "tasks.edit", "team", None)
+            .await
+            .map_err(Failure::Api)?
+    } else {
+        false
+    };
     let mut result = Vec::new();
     for row in rows {
-        if editable(&state, &actor, &row).await? {
+        let scope: String = row
+            .try_get("visibility_scope")
+            .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
+        let owner: Option<String> = row
+            .try_get("owner_id")
+            .map_err(|_| Failure::Api(crate::ApiError::Internal))?;
+        let editable = if matches!(scope.as_str(), "personal" | "private") {
+            owner.as_deref() == Some(&actor.user_id)
+        } else if actor.is_superuser {
+            true
+        } else if assignees_include(&row, &actor.user_id)? {
+            true
+        } else if scope == "general" {
+            can_edit_company
+        } else {
+            match row
+                .try_get::<Option<String>, _>("team_id")
+                .map_err(|_| Failure::Api(crate::ApiError::Internal))?
+            {
+                Some(team_id) => editable_teams.contains(&team_id),
+                None => can_edit_team_without_id,
+            }
+        };
+        if editable {
             result.push(task_response(&row)?);
         }
     }
@@ -808,7 +965,7 @@ async fn reorder(
         }
         db(sqlx::query("INSERT INTO daily_plan_items(daily_plan_id,task_id,position,commitment_status,source,created_at,updated_at) VALUES($1,$2,$3,'queued','manual',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP) ON CONFLICT(daily_plan_id,task_id) DO UPDATE SET position=EXCLUDED.position,commitment_status=CASE WHEN daily_plan_items.commitment_status='displaced' THEN 'queued' ELSE daily_plan_items.commitment_status END,updated_at=CURRENT_TIMESTAMP").bind(pid).bind(task_id).bind(pos as i32).execute(&mut *tx).await)?;
     }
-    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date).await?;
+    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date, true).await?;
     db(tx.commit().await)?;
     Ok(Json(value))
 }
@@ -830,8 +987,7 @@ async fn schedule(
             "Informe um intervalo planejado válido.",
         ));
     }
-    let task = ensure_editable_task(&state, &actor, task_id).await?;
-    let _ = task;
+    ensure_editable_task(&state, &actor, task_id).await?;
     let date = query.date.unwrap_or_else(|| Utc::now().date_naive());
     let mut tx = db(state.db.begin().await)?;
     let pid = plan_id(&mut tx, actor.company_id, &actor.user_id, date).await?;
@@ -840,7 +996,7 @@ async fn schedule(
         return Err(Failure::NotFound("Esta tarefa não está no Meu dia."));
     }
     record_activity(&mut tx,actor.company_id,task_id,&actor.user_id,"daily_plan_schedule_updated","web",None,None,None,json!({"scheduled_start_at":payload.scheduled_start_at.map(ScheduleDateTime::naive),"scheduled_end_at":payload.scheduled_end_at.map(ScheduleDateTime::naive)})).await?;
-    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date).await?;
+    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date, true).await?;
     db(tx.commit().await)?;
     Ok(Json(value))
 }
@@ -851,8 +1007,7 @@ async fn remove_item(
     Query(query): Query<DateQuery>,
 ) -> Result<Json<Value>, Failure> {
     let actor = actor_context(&headers, &state).await?;
-    let task = ensure_editable_task(&state, &actor, task_id).await?;
-    let _ = task;
+    ensure_editable_task(&state, &actor, task_id).await?;
     let date = query.date.unwrap_or_else(|| Utc::now().date_naive());
     let mut tx = db(state.db.begin().await)?;
     let pid = plan_id(&mut tx, actor.company_id, &actor.user_id, date).await?;
@@ -872,7 +1027,7 @@ async fn remove_item(
         )
         .execute(&mut *tx)
         .await)?;
-    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date).await?;
+    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date, true).await?;
     db(tx.commit().await)?;
     Ok(Json(value))
 }
@@ -926,7 +1081,7 @@ async fn quick_capture(
     )
     .await?;
     db(sqlx::query("INSERT INTO daily_plan_items(daily_plan_id,task_id,position,commitment_status,source,created_at,updated_at) VALUES($1,$2,$3,'queued','manual',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)").bind(pid).bind(id).bind(payload.position.unwrap_or(0)).execute(&mut *tx).await)?;
-    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date).await?;
+    let value = state_value(&mut tx, actor.company_id, &actor.user_id, date, true).await?;
     db(tx.commit().await)?;
     Ok((StatusCode::CREATED, Json(value)).into_response())
 }

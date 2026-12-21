@@ -6,6 +6,7 @@ calculations across all sales analytics endpoints.
 """
 
 from dataclasses import dataclass
+from functools import lru_cache
 import json
 from typing import Any, Dict, Optional, Tuple
 from sqlalchemy import and_, func
@@ -160,6 +161,17 @@ def normalize_channel_for_config(raw_channel: str) -> str:
     return CHANNEL_CONFIG_MAP.get(raw_channel, clean or raw_channel)
 
 
+@lru_cache(maxsize=128)
+def _parse_commission_rules_cached(rules_str: str) -> Optional[Tuple[Dict[str, Any], ...]]:
+    try:
+        rules = json.loads(rules_str)
+    except Exception:
+        return None
+    if not isinstance(rules, list):
+        return None
+    return tuple(rule for rule in rules if isinstance(rule, dict))
+
+
 def _find_matching_commission_rule(
     price: float, channel_name: str, configs: Dict[str, Any]
 ) -> Optional[Dict[str, Any]]:
@@ -171,13 +183,11 @@ def _find_matching_commission_rule(
     if not rules_str or not isinstance(rules_str, str):
         return None
 
+    rules = _parse_commission_rules_cached(rules_str)
+    if not rules:
+        return None
     try:
-        rules = json.loads(rules_str)
-        if not isinstance(rules, list):
-            return None
         for rule in rules:
-            if not isinstance(rule, dict):
-                continue
             min_price = rule.get("minPrice")
             max_price = rule.get("maxPrice")
 
@@ -309,16 +319,42 @@ def resolve_billed_weight_kg(
     return physical if physical > 0 else None
 
 
+@lru_cache(maxsize=64)
+def _parse_freight_rules_cached(
+    raw_rules: str,
+) -> Optional[Tuple[Tuple[Any, ...], Tuple[Any, ...]]]:
+    try:
+        parsed = json.loads(raw_rules)
+        if not isinstance(parsed, dict):
+            return None
+        price_tiers = parsed.get("priceTiers")
+        weight_rows = parsed.get("weightRows")
+        if not isinstance(price_tiers, list) or not isinstance(weight_rows, list):
+            return None
+        if not price_tiers or not weight_rows:
+            return None
+        sorted_tiers = tuple(
+            sorted(price_tiers, key=lambda t: _safe_float(t.get("minPrice"), 0.0))
+        )
+        sorted_rows = tuple(
+            sorted(weight_rows, key=lambda r: _safe_float(r.get("minWeightKg"), 0.0))
+        )
+    except Exception:
+        return None
+    return sorted_tiers, sorted_rows
+
+
 def parse_freight_rules(raw_rules: Any) -> Optional[Dict[str, Any]]:
     """Parse JSON or dict marketplace freight rules (priceTiers × weightRows)."""
     if not raw_rules:
         return None
-    parsed: Any = raw_rules
     if isinstance(raw_rules, str):
-        try:
-            parsed = json.loads(raw_rules)
-        except Exception:
+        cached = _parse_freight_rules_cached(raw_rules)
+        if cached is None:
             return None
+        price_tiers, weight_rows = cached
+        return {"priceTiers": list(price_tiers), "weightRows": list(weight_rows)}
+    parsed = raw_rules
     if not isinstance(parsed, dict):
         return None
     price_tiers = parsed.get("priceTiers")
@@ -347,18 +383,24 @@ def resolve_freight_rule_amount(
         return None
 
     config_ch = normalize_channel_for_config(channel_name)
-    parsed = parse_freight_rules(configs.get(f"marketplace_{config_ch}_freight_rules"))
-    if parsed is None:
-        return None
-
-    price_tiers = sorted(
-        parsed["priceTiers"],
-        key=lambda t: _safe_float(t.get("minPrice"), 0.0),
-    )
-    weight_rows = sorted(
-        parsed["weightRows"],
-        key=lambda r: _safe_float(r.get("minWeightKg"), 0.0),
-    )
+    raw_rules = configs.get(f"marketplace_{config_ch}_freight_rules")
+    if isinstance(raw_rules, str):
+        cached = _parse_freight_rules_cached(raw_rules)
+        if cached is None:
+            return None
+        price_tiers, weight_rows = cached
+    else:
+        parsed = parse_freight_rules(raw_rules)
+        if parsed is None:
+            return None
+        price_tiers = sorted(
+            parsed["priceTiers"],
+            key=lambda t: _safe_float(t.get("minPrice"), 0.0),
+        )
+        weight_rows = sorted(
+            parsed["weightRows"],
+            key=lambda r: _safe_float(r.get("minWeightKg"), 0.0),
+        )
     if not price_tiers or not weight_rows:
         return None
 

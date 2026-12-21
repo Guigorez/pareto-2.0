@@ -26,6 +26,10 @@ extratores_boleto/*
 **/.mypy_cache
 **/.DS_Store
 **/*.log
+**/.env*
+**/*.db
+**/*.sqlite*
+**/*.dump
 
 # Explicit root-level exclusions (defense in depth)
 frontend
@@ -35,7 +39,8 @@ docs
 preview
 postgres_data
 uploads
-planilhas
+planilhas/
+visual padrão/
 scratch
 tmp
 .tmp-*

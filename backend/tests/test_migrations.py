@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-ALEMBIC_HEAD = "20261124150000"
+ALEMBIC_HEAD = "20261221190000"
 
 
 def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
@@ -37,6 +37,9 @@ def test_migrate_bootstraps_empty_sqlite_database(tmp_path: Path) -> None:
 
     with sqlite3.connect(database_file) as connection:
         version = connection.execute("SELECT version_num FROM alembic_version").fetchone()
+        # An empty database is bootstrapped from SQLModel metadata and stamped,
+        # so no revision is replayed on this path. The Aurora schema is covered
+        # by the upgrade path below and by test_aurora_schema_migrations.py.
         assert version == (ALEMBIC_HEAD,)
         unique_indexes = {
             row[1]
@@ -235,3 +238,55 @@ def test_migrate_upgrades_a_database_at_the_previous_head(tmp_path: Path) -> Non
             for row in connection.execute("PRAGMA index_list('sales')").fetchall()
         }
         assert "ix_sales_company_issue_date" in sales_indexes
+        # The upgrade path, unlike the empty-database bootstrap, executes
+        # revision 20261214120000 and therefore provisions the Aurora schema.
+        tables = {
+            row[0]
+            for row in connection.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            ).fetchall()
+        }
+        assert {
+            "aurora_channels",
+            "aurora_messages",
+            "aurora_docs",
+            "aurora_tasks",
+            "aurora_events",
+            "aurora_chart_snapshots",
+            "aurora_decisions",
+            "aurora_automations",
+            "aurora_saved_number_alerts",
+        } <= tables
+        message_indexes = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA index_list('aurora_messages')"
+            ).fetchall()
+        }
+        assert {
+            "aurora_messages_channel_idx",
+            "aurora_messages_thread_idx",
+            "aurora_messages_pinned_idx",
+        } <= message_indexes
+        message_columns = {
+            row[1]
+            for row in connection.execute(
+                "PRAGMA table_info('aurora_messages')"
+            ).fetchall()
+        }
+        assert {
+            "company_id",
+            "channel_id",
+            "parent_id",
+            "reactions_json",
+            "pinned",
+            "linked_entity_type",
+            "linked_entity_id",
+        } <= message_columns
+        message_foreign_keys = {
+            row[2]
+            for row in connection.execute(
+                "PRAGMA foreign_key_list('aurora_messages')"
+            ).fetchall()
+        }
+        assert "aurora_channels" in message_foreign_keys

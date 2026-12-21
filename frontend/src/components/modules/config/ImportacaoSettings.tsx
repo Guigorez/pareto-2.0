@@ -1,366 +1,554 @@
 'use client'
 
-import { useState, useEffect } from 'react'
-import { Save } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
+import { useQuery } from '@tanstack/react-query'
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
+  ArrowRight,
+  ArrowUpRight,
+  Container,
+  Info,
+  RotateCcw,
+} from 'lucide-react'
 import { toast } from 'sonner'
+
+import { getOperations } from '@/api/purchase'
+import { useUserContext } from '@/context/UserContext'
+import { ImportContainerMiniArtwork } from '@/features/compras/aurora/ImportContainerLoadSvg'
+import {
+  computeOperationSegments,
+  type ImportSkuSegment,
+} from '@/features/compras/aurora/import-metrics'
+import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
 import { useTranslation } from '@/hooks/use-translation'
+import { Spinner } from '@/components/ui/spinner'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { cn } from '@/lib/utils'
+import mobile from './admin-mobile.module.css'
 
-type ContainerField = {
+type ContainerModel = {
   key: string
   label: string
-  description: string
-  nominal: string
+  kind: string
+  configDescription: string
+  nominal: number
 }
 
-type TaxField = {
-  key: string
+type OperationOption = {
+  id: number
   label: string
-  description: string
-  unit: '%' | 'R$'
-  effectLabel: string
+  segments: ImportSkuSegment[]
+  totalCbm: number
 }
 
-const CONTAINER_FIELDS: ContainerField[] = [
-  { key: 'cbm_20dry', label: "20' Dry", description: 'Carga seca padrão', nominal: '33.2 m³' },
-  { key: 'cbm_40std', label: "40' Standard", description: 'Carga seca standard', nominal: '67.7 m³' },
-  { key: 'cbm_40hc', label: "40' High Cube", description: 'Maior altura cúbica útil', nominal: '76.3 m³' },
-  { key: 'cbm_40nor', label: "40' NOR", description: 'Reefer desativado p/ carga seca', nominal: '60.0 m³' },
-  { key: 'cbm_20reefer', label: "20' Reefer", description: 'Carga refrigerada pequena', nominal: '28.3 m³' },
-  { key: 'cbm_40reefer', label: "40' Reefer", description: 'Carga refrigerada grande', nominal: '59.3 m³' },
+const CONTAINER_MODELS: ContainerModel[] = [
+  {
+    key: 'cbm_20dry',
+    label: "20' Dry",
+    kind: 'Carga seca',
+    configDescription: 'Carga seca padrão',
+    nominal: 33.2,
+  },
+  {
+    key: 'cbm_40std',
+    label: "40' Standard",
+    kind: 'Carga seca',
+    configDescription: 'Carga seca standard',
+    nominal: 67.7,
+  },
+  {
+    key: 'cbm_40hc',
+    label: "40' High Cube",
+    kind: 'Maior altura',
+    configDescription: 'Maior altura cúbica útil',
+    nominal: 76.3,
+  },
+  {
+    key: 'cbm_40nor',
+    label: "40' NOR",
+    kind: 'Reefer desativado',
+    configDescription: 'Reefer desativado p/ carga seca',
+    nominal: 60,
+  },
+  {
+    key: 'cbm_20reefer',
+    label: "20' Reefer",
+    kind: 'Refrigerado',
+    configDescription: 'Carga refrigerada pequena',
+    nominal: 28.3,
+  },
+  {
+    key: 'cbm_40reefer',
+    label: "40' Reefer",
+    kind: 'Refrigerado',
+    configDescription: 'Carga refrigerada grande',
+    nominal: 59.3,
+  },
 ]
 
-const TAX_FIELDS: TaxField[] = [
-  {
-    key: 'difal_rate',
-    label: 'DIFAL',
-    description: 'Diferencial de alíquota interestadual sobre o preço de venda.',
-    unit: '%',
-    effectLabel: 'sobre venda',
-  },
-  {
-    key: 'icms_venda_rate',
-    label: 'ICMS de Venda',
-    description: 'Percentual de ICMS sobre saída e circulação de mercadorias.',
-    unit: '%',
-    effectLabel: 'sobre venda',
-  },
-  {
-    key: 'pis_cofins_rate',
-    label: 'PIS / COFINS',
-    description: 'Alíquota combinada de tributos federais sobre o faturamento líquido.',
-    unit: '%',
-    effectLabel: 'sobre fat. líquido',
-  },
-  {
-    key: 'shopee_rate',
-    label: 'Comissão Shopee',
-    description: 'Taxa base percentual de intermediação do marketplace.',
-    unit: '%',
-    effectLabel: 'sobre venda bruta',
-  },
-  {
-    key: 'shopee_coupon_rate',
-    label: 'Cupom de Desconto Shopee',
-    description: 'Subsídio de cupom promocional como percentual de venda.',
-    unit: '%',
-    effectLabel: 'sobre venda',
-  },
-  {
-    key: 'inland_freight_rate',
-    label: 'Base Frete Interno',
-    description: 'Percentual do preço de venda estimado para transporte doméstico.',
-    unit: '%',
-    effectLabel: 'sobre venda',
-  },
-  {
-    key: 'other_sales_cost',
-    label: 'Outros Custos Fixos',
-    description: 'Custo operacional e logístico fixo de expedição por unidade vendida.',
-    unit: 'R$',
-    effectLabel: 'por unidade',
-  },
-]
+const DEFAULT_MODEL_KEY = 'cbm_40hc'
+
+const sectionTitleClass =
+  'text-[18px] font-semibold leading-tight tracking-[-0.035em] text-[var(--aurora-ink)]'
+
+const primaryButtonClass =
+  'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-[9px] bg-[var(--aurora-purple)] px-3.5 text-[13px] font-medium text-[var(--aurora-canvas)] transition-colors outline-none hover:bg-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45'
+
+const accentButtonClass =
+  'inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-transparent px-1.5 text-[13px] font-medium text-[var(--aurora-deep)] transition-colors outline-none hover:bg-[var(--aurora-tint)] hover:text-[var(--aurora-purple)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45'
+
+const numberFormatter2 = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+const numberFormatter1 = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 1,
+})
+
+const percentFormatter = new Intl.NumberFormat('pt-BR', {
+  maximumFractionDigits: 1,
+})
+
+function formatCbmNumber(value: number): string {
+  return numberFormatter2.format(Number.isFinite(value) ? value : 0)
+}
+
+function formatNominal(value: number): string {
+  return numberFormatter1.format(Number.isFinite(value) ? value : 0)
+}
+
+function formatPercent(value: number): string {
+  const safe = Number.isFinite(value) ? value : 0
+  return `${percentFormatter.format(safe)}%`
+}
+
+function buildContainerMap(
+  configs: Array<{ key: string; value: string }> | undefined
+): Record<string, string> {
+  const map: Record<string, string> = {}
+  CONTAINER_MODELS.forEach((model) => {
+    const match = configs?.find((config) => config.key === model.key)
+    const saved = match?.value?.trim()
+    map[model.key] = saved ? saved : String(model.nominal)
+  })
+  return map
+}
+
+function parseCapacity(raw: string | undefined, fallback: number): number {
+  const parsed = Number.parseFloat((raw ?? '').replace(',', '.'))
+  if (Number.isFinite(parsed) && parsed > 0) return parsed
+  return fallback
+}
 
 export function ImportacaoSettings() {
   const { t } = useTranslation()
+  const { activeCompanySlug } = useUserContext()
   const { data: configs, isLoading } = useAppConfigs()
   const updateConfig = useUpdateConfig()
+
   const [localContainers, setLocalContainers] = useState<Record<string, string>>({})
-  const [localTaxes, setLocalTaxes] = useState<Record<string, string>>({})
+  const [baselineContainers, setBaselineContainers] = useState<Record<string, string>>({})
+  const [selectedModelKey, setSelectedModelKey] = useState(DEFAULT_MODEL_KEY)
+  const [selectedOperationId, setSelectedOperationId] = useState('')
   const [isSavingContainers, setIsSavingContainers] = useState(false)
-  const [isSavingTaxes, setIsSavingTaxes] = useState(false)
+
+  const { data: operations, isLoading: isLoadingOperations } = useQuery({
+    queryKey: ['import-operations', activeCompanySlug],
+    queryFn: () => getOperations(),
+    staleTime: 1000 * 60,
+  })
 
   useEffect(() => {
-    if (configs) {
-      const containerMap: Record<string, string> = {}
-      const taxMap: Record<string, string> = {}
+    if (isLoading) return
+    const next = buildContainerMap(configs)
+    setLocalContainers(next)
+    setBaselineContainers(next)
+  }, [configs, isLoading])
 
-      configs.forEach((c) => {
-        if (c.key.startsWith('cbm_')) {
-          containerMap[c.key] = c.value
-        } else {
-          // Normaliza valores percentuais para exibição amigável (ex: 0.14 -> 14)
-          const field = TAX_FIELDS.find((f) => f.key === c.key)
-          if (field) {
-            const num = parseFloat(c.value)
-            if (field.unit === '%' && !isNaN(num) && num > 0 && num <= 1) {
-              taxMap[c.key] = (num * 100).toFixed(2).replace(/\.00$/, '')
-            } else {
-              taxMap[c.key] = c.value
-            }
-          }
-        }
-      })
+  const operationOptions = useMemo<OperationOption[]>(() => {
+    const list = Array.isArray(operations) ? operations : []
+    return list.map((operation) => {
+      const { segments, totalCbm } = computeOperationSegments(operation)
+      const name =
+        operation.name?.trim() || `Embarque #${operation.id}`
+      const code =
+        operation.invoice_number?.trim() &&
+        !name.toLowerCase().includes(operation.invoice_number.trim().toLowerCase())
+          ? ` · ${operation.invoice_number.trim()}`
+          : ''
+      return {
+        id: operation.id,
+        label: `${name}${code}`,
+        segments,
+        totalCbm,
+      }
+    })
+  }, [operations])
 
-      setLocalContainers(containerMap)
-      setLocalTaxes(taxMap)
+  useEffect(() => {
+    if (operationOptions.length === 0) {
+      setSelectedOperationId('')
+      return
     }
-  }, [configs])
+    setSelectedOperationId((current) => {
+      if (current && operationOptions.some((option) => String(option.id) === current)) {
+        return current
+      }
+      const preferred =
+        operationOptions.find((option) => option.totalCbm > 0) ?? operationOptions[0]
+      return String(preferred.id)
+    })
+  }, [operationOptions])
+
+  const selectedOperation = useMemo(
+    () => operationOptions.find((option) => String(option.id) === selectedOperationId),
+    [operationOptions, selectedOperationId]
+  )
+
+  const selectedModel =
+    CONTAINER_MODELS.find((model) => model.key === selectedModelKey) ??
+    CONTAINER_MODELS[2]
+
+  const capacity = parseCapacity(
+    localContainers[selectedModel.key],
+    selectedModel.nominal
+  )
+  const loadCbm = selectedOperation?.totalCbm ?? 0
+  const segments = selectedOperation?.segments ?? []
+  const occupancy = capacity > 0 ? (loadCbm * 100) / capacity : 0
+  const freeCbm = capacity - loadCbm
+  const isOverCapacity = freeCbm < 0
+  const isNearCapacity = !isOverCapacity && occupancy > 95
+
+  const isDirty = useMemo(
+    () =>
+      CONTAINER_MODELS.some(
+        (model) =>
+          (localContainers[model.key] ?? '') !==
+          (baselineContainers[model.key] ?? '')
+      ),
+    [localContainers, baselineContainers]
+  )
 
   const handleContainerChange = (key: string, value: string) => {
+    setSelectedModelKey(key)
     setLocalContainers((prev) => ({ ...prev, [key]: value }))
   }
 
-  const handleTaxChange = (key: string, value: string) => {
-    setLocalTaxes((prev) => ({ ...prev, [key]: value }))
+  const handleRestoreDefaults = () => {
+    const defaults: Record<string, string> = {}
+    CONTAINER_MODELS.forEach((model) => {
+      defaults[model.key] = String(model.nominal)
+    })
+    setLocalContainers(defaults)
   }
 
   const handleSaveContainers = async () => {
     try {
       setIsSavingContainers(true)
+      const snapshot = { ...localContainers }
       await Promise.all(
-        CONTAINER_FIELDS.map((field) =>
+        CONTAINER_MODELS.map((model) =>
           updateConfig.mutateAsync({
-            key: field.key,
-            value: localContainers[field.key] || '0',
-            description: field.description,
+            key: model.key,
+            value: snapshot[model.key] || '0',
+            description: model.configDescription,
           })
         )
       )
+      setBaselineContainers(snapshot)
       toast.success('Capacidades dos contêineres salvas com sucesso.')
     } catch {
-      toast.error(t('settingsModules.importacao.error') as string || 'Erro ao salvar capacidades')
+      toast.error(
+        (t('settingsModules.importacao.error') as string) ||
+          'Erro ao salvar capacidades'
+      )
     } finally {
       setIsSavingContainers(false)
     }
   }
 
-  const handleSaveTaxes = async () => {
-    try {
-      setIsSavingTaxes(true)
-      await Promise.all(
-        TAX_FIELDS.map((field) => {
-          const raw = localTaxes[field.key] || '0'
-          const num = parseFloat(raw.replace(',', '.'))
-          let valToSave = raw
-
-          if (field.unit === '%' && !isNaN(num)) {
-            // Se o usuário digitou 14, salva 0.14 para compatibilidade com o cálculo backend
-            valToSave = num > 1 ? (num / 100).toString() : num.toString()
-          }
-
-          return updateConfig.mutateAsync({
-            key: field.key,
-            value: valToSave,
-            description: field.description,
-          })
-        })
-      )
-      toast.success('Alíquotas e parâmetros de venda salvos com sucesso.')
-    } catch {
-      toast.error(t('settingsModules.importacao.error') as string || 'Erro ao salvar alíquotas')
-    } finally {
-      setIsSavingTaxes(false)
-    }
-  }
-
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center p-16 gap-3">
+      <div className="flex h-48 items-center justify-center gap-2 text-xs text-[var(--aurora-muted)]">
         <Spinner size="md" variant="muted" />
-        <p className="text-xs text-muted-foreground">Carregando parâmetros de importação...</p>
+        <span>Carregando parâmetros de importação...</span>
       </div>
     )
   }
 
+  const occupancyBadgeClass = isOverCapacity
+    ? 'bg-rose-500/12 text-rose-700 dark:bg-rose-400/15 dark:text-rose-300'
+    : isNearCapacity
+      ? 'bg-amber-500/14 text-amber-700 dark:bg-amber-400/15 dark:text-amber-300'
+      : 'bg-[var(--aurora-mint)] text-[var(--aurora-green)]'
+
+  const progressBarClass = isOverCapacity
+    ? 'bg-rose-500 dark:bg-rose-400'
+    : isNearCapacity
+      ? 'bg-amber-500 dark:bg-amber-300'
+      : 'bg-[var(--aurora-green)]'
+
+  const progressWidth = Math.max(0, Math.min(100, occupancy))
+
   return (
-    <div className="space-y-6">
-      {/* ── Card 1: Capacidades de Contêineres (m³) ── */}
-      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
-        <CardHeader className="py-3.5 px-5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <CardTitle className="text-sm font-semibold tracking-tight text-foreground">
-                Capacidade dos Contêineres (m³)
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                Defina a cubagem útil estimada para cálculo do percentual de estufagem e ocupação marítima.
-              </CardDescription>
-            </div>
-            <Button
-              size="sm"
-              onClick={handleSaveContainers}
-              disabled={isSavingContainers}
-              className="gap-1.5 shrink-0 h-8 text-xs font-medium"
+    <div className={cn('font-sans text-[13px] text-[var(--aurora-ink)]', mobile.root)}>
+      <div className="grid grid-cols-1 gap-7 pb-2 pt-1 md:grid-cols-2 lg:gap-10">
+        {/* ── Coluna esquerda: Volume por modelo ── */}
+        <section className="min-w-0">
+          <div className="mb-[18px] flex min-h-[30px] flex-wrap items-center justify-between gap-3">
+            <h2 className={sectionTitleClass}>Volume por modelo</h2>
+            <button
+              type="button"
+              onClick={handleRestoreDefaults}
+              className={cn(accentButtonClass, mobile.actionButton)}
             >
-              {isSavingContainers ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
-              Salvar Capacidades
-            </Button>
+              <RotateCcw className="h-[15px] w-[15px]" aria-hidden="true" />
+              Restaurar
+            </button>
           </div>
-        </CardHeader>
-        <CardContent className="p-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {CONTAINER_FIELDS.map((field) => {
-              const val = localContainers[field.key] || ''
+
+          <div className="grid gap-1">
+            {CONTAINER_MODELS.map((model) => {
+              const selected = model.key === selectedModelKey
               return (
-                <div key={field.key} className="space-y-1.5">
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor={field.key} className="text-xs font-medium text-foreground cursor-pointer">
-                      {field.label}
-                    </Label>
-                    {field.nominal && (
-                      <span className="text-[10px] text-muted-foreground font-mono">
-                        Nom: {field.nominal}
-                      </span>
-                    )}
-                  </div>
-                  <div className="relative">
-                    <Input
-                      id={field.key}
-                      type="number"
-                      step="0.1"
-                      value={val}
-                      placeholder="0.0"
-                      onChange={(e) => handleContainerChange(field.key, e.target.value)}
-                      className="pr-10 text-right font-mono text-xs tabular-nums h-8"
+                <div
+                  key={model.key}
+                  onClick={() => setSelectedModelKey(model.key)}
+                  className={cn(
+                    'flex items-center justify-between gap-3 rounded-[9px] px-3 py-2.5 transition-colors',
+                    selected
+                      ? 'bg-[var(--aurora-tint)]'
+                      : 'bg-transparent hover:bg-[var(--aurora-hover)]',
+                    mobile.modelRow
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setSelectedModelKey(model.key)}
+                    aria-pressed={selected}
+                    title={`Comparar ${model.label}`}
+                    className="group flex min-w-0 flex-1 cursor-pointer items-center gap-3 border-0 bg-transparent p-0 text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
+                  >
+                    <Container
+                      className={cn(
+                        'h-[19px] w-[19px] shrink-0 transition-colors',
+                        selected
+                          ? 'text-[var(--aurora-deep)]'
+                          : 'text-[var(--aurora-muted)] group-hover:text-[var(--aurora-deep)]'
+                      )}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
                     />
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
+                    <span className="grid min-w-0 gap-0.5">
+                      <b
+                        className={cn(
+                          'truncate text-[13.5px] leading-snug font-semibold tracking-[-0.015em]',
+                          selected
+                            ? 'text-[var(--aurora-deep)]'
+                            : 'text-[var(--aurora-ink)] group-hover:text-[var(--aurora-deep)]'
+                        )}
+                      >
+                        {model.label}
+                      </b>
+                      <small
+                        className={cn(
+                          'truncate text-[11.5px] leading-snug font-normal',
+                          selected
+                            ? 'text-[var(--aurora-deep)] opacity-80'
+                            : 'text-[var(--aurora-muted)]'
+                        )}
+                      >
+                        {model.kind} · {formatNominal(model.nominal)} m³
+                      </small>
+                    </span>
+                  </button>
+
+                  <label
+                    className={cn(
+                      'flex h-9 w-[42%] max-w-[116px] min-w-[92px] shrink-0 items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 shadow-[0_1px_2px_#25164008] transition-[border-color,box-shadow] focus-within:border-[var(--aurora-purple)] focus-within:shadow-[0_0_0_3px_var(--aurora-tint)]',
+                      mobile.modelInput
+                    )}
+                    onClick={(event) => event.stopPropagation()}
+                  >
+                    <span className="shrink-0 text-xs font-normal text-[var(--aurora-muted)]">
                       m³
                     </span>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground">
-                    {field.description}
-                  </p>
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="0.1"
+                      value={localContainers[model.key] ?? ''}
+                      placeholder={String(model.nominal)}
+                      aria-label={`Volume de ${model.label}`}
+                      onChange={(event) =>
+                        handleContainerChange(model.key, event.target.value)
+                      }
+                      onFocus={() => setSelectedModelKey(model.key)}
+                      className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-right text-[13px] font-medium text-[var(--aurora-ink)] tabular-nums outline-none [appearance:textfield] placeholder:text-[var(--aurora-soft)] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                    />
+                  </label>
                 </div>
               )
             })}
           </div>
-        </CardContent>
-      </Card>
 
-      {/* ── Card 2: Alíquotas Fiscais & Custos de Venda ── */}
-      <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs overflow-hidden">
-        <CardHeader className="py-3.5 px-5 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b]">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <CardTitle className="text-sm font-semibold tracking-tight text-foreground">
-                Alíquotas Fiscais & Custos de Venda
-              </CardTitle>
-              <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                Parâmetros utilizados automaticamente na formação de preço e custos de venda (MC e MC NETO).
-              </CardDescription>
+          {(isDirty || isSavingContainers) && (
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={handleSaveContainers}
+                disabled={isSavingContainers}
+                className={cn(primaryButtonClass, mobile.actionButton, mobile.fullWidth)}
+              >
+                {isSavingContainers ? (
+                  <Spinner size="sm" variant="current" />
+                ) : (
+                  <>
+                    Salvar alterações
+                    <ArrowRight className="h-[15px] w-[15px]" aria-hidden="true" />
+                  </>
+                )}
+              </button>
             </div>
-            <Button
-              size="sm"
-              onClick={handleSaveTaxes}
-              disabled={isSavingTaxes}
-              className="gap-1.5 shrink-0 h-8 text-xs font-medium"
-            >
-              {isSavingTaxes ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
-              Salvar Alíquotas
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="p-0">
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow className="bg-zinc-50/70 dark:bg-zinc-900/40 border-b border-zinc-200/80 dark:border-zinc-800/80 hover:bg-zinc-50/70 dark:hover:bg-zinc-900/40">
-                  <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 py-2.5 px-5 w-48">
-                    Parâmetro / Tributo
-                  </TableHead>
-                  <TableHead className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 py-2.5 px-4">
-                    Descrição Operacional
-                  </TableHead>
-                  <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 py-2.5 px-4 w-40">
-                    Alíquota / Valor
-                  </TableHead>
-                  <TableHead className="text-right text-[11px] font-medium text-zinc-500 dark:text-zinc-400 py-2.5 px-5 w-44">
-                    Efeito no Cálculo
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {TAX_FIELDS.map((field) => {
-                  const raw = localTaxes[field.key] || ''
-                  const parsed = parseFloat(raw.replace(',', '.'))
-                  let formattedEffect = '—'
-                  if (!isNaN(parsed) && raw !== '') {
-                    if (field.unit === '%') {
-                      formattedEffect = `${parsed.toFixed(2)}% ${field.effectLabel}`
-                    } else if (field.unit === 'R$') {
-                      formattedEffect = `R$ ${parsed.toFixed(2)} ${field.effectLabel}`
-                    }
-                  }
+          )}
+        </section>
 
-                  return (
-                    <TableRow
-                      key={field.key}
-                      className="border-b border-border/50 hover:bg-muted/10 transition-colors"
-                    >
-                      <TableCell className="py-3 px-5">
-                        <Label
-                          htmlFor={field.key}
-                          className="text-xs font-semibold text-foreground cursor-pointer block"
-                        >
-                          {field.label}
-                        </Label>
-                      </TableCell>
-                      <TableCell className="py-3 px-4 text-xs text-muted-foreground">
-                        {field.description}
-                      </TableCell>
-                      <TableCell className="py-3 px-4 text-right">
-                        <div className="relative inline-block w-28">
-                          <Input
-                            id={field.key}
-                            type="number"
-                            step={field.unit === '%' ? '0.01' : '0.10'}
-                            value={raw}
-                            placeholder="0.00"
-                            onChange={(e) => handleTaxChange(field.key, e.target.value)}
-                            className="pr-7 text-right font-mono text-xs tabular-nums h-8"
-                          />
-                          <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-mono text-muted-foreground pointer-events-none">
-                            {field.unit}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="py-3 px-5 text-right font-mono text-xs font-medium tabular-nums text-foreground">
-                        {formattedEffect}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
+        {/* ── Coluna direita: Comparar carga ── */}
+        <section className="min-w-0">
+          <div className={cn('mb-[18px] flex min-h-[30px] items-center justify-between gap-3', mobile.compareHead)}>
+            <h2 className={sectionTitleClass}>Comparar carga</h2>
+            <Select
+              value={selectedOperationId}
+              onValueChange={setSelectedOperationId}
+              disabled={operationOptions.length === 0 || isLoadingOperations}
+            >
+              <SelectTrigger
+                size="sm"
+                aria-label="Selecionar embarque para comparar"
+                className={cn(
+                  'h-8 min-h-8 w-auto min-w-[168px] max-w-[240px] shrink-0 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-xs font-medium text-[var(--aurora-ink)] shadow-[0_1px_2px_#211e3010] transition-colors hover:bg-[var(--aurora-hover)] data-[state=open]:bg-[var(--aurora-hover)] [&_svg]:text-[var(--aurora-muted)]',
+                  mobile.compareSelect
+                )}
+              >
+                <SelectValue
+                  placeholder={
+                    isLoadingOperations ? 'Carregando...' : 'Sem embarques'
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent className={cn('border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-ink)]', mobile.selectContent)}>
+                {operationOptions.map((option) => (
+                  <SelectItem
+                    key={option.id}
+                    value={String(option.id)}
+                    className="text-xs text-[var(--aurora-ink)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-deep)] data-[state=checked]:text-[var(--aurora-deep)]"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span className="truncate">{option.label}</span>
+                      <span className="shrink-0 text-[11px] text-[var(--aurora-muted)] tabular-nums">
+                        {formatCbmNumber(option.totalCbm)} m³
+                      </span>
+                    </span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-        </CardContent>
-      </Card>
+
+          <div className={cn('my-4 flex h-[clamp(150px,17.4cqw,208px)] items-center justify-center sm:my-5', mobile.containerArt)}>
+            <ImportContainerMiniArtwork
+              segments={segments}
+              totalCbm={loadCbm}
+              className="h-full w-full"
+            />
+          </div>
+
+          <div className="min-w-0">
+            <b className="block text-[15px] leading-snug font-semibold tracking-[-0.02em] text-[var(--aurora-ink)]">
+              {selectedModel.label}
+            </b>
+
+            <div className="mb-3 mt-2 flex items-center justify-between gap-3 text-[13px]">
+              <span className="min-w-0 tabular-nums text-[var(--aurora-ink)]">
+                {formatCbmNumber(loadCbm)} de {formatCbmNumber(capacity)} m³
+              </span>
+              <span
+                className={cn(
+                  'inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[12px] font-medium whitespace-nowrap tabular-nums',
+                  occupancyBadgeClass
+                )}
+              >
+                {formatPercent(occupancy)}
+              </span>
+            </div>
+
+            <span
+              className="block h-1.5 w-full overflow-hidden rounded-full bg-[var(--aurora-neutral)]"
+              role="progressbar"
+              aria-label="Ocupação do contêiner"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progressWidth)}
+            >
+              <span
+                className={cn(
+                  'block h-full rounded-full transition-[width] duration-300',
+                  progressBarClass
+                )}
+                style={{ width: `${progressWidth}%` }}
+              />
+            </span>
+
+            <p className="mt-3 text-[12.5px] leading-relaxed text-[var(--aurora-muted)]">
+              {isOverCapacity
+                ? `${formatCbmNumber(Math.abs(freeCbm))} m³ de excedente`
+                : `${formatCbmNumber(freeCbm)} m³ livres`}
+            </p>
+
+            {!selectedOperation && !isLoadingOperations && (
+              <p className="mt-1 text-[12px] leading-relaxed text-[var(--aurora-muted)]">
+                Nenhum embarque disponível para comparar.
+              </p>
+            )}
+
+            <div className="mt-3">
+              <Link
+                href="/compras/planejamento"
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-[var(--aurora-deep)] outline-none transition-colors hover:text-[var(--aurora-purple)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]',
+                  mobile.inlineLink
+                )}
+              >
+                Abrir manifesto
+                <ArrowUpRight className="h-[14px] w-[14px]" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <p className="mt-4 flex items-start gap-2 border-t border-[var(--aurora-line)] pt-4 text-[12.5px] leading-relaxed text-[var(--aurora-muted)]">
+        <Info
+          className="mt-0.5 h-3.5 w-3.5 shrink-0"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+        <span>
+          A comparação considera apenas o volume declarado da carga selecionada. Os
+          campos começam com os volumes nominais do Pareto; os ajustes são salvos nas
+          configurações da empresa e não alteram o embarque.
+        </span>
+      </p>
     </div>
   )
 }
-

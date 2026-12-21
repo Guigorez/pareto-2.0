@@ -475,12 +475,15 @@ async fn overview(
     headers: axum::http::HeaderMap,
 ) -> Result<Json<Value>, ApiError> {
     let company_id = authorize(&state, &headers).await?;
-    let teams = sqlx::query("SELECT id,company_id,team_id,user_id,membership_role,authority_level,is_active,starts_at,ends_at,created_at,updated_at FROM organization_team_memberships WHERE company_id=$1 AND is_active=TRUE ORDER BY created_at")
-        .bind(company_id).fetch_all(&state.db).await.map_err(|_| db_error())?;
-    let functions = sqlx::query("SELECT id,company_id,user_id,function_id,is_primary,is_active,starts_at,ends_at,assigned_by,reason,created_at,updated_at FROM user_function_assignments WHERE company_id=$1 AND is_active=TRUE ORDER BY created_at")
-        .bind(company_id).fetch_all(&state.db).await.map_err(|_| db_error())?;
-    let responsibilities = sqlx::query("SELECT id,company_id,user_id,responsibility_id,assignment_kind,is_active,starts_at,ends_at,granted_by,reason,created_at,updated_at FROM user_responsibility_assignments WHERE company_id=$1 AND is_active=TRUE ORDER BY created_at")
-        .bind(company_id).fetch_all(&state.db).await.map_err(|_| db_error())?;
+    let (teams, functions, responsibilities) = tokio::try_join!(
+        sqlx::query("SELECT id,company_id,team_id,user_id,membership_role,authority_level,is_active,starts_at,ends_at,created_at,updated_at FROM organization_team_memberships WHERE company_id=$1 AND is_active=TRUE ORDER BY created_at")
+            .bind(company_id).fetch_all(&state.db),
+        sqlx::query("SELECT id,company_id,user_id,function_id,is_primary,is_active,starts_at,ends_at,assigned_by,reason,created_at,updated_at FROM user_function_assignments WHERE company_id=$1 AND is_active=TRUE ORDER BY created_at")
+            .bind(company_id).fetch_all(&state.db),
+        sqlx::query("SELECT id,company_id,user_id,responsibility_id,assignment_kind,is_active,starts_at,ends_at,granted_by,reason,created_at,updated_at FROM user_responsibility_assignments WHERE company_id=$1 AND is_active=TRUE ORDER BY created_at")
+            .bind(company_id).fetch_all(&state.db),
+    )
+    .map_err(|_| db_error())?;
 
     let team_memberships: Vec<Value> = teams.into_iter().map(|r| json!({
         "id": r.try_get::<i32,_>("id").unwrap_or_default(), "company_id": r.try_get::<i32,_>("company_id").unwrap_or_default(),
@@ -678,10 +681,10 @@ async fn create_role(
         }
     };
     let id: i32 = row.try_get("id").map_err(|_| db_error())?;
-    for capability_id in &capability_ids {
-        sqlx::query("INSERT INTO access_role_capabilities(role_id,capability_id,created_at) VALUES($1,$2,timezone('UTC',now()))")
+    if !capability_ids.is_empty() {
+        sqlx::query("INSERT INTO access_role_capabilities(role_id,capability_id,created_at) SELECT $1, t.capability_id, timezone('UTC',now()) FROM unnest($2::integer[]) AS t(capability_id)")
             .bind(id)
-            .bind(capability_id)
+            .bind(&capability_ids)
             .execute(&mut *tx)
             .await
             .map_err(|_| db_error())?;
@@ -753,15 +756,13 @@ async fn update_role(
             .execute(&mut *tx)
             .await
             .map_err(|_| db_error())?;
-        for capability_id in ids {
-            sqlx::query(
-                "INSERT INTO access_role_capabilities(role_id,capability_id,created_at) VALUES($1,$2,timezone('UTC',now()))",
-            )
-            .bind(role_id)
-            .bind(capability_id)
-            .execute(&mut *tx)
-            .await
-            .map_err(|_| db_error())?;
+        if !ids.is_empty() {
+            sqlx::query("INSERT INTO access_role_capabilities(role_id,capability_id,created_at) SELECT $1, t.capability_id, timezone('UTC',now()) FROM unnest($2::integer[]) AS t(capability_id)")
+                .bind(role_id)
+                .bind(ids)
+                .execute(&mut *tx)
+                .await
+                .map_err(|_| db_error())?;
         }
     }
     let row = sqlx::query("UPDATE access_roles SET name=COALESCE($3,name),description=COALESCE($4,description),default_scope=COALESCE($5,default_scope),is_active=COALESCE($6,is_active),updated_at=now() WHERE id=$1 AND company_id=$2 RETURNING id,company_id,slug,name,description,default_scope,is_system,is_active,created_at,updated_at")
@@ -876,9 +877,9 @@ async fn create_responsibility(
         }
     };
     let id: i32 = row.try_get("id").map_err(|_| db_error())?;
-    for capability_id in &capability_ids {
-        sqlx::query("INSERT INTO responsibility_capabilities(responsibility_id,capability_id,created_at) VALUES($1,$2,now())")
-            .bind(id).bind(capability_id).execute(&mut *tx).await.map_err(|_| db_error())?;
+    if !capability_ids.is_empty() {
+        sqlx::query("INSERT INTO responsibility_capabilities(responsibility_id,capability_id,created_at) SELECT $1, t.capability_id, now() FROM unnest($2::integer[]) AS t(capability_id)")
+            .bind(id).bind(&capability_ids).execute(&mut *tx).await.map_err(|_| db_error())?;
     }
     let after = json!({"slug":payload.slug,"name":payload.name,"description":payload.description,
         "function_id":payload.function_id,"team_id":payload.team_id,"default_scope":payload.default_scope,
@@ -942,9 +943,9 @@ async fn update_responsibility(
             .execute(&mut *tx)
             .await
             .map_err(|_| db_error())?;
-        for capability_id in ids {
-            sqlx::query("INSERT INTO responsibility_capabilities(responsibility_id,capability_id,created_at) VALUES($1,$2,now())")
-                .bind(responsibility_id).bind(capability_id).execute(&mut *tx).await.map_err(|_| db_error())?;
+        if !ids.is_empty() {
+            sqlx::query("INSERT INTO responsibility_capabilities(responsibility_id,capability_id,created_at) SELECT $1, t.capability_id, now() FROM unnest($2::integer[]) AS t(capability_id)")
+                .bind(responsibility_id).bind(ids).execute(&mut *tx).await.map_err(|_| db_error())?;
         }
     }
     let row = sqlx::query("UPDATE operational_responsibilities SET name=COALESCE($3,name),description=COALESCE($4,description),function_id=COALESCE($5,function_id),team_id=COALESCE($6,team_id),default_scope=COALESCE($7,default_scope),is_sensitive=COALESCE($8,is_sensitive),is_active=COALESCE($9,is_active),updated_at=now() WHERE id=$1 AND company_id=$2 RETURNING id,company_id,function_id,team_id,slug,name,description,default_scope,is_sensitive,is_active,created_at,updated_at")

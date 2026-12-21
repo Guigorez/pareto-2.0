@@ -1,29 +1,22 @@
 'use client';
 
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import React, { useState, useEffect, useMemo } from 'react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import React, { useState, useMemo } from 'react';
 import {
     Dialog,
     DialogContent,
-    DialogHeader,
+    DialogDescription,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PurchaseItem } from "@/api/purchase";
-import { Badge } from "@/components/ui/badge";
-import { TagBadge } from "@/components/ui/tag-badge";
-import { MarginBadge } from "@/components/ui/margin-badge";
 import { BareButton, Button } from "@/components/ui/button";
-import { KpiCard, KpiGrid } from "@/components/layout/page/KpiCard";
 import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
     ShoppingBag,
-    Package,
     Box,
     DollarSign,
-    TrendingUp,
     Truck,
     Scale,
     FileSpreadsheet,
@@ -31,14 +24,41 @@ import {
     ShieldCheck,
     Search,
     ExternalLink,
-    Edit3,
-    Check,
     Layers,
-    Receipt,
     Calculator,
     ArrowUpRight,
-    Sparkles
 } from "lucide-react";
+import styles from './ProductDetailModal.module.css';
+
+const USD_FORMATTER = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const BRL_FORMATTER = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const PERCENT_FORMATTER = new Intl.NumberFormat('pt-BR', {
+    style: 'percent',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+});
+const NUMBER_FORMATTERS = new Map<number, Intl.NumberFormat>();
+
+function formatUSD(val: number | string | undefined | null) {
+    return USD_FORMATTER.format(Number(val) || 0);
+}
+function formatBRL(val: number | string | undefined | null) {
+    return BRL_FORMATTER.format(Number(val) || 0);
+}
+function formatPercent(val: number | string | undefined | null) {
+    return PERCENT_FORMATTER.format(Number(val) || 0);
+}
+function formatNumber(val: number | string | undefined | null, dec: number = 2) {
+    let formatter = NUMBER_FORMATTERS.get(dec);
+    if (!formatter) {
+        formatter = new Intl.NumberFormat('pt-BR', {
+            minimumFractionDigits: dec,
+            maximumFractionDigits: dec,
+        });
+        NUMBER_FORMATTERS.set(dec, formatter);
+    }
+    return formatter.format(Number(val) || 0);
+}
 
 interface ProductDetailModalProps {
     item: PurchaseItem | null;
@@ -53,18 +73,23 @@ export function ProductDetailModal(props: ProductDetailModalProps) {
     return <ProductDetailContent {...props} item={props.item} />;
 }
 
-function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSuccess }: Omit<ProductDetailModalProps, 'item'> & { item: PurchaseItem }) {
+function ProductDetailContent({ item, exchangeRate, open, onOpenChange }: Omit<ProductDetailModalProps, 'item'> & { item: PurchaseItem }) {
 
     const [activeTab, setActiveTab] = useState('marketplaces');
     const [auditSearch, setAuditSearch] = useState('');
     const [auditCategory, setAuditCategory] = useState('all');
     const [auditChannel, setAuditChannel] = useState<'shopee' | 'ponderado' | 'mercado_livre' | 'amazon' | 'magalu' | 'site'>('shopee');
 
-    // Number formatters
-    const formatUSD = (val: number | string | undefined | null) => new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(val) || 0);
-    const formatBRL = (val: number | string | undefined | null) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(val) || 0);
-    const formatPercent = (val: number | string | undefined | null) => new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(val) || 0);
-    const formatNumber = (val: number | string | undefined | null, dec: number = 2) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(Number(val) || 0);
+    // Tons semânticos Aurora: verde somente para valores positivos, vermelho para negativos.
+    const numericTone = (value: number | string | undefined | null) => Number(value) || 0;
+    const textTone = (value: number | string | undefined | null) => {
+        const n = numericTone(value);
+        return n > 0 ? styles.tonePositive : n < 0 ? styles.toneNegative : styles.toneNeutral;
+    };
+    const badgeTone = (value: number | string | undefined | null) => {
+        const n = numericTone(value);
+        return n > 0 ? styles.badgePositive : n < 0 ? styles.badgeNegative : styles.badgeNeutral;
+    };
 
     // Full audit rows list for the audit view (calculados dinamicamente)
     const allAuditRows = useMemo(() => {
@@ -290,148 +315,203 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-5xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-card text-foreground border border-border shadow-2xl rounded-xl">
-                
-                {/* ── 1. Top Header Bar (Pareto 2.0 Standard) ── */}
-                <div className="px-6 py-4 bg-muted/20 border-b border-border flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
-                            {item.photo_url ? (
-                                <img src={item.photo_url} alt={item.product_name} className="w-full h-full object-cover rounded-xl" />
-                            ) : (
-                                <Calculator className="w-5 h-5 text-primary" />
-                            )}
-                        </div>
-                        <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                                <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display truncate">
-                                    Memória de Cálculo Detalhada
-                                </DialogTitle>
-                                {item.ncm_code && (
-                                    <TagBadge color="#64748b" className="font-mono text-[10px] font-semibold">
-                                        NCM {item.ncm_code}
-                                    </TagBadge>
-                                )}
-                            </div>
-                            <p className="text-xs text-muted-foreground truncate mt-0.5">
-                                <span className="font-semibold text-foreground">{item.product_name}</span>
-                                {item.supplier && ` · Fornecedor: ${item.supplier}`}
-                                {item.description && ` · ${item.description}`}
-                            </p>
-                        </div>
-                    </div>
+            <DialogContent
+                showCloseButton={false}
+                overlayClassName="bg-[#1c1828]/35 backdrop-blur-[4px] dark:bg-black/55"
+                className={cn(
+                    styles.modal,
+                    "sm:max-w-5xl max-h-[92vh] sm:max-h-[92vh] flex flex-col gap-0 overflow-hidden rounded-[18px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-0 text-[var(--aurora-ink)] shadow-2xl shadow-black/10 outline-none"
+                )}
+            >
+                <DialogDescription className="sr-only">
+                    Memória de cálculo detalhada do item {item.product_name}.
+                </DialogDescription>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
-                        <TagBadge color="#2563eb" className="gap-1 font-mono text-xs px-2.5 py-1">
-                            <DollarSign className="w-3 h-3" />
-                            <span>Câmbio: {formatBRL(exchangeRate)}</span>
-                        </TagBadge>
-                        <MarginBadge value={(item.margin_net_percent || 0) * 100} className="text-xs px-2.5 py-1 font-bold">
-                            MC: {formatPercent(item.margin_net_percent)}
-                        </MarginBadge>
+                {/* ── 1. Cabeçalho ── */}
+                <div className={cn(styles.header, "shrink-0")}>
+                    <div className="px-5 py-4 sm:px-6 sm:py-5">
+                        <div className="flex flex-col gap-3.5 sm:flex-row sm:items-start sm:justify-between">
+                            <div className="flex min-w-0 items-start gap-3.5">
+                                <div className={styles.iconCapsule}>
+                                    {item.photo_url ? (
+                                        // eslint-disable-next-line @next/next/no-img-element
+                                        <img src={item.photo_url} alt={item.product_name} className="h-full w-full object-cover" />
+                                    ) : (
+                                        <Calculator size={22} strokeWidth={1.8} />
+                                    )}
+                                </div>
+                                <div className="min-w-0">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <DialogTitle className="font-display text-base font-semibold leading-snug tracking-tight text-[var(--aurora-ink)]">
+                                            Memória de Cálculo Detalhada
+                                        </DialogTitle>
+                                        {item.ncm_code && (
+                                            <span className={cn(
+                                                styles.badge,
+                                                styles.badgeMono,
+                                                styles.badgeNeutral,
+                                                "border-[var(--aurora-line)] bg-[var(--aurora-neutral)] text-[var(--aurora-muted)]"
+                                            )}>
+                                                NCM {item.ncm_code}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <p className="mt-1 truncate text-xs text-[var(--aurora-muted)]">
+                                        <span className="font-semibold text-[var(--aurora-ink)]">{item.product_name}</span>
+                                        {item.supplier && ` · Fornecedor: ${item.supplier}`}
+                                        {item.description && ` · ${item.description}`}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex shrink-0 flex-wrap items-center gap-2">
+                                <span className={cn(styles.badge, styles.badgeMono, "px-2.5")}>
+                                    <DollarSign size={12} />
+                                    <span>Câmbio: {formatBRL(exchangeRate)}</span>
+                                </span>
+                                <span className={cn(styles.badge, styles.badgeMono, badgeTone(item.margin_net_percent), "px-2.5")}>
+                                    MC: {formatPercent(item.margin_net_percent)}
+                                </span>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                {/* ── 2. Modal Body with Scroll ── */}
-                <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
-                    
-                    {/* ── Top Executive KPI Summary Grid (4 Cards - Padrão Pareto 2.0/3.0) ── */}
-                    <KpiGrid cols={4} className="mb-0">
+                {/* ── 2. Corpo com rolagem ── */}
+                <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 sm:px-6">
+
+                    {/* ── Faixa executiva de KPIs ── */}
+                    <div className={styles.kpiPanel}>
                         {/* KPI 1: Custo Unitário Final */}
-                        <KpiCard
-                            title="Custo Unit. Final (CIF)"
-                            value={formatBRL(item.unit_final_cost)}
-                            subtitle={`FOB: ${formatUSD(item.unit_fob)} · EXW: ${formatUSD(item.unit_exw)}`}
-                            badge={<TagBadge color="#64748b">CIF</TagBadge>}
-                        />
+                        <div className={styles.kpiCell}>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className={styles.kpiLabel}>Custo Unit. Final (CIF)</span>
+                                <span className={cn(styles.badge, styles.badgeMono, styles.badgeNeutral)}>CIF</span>
+                            </div>
+                            <span className={styles.kpiValue}>{formatBRL(item.unit_final_cost)}</span>
+                            <span className={styles.kpiHint}>
+                                FOB: {formatUSD(item.unit_fob)} · EXW: {formatUSD(item.unit_exw)}
+                            </span>
+                        </div>
 
                         {/* KPI 2: Preço & Markup */}
-                        <KpiCard
-                            title="Preço de Venda"
-                            value={formatBRL(item.sale_price || item.our_price)}
-                            subtitle={`Markup: ${(item.markup || 0).toFixed(2)}x`}
-                            badge={<TagBadge color="#2563eb">{(item.markup || 0).toFixed(2)}x</TagBadge>}
-                        />
+                        <div className={styles.kpiCell}>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className={styles.kpiLabel}>Preço de Venda</span>
+                                <span className={cn(styles.badge, styles.badgeMono, styles.badgeAccent)}>
+                                    {(item.markup || 0).toFixed(2)}x
+                                </span>
+                            </div>
+                            <span className={styles.kpiValue}>{formatBRL(item.sale_price || item.our_price)}</span>
+                            <span className={styles.kpiHint}>
+                                Markup: {(item.markup || 0).toFixed(2)}x
+                            </span>
+                        </div>
 
                         {/* KPI 3: Margem Líquida (MC Neto) */}
-                        <KpiCard
-                            title="Margem Líquida (MC Neto)"
-                            value={<span className="text-emerald-600 dark:text-emerald-400">{formatBRL(item.margin_net)}</span>}
-                            subtitle={`${formatPercent(item.margin_net_percent)} · s/ Difal: ${formatPercent(item.margin_no_difal_percent)}`}
-                            badge={<MarginBadge value={(item.margin_net_percent || 0) * 100} decimals={2} />}
-                        />
+                        <div className={styles.kpiCell}>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className={styles.kpiLabel}>Margem Líquida (MC Neto)</span>
+                                <span className={cn(styles.badge, styles.badgeMono, badgeTone(item.margin_net_percent))}>
+                                    {formatPercent(item.margin_net_percent)}
+                                </span>
+                            </div>
+                            <span className={cn(styles.kpiValue, textTone(item.margin_net))}>
+                                {formatBRL(item.margin_net)}
+                            </span>
+                            <span className={styles.kpiHint}>
+                                {formatPercent(item.margin_net_percent)} · s/ Difal: {formatPercent(item.margin_no_difal_percent)}
+                            </span>
+                        </div>
 
                         {/* KPI 4: Lote & Ocupação */}
-                        <KpiCard
-                            title="Lote & Ocupação"
-                            value={
-                                <>
-                                    {formatNumber(item.quantity, 0)}{" "}
-                                    <span className="text-xs font-normal text-muted-foreground">un</span>
-                                </>
-                            }
-                            subtitle={`${formatNumber(item.carton_quantity, 0)} ctn · ${formatNumber(item.total_cbm, 2)} m³ (${formatPercent(item.cbm_percent)})`}
-                            badge={<TagBadge color="#d97706">{formatPercent(item.cbm_percent)}</TagBadge>}
-                        />
-                    </KpiGrid>
+                        <div className={styles.kpiCell}>
+                            <div className="flex items-center justify-between gap-2">
+                                <span className={styles.kpiLabel}>Lote &amp; Ocupação</span>
+                                <span className={cn(styles.badge, styles.badgeMono, styles.badgeNeutral)}>
+                                    {formatPercent(item.cbm_percent)}
+                                </span>
+                            </div>
+                            <span className={styles.kpiValue}>
+                                {formatNumber(item.quantity, 0)}
+                                <span className="ml-1 text-xs font-normal text-[var(--aurora-muted)]">un</span>
+                            </span>
+                            <span className={styles.kpiHint}>
+                                {formatNumber(item.carton_quantity, 0)} ctn · {formatNumber(item.total_cbm, 2)} m³ ({formatPercent(item.cbm_percent)})
+                            </span>
+                        </div>
+                    </div>
 
-                    {/* ── 3. Tabs Navigation ── */}
-                    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-4">
-                        <TabsList variant="pills" className="grid grid-cols-2 sm:grid-cols-4 w-full h-9 bg-muted/40 p-1 rounded-lg border border-border/80 overflow-hidden">
-                            <TabsTrigger value="marketplaces" className="text-xs font-medium gap-1.5 cursor-pointer">
-                                <ShoppingBag className="w-3.5 h-3.5" />
-                                <span>Marketplaces</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="impostos" className="text-xs font-medium gap-1.5 cursor-pointer">
-                                <Landmark className="w-3.5 h-3.5" />
-                                <span>Impostos & DI</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="logistica" className="text-xs font-medium gap-1.5 cursor-pointer">
-                                <Truck className="w-3.5 h-3.5" />
-                                <span>Embalagem & CBM</span>
-                            </TabsTrigger>
-                            <TabsTrigger value="auditoria" className="text-xs font-medium gap-1.5 cursor-pointer">
-                                <FileSpreadsheet className="w-3.5 h-3.5" />
-                                <span>Auditoria (95 Linhas)</span>
-                            </TabsTrigger>
-                        </TabsList>
+                    {/* ── 3. Abas ── */}
+                    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full gap-0">
+                        <div className={styles.tabs} role="tablist" aria-label="Seções da memória de cálculo">
+                            {[
+                                { id: 'marketplaces', label: 'Marketplaces', icon: ShoppingBag },
+                                { id: 'impostos', label: 'Impostos & DI', icon: Landmark },
+                                { id: 'logistica', label: 'Embalagem & CBM', icon: Truck },
+                                { id: 'auditoria', label: 'Auditoria (95 Linhas)', icon: FileSpreadsheet },
+                            ].map(tab => {
+                                const isActive = activeTab === tab.id;
+                                const Icon = tab.icon;
+                                return (
+                                    <BareButton
+                                        key={tab.id}
+                                        type="button"
+                                        role="tab"
+                                        id={`product-tab-${tab.id}`}
+                                        aria-selected={isActive}
+                                        aria-controls={`product-tabpanel-${tab.id}`}
+                                        onClick={() => setActiveTab(tab.id)}
+                                        className={cn(styles.tab, isActive && styles.tabActive)}
+                                    >
+                                        <Icon size={14} />
+                                        <span>{tab.label}</span>
+                                    </BareButton>
+                                );
+                            })}
+                        </div>
 
                         {/* ── TAB 1: MARKETPLACES & CANAIS ── */}
-                        <TabsContent value="marketplaces" className="space-y-4 outline-none">
+                        <TabsContent
+                            value="marketplaces"
+                            id="product-tabpanel-marketplaces"
+                            aria-labelledby="product-tab-marketplaces"
+                            className="mt-4 space-y-4 outline-none"
+                        >
                             {item.channel_metrics && Object.keys(item.channel_metrics).length > 0 ? (
-                                <div className="border border-border rounded-xl bg-card overflow-hidden">
-                                    <div className="px-4 py-3 bg-muted/20 border-b border-border flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <ShoppingBag className="w-4 h-4 text-primary" />
-                                            <div>
-                                                <h4 className="text-xs font-semibold text-foreground font-display">
-                                                    Simulação Comparativa por Canal
-                                                </h4>
-                                                <p className="text-[11px] text-muted-foreground">
-                                                    Performance unitária considerando frete de plataforma, comissões e impostos de venda
-                                                </p>
-                                            </div>
+                                <div className={cn(styles.panel, "overflow-hidden")}>
+                                    <div className="flex items-center gap-2.5 border-b border-[var(--aurora-line)] px-4 py-3.5">
+                                        <span className={styles.sectionIcon}>
+                                            <ShoppingBag size={13} />
+                                        </span>
+                                        <div>
+                                            <h4 className="font-display text-xs font-semibold text-[var(--aurora-ink)]">
+                                                Simulação Comparativa por Canal
+                                            </h4>
+                                            <p className="mt-0.5 text-[11px] text-[var(--aurora-muted)]">
+                                                Performance unitária considerando frete de plataforma, comissões e impostos de venda
+                                            </p>
                                         </div>
                                     </div>
                                     <div className="overflow-x-auto">
-                                        <Table className="w-full text-xs text-left border-collapse font-sans">
-                                            <TableHeader>
-                                                <TableRow className="border-b border-border text-muted-foreground font-semibold bg-muted/10 text-[11px] font-mono">
-                                                    <TableHead className="py-2.5 px-3.5">Canal</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-center">Share</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-right">Comissão</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-right">Cupom/Subsídio</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-right">Frete Canal</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-right">Custo Fixo</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-right">Total Canal</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-right font-bold text-foreground">Custo Final</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-right">Markup</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-center font-bold text-emerald-600 dark:text-emerald-400">MC % com Difal</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-center font-bold text-teal-600 dark:text-teal-400">MC % sem Difal 2</TableHead>
-                                                    <TableHead className="py-2.5 px-2 text-center font-bold text-sky-600 dark:text-sky-400">MC % CBM SEM DIFAL</TableHead>
+                                        <Table className="w-full border-collapse text-left font-sans text-xs">
+                                            <TableHeader className={styles.tableHead}>
+                                                <TableRow className={styles.headerRow}>
+                                                    <TableHead className={cn(styles.textMuted, "px-3.5 py-2.5 text-[11px] font-medium")}>Canal</TableHead>
+                                                    <TableHead className={cn(styles.textMuted, "px-2 py-2.5 text-center text-[11px] font-medium")}>Share</TableHead>
+                                                    <TableHead className={cn(styles.textMuted, "px-2 py-2.5 text-right text-[11px] font-medium")}>Comissão</TableHead>
+                                                    <TableHead className={cn(styles.textMuted, "px-2 py-2.5 text-right text-[11px] font-medium")}>Cupom/Subsídio</TableHead>
+                                                    <TableHead className={cn(styles.textMuted, "px-2 py-2.5 text-right text-[11px] font-medium")}>Frete Canal</TableHead>
+                                                    <TableHead className={cn(styles.textMuted, "px-2 py-2.5 text-right text-[11px] font-medium")}>Custo Fixo</TableHead>
+                                                    <TableHead className={cn(styles.textMuted, "px-2 py-2.5 text-right text-[11px] font-medium")}>Total Canal</TableHead>
+                                                    <TableHead className={cn(styles.textInk, "px-2 py-2.5 text-right text-[11px] font-semibold")}>Custo Final</TableHead>
+                                                    <TableHead className={cn(styles.textMuted, "px-2 py-2.5 text-right text-[11px] font-medium")}>Markup</TableHead>
+                                                    <TableHead className={cn(styles.textInk, "px-2 py-2.5 text-center text-[11px] font-semibold")}>MC % com Difal</TableHead>
+                                                    <TableHead className={cn(styles.textInk, "px-2 py-2.5 text-center text-[11px] font-semibold")}>MC % sem Difal 2</TableHead>
+                                                    <TableHead className={cn(styles.textInk, "px-2 py-2.5 text-center text-[11px] font-semibold")}>MC % CBM SEM DIFAL</TableHead>
                                                 </TableRow>
                                             </TableHeader>
-                                            <TableBody className="divide-y divide-border/60 font-mono text-xs">
+                                            <TableBody className="font-mono text-xs tabular-nums">
                                                 {['ponderado', 'shopee', 'mercado_livre', 'amazon', 'magalu', 'site'].map(ckey => {
                                                     const m = item.channel_metrics?.[ckey];
                                                     if (!m) return null;
@@ -440,60 +520,55 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                                                         <TableRow
                                                             key={ckey}
                                                             className={cn(
+                                                                styles.bodyRow,
                                                                 "transition-colors",
-                                                                isPonderado
-                                                                    ? "bg-primary/5 font-semibold text-foreground border-y border-primary/20"
-                                                                    : "hover:bg-muted/30"
+                                                                isPonderado && styles.highlightRow
                                                             )}
                                                         >
-                                                            <TableCell className="py-2.5 px-3.5 flex items-center gap-2 font-sans">
+                                                            <TableCell className={cn(styles.textInk, "flex items-center gap-2 px-3.5 py-2.5 font-sans")}>
                                                                 <span className={cn(
-                                                                    "w-2 h-2 rounded-full",
-                                                                    ckey === 'ponderado' ? "bg-primary" :
-                                                                    ckey === 'shopee' ? "bg-orange-500" :
-                                                                    ckey === 'mercado_livre' ? "bg-amber-400" :
-                                                                    ckey === 'amazon' ? "bg-sky-500" :
-                                                                    ckey === 'magalu' ? "bg-blue-600" : "bg-emerald-600"
+                                                                    "h-2 w-2 rounded-full",
+                                                                    ckey === 'ponderado' ? "bg-[var(--aurora-purple)]" :
+                                                                    ckey === 'shopee' ? "bg-[#ee7a3f]" :
+                                                                    ckey === 'mercado_livre' ? "bg-[#e6b33c]" :
+                                                                    ckey === 'amazon' ? "bg-[#5a9bc2]" :
+                                                                    ckey === 'magalu' ? "bg-[#6577d6]" : "bg-[var(--aurora-green)]"
                                                                 )} />
-                                                                <span className={cn(isPonderado && "font-bold")}>{m.channel_name}</span>
+                                                                <span className={cn(isPonderado && "font-semibold")}>{m.channel_name}</span>
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-center text-muted-foreground">
+                                                            <TableCell className={cn(styles.textMuted, "px-2 py-2.5 text-center")}>
                                                                 {isPonderado ? 'Mix Geral' : `${(m.share * 100).toFixed(0)}%`}
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
-                                                                {formatBRL(m.commission_cost)} <span className="text-[10px] text-muted-foreground/60">({formatPercent(m.commission_rate)})</span>
+                                                            <TableCell className={cn(styles.textMuted, "px-2 py-2.5 text-right")}>
+                                                                {formatBRL(m.commission_cost)} <span className={cn(styles.textSoft, "text-[10px]")}>({formatPercent(m.commission_rate)})</span>
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
-                                                                {formatBRL(m.coupon_cost)} <span className="text-[10px] text-muted-foreground/60">({formatPercent(m.coupon_rate)})</span>
+                                                            <TableCell className={cn(styles.textMuted, "px-2 py-2.5 text-right")}>
+                                                                {formatBRL(m.coupon_cost)} <span className={cn(styles.textSoft, "text-[10px]")}>({formatPercent(m.coupon_rate)})</span>
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
+                                                            <TableCell className={cn(styles.textMuted, "px-2 py-2.5 text-right")}>
                                                                 {formatBRL(m.freight_cost)}
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
+                                                            <TableCell className={cn(styles.textMuted, "px-2 py-2.5 text-right")}>
                                                                 {formatBRL(m.fixed_cost)}
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-right font-medium text-foreground">
+                                                            <TableCell className={cn(styles.textInk, "px-2 py-2.5 text-right font-medium")}>
                                                                 {formatBRL(m.total_channel_cost)}
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-right font-bold text-foreground">
+                                                            <TableCell className={cn(styles.textInk, "px-2 py-2.5 text-right font-bold")}>
                                                                 {formatBRL(m.unit_final_cost)}
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-right text-muted-foreground">
+                                                            <TableCell className={cn(styles.textMuted, "px-2 py-2.5 text-right")}>
                                                                 {formatNumber(m.markup, 2)}x
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-center">
-                                                                <span className={cn(
-                                                                    "px-2 py-0.5 rounded text-[11px] font-bold inline-block",
-                                                                    m.margin_net_percent >= 0.20 ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300" :
-                                                                    m.margin_net_percent >= 0.10 ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" : "bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
-                                                                )}>
+                                                            <TableCell className="px-2 py-2.5 text-center">
+                                                                <span className={cn(styles.badge, styles.badgeMono, badgeTone(m.margin_net_percent))}>
                                                                     {formatPercent(m.margin_net_percent)}
                                                                 </span>
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-center font-semibold text-teal-600 dark:text-teal-400">
+                                                            <TableCell className={cn("px-2 py-2.5 text-center font-semibold", textTone(m.margin_no_difal_percent))}>
                                                                 {formatPercent(m.margin_no_difal_percent)}
                                                             </TableCell>
-                                                            <TableCell className="py-2.5 px-2 text-center font-semibold text-sky-600 dark:text-sky-400">
+                                                            <TableCell className={cn("px-2 py-2.5 text-center font-semibold", textTone(m.mc_cbm_sem_difal_percent ?? item.mc_cbm_sem_difal_percent))}>
                                                                 {formatPercent(m.mc_cbm_sem_difal_percent ?? item.mc_cbm_sem_difal_percent)}
                                                             </TableCell>
                                                         </TableRow>
@@ -504,21 +579,23 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                                     </div>
                                 </div>
                             ) : (
-                                <div className="border border-dashed border-border rounded-xl p-8 text-center text-muted-foreground text-xs">
+                                <div className="rounded-[14px] border border-dashed border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-8 text-center text-xs text-[var(--aurora-muted)]">
                                     Simulação de canais não disponível para este item.
                                 </div>
                             )}
 
                             {/* Market Links and Competitor Pricing */}
-                            <div className="card-surface-elevated bg-muted/10 border border-border/80 rounded-xl p-4 space-y-3">
-                                <div className="flex items-center justify-between border-b border-border/50 pb-2">
-                                    <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
-                                        <ExternalLink className="w-3.5 h-3.5 text-muted-foreground" />
-                                        Pesquisa de Mercado & Benchmark Concorrencial
+                            <div className={cn(styles.panel, "space-y-3 p-4")}>
+                                <div className="flex flex-col gap-1.5 border-b border-[var(--aurora-line)] pb-2.5 sm:flex-row sm:items-center sm:justify-between">
+                                    <span className="flex items-center gap-2 font-display text-xs font-semibold text-[var(--aurora-ink)]">
+                                        <span className={styles.sectionIcon}>
+                                            <ExternalLink size={13} />
+                                        </span>
+                                        Pesquisa de Mercado &amp; Benchmark Concorrencial
                                     </span>
                                     {item.market_price_comp ? (
-                                        <span className="text-xs font-mono text-muted-foreground">
-                                            Preço Médio Concorrente: <strong className="text-foreground">{formatBRL(item.market_price_comp)}</strong>
+                                        <span className="font-mono text-[11px] tabular-nums text-[var(--aurora-muted)]">
+                                            Preço Médio Concorrente: <strong className="font-semibold text-[var(--aurora-ink)]">{formatBRL(item.market_price_comp)}</strong>
                                         </span>
                                     ) : null}
                                 </div>
@@ -534,131 +611,142 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                                                 href={link.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg bg-card border border-border hover:bg-muted text-foreground transition-colors"
+                                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--aurora-ink)] transition-colors hover:bg-[var(--aurora-hover)]"
                                             >
                                                 <span>{link.label}</span>
-                                                <ArrowUpRight className="w-3 h-3 text-muted-foreground" />
+                                                <ArrowUpRight size={12} className="text-[var(--aurora-muted)]" />
                                             </a>
                                         ) : null
                                     ))}
                                     {!item.ml_link_1 && !item.ml_link_2 && !item.ml_link_3 && (
-                                        <span className="text-xs text-muted-foreground">Nenhum link de benchmark cadastrado.</span>
+                                        <span className="text-xs text-[var(--aurora-muted)]">Nenhum link de benchmark cadastrado.</span>
                                     )}
                                 </div>
                             </div>
                         </TabsContent>
 
                         {/* ── TAB 2: IMPOSTOS & DI ── */}
-                        <TabsContent value="impostos" className="space-y-4 outline-none">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                
+                        <TabsContent
+                            value="impostos"
+                            id="product-tabpanel-impostos"
+                            aria-labelledby="product-tab-impostos"
+                            className="mt-4 space-y-4 outline-none"
+                        >
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+
                                 {/* Card A: Tributos Federais & SISCOMEX */}
-                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
-                                    <div className="flex items-center justify-between border-b border-border pb-2">
-                                        <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
-                                            <Landmark className="w-3.5 h-3.5 text-rose-500" />
+                                <div className={cn(styles.panel, "space-y-3 p-4")}>
+                                    <div className="flex items-center justify-between gap-2 border-b border-[var(--aurora-line)] pb-2.5">
+                                        <span className="flex items-center gap-2 font-display text-xs font-semibold text-[var(--aurora-ink)]">
+                                            <span className={styles.sectionIcon}>
+                                                <Landmark size={13} />
+                                            </span>
                                             Tributos Federais (DI)
                                         </span>
-                                        <TagBadge color="#e11d48">DI</TagBadge>
+                                        <span className={cn(styles.badge, styles.badgeMono, styles.badgeNeutral)}>DI</span>
                                     </div>
-                                    <div className="space-y-2 text-xs font-mono">
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">II ({formatPercent(item.ii_tax_rate)}):</span>
-                                            <span className="text-foreground">{formatBRL(item.ii_value)}</span>
+                                    <div className="space-y-2 font-mono text-xs tabular-nums">
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">II ({formatPercent(item.ii_tax_rate)}):</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.ii_value)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">IPI ({formatPercent(item.ipi_tax_rate)}):</span>
-                                            <span className="text-foreground">{formatBRL(item.ipi_value)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">IPI ({formatPercent(item.ipi_tax_rate)}):</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.ipi_value)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">PIS ({formatPercent(item.pis_tax_rate)}):</span>
-                                            <span className="text-foreground">{formatBRL(item.pis_value)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">PIS ({formatPercent(item.pis_tax_rate)}):</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.pis_value)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">COFINS ({formatPercent(item.cofins_tax_rate)}):</span>
-                                            <span className="text-foreground">{formatBRL(item.cofins_value)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">COFINS ({formatPercent(item.cofins_tax_rate)}):</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.cofins_value)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Taxa SISCOMEX:</span>
-                                            <span className="text-foreground">{formatBRL(item.siscomex_value)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Taxa SISCOMEX:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.siscomex_value)}</span>
                                         </div>
-                                        <div className="border-t border-border/60 pt-2 flex justify-between font-bold">
-                                            <span className="text-foreground font-sans">Total Impostos DI:</span>
-                                            <span className="text-rose-600 dark:text-rose-400">{formatBRL(item.di_taxes_value)}</span>
+                                        <div className="flex justify-between gap-3 border-t border-[var(--aurora-line)] pt-2 font-bold">
+                                            <span className="font-sans text-[var(--aurora-ink)]">Total Impostos DI:</span>
+                                            <span className={styles.toneNegative}>{formatBRL(item.di_taxes_value)}</span>
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* Card B: Base Aduaneira & Logística Internacional */}
-                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
-                                    <div className="flex items-center justify-between border-b border-border pb-2">
-                                        <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
-                                            <ShieldCheck className="w-3.5 h-3.5 text-blue-500" />
-                                            Base Aduaneira & Frete
+                                <div className={cn(styles.panel, "space-y-3 p-4")}>
+                                    <div className="flex items-center justify-between gap-2 border-b border-[var(--aurora-line)] pb-2.5">
+                                        <span className="flex items-center gap-2 font-display text-xs font-semibold text-[var(--aurora-ink)]">
+                                            <span className={styles.sectionIcon}>
+                                                <ShieldCheck size={13} />
+                                            </span>
+                                            Base Aduaneira &amp; Frete
                                         </span>
-                                        <TagBadge color="#2563eb">CIF</TagBadge>
+                                        <span className={cn(styles.badge, styles.badgeMono, styles.badgeNeutral)}>CIF</span>
                                     </div>
-                                    <div className="space-y-2 text-xs font-mono">
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">FOB Total:</span>
-                                            <span className="text-foreground">{formatUSD(item.total_fob)}</span>
+                                    <div className="space-y-2 font-mono text-xs tabular-nums">
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">FOB Total:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatUSD(item.total_fob)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Frete Internacional:</span>
-                                            <span className="text-foreground">{formatBRL(item.freight_cost)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Frete Internacional:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.freight_cost)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Frete DI:</span>
-                                            <span className="text-foreground">{formatBRL(item.freight_di)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Frete DI:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.freight_di)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Seguro Internacional:</span>
-                                            <span className="text-foreground">{formatBRL(item.insurance_cost)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Seguro Internacional:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.insurance_cost)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Acréscimo THC:</span>
-                                            <span className="text-foreground">{formatBRL(item.thc_cost)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Acréscimo THC:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.thc_cost)}</span>
                                         </div>
-                                        <div className="border-t border-border/60 pt-2 flex justify-between font-bold">
-                                            <span className="text-foreground font-sans">Valor Aduaneiro:</span>
-                                            <span className="text-blue-600 dark:text-blue-400">{formatBRL(item.customs_value)}</span>
+                                        <div className="flex justify-between gap-3 border-t border-[var(--aurora-line)] pt-2 font-bold">
+                                            <span className="font-sans text-[var(--aurora-ink)]">Valor Aduaneiro:</span>
+                                            <span className={styles.toneAccent}>{formatBRL(item.customs_value)}</span>
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* Card C: Nacionalização & Custos Locais */}
-                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
-                                    <div className="flex items-center justify-between border-b border-border pb-2">
-                                        <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
-                                            <Layers className="w-3.5 h-3.5 text-amber-500" />
-                                            Nacionalização & Handling
+                                <div className={cn(styles.panel, "space-y-3 p-4")}>
+                                    <div className="flex items-center justify-between gap-2 border-b border-[var(--aurora-line)] pb-2.5">
+                                        <span className="flex items-center gap-2 font-display text-xs font-semibold text-[var(--aurora-ink)]">
+                                            <span className={styles.sectionIcon}>
+                                                <Layers size={13} />
+                                            </span>
+                                            Nacionalização &amp; Handling
                                         </span>
-                                        <TagBadge color="#d97706">Local</TagBadge>
+                                        <span className={cn(styles.badge, styles.badgeMono, styles.badgeNeutral)}>Local</span>
                                     </div>
-                                    <div className="space-y-2 text-xs font-mono">
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">ICMS Importação:</span>
-                                            <span className="text-foreground">{formatBRL(item.icms_value)}</span>
+                                    <div className="space-y-2 font-mono text-xs tabular-nums">
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">ICMS Importação:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.icms_value)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Enter Invoice:</span>
-                                            <span className="text-foreground">{formatBRL(item.enter_invoice)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Enter Invoice:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.enter_invoice)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Handling (Brazil Man):</span>
-                                            <span className="text-foreground">{formatBRL(item.handling_cost)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Handling (Brazil Man):</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.handling_cost)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Assessoria / Coaching:</span>
-                                            <span className="text-foreground">{formatBRL(item.coaching_cost)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Assessoria / Coaching:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.coaching_cost)}</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Custos Extras (Inland/FCA):</span>
-                                            <span className="text-foreground">{formatBRL(item.total_extra_cost)}</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Custos Extras (Inland/FCA):</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatBRL(item.total_extra_cost)}</span>
                                         </div>
-                                        <div className="border-t border-border/60 pt-2 flex justify-between font-bold">
-                                            <span className="text-foreground font-sans">Total Custo Importação:</span>
-                                            <span className="text-amber-600 dark:text-amber-400">{formatBRL(item.total_import_cost)}</span>
+                                        <div className="flex justify-between gap-3 border-t border-[var(--aurora-line)] pt-2 font-bold">
+                                            <span className="font-sans text-[var(--aurora-ink)]">Total Custo Importação:</span>
+                                            <span className={styles.toneWarm}>{formatBRL(item.total_import_cost)}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -667,69 +755,78 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                         </TabsContent>
 
                         {/* ── TAB 3: EMBALAGEM & CBM ── */}
-                        <TabsContent value="logistica" className="space-y-4 outline-none">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                
+                        <TabsContent
+                            value="logistica"
+                            id="product-tabpanel-logistica"
+                            aria-labelledby="product-tab-logistica"
+                            className="mt-4 space-y-4 outline-none"
+                        >
+                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+
                                 {/* Box Specs */}
-                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
-                                    <div className="flex items-center gap-2 border-b border-border pb-2">
-                                        <Box className="w-3.5 h-3.5 text-muted-foreground" />
-                                        <h4 className="text-xs font-semibold text-foreground font-display">
-                                            Master Carton & Cubagem
+                                <div className={cn(styles.panel, "space-y-3 p-4")}>
+                                    <div className="flex items-center gap-2 border-b border-[var(--aurora-line)] pb-2.5">
+                                        <span className={styles.sectionIcon}>
+                                            <Box size={13} />
+                                        </span>
+                                        <h4 className="font-display text-xs font-semibold text-[var(--aurora-ink)]">
+                                            Master Carton &amp; Cubagem
                                         </h4>
                                     </div>
-                                    <div className="space-y-2 text-xs font-mono">
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Dimensões da Caixa (L x W x H):</span>
-                                            <span className="font-semibold text-foreground">{item.carton_length} × {item.carton_width} × {item.carton_height} cm</span>
+                                    <div className="space-y-2 font-mono text-xs tabular-nums">
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Dimensões da Caixa (L x W x H):</span>
+                                            <span className="font-semibold text-[var(--aurora-ink)]">{item.carton_length} × {item.carton_width} × {item.carton_height} cm</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Volume por Caixa (CBM):</span>
-                                            <span className="text-foreground">{formatNumber(item.carton_cbm, 4)} m³</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Volume por Caixa (CBM):</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatNumber(item.carton_cbm, 4)} m³</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Quantidade por Caixa:</span>
-                                            <span className="text-foreground">{item.quantity_per_carton} un/caixa</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Quantidade por Caixa:</span>
+                                            <span className="text-[var(--aurora-ink)]">{item.quantity_per_carton} un/caixa</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Total de Caixas (CTN):</span>
-                                            <span className="font-semibold text-foreground">{item.carton_quantity} caixas</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Total de Caixas (CTN):</span>
+                                            <span className="font-semibold text-[var(--aurora-ink)]">{item.carton_quantity} caixas</span>
                                         </div>
-                                        <div className="border-t border-border/60 pt-2 flex justify-between font-bold">
-                                            <span className="text-foreground font-sans">Volume Total (CBM):</span>
-                                            <span className="text-primary">{formatNumber(item.total_cbm, 3)} m³ ({formatPercent(item.cbm_percent)})</span>
+                                        <div className="flex justify-between gap-3 border-t border-[var(--aurora-line)] pt-2 font-bold">
+                                            <span className="font-sans text-[var(--aurora-ink)]">Volume Total (CBM):</span>
+                                            <span className={styles.toneAccent}>{formatNumber(item.total_cbm, 3)} m³ ({formatPercent(item.cbm_percent)})</span>
                                         </div>
                                     </div>
                                 </div>
 
                                 {/* Weight Specs */}
-                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-4 space-y-3">
-                                    <div className="flex items-center gap-2 border-b border-border pb-2">
-                                        <Scale className="w-3.5 h-3.5 text-muted-foreground" />
-                                        <h4 className="text-xs font-semibold text-foreground font-display">
-                                            Balança & Pesos
+                                <div className={cn(styles.panel, "space-y-3 p-4")}>
+                                    <div className="flex items-center gap-2 border-b border-[var(--aurora-line)] pb-2.5">
+                                        <span className={styles.sectionIcon}>
+                                            <Scale size={13} />
+                                        </span>
+                                        <h4 className="font-display text-xs font-semibold text-[var(--aurora-ink)]">
+                                            Balança &amp; Pesos
                                         </h4>
                                     </div>
-                                    <div className="space-y-2 text-xs font-mono">
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Peso Líquido Unitário:</span>
-                                            <span className="text-foreground">{formatNumber(item.unit_net_weight, 2)} kg</span>
+                                    <div className="space-y-2 font-mono text-xs tabular-nums">
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Peso Líquido Unitário:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatNumber(item.unit_net_weight, 2)} kg</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Peso Bruto Unitário:</span>
-                                            <span className="text-foreground">{formatNumber(item.unit_gross_weight, 2)} kg</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Peso Bruto Unitário:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatNumber(item.unit_gross_weight, 2)} kg</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Peso Líquido Caixa:</span>
-                                            <span className="text-foreground">{formatNumber(item.carton_net_weight, 2)} kg</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Peso Líquido Caixa:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatNumber(item.carton_net_weight, 2)} kg</span>
                                         </div>
-                                        <div className="flex justify-between">
-                                            <span className="text-muted-foreground font-sans">Peso Bruto Caixa:</span>
-                                            <span className="text-foreground">{formatNumber(item.carton_gross_weight, 2)} kg</span>
+                                        <div className="flex justify-between gap-3">
+                                            <span className="font-sans text-[var(--aurora-muted)]">Peso Bruto Caixa:</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatNumber(item.carton_gross_weight, 2)} kg</span>
                                         </div>
-                                        <div className="border-t border-border/60 pt-2 flex justify-between font-bold">
-                                            <span className="text-foreground font-sans">Peso Bruto Total (G.W.):</span>
-                                            <span className="text-foreground">{formatNumber(item.total_gross_weight, 1)} kg</span>
+                                        <div className="flex justify-between gap-3 border-t border-[var(--aurora-line)] pt-2 font-bold">
+                                            <span className="font-sans text-[var(--aurora-ink)]">Peso Bruto Total (G.W.):</span>
+                                            <span className="text-[var(--aurora-ink)]">{formatNumber(item.total_gross_weight, 1)} kg</span>
                                         </div>
                                     </div>
                                 </div>
@@ -737,69 +834,71 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                             </div>
 
                             {/* CBM 2026 Simulation Card */}
-                            <div className="card-surface-elevated bg-muted/10 border border-border/80 rounded-xl p-4 space-y-3">
-                                <div className="flex items-center justify-between border-b border-border/50 pb-2">
-                                    <span className="text-xs font-semibold text-foreground font-display flex items-center gap-1.5">
-                                        <Calculator className="w-3.5 h-3.5 text-muted-foreground" />
+                            <div className={cn(styles.panel, "space-y-3 p-4")}>
+                                <div className="flex items-center justify-between border-b border-[var(--aurora-line)] pb-2.5">
+                                    <span className="flex items-center gap-2 font-display text-xs font-semibold text-[var(--aurora-ink)]">
+                                        <span className={styles.sectionIcon}>
+                                            <Calculator size={13} />
+                                        </span>
                                         Simulação Analítica CBM (Planilha 2026)
                                     </span>
                                 </div>
-                                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 text-xs font-mono">
-                                    <div className="bg-card p-2.5 rounded-lg border border-border space-y-0.5">
-                                        <span className="text-[10px] text-muted-foreground font-sans block">% Enter Inv. CBM</span>
-                                        <span className="font-bold text-foreground">{formatPercent(item.enter_invoice_cbm_percent)}</span>
+                                <div className="grid grid-cols-2 gap-3 font-mono text-xs tabular-nums sm:grid-cols-3 md:grid-cols-6">
+                                    <div className={cn(styles.insetPanel, "space-y-1 p-2.5")}>
+                                        <span className="block font-sans text-[10px] text-[var(--aurora-muted)]">% Enter Inv. CBM</span>
+                                        <span className="block font-bold text-[var(--aurora-ink)]">{formatPercent(item.enter_invoice_cbm_percent)}</span>
                                     </div>
-                                    <div className="bg-card p-2.5 rounded-lg border border-border space-y-0.5">
-                                        <span className="text-[10px] text-muted-foreground font-sans block">Custo Imp. Unit CBM</span>
-                                        <span className="font-bold text-foreground">{formatBRL(item.unit_import_cost_cbm)}</span>
+                                    <div className={cn(styles.insetPanel, "space-y-1 p-2.5")}>
+                                        <span className="block font-sans text-[10px] text-[var(--aurora-muted)]">Custo Imp. Unit CBM</span>
+                                        <span className="block font-bold text-[var(--aurora-ink)]">{formatBRL(item.unit_import_cost_cbm)}</span>
                                     </div>
-                                    <div className="bg-card p-2.5 rounded-lg border border-border space-y-0.5">
-                                        <span className="text-[10px] text-muted-foreground font-sans block">Recup. Imp. CBM</span>
-                                        <span className="font-bold text-foreground">{formatBRL(item.recup_impostos_cbm)}</span>
+                                    <div className={cn(styles.insetPanel, "space-y-1 p-2.5")}>
+                                        <span className="block font-sans text-[10px] text-[var(--aurora-muted)]">Recup. Imp. CBM</span>
+                                        <span className="block font-bold text-[var(--aurora-ink)]">{formatBRL(item.recup_impostos_cbm)}</span>
                                     </div>
-                                    <div className="bg-card p-2.5 rounded-lg border border-border space-y-0.5">
-                                        <span className="text-[10px] text-muted-foreground font-sans block">MC % CBM c/ Difal</span>
-                                        <span className="font-bold text-emerald-600">{formatPercent(item.mc_cbm_com_difal_percent)}</span>
+                                    <div className={cn(styles.insetPanel, "space-y-1 p-2.5")}>
+                                        <span className="block font-sans text-[10px] text-[var(--aurora-muted)]">MC % CBM c/ Difal</span>
+                                        <span className={cn("block font-bold", textTone(item.mc_cbm_com_difal_percent))}>{formatPercent(item.mc_cbm_com_difal_percent)}</span>
                                     </div>
-                                    <div className="bg-card p-2.5 rounded-lg border border-border space-y-0.5">
-                                        <span className="text-[10px] text-muted-foreground font-sans block">MC % CBM s/ Difal</span>
-                                        <span className="font-bold text-teal-600">{formatPercent(item.mc_cbm_sem_difal_percent)}</span>
+                                    <div className={cn(styles.insetPanel, "space-y-1 p-2.5")}>
+                                        <span className="block font-sans text-[10px] text-[var(--aurora-muted)]">MC % CBM s/ Difal</span>
+                                        <span className={cn("block font-bold", textTone(item.mc_cbm_sem_difal_percent))}>{formatPercent(item.mc_cbm_sem_difal_percent)}</span>
                                     </div>
-                                    <div className="bg-card p-2.5 rounded-lg border border-border space-y-0.5">
-                                        <span className="text-[10px] text-muted-foreground font-sans block">MC % Sem Prejuízo</span>
-                                        <span className="font-bold text-primary">{formatPercent(item.mc_sem_prejuizo_percent)}</span>
+                                    <div className={cn(styles.insetPanel, "space-y-1 p-2.5")}>
+                                        <span className="block font-sans text-[10px] text-[var(--aurora-muted)]">MC % Sem Prejuízo</span>
+                                        <span className={cn("block font-bold", styles.toneAccent)}>{formatPercent(item.mc_sem_prejuizo_percent)}</span>
                                     </div>
                                 </div>
                             </div>
                         </TabsContent>
 
                         {/* ── TAB 4: AUDITORIA COMPLETA (95 LINHAS) ── */}
-                        <TabsContent value="auditoria" className="space-y-3 outline-none">
+                        <TabsContent
+                            value="auditoria"
+                            id="product-tabpanel-auditoria"
+                            aria-labelledby="product-tab-auditoria"
+                            className="mt-4 space-y-3 outline-none"
+                        >
                             {/* Marketplace Channel Selector for Audit */}
-                            <div className="card-surface-elevated flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 bg-muted/20 border border-border/80 px-3.5 py-2 rounded-xl text-xs">
-                                <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5 font-sans">
-                                    <ShoppingBag className="w-3.5 h-3.5 text-primary" />
+                            <div className={cn(styles.panel, "flex flex-col items-start justify-between gap-2 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center")}>
+                                <span className="flex items-center gap-1.5 font-sans text-[11px] font-semibold uppercase tracking-wider text-[var(--aurora-muted)]">
+                                    <ShoppingBag size={14} className="text-[var(--aurora-purple)]" />
                                     Canal Ativo na Auditoria:
                                 </span>
-                                <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto pb-0.5 sm:pb-0">
+                                <div className="flex w-full items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:pb-0">
                                     {[
                                         { id: 'shopee', label: 'Shopee (Novos Produtos)' },
                                         { id: 'ponderado', label: 'Mix Ponderado' },
                                         { id: 'mercado_livre', label: 'Mercado Livre' },
                                         { id: 'amazon', label: 'Amazon' },
                                         { id: 'magalu', label: 'Magalu' },
-                                        { id: 'site', label: 'Site Próprio' }
+                                        { id: 'site', label: 'Site Próprio' },
                                     ].map(c => (
                                         <BareButton
                                             key={c.id}
                                             type="button"
                                             onClick={() => setAuditChannel(c.id as any)}
-                                            className={cn(
-                                                "px-2.5 py-1 rounded-md text-[11px] font-medium transition-all cursor-pointer whitespace-nowrap",
-                                                auditChannel === c.id
-                                                    ? "bg-primary text-primary-foreground font-semibold shadow-xs"
-                                                    : "bg-muted/40 hover:bg-muted text-muted-foreground hover:text-foreground"
-                                            )}
+                                            className={cn(styles.chip, auditChannel === c.id && styles.chipActive)}
                                         >
                                             {c.label}
                                         </BareButton>
@@ -808,17 +907,17 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                             </div>
 
                             {/* Filter and Search Bar */}
-                            <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 pb-1">
+                            <div className="flex flex-col items-center justify-between gap-2.5 pb-1 sm:flex-row">
                                 <div className="relative w-full sm:w-72">
-                                    <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                                    <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--aurora-muted)]" />
                                     <Input
                                         placeholder="Buscar por linha ou valor..."
                                         value={auditSearch}
                                         onChange={(e) => setAuditSearch(e.target.value)}
-                                        className="h-8 pl-8.5 text-xs bg-background border-border rounded-lg"
+                                        className={cn(styles.searchInput, "h-8 rounded-lg pl-8.5 text-xs")}
                                     />
                                 </div>
-                                <div className="flex items-center gap-1 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
+                                <div className="flex w-full items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:pb-0">
                                     {[
                                         { id: 'all', label: 'Todos' },
                                         { id: 'basicas', label: 'Básicas' },
@@ -826,18 +925,13 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                                         { id: 'nacionalizacao', label: 'Nacionalização' },
                                         { id: 'venda', label: 'Venda' },
                                         { id: 'viabilidade', label: 'Viabilidade' },
-                                        { id: 'cbm', label: 'CBM' }
+                                        { id: 'cbm', label: 'CBM' },
                                     ].map(cat => (
                                         <BareButton
                                             key={cat.id}
                                             type="button"
                                             onClick={() => setAuditCategory(cat.id)}
-                                            className={cn(
-                                                "px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors whitespace-nowrap cursor-pointer",
-                                                auditCategory === cat.id
-                                                    ? "bg-foreground text-background font-semibold"
-                                                    : "bg-muted/40 hover:bg-muted text-muted-foreground"
-                                            )}
+                                            className={cn(styles.chip, auditCategory === cat.id && styles.chipActive)}
                                         >
                                             {cat.label}
                                         </BareButton>
@@ -846,21 +940,21 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                             </div>
 
                             {/* Full Table */}
-                            <div className="border border-border rounded-xl bg-card overflow-hidden">
+                            <div className={cn(styles.panel, "overflow-hidden")}>
                                 <div className="max-h-[380px] overflow-y-auto">
-                                    <Table className="w-full text-left border-collapse text-xs">
-                                        <TableHeader className="sticky top-0 bg-muted border-b border-border text-muted-foreground font-mono text-[11px] z-10">
-                                            <TableRow>
-                                                <TableHead className="py-2 px-3.5 w-12 text-center">#</TableHead>
-                                                <TableHead className="py-2 px-3">Identificação do Campo</TableHead>
-                                                <TableHead className="py-2 px-3 w-28 text-center">Tipo</TableHead>
-                                                <TableHead className="py-2 px-4 text-right">Valor Registrado</TableHead>
+                                    <Table className="w-full border-collapse text-left text-xs">
+                                        <TableHeader className={cn(styles.tableHead, "sticky top-0 z-10")}>
+                                            <TableRow className={styles.headerRow}>
+                                                <TableHead className={cn(styles.textMuted, "w-12 px-3.5 py-2 text-center text-[11px] font-medium")}>#</TableHead>
+                                                <TableHead className={cn(styles.textMuted, "px-3 py-2 text-[11px] font-medium")}>Identificação do Campo</TableHead>
+                                                <TableHead className={cn(styles.textMuted, "w-28 px-3 py-2 text-center text-[11px] font-medium")}>Tipo</TableHead>
+                                                <TableHead className={cn(styles.textMuted, "px-4 py-2 text-right text-[11px] font-medium")}>Valor Registrado</TableHead>
                                             </TableRow>
                                         </TableHeader>
-                                        <TableBody className="divide-y divide-border/50 font-mono text-xs">
+                                        <TableBody className="font-mono text-xs tabular-nums">
                                             {filteredAuditRows.length === 0 ? (
                                                 <TableRow>
-                                                    <TableCell colSpan={4} className="py-8 text-center text-muted-foreground font-sans text-xs">
+                                                    <TableCell colSpan={4} className={cn(styles.textMuted, "py-8 text-center font-sans text-xs")}>
                                                         Nenhuma linha encontrada para o filtro.
                                                     </TableCell>
                                                 </TableRow>
@@ -874,9 +968,9 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                                                     if (row.type === 'link' && row.val) {
                                                         const hrefStr = String(row.val);
                                                         displayVal = (
-                                                            <a href={hrefStr} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
-                                                                <span className="truncate max-w-[200px]">{hrefStr}</span>
-                                                                <ExternalLink className="w-3 h-3 shrink-0" />
+                                                            <a href={hrefStr} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[var(--aurora-purple)] hover:underline">
+                                                                <span className="max-w-[200px] truncate">{hrefStr}</span>
+                                                                <ExternalLink className="h-3 w-3 shrink-0" />
                                                             </a>
                                                         );
                                                     }
@@ -885,29 +979,29 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                                                         <TableRow
                                                             key={row.id}
                                                             className={cn(
-                                                                "transition-colors hover:bg-muted/30",
-                                                                row.highlight && "bg-primary/5 font-semibold text-foreground",
-                                                                row.type === 'editable' && "bg-amber-50/40 dark:bg-amber-950/20"
+                                                                styles.bodyRow,
+                                                                "transition-colors",
+                                                                row.highlight && cn(styles.highlightRow, "font-semibold"),
+                                                                row.type === 'editable' && styles.editableRow
                                                             )}
                                                         >
-                                                            <TableCell className="py-2 px-3.5 text-center text-muted-foreground text-[10px]">
+                                                            <TableCell className={cn(styles.textMuted, "px-3.5 py-2 text-center text-[10px]")}>
                                                                 {row.id}
                                                             </TableCell>
-                                                            <TableCell className="py-2 px-3 font-sans font-medium text-foreground">
+                                                            <TableCell className={cn(styles.textInk, "px-3 py-2 font-sans font-medium")}>
                                                                 {row.label}
                                                             </TableCell>
-                                                            <TableCell className="py-2 px-3 text-center">
-                                                                {row.type === 'editable' ? (
-                                                                    <Badge variant="warning" size="xs" className="uppercase">
-                                                                        Editável
-                                                                    </Badge>
-                                                                ) : (
-                                                                    <Badge variant="secondary" size="xs" className="uppercase">
-                                                                        {row.type}
-                                                                    </Badge>
-                                                                )}
+                                                            <TableCell className="px-3 py-2 text-center">
+                                                                <span className={cn(
+                                                                    styles.badge,
+                                                                    styles.badgeMono,
+                                                                    "h-5 px-2 text-[10px] uppercase",
+                                                                    row.type === 'editable' && styles.badgeAccent
+                                                                )}>
+                                                                    {row.type === 'editable' ? 'Editável' : row.type}
+                                                                </span>
                                                             </TableCell>
-                                                            <TableCell className="py-2 px-4 text-right font-bold text-foreground">
+                                                            <TableCell className={cn(styles.textInk, "px-4 py-2 text-right font-bold tabular-nums")}>
                                                                 {displayVal}
                                                             </TableCell>
                                                         </TableRow>
@@ -923,9 +1017,9 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
 
                 </div>
 
-                {/* ── 4. Footer Bar ── */}
-                <div className="px-6 py-3 bg-muted/20 border-t border-border flex items-center justify-between shrink-0">
-                    <div className="text-xs text-muted-foreground font-mono">
+                {/* ── 4. Rodapé ── */}
+                <div className={cn(styles.footer, "flex shrink-0 flex-col gap-3 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between sm:px-6")}>
+                    <div className="font-mono text-[11px] tabular-nums text-[var(--aurora-muted)]">
                         Item ID #{item.id} · Container #{item.order_id || item.operation_id || 'N/A'}
                     </div>
                     <Button
@@ -933,7 +1027,7 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange, onSucces
                         variant="outline"
                         size="sm"
                         onClick={() => onOpenChange(false)}
-                        className="h-8 px-4 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer"
+                        className={cn(styles.footerButton, "h-8 rounded-lg px-4 text-xs font-medium shadow-none")}
                     >
                         Fechar
                     </Button>

@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { ChevronLeft, ChevronRight, MoreHorizontal } from "lucide-react"
+import { ChevronLeft, ChevronRight } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { BareButton, buttonVariants } from "@/components/ui/button"
+import { BareButton } from "@/components/ui/button"
 import {
   Select,
   SelectContent,
@@ -283,13 +283,16 @@ export function DataTablePagination({
           </span>
         )}
 
-        <div className="flex items-center justify-center gap-1 sm:gap-1.5 flex-wrap">
+        <div className="flex w-full sm:w-auto items-center justify-between sm:justify-center gap-1 sm:gap-1.5">
           <PaginationPrevious
+            className="max-sm:w-auto max-sm:px-2 max-sm:gap-1 [&_span]:sm:hidden"
+            showLabel
             disabled={disabled || safePage <= 1}
             onClick={() => onPageChange(safePage - 1)}
           />
 
-          {pages.map((item, idx) => {
+          <span className="sm:hidden whitespace-nowrap">Pág. {safePage} de {safeTotalPages}</span>
+          <span className="hidden sm:contents">{pages.map((item, idx) => {
             if (item === "ellipsis") {
               return (
                 <span key={`ellipsis-${idx}`} className="px-1 text-xs text-muted-foreground select-none">
@@ -307,9 +310,12 @@ export function DataTablePagination({
                 {item}
               </PaginationLink>
             )
-          })}
+          })}</span>
 
           <PaginationNext
+            className="max-sm:w-auto max-sm:px-2 max-sm:gap-1 [&_span]:sm:hidden"
+            showLabel
+            label="Próxima"
             disabled={disabled || safePage >= safeTotalPages}
             onClick={() => onPageChange(safePage + 1)}
           />

@@ -8,11 +8,15 @@ concurrency:
 on:
   # Automatically trigger it when detected changes in repo
   push:
-    branches: 
+    branches:
       [ main ]
-    paths:
-    - '**'
-    - '.github/workflows/pareto-backend-AutoDeployTrigger-118ffb89-b3f8-4249-b8e6-2444db288517.yml'
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'frontend/**'
+      - 'desktop-tauri/**'
+      - 'forecast-lab/**'
+      - 'visual padrão/**'
 
   # Rust cutover is manual until its SQL Server certificate can be validated.
   workflow_dispatch:

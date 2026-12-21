@@ -2,30 +2,49 @@
 
 import React, { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react'
 
-const SIDEBAR_STORAGE_KEY = 'pareto_sidebar_collapsed'
-const SIDEBAR_EVENT = 'pareto-sidebar-change'
+export const SIDEBAR_STORAGE_KEY = 'pareto_sidebar_collapsed'
+export const SIDEBAR_EVENT = 'pareto-sidebar-change'
 
-function subscribeSidebar(callback: () => void) {
+export function subscribeSidebar(callback: () => void) {
     if (typeof window === 'undefined') return () => {}
-    window.addEventListener('storage', callback)
     window.addEventListener(SIDEBAR_EVENT, callback)
     return () => {
-        window.removeEventListener('storage', callback)
         window.removeEventListener(SIDEBAR_EVENT, callback)
     }
 }
 
-function getSidebarSnapshot(): boolean {
+export function getSidebarSnapshot(): boolean {
     if (typeof window === 'undefined') return false
     try {
+        const sessionValue = window.sessionStorage.getItem(SIDEBAR_STORAGE_KEY)
+        if (sessionValue !== null) {
+            return sessionValue === 'true'
+        }
         return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true'
     } catch {
         return false
     }
 }
 
-function getSidebarServerSnapshot(): boolean {
+export function getSidebarServerSnapshot(): boolean {
     return false
+}
+
+export function toggleSidebarState(): boolean {
+    if (typeof window === 'undefined') return false
+    const next = !getSidebarSnapshot()
+    try {
+        window.sessionStorage.setItem(SIDEBAR_STORAGE_KEY, String(next))
+    } catch {
+        // ignore storage errors
+    }
+    try {
+        window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next))
+    } catch {
+        // ignore storage errors
+    }
+    window.dispatchEvent(new Event(SIDEBAR_EVENT))
+    return next
 }
 
 interface SidebarContextType {
@@ -46,14 +65,7 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
     const [isMobileOpen, setMobileOpen] = useState(false)
 
     const toggleSidebar = useCallback(() => {
-        if (typeof window === 'undefined') return
-        const next = !getSidebarSnapshot()
-        try {
-            window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(next))
-        } catch {
-            // ignore storage errors
-        }
-        window.dispatchEvent(new Event(SIDEBAR_EVENT))
+        toggleSidebarState()
     }, [])
 
     return (
@@ -61,6 +73,11 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
             {children}
         </SidebarContext.Provider>
     )
+}
+
+/** Each desktop tab gets a sidebar context boundary while its preference stays shared. */
+export function DesktopSidebarProvider({ children }: { children: React.ReactNode }) {
+    return <SidebarProvider>{children}</SidebarProvider>
 }
 
 export const useSidebar = () => {

@@ -15,9 +15,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import Session
 
-from app.modules.inventory.hidden_filter import get_hidden_material_ids
 from app.modules.inventory.models import Inventory, ProductProfile
-from app.modules.sales.image_cache import load_sku_to_image_map
+from app.modules.sales.data_hub import load_sku_reference_bundle
 from app.modules.sales.margin_engine import resolve_billed_weight_kg
 from app.modules.sales.models import AdsProductGroup, AdsProductGroupItem
 
@@ -255,20 +254,19 @@ class AnalyticsContext:
         # 1. Configs
         configs = get_financial_configs(session, company_id)
 
-        # 2. Inventory Indexes
-        if inventory_indexes:
-            inv_costs, sku_to_material_id = inventory_indexes
-        else:
-            inv_costs, sku_to_material_id = get_inventory_indexes(session, company_id)
-
-        # 3. Tax Credits
-        tax_credits = get_tax_credits(session, company_id, sku_to_mat_id=sku_to_material_id)
-
-        # 4. Images
-        sku_to_image = load_sku_to_image_map(session, company_id, sku_to_material_id=sku_to_material_id)
-
-        # 5. Hidden IDs
-        hidden_ids = get_hidden_material_ids(session, company_id)
+        # 2-5. Inventory indexes, tax credits, images, hidden IDs and product
+        # weights from a single consolidated SKU reference bundle.
+        bundle = load_sku_reference_bundle(
+            session,
+            company_id,
+            inventory_indexes=inventory_indexes,
+        )
+        inv_costs = bundle.inv_costs
+        sku_to_material_id = bundle.sku_to_material_id
+        tax_credits = bundle.tax_credits
+        sku_to_image = bundle.sku_to_image
+        hidden_ids = bundle.hidden_material_ids
+        product_weights = bundle.product_weights
 
         # 6. Ads
         from app.modules.sales.ads_service import AdsService
@@ -353,7 +351,7 @@ class AnalyticsContext:
             inv_costs=inv_costs,
             sku_to_material_id=sku_to_material_id,
             tax_credits=tax_credits,
-            product_weights=get_product_weights(session, company_id, sku_to_material_id),
+            product_weights=product_weights,
             sku_to_image=sku_to_image,
             hidden_material_ids=hidden_ids,
             ads_by_key=ads_by_key,

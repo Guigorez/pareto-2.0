@@ -14,7 +14,7 @@ use serde_json::{json, Map, Value};
 use sqlx::{Postgres, Row, Transaction};
 use std::sync::Arc;
 
-use super::super::purchase_item_defaults::{INSERT_VARIANT, ZERO_DEFAULTS};
+use super::super::purchase_item_defaults::ZERO_DEFAULTS;
 use crate::AppState;
 
 const ITEM_FIELDS: &[&str] = &[
@@ -292,6 +292,11 @@ async fn sync_variants(
     let mut total_qty = 0_i64;
     let mut total_fob = 0.0_f64;
     let mut total_sale = 0.0_f64;
+    let mut voltages = Vec::with_capacity(variants.len());
+    let mut quantities = Vec::with_capacity(variants.len());
+    let mut fobs = Vec::with_capacity(variants.len());
+    let mut sales = Vec::with_capacity(variants.len());
+    let mut skus = Vec::with_capacity(variants.len());
     for variant in variants {
         let voltage = variant
             .get("voltage")
@@ -312,20 +317,29 @@ async fn sync_variants(
             .get("selling_price")
             .and_then(Value::as_f64)
             .unwrap_or(0.0);
-        sqlx::query(INSERT_VARIANT)
-            .bind(company)
-            .bind(item)
-            .bind(voltage)
-            .bind(quantity)
-            .bind(fob)
-            .bind(sale)
-            .bind(variant.get("sku").and_then(Value::as_str))
-            .execute(&mut **tx)
-            .await
-            .map_err(db_error)?;
+        voltages.push(voltage);
+        quantities.push(quantity);
+        fobs.push(fob);
+        sales.push(sale);
+        skus.push(variant.get("sku").and_then(Value::as_str));
         total_qty += i64::from(quantity);
         total_fob += quantity as f64 * fob;
         total_sale += quantity as f64 * sale;
+    }
+    if !variants.is_empty() {
+        sqlx::query(
+            "INSERT INTO purchase_item_variant(company_id,item_id,voltage,quantity,fob_unit_price,selling_price,sku,unit_import_cost,unit_final_cost,margin_contribution,margin_contribution_percent,margin_net,margin_net_percent,margin_no_difal,margin_no_difal_percent) SELECT $1,$2,t.voltage,t.quantity,t.fob_unit_price,t.selling_price,t.sku,0,0,0,0,0,0,0,0 FROM unnest($3::text[],$4::integer[],$5::float8[],$6::float8[],$7::text[]) AS t(voltage,quantity,fob_unit_price,selling_price,sku)",
+        )
+        .bind(company)
+        .bind(item)
+        .bind(&voltages)
+        .bind(&quantities)
+        .bind(&fobs)
+        .bind(&sales)
+        .bind(&skus)
+        .execute(&mut **tx)
+        .await
+        .map_err(db_error)?;
     }
     if mode == "dual" {
         sqlx::query("UPDATE purchase_item SET quantity=$3,unit_fob=$4,sale_price=$5 WHERE company_id=$1 AND id=$2")

@@ -2,20 +2,23 @@ import type { LucideIcon } from "lucide-react";
 import {
   BarChart3,
   CalendarDays,
+  CircleUserRound,
   CalendarRange,
   Calculator,
   Columns3,
   Container,
   Factory,
-  FileSpreadsheet,
+  House,
+  Inbox,
   Landmark,
   ListTodo,
   Mail,
   Megaphone,
+  MessagesSquare,
   Package,
+  PackageSearch,
   PiggyBank,
   Receipt,
-  Scale,
   Settings,
   Ship,
   SlidersHorizontal,
@@ -23,7 +26,6 @@ import {
   TrendingUp,
   Truck,
   Users,
-  Wrench,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionResource } from "@/config/permissions";
 
@@ -37,6 +39,12 @@ export type NavigationItem = {
   description?: string;
   synonyms?: string[];
   color?: string;
+  /**
+   * Present only in the native desktop shell. Web navigation surfaces filter
+   * these entries so enabling a desktop module never changes the web menu,
+   * mobile drawer or command palette.
+   */
+  desktopOnly?: boolean;
   children?: NavigationItem[];
 };
 
@@ -57,6 +65,19 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
     category: "",
     items: [
       {
+        // Desktop-only entrance to the hub. Web keeps its existing mobile
+        // shortcut instead of gaining a new sidebar option.
+        id: "nav_home",
+        label: "Início",
+        href: "/home",
+        icon: House,
+        permission: PERMISSIONS.PAGE_HOME,
+        description: "Painel do dia, menções, conversas e decisões pendentes",
+        synonyms: ["inicio", "início", "home", "painel", "central", "hoje"],
+        color: "text-violet-500",
+        desktopOnly: true,
+      },
+      {
         label: "Trabalho",
         href: "/tarefas",
         icon: Columns3,
@@ -70,6 +91,28 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
             description: "Quadro, tabela e lista de tarefas",
             synonyms: ["tarefas", "trabalho", "kanban", "projetos", "to do"],
             color: "text-blue-500",
+          },
+          {
+            id: "nav_inbox",
+            label: "Caixa de entrada",
+            href: "/tarefas?tab=entrada",
+            icon: Inbox,
+            permission: PERMISSIONS.PAGE_TASKS,
+            description: "Menções, itens lidos e itens salvos",
+            synonyms: ["caixa de entrada", "entrada", "mencoes", "menções", "lidas", "salvos"],
+            color: "text-rose-500",
+            desktopOnly: true,
+          },
+          {
+            id: "nav_collaboration",
+            label: "Colaboração",
+            href: "/tarefas?tab=colaboracao",
+            icon: MessagesSquare,
+            permission: PERMISSIONS.PAGE_TASKS,
+            description: "Canais, conversas e documentos vivos",
+            synonyms: ["colaboracao", "colaboração", "canais", "conversas", "chat"],
+            color: "text-sky-500",
+            desktopOnly: true,
           },
           {
             id: "nav_my_day",
@@ -131,24 +174,41 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         ],
       },
       {
-        id: "nav_sop",
-        label: "S&OP",
-        href: "/vendas/planejamento",
-        icon: CalendarRange,
-        permission: PERMISSIONS.PAGE_SALES_SOP,
-        description: "Planejamento integrado de vendas e estoque",
-        synonyms: ["s&op", "sop", "planejamento", "estoque", "demanda"],
-        color: "text-emerald-500",
-      },
-      {
-        id: "nav_marketing",
-        label: "Central de ADS",
+        label: "Marketing",
         href: "/marketing",
         icon: Megaphone,
-        permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD,
-        description: "Campanhas, anúncios e calendário comercial",
-        synonyms: ["central de ads", "marketing", "ads", "campanhas", "promoções"],
-        color: "text-rose-500",
+        children: [
+          {
+            id: "nav_marketing",
+            label: "Central de Ads",
+            href: "/marketing",
+            icon: Megaphone,
+            permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD,
+            description: "Resumo de Ads, jornada dos anúncios e próximas datas",
+            synonyms: ["central de ads", "marketing", "ads", "visão geral", "visao geral", "resumo"],
+            color: "text-rose-500",
+          },
+          {
+            id: "nav_marketing_campaigns",
+            label: "Campanhas",
+            href: "/marketing?secao=campanhas",
+            icon: BarChart3,
+            permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD,
+            description: "Campanhas por produto, verba planejada e orçamento semanal",
+            synonyms: ["campanhas", "anuncios", "ads", "orcamento semanal", "roas", "acos"],
+            color: "text-rose-500",
+          },
+          {
+            id: "nav_marketing_calendar",
+            label: "Calendário comercial",
+            href: "/marketing?secao=calendario",
+            icon: CalendarRange,
+            permission: PERMISSIONS.PAGE_MARKETING_DASHBOARD,
+            description: "Datas duplas, eventos de marketplace e campanhas agendadas",
+            synonyms: ["calendario comercial", "datas duplas", "eventos", "black friday", "marketing"],
+            color: "text-rose-500",
+          },
+        ],
       },
       {
         label: "Operações & Logística",
@@ -163,6 +223,16 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
             permission: PERMISSIONS.PAGE_SALES_INVENTORY,
             description: "Estoque físico, produtos e movimentações",
             synonyms: ["estoque", "inventario", "sku", "produtos"],
+            color: "text-orange-500",
+          },
+          {
+            id: "nav_product_ficha",
+            label: "Ficha do produto",
+            href: "/operacoes/ficha-produto",
+            icon: PackageSearch,
+            permission: PERMISSIONS.PAGE_SALES_INVENTORY,
+            description: "Galeria, estoque, recebimentos, kardex e ficha técnica do produto",
+            synonyms: ["ficha do produto", "produto", "sku", "kardex", "ficha tecnica"],
             color: "text-orange-500",
           },
           {
@@ -185,16 +255,6 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
             synonyms: ["correios", "pre-postagem", "prepostagem", "etiqueta", "reversa", "pac", "sedex", "rastreio"],
             color: "text-amber-500",
           },
-          {
-            id: "nav_support",
-            label: "Assistência Técnica",
-            href: "/operacoes/assistencia",
-            icon: Wrench,
-            permission: PERMISSIONS.PAGE_SALES_INVENTORY,
-            description: "Atendimentos, chamados e pós-venda",
-            synonyms: ["assistencia", "tecnica", "pos-venda", "chamados"],
-            color: "text-amber-500",
-          },
         ],
       },
       {
@@ -204,42 +264,42 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         children: [
           {
             id: "nav_purchases",
-            label: "Operações",
-            href: "/compras",
+            label: "Embarques",
+            href: "/compras/embarques",
             icon: Container,
             permission: PERMISSIONS.PAGE_PURCHASES_IMPORT,
             description: "Operações de embarque e contêineres",
-            synonyms: ["operações", "operacoes", "compras", "importação", "embarques", "contêineres", "containers"],
+            synonyms: ["embarques", "operações", "operacoes", "compras", "importação", "contêineres", "containers"],
+            color: "text-blue-500",
+          },
+          {
+            id: "nav_purchases_planning",
+            label: "Planejamento",
+            href: "/compras/planejamento",
+            icon: SlidersHorizontal,
+            permission: PERMISSIONS.PAGE_PURCHASES_IMPORT,
+            description: "Planejamento de compras internacionais e operações",
+            synonyms: ["planejamento", "compras", "importação", "operações", "operacoes"],
             color: "text-blue-500",
           },
           {
             id: "nav_purchases_catalog",
-            label: "Produtos & Catálogo",
+            label: "Produtos e catálogo",
             href: "/compras/catalogo",
             icon: Package,
             permission: PERMISSIONS.PAGE_PURCHASES_IMPORT,
             description: "Fichas técnicas de SKUs e tributos NCM",
-            synonyms: ["produtos", "skus", "catalogo", "itens", "impostos", "tributos", "ncms", "siscomex"],
+            synonyms: ["produtos", "skus", "catalogo", "catálogo", "itens", "impostos", "tributos", "ncms", "siscomex"],
             color: "text-blue-500",
           },
           {
             id: "nav_purchases_factories",
-            label: "Fábricas & Sourcing",
+            label: "Fábricas e sourcing",
             href: "/compras/fabricas",
             icon: Factory,
             permission: PERMISSIONS.PAGE_PURCHASES_IMPORT,
             description: "Fábricas parceiras, contatos e moldes industriais",
-            synonyms: ["fabricas", "fornecedores", "sourcing", "moldes", "ferramental", "portos", "bancos"],
-            color: "text-blue-500",
-          },
-          {
-            id: "nav_purchases_viability",
-            label: "Pesquisa Rápida",
-            href: "/compras/pesquisa-importacao",
-            icon: Scale,
-            permission: PERMISSIONS.PAGE_PURCHASES_QUICK,
-            description: "Simulador de custo total e impostos",
-            synonyms: ["pesquisa rápida", "pesquisa rapida", "viabilidade", "landed cost", "simulador"],
+            synonyms: ["fabricas", "fábricas", "fornecedores", "sourcing", "moldes", "ferramental", "portos", "bancos"],
             color: "text-blue-500",
           },
         ],
@@ -279,16 +339,6 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
             synonyms: ["marketplaces", "conciliação", "extrato", "custos", "taxas"],
             color: "text-emerald-500",
           },
-          {
-            id: "nav_finance_dre",
-            label: "DRE Gerencial",
-            href: "/financeiro/dre",
-            icon: FileSpreadsheet,
-            permission: PERMISSIONS.PAGE_FINANCE_DRE,
-            description: "Demonstrativo de resultado, balanço por SKU e fluxo operacional",
-            synonyms: ["dre", "resultado", "exercicio", "lucro", "ebitda", "margem", "demonstrativo", "difal"],
-            color: "text-emerald-500",
-          },
         ],
       },
       {
@@ -298,22 +348,31 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
         children: [
           {
             id: "nav_organization_access",
-            label: "Pessoas, Times & Acessos",
-            href: "/configuracoes?tab=organizacao-acessos",
+            label: "Pessoas e acessos",
+            href: "/configuracoes?tab=organizacao",
             icon: Users,
             permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
-            description: "Pessoas, responsabilidades e coberturas",
-            synonyms: ["pessoas", "times", "equipe", "usuários", "permissões", "responsabilidades"],
+            description: "Pessoas, equipes, responsabilidades e coberturas",
+            synonyms: ["pessoas", "acessos", "times", "equipe", "usuários", "permissões", "responsabilidades", "coberturas"],
             color: "text-zinc-500",
           },
           {
             id: "nav_settings",
-            label: "Configurações gerais",
+            label: "Configurações",
             href: "/configuracoes?tab=geral",
             icon: Settings,
             permission: PERMISSIONS.PAGE_SYSTEM_SETTINGS,
             description: "Parâmetros gerais da organização",
             synonyms: ["configurações", "settings", "ajustes", "empresa"],
+            color: "text-zinc-500",
+          },
+          {
+            id: "nav_profile",
+            label: "Meu perfil",
+            href: "/configuracoes?tab=perfil",
+            icon: CircleUserRound,
+            description: "Preferências e dados da sua conta",
+            synonyms: ["perfil", "meu perfil", "conta", "preferências", "usuário"],
             color: "text-zinc-500",
           },
         ],
@@ -323,13 +382,16 @@ export const NAVIGATION_GROUPS: NavigationGroup[] = [
 ];
 
 export const BETA_ALLOWED_ROUTES = [
-  "/home", "/vendas", "/vendas/marketplace", "/vendas/estrategia", "/vendas/luneta",
-  "/vendas/viabilidade-margem", "/operacoes", "/operacoes/inventario", "/financeiro", "/financeiro/relatorios",
-  "/financeiro/lancamentos", "/financeiro/marketplaces", "/financeiro/dre", "/operacoes/lisalog",
-  "/tarefas", "/tarefas/meu-dia", "/tarefas/calendario",
-  "/configuracoes", "/configuracoes?tab=geral", "/configuracoes?tab=organizacao-acessos", "/marketing", "/compras", "/compras/gestao",
-  "/compras/catalogo", "/compras/fabricas", "/compras/impostos", "/compras/pesquisa-importacao",
-  "/compras/planejamento", "/vendas/planejamento", "/operacoes/assistencia", "/operacoes/correios",
+  "/home", "/vendas", "/vendas/luneta",
+  "/vendas/viabilidade-margem", "/operacoes", "/operacoes/inventario", "/financeiro",
+  "/financeiro/lancamentos", "/financeiro/marketplaces", "/operacoes/lisalog",
+  "/tarefas", "/tarefas?tab=entrada", "/tarefas?tab=colaboracao",
+  "/tarefas/meu-dia", "/tarefas/calendario",
+  "/configuracoes", "/configuracoes?tab=geral", "/configuracoes?tab=organizacao", "/configuracoes?tab=organizacao-acessos", "/configuracoes?tab=perfil",
+  "/marketing", "/marketing?secao=campanhas", "/marketing?secao=calendario", "/compras",
+  "/compras/embarques", "/compras/catalogo", "/compras/fabricas", "/compras/impostos",
+  "/compras/planejamento", "/operacoes/correios",
+  "/operacoes/ficha-produto",
 ] as const;
 
 export function filterBetaNavigation(groups: NavigationGroup[]): NavigationGroup[] {
@@ -346,9 +408,29 @@ export function filterBetaNavigation(groups: NavigationGroup[]): NavigationGroup
     .filter((group) => group.items.length > 0);
 }
 
+/**
+ * Remove desktop-only entries so web surfaces keep exactly the options they
+ * had before a module was enabled in the native shell.
+ */
+export function filterWebNavigation(groups: NavigationGroup[]): NavigationGroup[] {
+  const filterItems = (items: NavigationItem[]): NavigationItem[] =>
+    items.flatMap((item) => {
+      if (item.desktopOnly) return [];
+      if (item.children?.length) {
+        const children = filterItems(item.children);
+        return children.length ? [{ ...item, children }] : [];
+      }
+      return [item];
+    });
+
+  return groups
+    .map((group) => ({ ...group, items: filterItems(group.items) }))
+    .filter((group) => group.items.length > 0);
+}
+
 /** Convert the desktop tree into the grouped flat list used by the mobile drawer. */
 export function toMobileNavigation(groups: NavigationGroup[]): NavigationGroup[] {
-  const sections = groups.flatMap((group) => {
+  const sections = filterWebNavigation(groups).flatMap((group) => {
     const hasNestedItems = group.items.some((item) => item.children?.length);
     if (!hasNestedItems) return [group];
 
@@ -373,12 +455,20 @@ export function toMobileNavigation(groups: NavigationGroup[]): NavigationGroup[]
   }, []);
 }
 
-/** Flatten the canonical tree for search, favorites and other navigation surfaces. */
-export function flattenNavigationItems(groups: NavigationGroup[]): NavigationItem[] {
+/**
+ * Flatten the canonical tree for search, favorites and other navigation
+ * surfaces. Desktop-only entries stay out unless the caller is the native
+ * shell (`includeDesktopOnly`).
+ */
+export function flattenNavigationItems(
+  groups: NavigationGroup[],
+  { includeDesktopOnly = false }: { includeDesktopOnly?: boolean } = {},
+): NavigationItem[] {
   const leaves: NavigationItem[] = [];
 
   const visit = (items: NavigationItem[]) => {
     items.forEach((item) => {
+      if (item.desktopOnly && !includeDesktopOnly) return;
       if (item.children?.length) visit(item.children);
       else if (item.href) leaves.push(item);
     });
@@ -405,13 +495,38 @@ export function isNavigationHrefActive(
   if (href.startsWith("/configuracoes?tab=")) {
     const tab = href.split("?tab=")[1];
     const activeTab = searchParams?.get("tab");
-    return pathname === "/configuracoes" && activeTab === tab;
+    if (pathname !== "/configuracoes" || !activeTab) return false;
+    const canonicalTab = (value: string) => {
+      if (value === "organizacao" || value === "pessoas" || value === "equipes") {
+        return "organizacao-acessos";
+      }
+      if (value === "profile") return "perfil";
+      return value;
+    };
+    return canonicalTab(activeTab) === canonicalTab(tab);
+  }
+
+  if (href.startsWith("/tarefas?tab=")) {
+    // Caixa de entrada and Colaboração share the /tarefas page and are told
+    // apart by the tab parameter, exactly as the page reads it.
+    const tab = href.split("?tab=")[1];
+    return pathname === "/tarefas" && searchParams?.get("tab") === tab;
   }
 
   if (href === "/home") return pathname === "/" || matchesPathPrefix(pathname, "/home");
 
-  if (href === "/vendas/planejamento") return matchesPathPrefix(pathname, "/vendas/planejamento");
-  if (href === "/marketing") return matchesPathPrefix(pathname, "/marketing");
+  if (href.startsWith("/marketing?secao=")) {
+    const secao = href.split("?secao=")[1];
+    return pathname === "/marketing" && searchParams?.get("secao") === secao;
+  }
+
+  if (href === "/marketing") {
+    if (pathname === "/marketing") {
+      const secao = searchParams?.get("secao");
+      return secao !== "campanhas" && secao !== "calendario";
+    }
+    return pathname.startsWith("/marketing/");
+  }
 
   if (href === "/vendas") {
     // Marketplace and Estrategia keep Comercial active as legacy aliases, while
@@ -419,10 +534,8 @@ export function isNavigationHrefActive(
     const salesSiblings = [
       "/vendas/luneta",
       "/vendas/viabilidade-margem",
-      "/vendas/planejamento",
       "/vendas/inventario",
       "/vendas/lisalog",
-      "/vendas/assistencia",
     ];
     return pathname === "/vendas" || (pathname.startsWith("/vendas/") && !salesSiblings.some((s) => matchesPathPrefix(pathname, s)));
   }
@@ -439,22 +552,18 @@ export function isNavigationHrefActive(
     return matchesPathPrefix(pathname, "/operacoes/lisalog") || matchesPathPrefix(pathname, "/vendas/lisalog");
   }
 
-  if (href === "/operacoes/assistencia") {
-    return matchesPathPrefix(pathname, "/operacoes/assistencia") || matchesPathPrefix(pathname, "/vendas/assistencia");
-  }
-
   if (href === "/operacoes/correios") {
     return matchesPathPrefix(pathname, "/operacoes/correios");
   }
 
   if (href === "/operacoes") {
-    const operationsSiblings = ["/operacoes/inventario", "/operacoes/lisalog", "/operacoes/correios", "/operacoes/assistencia"];
+    const operationsSiblings = ["/operacoes/inventario", "/operacoes/ficha-produto", "/operacoes/lisalog", "/operacoes/correios"];
     return pathname === "/operacoes" || (pathname.startsWith("/operacoes/") && !operationsSiblings.some((s) => matchesPathPrefix(pathname, s)));
   }
 
   if (href === "/compras") {
     const purchasesSiblings = [
-      "/compras/pesquisa-importacao",
+      "/compras/embarques",
       "/compras/fabricas",
       "/compras/catalogo",
       "/compras/impostos",
@@ -477,8 +586,14 @@ export function isNavigationHrefActive(
   }
 
   if (href === "/tarefas") {
+    // The default tab (Kanban) is only active when a sibling tab parameter is
+    // not selected; otherwise Caixa de entrada/Colaboração own the highlight.
+    if (pathname === "/tarefas") {
+      const tab = searchParams?.get("tab");
+      return tab !== "entrada" && tab !== "colaboracao";
+    }
     const taskSiblings = ["/tarefas/meu-dia", "/tarefas/calendario"];
-    return pathname === "/tarefas" || (pathname.startsWith("/tarefas/") && !taskSiblings.some((s) => matchesPathPrefix(pathname, s)));
+    return pathname.startsWith("/tarefas/") && !taskSiblings.some((s) => matchesPathPrefix(pathname, s));
   }
 
   return matchesPathPrefix(pathname, href);

@@ -73,8 +73,21 @@ async def test_presence_manager_heartbeat_and_active():
         user_info=user2_info,
         status="away",
     )
+    # Presence is scoped to the requesting company: company 1's user is not leaked.
+    assert len(active) == 1
+    assert active[0]["id"] == "usr-2"
+    assert active[0]["status"] == "away"
+    assert active[0]["company_slug"] == "novoon"
+
+    # Explicit company queries stay scoped, while an unscoped query still sees both
+    # sorted by status (online first).
+    company1_active = await pm.get_active_users(company_id=1)
+    assert [u["id"] for u in company1_active] == ["usr-1"]
+    company2_active = await pm.get_active_users(company_id=2)
+    assert [u["id"] for u in company2_active] == ["usr-2"]
+
+    active = await pm.get_active_users()
     assert len(active) == 2
-    # Status sort: online first
     assert active[0]["id"] == "usr-1"
     assert active[0]["status"] == "online"
     assert active[1]["id"] == "usr-2"

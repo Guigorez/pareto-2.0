@@ -1,24 +1,65 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import dynamic from "next/dynamic";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { DateRange as DayPickerDateRange } from "react-day-picker";
+import {
+  ArrowDownRight,
+  ArrowLeft,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Check,
+  ChevronDown,
+  FileSpreadsheet,
+  Maximize2,
+  MessageSquare,
+  Plus,
+  Store,
+} from "lucide-react";
+import { toast } from "sonner";
 import api from "@/services/api";
 import type { DashboardResponse } from "@/types/dashboard";
-import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 import {
   useAdsRangeGrid,
+  useUpsertAdsSpend,
+  useUpsertAdsWeekly,
   type AdSpendWeeklyGrid,
 } from "@/hooks/use-ads";
-import { MarketplaceCalendar } from "@/components/modules/marketing/MarketplaceCalendar";
-import { AdsFunnelChart } from "@/components/modules/marketing/AdsFunnelChart";
-import { ShopeeAdsImportDialog } from "@/components/modules/marketing/ShopeeAdsImportDialog";
-import { ArrowUpRight, ArrowDownRight } from "lucide-react";
-import { DateRange as DayPickerDateRange } from "react-day-picker";
-import { format } from "date-fns";
-import { formatCurrency, formatNumber } from "@/lib/utils";
+import {
+  useProductProfileCatalog,
+  type ProductProfileCatalogItem,
+} from "@/hooks/use-product-profile";
+import type { WorkbenchRow } from "@/components/aurora/SpreadsheetWorkbench";
+import { useSpreadsheetWorkbench } from "@/components/aurora/SpreadsheetWorkbenchContext";
+import type { MarketplaceEvent } from "@/data/marketplace-calendar";
+
+const ShopeeAdsImportDialog = dynamic(
+  () => import("@/components/modules/marketing/ShopeeAdsImportDialog").then((mod) => mod.ShopeeAdsImportDialog),
+  { ssr: false },
+);
+const MercadoLivreAdsImportDialog = dynamic(
+  () => import("@/components/modules/marketing/MercadoLivreAdsImportDialog").then((mod) => mod.MercadoLivreAdsImportDialog),
+  { ssr: false },
+);
+const TikTokAdsImportDialog = dynamic(
+  () => import("@/components/modules/marketing/TikTokAdsImportDialog").then((mod) => mod.TikTokAdsImportDialog),
+  { ssr: false },
+);
+const SpreadsheetWorkbench = dynamic(
+  () => import("@/components/aurora/SpreadsheetWorkbench").then((mod) => mod.SpreadsheetWorkbench),
+  { ssr: false },
+);
 import {
   DateFilterPopover,
   type DateFilterApplyPayload,
@@ -30,39 +71,153 @@ import {
   type DatePresetItem,
   type PeriodPresetKey,
 } from "@/features/sales-dashboard";
+import {
+  ADS_CHANNELS,
+  aggregateAdStats,
+  consolidateCampaignRows,
+  fmtInt,
+  fmtMoney,
+  fmtPct1,
+  fmtRoas,
+  getAdsChannelMeta,
+  normalizeAdsChannel,
+  type AdsChannelId,
+  type AdsSection,
+  type AggregatedAdsStats,
+  type CampaignActionStatus,
+  type ConcreteAdsChannelId,
+  type ConsolidatedAdCampaign,
+} from "@/components/modules/marketing/aurora/central-ads.types";
+import { AdsCampaignDetailView } from "@/components/modules/marketing/aurora/AdsCampaignDetailView";
+import { AdsCampaignsSection } from "@/components/modules/marketing/aurora/AdsCampaignsSection";
+import { AdsJourneyPanel, AdsKpiInfoDialog } from "@/components/modules/marketing/aurora/AdsJourneyPanel";
+import { AdsCommercialCalendar, AdsUpcomingPanel } from "@/components/modules/marketing/aurora/AdsCalendarViews";
+import {
+  AdsNewPlanDialog,
+  type AdsNewPlanSubmitPayload,
+} from "@/components/modules/marketing/aurora/AdsNewPlanDialog";
+import {
+  AdsEditDayDialog,
+  type AdsEditDaySavePayload,
+  type AdsEditDayTarget,
+} from "@/components/modules/marketing/aurora/AdsEditDayDialog";
+import styles from "@/components/modules/marketing/aurora/central-ads.module.css";
+import { useAuroraViewportScale } from "@/features/operacoes/aurora/use-aurora-viewport-scale";
 
-const AdsWeeklyPlanner = dynamic(
-  () => import("@/components/modules/sales/AdsWeeklyPlanner").then((module) => module.AdsWeeklyPlanner),
-  {
-    ssr: false,
-    loading: () => <Skeleton className="h-56 md:h-96 w-full rounded-lg border border-border" />,
-  },
-);
-
-import { calculateMarketingKpis } from "@/components/modules/marketing/marketing-metrics";
-export type { DateRange } from "@/components/modules/marketing/marketing-metrics";
-
-const EMPTY_ADS_GRID: AdSpendWeeklyGrid[] = [];
-
-interface KpiVariation {
-  text: string;
-  isPositive: boolean;
+function parseAdsSection(secao: string | null): AdsSection {
+  if (secao === "campanhas") return "campaigns";
+  if (secao === "calendario") return "calendar";
+  if (secao === "detalhe") return "detail";
+  return "overview";
 }
 
-function calcKpiVariation(current: number, previous: number, invertGood = false): KpiVariation | null {
-  if (!previous || previous <= 0) {
-    if (current > 0) return { text: "+100%", isPositive: !invertGood };
+function buildAdsSectionHref(section: AdsSection): string {
+  if (section === "campaigns") return "/marketing?secao=campanhas";
+  if (section === "calendar") return "/marketing?secao=calendario";
+  if (section === "detail") return "/marketing?secao=detalhe";
+  return "/marketing";
+}
+
+interface NewPlanPrefill {
+  sku?: string;
+  channel?: ConcreteAdsChannelId;
+  date?: string;
+  budget?: number;
+}
+
+const EMPTY_ADS_GRID: AdSpendWeeklyGrid[] = [];
+const ACTIONS_STORAGE_KEY = "pareto.ads.actions.v1";
+const PLAN_CHANNEL_IDS: ConcreteAdsChannelId[] = ["SHOPEE", "ML", "AMAZON", "MAGALU", "TIKTOK"];
+
+type AdImporter = "shopee" | "meli" | "tiktok";
+
+/** Canal da grade de Ads → importador que grava a planilha daquele canal. */
+function resolveAdImporter(channel: string): AdImporter | null {
+  const normalized = channel.toLowerCase();
+  if (normalized.includes("mercado") || normalized.includes("meli") || normalized.trim() === "ml") return "meli";
+  if (normalized.includes("tiktok") || normalized.includes("tik tok")) return "tiktok";
+  if (normalized.includes("shopee")) return "shopee";
+  return null;
+}
+
+function mondayOfIso(value: string): string {
+  const date = new Date(`${value}T12:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  const day = date.getDay();
+  date.setDate(date.getDate() - day + (day === 0 ? -6 : 1));
+  return format(date, "yyyy-MM-dd");
+}
+
+interface KpiDelta {
+  text: string;
+  negative: boolean;
+}
+
+function calcDelta(current: number | null | undefined, previous: number | null | undefined): KpiDelta | null {
+  if (
+    current == null ||
+    previous == null ||
+    !Number.isFinite(current) ||
+    !Number.isFinite(previous)
+  ) {
     return null;
   }
-  const diff = ((current - previous) / previous) * 100;
-  const isPositive = invertGood ? diff <= 0 : diff >= 0;
+  if (previous === 0) {
+    if (current === 0) return null;
+    return {
+      text: "100,0%",
+      negative: current < 0,
+    };
+  }
+  const diff = ((current - previous) / Math.abs(previous)) * 100;
+  if (!Number.isFinite(diff)) return null;
   return {
-    text: `${diff >= 0 ? "+" : ""}${diff.toFixed(1).replace(".", ",")}%`,
-    isPositive,
+    text: `${Math.abs(diff).toLocaleString("pt-BR", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    })}%`,
+    negative: diff < 0,
   };
 }
 
+function readActionsMap(): Record<string, CampaignActionStatus> {
+  try {
+    const raw = window.localStorage.getItem(ACTIONS_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const allowed: CampaignActionStatus[] = ["keep", "scale", "optimize", "reduce", "pause"];
+    const result: Record<string, CampaignActionStatus> = {};
+    for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (typeof value === "string" && allowed.includes(value as CampaignActionStatus)) {
+        result[key] = value as CampaignActionStatus;
+      }
+    }
+    return result;
+  } catch {
+    return {};
+  }
+}
+
 export default function MarketingPage() {
+  return (
+    <Suspense fallback={<div className={styles.page} data-aurora-full-bleed="true" />}>
+      <MarketingPageContent />
+    </Suspense>
+  );
+}
+
+function MarketingPageContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const activeSection = parseAdsSection(searchParams.get("secao"));
+  const setActiveSection = useCallback(
+    (section: AdsSection) => {
+      router.replace(buildAdsSectionHref(section), { scroll: false });
+    },
+    [router],
+  );
+
   const [isMobileViewport, setIsMobileViewport] = useState(false);
 
   useEffect(() => {
@@ -73,26 +228,100 @@ export default function MarketingPage() {
     return () => mediaQuery.removeEventListener("change", syncViewport);
   }, []);
 
-  const [dateFilter, setDateFilter] = useState<PeriodPresetKey>("hoje");
-  const [customRange, setCustomRange] = useState<DayPickerDateRange | undefined>(
-    undefined,
+  const [selectedChannel, setSelectedChannel] = useState<AdsChannelId>("ALL");
+  const [calendarInitialDate, setCalendarInitialDate] = useState<string | null>(null);
+  const [newPlanOpen, setNewPlanOpen] = useState(false);
+  const [newPlanInitialDate, setNewPlanInitialDate] = useState<string | null>(null);
+  const [newPlanInitialSku, setNewPlanInitialSku] = useState<string | null>(null);
+  const [newPlanInitialBudget, setNewPlanInitialBudget] = useState<number | null>(null);
+  const [editDayTarget, setEditDayTarget] = useState<AdsEditDayTarget | null>(null);
+  const [kpiInfoOpen, setKpiInfoOpen] = useState(false);
+  const [selectedCampaign, setSelectedCampaign] = useState<ConsolidatedAdCampaign | null>(null);
+  const [requestedCampaignsView, setRequestedCampaignsView] = useState<"list" | "week" | null>(
+    null,
   );
+  const [campaignOrigin, setCampaignOrigin] = useState<AdsSection>("campaigns");
+  const [actionsMap, setActionsMap] = useState<Record<string, CampaignActionStatus>>({});
+
+  const [dateFilter, setDateFilter] = useState<PeriodPresetKey>("hoje");
+  const [customRange, setCustomRange] = useState<DayPickerDateRange | undefined>(undefined);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [isComparing, setIsComparing] = useState(false);
   const [comparisonType, setComparisonType] = useState<ComparisonType>("previous_period");
-  const [customCompareRange, setCustomCompareRange] = useState<
-    DayPickerDateRange | undefined
-  >(undefined);
-  const [activeCalendarTab, setActiveCalendarTab] = useState<
-    "primary" | "compare"
-  >("primary");
+  const [customCompareRange, setCustomCompareRange] = useState<DayPickerDateRange | undefined>(undefined);
+  const [activeCalendarTab, setActiveCalendarTab] = useState<"primary" | "compare">("primary");
   const [presetSearchTerm, setPresetSearchTerm] = useState("");
-  const [isShopeeImportOpen, setIsShopeeImportOpen] = useState(false);
+  const [channelMenuOpen, setChannelMenuOpen] = useState(false);
+  const [onlyPending, setOnlyPending] = useState(false);
 
-  const filteredPresets = useMemo(
-    () => searchPresets(presetSearchTerm),
-    [presetSearchTerm],
+  const [isShopeeImportOpen, setIsShopeeImportOpen] = useState(false);
+  const [isMeliImportOpen, setIsMeliImportOpen] = useState(false);
+  const [isTikTokImportOpen, setIsTikTokImportOpen] = useState(false);
+
+  const [planChannel, setPlanChannel] = useState<ConcreteAdsChannelId>("SHOPEE");
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setActionsMap(readActionsMap());
+  }, []);
+
+  useEffect(() => {
+    if (activeSection !== "detail") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedCampaign(null);
+    }
+  }, [activeSection]);
+
+  useEffect(() => {
+    if (activeSection === "detail" && !selectedCampaign) {
+      setActiveSection("campaigns");
+    }
+  }, [activeSection, selectedCampaign, setActiveSection]);
+
+  const openCampaignDetail = useCallback(
+    (campaign: ConsolidatedAdCampaign) => {
+      setCampaignOrigin((previous) => {
+        if (activeSection === "detail") return previous;
+        return activeSection;
+      });
+      setSelectedCampaign(campaign);
+      setActiveSection("detail");
+    },
+    [activeSection, setActiveSection],
   );
+
+  const closeCampaignDetail = useCallback(() => {
+    setSelectedCampaign(null);
+    setActiveSection(campaignOrigin === "detail" ? "campaigns" : campaignOrigin);
+  }, [campaignOrigin, setActiveSection]);
+
+  const selectCampaign = useCallback(
+    (campaign: ConsolidatedAdCampaign | null) => {
+      if (campaign) {
+        openCampaignDetail(campaign);
+        return;
+      }
+      setSelectedCampaign(null);
+    },
+    [openCampaignDetail],
+  );
+
+  const updateAction = useCallback(
+    (campaignId: string, action: CampaignActionStatus) => {
+      setActionsMap((previous) => {
+        const next = { ...previous, [campaignId]: action };
+        try {
+          window.localStorage.setItem(ACTIONS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Sem armazenamento disponível, a decisão segue apenas na sessão.
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const filteredPresets = useMemo(() => searchPresets(presetSearchTerm), [presetSearchTerm]);
 
   const handleSelectPreset = (preset: DatePresetItem) => {
     setDateFilter(preset.key);
@@ -151,25 +380,18 @@ export default function MarketingPage() {
   );
 
   const triggerDateDisplay = useMemo(() => {
-    if (!isComparing) {
-      return formattedDateRange;
-    }
+    if (!isComparing) return formattedDateRange;
     return `${formattedDateRange} vs. ${formattedCompareRange}`;
   }, [isComparing, formattedDateRange, formattedCompareRange]);
 
-  const performanceRange = useMemo(() => {
-    return {
+  const performanceRange = useMemo(
+    () => ({
       start: format(startDate, "yyyy-MM-dd"),
       end: format(endDate, "yyyy-MM-dd"),
-    };
-  }, [startDate, endDate]);
-
-  const performanceQuery = useAdsRangeGrid(
-    performanceRange.start,
-    performanceRange.end,
+    }),
+    [startDate, endDate],
   );
-  const performanceGrid = performanceQuery.data ?? EMPTY_ADS_GRID;
-  const isPerformanceLoading = performanceQuery.isLoading;
+
   const comparisonRange = useMemo(
     () => ({
       start: format(prevStartDate, "yyyy-MM-dd"),
@@ -177,316 +399,949 @@ export default function MarketingPage() {
     }),
     [prevStartDate, prevEndDate],
   );
+
+  const performanceQuery = useAdsRangeGrid(performanceRange.start, performanceRange.end);
+  const performanceGrid = performanceQuery.data ?? EMPTY_ADS_GRID;
+  const isPerformanceLoading = performanceQuery.isLoading;
+
+  const comparisonQuery = useAdsRangeGrid(comparisonRange.start, comparisonRange.end, {
+    enabled: isComparing,
+  });
+  const comparisonGrid = comparisonQuery.data ?? EMPTY_ADS_GRID;
+
   const salesQuery = useQuery({
     queryKey: ["ads-sales-summary", performanceRange.start, performanceRange.end],
     queryFn: async () => {
-      const params = new URLSearchParams({ start_date: performanceRange.start, end_date: performanceRange.end, include_products: "false", include_previous: "false", include_month: "false" });
+      const params = new URLSearchParams({
+        start_date: performanceRange.start,
+        end_date: performanceRange.end,
+        include_products: "false",
+        include_previous: "false",
+        include_month: "false",
+      });
       const { data } = await api.get<DashboardResponse>(`/sales/dashboard?${params.toString()}`);
       return data;
     },
   });
-  const salesRevenue = salesQuery.isError ? null : salesQuery.data?.kpis.total_revenue;
-  const salesOrders = salesQuery.data?.kpis.total_orders;
+  const salesRevenue = salesQuery.isError ? null : (salesQuery.data?.kpis.total_revenue ?? null);
+  const salesOrders = salesQuery.isError ? null : (salesQuery.data?.kpis.total_orders ?? null);
 
-  const comparisonQuery = useAdsRangeGrid(
-    comparisonRange.start,
-    comparisonRange.end,
-    { enabled: true },
-  );
-  const isComparisonLoading = comparisonQuery.isLoading;
-
-  const kpis = useMemo(
-    () => calculateMarketingKpis(performanceGrid, performanceRange, salesRevenue),
-    [performanceGrid, performanceRange, salesRevenue],
-  );
-  const comparisonGrid = comparisonQuery.data ?? EMPTY_ADS_GRID;
   const comparisonSalesQuery = useQuery({
     queryKey: ["ads-sales-summary", comparisonRange.start, comparisonRange.end],
     enabled: isComparing,
     queryFn: async () => {
-      const params = new URLSearchParams({ start_date: comparisonRange.start, end_date: comparisonRange.end, include_products: "false", include_previous: "false", include_month: "false" });
+      const params = new URLSearchParams({
+        start_date: comparisonRange.start,
+        end_date: comparisonRange.end,
+        include_products: "false",
+        include_previous: "false",
+        include_month: "false",
+      });
       const { data } = await api.get<DashboardResponse>(`/sales/dashboard?${params.toString()}`);
       return data;
     },
   });
-  const prevSalesRevenue = comparisonSalesQuery.isError ? null : comparisonSalesQuery.data?.kpis.total_revenue;
-  const prevKpis = useMemo(() => {
-    if (!isComparing) return null;
-    return calculateMarketingKpis(comparisonGrid, comparisonRange, prevSalesRevenue);
-  }, [isComparing, comparisonGrid, comparisonRange, prevSalesRevenue]);
+  const prevSalesRevenue = comparisonSalesQuery.isError
+    ? null
+    : (comparisonSalesQuery.data?.kpis.total_revenue ?? null);
+  const prevSalesOrders = comparisonSalesQuery.isError
+    ? null
+    : (comparisonSalesQuery.data?.kpis.total_orders ?? null);
 
-  const spendVar = useMemo(() => {
-    if (!isComparing || !prevKpis) return null;
-    return calcKpiVariation(kpis.spend, prevKpis.spend, true);
-  }, [isComparing, kpis.spend, prevKpis]);
+  const catalogQuery = useProductProfileCatalog("", true);
+  const catalog = useMemo(() => catalogQuery.data ?? [], [catalogQuery.data]);
 
-  const adsRevenueVar = useMemo(() => {
-    if (!isComparing || !prevKpis) return null;
-    return calcKpiVariation(kpis.reportedAdsRevenue, prevKpis.reportedAdsRevenue, false);
-  }, [isComparing, kpis.reportedAdsRevenue, prevKpis]);
+  const catalogMap = useMemo(() => {
+    const map: Record<string, { name?: string; imageUrl?: string | null }> = {};
+    for (const item of catalog) {
+      const name = (item.display_name || item.erp_name || item.product_sku || "").trim();
+      const rawImage = item.image_url ? item.image_url.split(",")[0].trim() : null;
+      const imageUrl = rawImage && rawImage.length > 0 ? rawImage : null;
+      const sku = item.product_sku;
+      if (!sku) continue;
+      map[sku] = { name, imageUrl };
+      map[sku.trim()] = { name, imageUrl };
+    }
+    return map;
+  }, [catalog]);
 
-  const ordersVar = useMemo(() => {
-    if (!isComparing || !prevKpis) return null;
-    return calcKpiVariation(kpis.orders, prevKpis.orders, false);
-  }, [isComparing, kpis.orders, prevKpis]);
+  const allCampaigns = useMemo(
+    () => consolidateCampaignRows(performanceGrid, performanceRange, catalogMap),
+    [performanceGrid, performanceRange, catalogMap],
+  );
+
+  const planCatalog = useMemo<ProductProfileCatalogItem[]>(() => {
+    const fold = (value: string) =>
+      value
+        .toLocaleLowerCase("pt-BR")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim();
+    const clean = (value?: string | null) => (value ?? "").trim();
+    const firstImage = (value?: string | null) => {
+      const raw = value ? value.split(",")[0].trim() : "";
+      return raw.length > 0 ? raw : null;
+    };
+    const isDescriptiveName = (name: string, sku: string) =>
+      name.length > 0 && fold(name) !== fold(sku);
+
+    const skuByKey = new Map<string, string>();
+    const nameByKey = new Map<string, string>();
+    const imageByKey = new Map<string, string>();
+
+    const register = (
+      rawSku: string | null | undefined,
+      rawName?: string | null,
+      rawImage?: string | null,
+    ) => {
+      const sku = clean(rawSku);
+      if (!sku) return;
+      const key = fold(sku);
+      if (!skuByKey.has(key)) skuByKey.set(key, sku);
+      const name = clean(rawName);
+      if (isDescriptiveName(name, sku)) {
+        const existing = nameByKey.get(key);
+        if (!existing || name.length > existing.length) nameByKey.set(key, name);
+      }
+      const image = firstImage(rawImage);
+      if (image && !imageByKey.has(key)) imageByKey.set(key, image);
+    };
+
+    for (const campaign of allCampaigns) {
+      register(campaign.sku, campaign.productName, campaign.imageUrl);
+    }
+    for (const row of performanceGrid) {
+      register(row.product_sku, row.product_name);
+    }
+
+    const byKey = new Map<string, ProductProfileCatalogItem>();
+    const upsert = (item: ProductProfileCatalogItem) => {
+      const sku = clean(item.product_sku);
+      if (!sku) return;
+      const key = fold(sku);
+      const ownName =
+        [item.display_name, item.erp_name]
+          .map((value) => clean(value))
+          .find((name) => isDescriptiveName(name, sku)) ?? null;
+      const ownImage = firstImage(item.image_url);
+      const name = ownName ?? nameByKey.get(key) ?? null;
+      const image = ownImage ?? imageByKey.get(key) ?? null;
+      const existing = byKey.get(key);
+
+      if (!existing) {
+        byKey.set(key, {
+          ...item,
+          product_sku: clean(item.product_sku) ? item.product_sku : sku,
+          display_name: name ?? item.display_name ?? null,
+          image_url: image ?? item.image_url ?? null,
+        });
+        return;
+      }
+
+      const existingName =
+        [existing.display_name, existing.erp_name]
+          .map((value) => clean(value))
+          .find((candidate) => isDescriptiveName(candidate, sku)) ?? null;
+      const existingImage = firstImage(existing.image_url);
+      byKey.set(key, {
+        ...existing,
+        display_name: existingName ?? name ?? existing.display_name ?? null,
+        image_url: existingImage ?? image ?? existing.image_url ?? null,
+      });
+    };
+
+    for (const item of catalog) upsert(item);
+
+    for (const [key, sku] of skuByKey) {
+      if (byKey.has(key)) continue;
+      const name = nameByKey.get(key) ?? null;
+      const image = imageByKey.get(key) ?? null;
+      if (!name && !image) continue;
+      byKey.set(key, {
+        product_sku: sku,
+        erp_name: name ?? sku,
+        display_name: name,
+        image_url: image,
+        is_hidden: false,
+        is_virtual_kit: false,
+        quantity: 0,
+        reserved: 0,
+        cost_price: 0,
+        shopee_product_id: null,
+        tax_credit: 0,
+      });
+    }
+
+    return Array.from(byKey.values());
+  }, [allCampaigns, catalog, performanceGrid]);
+
+  const channelCampaigns = useMemo(
+    () =>
+      selectedChannel === "ALL"
+        ? allCampaigns
+        : allCampaigns.filter((campaign) => campaign.channelId === selectedChannel),
+    [allCampaigns, selectedChannel],
+  );
+
+  const stats = useMemo(
+    () => aggregateAdStats(channelCampaigns, salesRevenue, salesOrders),
+    [channelCampaigns, salesRevenue, salesOrders],
+  );
+
+  const prevStats = useMemo<AggregatedAdsStats | null>(() => {
+    if (!isComparing || comparisonQuery.isLoading) return null;
+    const previousCampaigns = consolidateCampaignRows(comparisonGrid, comparisonRange, catalogMap);
+    const filtered =
+      selectedChannel === "ALL"
+        ? previousCampaigns
+        : previousCampaigns.filter((campaign) => campaign.channelId === selectedChannel);
+    return aggregateAdStats(filtered, prevSalesRevenue, prevSalesOrders);
+  }, [
+    isComparing,
+    comparisonQuery.isLoading,
+    comparisonGrid,
+    comparisonRange,
+    catalogMap,
+    selectedChannel,
+    prevSalesRevenue,
+    prevSalesOrders,
+  ]);
+
   const adsAvailable = !isPerformanceLoading && !performanceQuery.isError;
-  const revenueShare = salesRevenue != null && salesRevenue > 0 && adsAvailable
-    ? Math.min(100, Math.max(0, (kpis.reportedAdsRevenue / salesRevenue) * 100))
-    : null;
-  const adsOrdersShare = salesOrders != null && salesOrders > 0 && adsAvailable
-    ? Math.min(100, Math.max(0, (kpis.orders / salesOrders) * 100))
-    : null;
+  const pendingCount = useMemo(
+    () => channelCampaigns.filter((campaign) => !campaign.hasData || campaign.spend <= 0).length,
+    [channelCampaigns],
+  );
+
+  const plannerGrid = useMemo(
+    () =>
+      selectedChannel === "ALL"
+        ? performanceGrid
+        : performanceGrid.filter(
+            (row) => normalizeAdsChannel(row.channel, row.marketplace) === selectedChannel,
+          ),
+    [performanceGrid, selectedChannel],
+  );
+
+  const openImporterForChannel = useCallback((importer: AdImporter) => {
+    if (importer === "meli") {
+      setIsMeliImportOpen(true);
+      return;
+    }
+    if (importer === "tiktok") {
+      setIsTikTokImportOpen(true);
+      return;
+    }
+    setIsShopeeImportOpen(true);
+  }, []);
+
+  const {
+    isOpen: isWorkbenchOpen,
+    bannerCollapsed,
+    openWorkbench,
+    closeWorkbench,
+    toggleBanner,
+  } = useSpreadsheetWorkbench();
+
+  const conference = useMemo(() => {
+    const channels = new Map<string, string>();
+    const rows: WorkbenchRow[] = performanceGrid.map((row, index) => {
+      const id = `${row.product_sku || row.product_name || "sem-sku"}::${row.week_start_date}::${row.channel}::${index}`;
+      channels.set(id, row.channel);
+      const pending = !(row.weekly_spent > 0);
+      return {
+        id,
+        identifier: row.product_sku || row.product_name || "—",
+        sourceLine: index + 1,
+        previousValue: pending ? "sem investimento" : fmtMoney(row.weekly_spent),
+        proposedValue: pending ? "a importar" : fmtMoney(row.weekly_spent),
+        difference: null,
+        reason: pending
+          ? `Semana de ${row.week_start_date} em ${row.channel} sem investimento registrado — importe a planilha do canal.`
+          : `Investimento já registrado em ${row.channel}.`,
+        pending,
+      };
+    });
+    return { rows, channels };
+  }, [performanceGrid]);
+
+  useEffect(() => () => closeWorkbench(), [closeWorkbench]);
+
+  const openNewPlan = useCallback(
+    (prefill?: NewPlanPrefill) => {
+      const date = prefill?.date ?? performanceRange.start;
+      setNewPlanInitialDate(date);
+      setNewPlanInitialSku(prefill?.sku ?? null);
+      setNewPlanInitialBudget(
+        typeof prefill?.budget === "number" && Number.isFinite(prefill.budget)
+          ? prefill.budget
+          : null,
+      );
+      const fallbackChannel =
+        selectedChannel !== "ALL" &&
+        PLAN_CHANNEL_IDS.includes(selectedChannel as ConcreteAdsChannelId)
+          ? (selectedChannel as ConcreteAdsChannelId)
+          : "SHOPEE";
+      setPlanChannel(prefill?.channel ?? fallbackChannel);
+      setNewPlanOpen(true);
+    },
+    [performanceRange.start, selectedChannel],
+  );
+
+  const handleResetPeriod = useCallback(() => {
+    setDateFilter("hoje");
+    setCustomRange(undefined);
+    setIsComparing(false);
+  }, []);
+
+  const handleOpenCalendar = useCallback(
+    (initialDate?: string) => {
+      setCalendarInitialDate(initialDate ?? null);
+      setActiveSection("calendar");
+    },
+    [setActiveSection],
+  );
+
+  const handlePlanForEvent = useCallback(
+    (event: MarketplaceEvent) => {
+      const channel =
+        event.marketplaces.length > 0
+          ? normalizeAdsChannel(event.marketplaces[0], event.marketplaces[0])
+          : undefined;
+      openNewPlan({
+        date: event.date,
+        channel:
+          channel && channel !== "SITE"
+            ? (channel as ConcreteAdsChannelId)
+            : undefined,
+      });
+    },
+    [openNewPlan],
+  );
+
+  const handlePlanForDate = useCallback(
+    (isoDate: string) => {
+      openNewPlan({ date: isoDate });
+    },
+    [openNewPlan],
+  );
+
+  const handleSelectCampaignSku = useCallback(
+    (sku: string) => {
+      const match =
+        channelCampaigns.find((campaign) => campaign.sku === sku) ??
+        allCampaigns.find((campaign) => campaign.sku === sku);
+      if (match) openCampaignDetail(match);
+    },
+    [channelCampaigns, allCampaigns, openCampaignDetail],
+  );
+
+  const upsertWeekly = useUpsertAdsWeekly();
+  const upsertAdsSpend = useUpsertAdsSpend();
+
+  const handleSaveDay = async (payload: AdsEditDaySavePayload) => {
+    try {
+      await upsertAdsSpend.mutateAsync([
+        {
+          product_sku: payload.product_sku,
+          channel: payload.channel,
+          marketplace: payload.marketplace,
+          spend_date: payload.spend_date,
+          budget: payload.budget,
+          spent: payload.spent,
+          revenue: payload.revenue,
+          impressions: payload.impressions,
+          clicks: payload.clicks,
+          add_to_cart: payload.add_to_cart,
+          orders_with_ads: payload.orders_with_ads,
+          items_sold: payload.items_sold,
+        },
+      ]);
+      toast.success("Dia salvo");
+      setEditDayTarget(null);
+    } catch {
+      toast.error("Não foi possível salvar o dia.");
+    }
+  };
+
+  const handleCreatePlan = async (payload: AdsNewPlanSubmitPayload) => {
+    try {
+      await upsertWeekly.mutateAsync({
+        product_sku: payload.productSku.trim(),
+        channel: payload.channel,
+        marketplace: payload.channel,
+        week_start_date: mondayOfIso(payload.startDate),
+        weekly_budget: payload.budget,
+        orders_with_ads: 0,
+        total_orders: 0,
+        ads_category: "DIARIO",
+      });
+      toast.success("Plano semanal salvo.");
+      setNewPlanOpen(false);
+    } catch {
+      const message = "Não foi possível salvar o plano semanal.";
+      toast.error(message);
+      throw new Error(message);
+    }
+  };
+
+  const sectionTitle = selectedCampaign
+    ? "Campanha"
+    : activeSection === "overview"
+      ? "Marketing"
+      : activeSection === "campaigns"
+        ? "Campanhas"
+        : activeSection === "detail"
+          ? "Campanha"
+          : "Calendário comercial";
+
+  const selectedChannelMeta =
+    selectedChannel === "ALL" ? null : getAdsChannelMeta(selectedChannel);
+
+  const budgetPct =
+    stats.budget > 0 ? Math.min(100, Math.max(0, (stats.spend / stats.budget) * 100)) : 0;
+
+  const renderDelta = (
+    current: number | null | undefined,
+    previous: number | null | undefined,
+  ) => {
+    if (!isComparing || !prevStats) return null;
+    const delta = calcDelta(current, previous);
+    if (!delta) return null;
+    const Icon = delta.negative ? ArrowDownRight : ArrowUpRight;
+    return (
+      <>
+        <span
+          className={cn(styles.adDelta, delta.negative && styles.adDeltaNegative)}
+          title={comparisonLabel}
+        >
+          <Icon className="size-3.5" aria-hidden="true" />
+          {delta.text}
+        </span>{" "}
+        <span>vs. período anterior</span>
+      </>
+    );
+  };
+
+  const renderShare = (value: number, total: number | null, suffix: string) => {
+    if (!adsAvailable || !stats.hasData || total == null || total <= 0) {
+      return <span>Sem base comparável</span>;
+    }
+    return <span>{fmtPct1((value / total) * 100)} {suffix}</span>;
+  };
+
+  const campaignSectionProps = {
+    campaigns: channelCampaigns,
+    stats,
+    dateRange: performanceRange,
+    rawGrid: plannerGrid,
+    isLoading: isPerformanceLoading,
+    selectedChannel,
+    onSelectChannel: setSelectedChannel,
+    onOpenCampaignsView: () => setActiveSection("campaigns"),
+    onOpenImporter: openImporterForChannel,
+    onOpenWorkbench: openWorkbench,
+    onOpenNewPlan: () => openNewPlan(),
+    onOpenDayPlan: (prefill: NewPlanPrefill) => openNewPlan(prefill),
+    onEditDay: setEditDayTarget,
+    pendingCount,
+    onlyPending,
+    onToggleOnlyPending: () => setOnlyPending((value) => !value),
+    selectedCampaign,
+    onSelectCampaign: selectCampaign,
+    actionsMap,
+    onActionChange: updateAction,
+  };
+
+  const auroraScale = useAuroraViewportScale();
+  // Mobile must render at 1:1 CSS pixels — the desktop fit() zoom would shrink
+  // filters, KPIs and touch targets on phones in the 601–767px range.
+  const effectiveAuroraZoom = isMobileViewport ? 1 : auroraScale.zoom;
 
   return (
-    <div className="relative overflow-hidden transition-colors">
-      <div
-        id="dashboard-content"
-        className="relative z-10 text-foreground animate-page-enter bg-transparent rounded-xl min-w-0 w-full mx-auto"
-      >
-        {/* 1. Date Filter Bar & Title */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 flex-wrap mb-5 sm:mb-6">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-              Central de ADS
-            </h1>
-            {(isPerformanceLoading || isComparisonLoading) && (
-              <Badge
-                variant="info"
-                className="gap-1.5 animate-in fade-in duration-200"
-                role="status"
-                aria-live="polite"
+    <div
+      id="dashboard-content"
+      className={styles.page}
+      data-aurora-full-bleed="true"
+      data-size={auroraScale.size}
+      style={effectiveAuroraZoom !== 1 ? { zoom: effectiveAuroraZoom } : undefined}
+    >
+      <header className={styles.coast}>
+        <div className={styles.coastVista} aria-hidden="true">
+          <div style={{ backgroundImage: "url(/aurora/paisagens/marketing-claro.svg)" }} />
+          <div style={{ backgroundImage: "url(/aurora/paisagens/marketing-escuro.svg)" }} />
+        </div>
+        <div className={styles.coastScrim} aria-hidden="true" />
+
+        <div className={styles.coastCopy}>
+          <div className={styles.coastTitle}>
+            <h1>{sectionTitle}</h1>
+            <span className={styles.coastDivider} aria-hidden="true" />
+            <Link
+              href="/tarefas?tab=colaboracao&canal=marketing"
+              className={styles.teamButton}
+              title="Conversar em #marketing"
+            >
+              <MessageSquare className="size-3.5" aria-hidden="true" />
+              <span>marketing</span>
+            </Link>
+          </div>
+
+          <div className={styles.coastTools}>
+            {selectedCampaign ? (
+              <button
+                type="button"
+                className={styles.coastButton}
+                onClick={closeCampaignDetail}
               >
-                <Spinner size="xs" variant="primary" />
-                <span>Atualizando dados...</span>
-              </Badge>
+                <ArrowLeft className="size-[15px]" aria-hidden="true" />
+                <span>Campanhas</span>
+              </button>
+            ) : activeSection !== "overview" ? (
+              <button
+                type="button"
+                className={styles.coastButton}
+                onClick={() => setActiveSection("overview")}
+              >
+                <ArrowLeft className="size-[15px]" aria-hidden="true" />
+                <span>Central de Ads</span>
+              </button>
+            ) : null}
+
+            {!selectedCampaign && activeSection !== "calendar" && (
+              <>
+                <DateFilterPopover
+                  open={calendarOpen}
+                  onOpenChange={setCalendarOpen}
+                  triggerDateDisplay={triggerDateDisplay}
+                  dateFilter={dateFilter}
+                  customRange={customRange}
+                  onSelectPreset={handleSelectPreset}
+                  onCustomRangeChange={handleCustomRangeChange}
+                  isComparing={isComparing}
+                  onComparingChange={setIsComparing}
+                  comparisonType={comparisonType}
+                  onComparisonTypeChange={setComparisonType}
+                  customCompareRange={customCompareRange}
+                  onCustomCompareRangeChange={setCustomCompareRange}
+                  presetSearchTerm={presetSearchTerm}
+                  onPresetSearchChange={setPresetSearchTerm}
+                  filteredPresets={filteredPresets}
+                  activeCalendarTab={activeCalendarTab}
+                  onActiveCalendarTabChange={setActiveCalendarTab}
+                  onApplyFilter={handleApplyFilter}
+                  isMobileViewport={isMobileViewport}
+                  size="sm"
+                />
+
+                <Popover open={channelMenuOpen} onOpenChange={setChannelMenuOpen}>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className={styles.coastButton}
+                      title="Filtrar por canal"
+                      aria-label={
+                        selectedChannelMeta
+                          ? `Canal: ${selectedChannelMeta.label}`
+                          : "Todos os canais"
+                      }
+                    >
+                      {selectedChannelMeta ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={selectedChannelMeta.logo}
+                          alt=""
+                          className="size-4 object-contain"
+                        />
+                      ) : (
+                        <Store className="size-[15px]" aria-hidden="true" />
+                      )}
+                      <span>{selectedChannelMeta?.label ?? "Todos os canais"}</span>
+                      <ChevronDown className="size-3.5 opacity-60" aria-hidden="true" />
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent align="start" className="w-60 p-1.5">
+                    <div className="flex flex-col gap-0.5">
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:bg-muted"
+                        onClick={() => {
+                          setSelectedChannel("ALL");
+                          setChannelMenuOpen(false);
+                        }}
+                      >
+                        <Store className="size-4 text-muted-foreground" aria-hidden="true" />
+                        <span className="flex-1">Todos os canais</span>
+                        {selectedChannel === "ALL" ? (
+                          <Check className="size-3.5 text-[var(--aurora-purple)]" aria-hidden="true" />
+                        ) : null}
+                      </button>
+                      {ADS_CHANNELS.map((meta) => (
+                        <button
+                          key={meta.id}
+                          type="button"
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:bg-muted"
+                          onClick={() => {
+                            setSelectedChannel(meta.id);
+                            setChannelMenuOpen(false);
+                          }}
+                        >
+                          <span
+                            className={cn(
+                              "inline-flex size-4 items-center justify-center overflow-hidden rounded",
+                              meta.darkBg && "bg-zinc-900",
+                            )}
+                          >
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={meta.logo} alt="" className="size-4 object-contain" />
+                          </span>
+                          <span className="flex-1">{meta.label}</span>
+                          {selectedChannel === meta.id ? (
+                            <Check className="size-3.5 text-[var(--aurora-purple)]" aria-hidden="true" />
+                          ) : null}
+                        </button>
+                      ))}
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </>
+            )}
+
+            {activeSection === "overview" && (
+              <>
+                <button
+                  type="button"
+                  className={cn(
+                    styles.coastButton,
+                    isComparing && styles.coastButtonActive,
+                  )}
+                  aria-pressed={isComparing}
+                  onClick={() => setIsComparing((value) => !value)}
+                  title="Comparar com o período anterior"
+                >
+                  <ArrowLeftRight className="size-[15px]" aria-hidden="true" />
+                  <span>Comparar</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={cn(styles.coastButton, styles.coastDemoButton)}
+                  onClick={openWorkbench}
+                  title="Abrir a Mesa de Planilhas em tela cheia para conferir as semanas pendentes"
+                >
+                  <Maximize2 className="size-[15px]" aria-hidden="true" />
+                  <span>Conferir</span>
+                </button>
+              </>
+            )}
+
+            {!selectedCampaign && activeSection === "calendar" && (
+              <button
+                type="button"
+                className={styles.coastButton}
+                onClick={() =>
+                  openNewPlan({ date: calendarInitialDate ?? performanceRange.start })
+                }
+              >
+                <Plus className="size-[15px]" aria-hidden="true" />
+                <span>Novo plano</span>
+              </button>
             )}
           </div>
-
-          <div data-slot="page-actions" className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
-            <DateFilterPopover
-              open={calendarOpen}
-              onOpenChange={setCalendarOpen}
-              triggerDateDisplay={triggerDateDisplay}
-              dateFilter={dateFilter}
-              customRange={customRange}
-              onSelectPreset={handleSelectPreset}
-              onCustomRangeChange={handleCustomRangeChange}
-              isComparing={isComparing}
-              onComparingChange={setIsComparing}
-              comparisonType={comparisonType}
-              onComparisonTypeChange={setComparisonType}
-              customCompareRange={customCompareRange}
-              onCustomCompareRangeChange={setCustomCompareRange}
-              presetSearchTerm={presetSearchTerm}
-              onPresetSearchChange={setPresetSearchTerm}
-              filteredPresets={filteredPresets}
-              activeCalendarTab={activeCalendarTab}
-              onActiveCalendarTabChange={setActiveCalendarTab}
-              onApplyFilter={handleApplyFilter}
-              isMobileViewport={isMobileViewport}
-              size="sm"
-            />
-          </div>
         </div>
+      </header>
 
-        {/* 2. Grid de KPIs com Bases Explícitas e Planejado vs Realizado */}
-        <div className="card-surface-elevated mb-5 overflow-hidden rounded-xl border border-border bg-card px-4 sm:mb-6 sm:px-5">
-          <div className="grid grid-cols-1 divide-y divide-border xl:grid-cols-3 xl:divide-x xl:divide-y-0">
-            {/* KPI 1: Faturamento Ads */}
-            <section className="min-w-0 py-4 xl:px-5 xl:first:pl-0" aria-label="Faturamento via Ads">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-medium text-muted-foreground">Faturamento via Ads</h2>
-                {adsRevenueVar && (
-                  <Badge
-                    variant={adsRevenueVar.isPositive ? "success" : "warning"}
-                    size="xs"
-                    title={comparisonLabel}
-                  >
-                    {adsRevenueVar.isPositive ? <ArrowUpRight className="w-3 h-3 mr-0.5" /> : <ArrowDownRight className="w-3 h-3 mr-0.5" />}
-                    {adsRevenueVar.text}
-                  </Badge>
-                )}
-              </div>
-              <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="text-2xl font-semibold tracking-tight tabular-nums">
-                  {adsAvailable ? formatCurrency(kpis.reportedAdsRevenue) : "—"}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  de {salesRevenue != null ? formatCurrency(salesRevenue) : "—"} total
-                </span>
-              </div>
-              {revenueShare != null ? (
-                <div
-                  className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                  role="progressbar"
-                  aria-label="Participação do faturamento via Ads"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={revenueShare}
-                >
-                  <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-500"
-                    style={{ width: `${revenueShare}%` }}
-                  />
-                </div>
-              ) : (
-                <div className="mt-3 text-[11px] text-muted-foreground">
-                  {adsAvailable && kpis.reportedAdsRevenue === 0 ? "Sem faturamento de Ads reportado no período" : ""}
-                </div>
-              )}
-              <div className="mt-2 text-[10px] text-muted-foreground">
-                Base: Faturamento atribuído via Ads vs Faturamento Total Loja
-              </div>
-            </section>
-
-            {/* KPI 2: Pedidos Ads */}
-            <section className="min-w-0 py-4 xl:px-5" aria-label="Pedidos">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-xs font-medium text-muted-foreground">Pedidos via Ads</h2>
-                {ordersVar && (
-                  <Badge
-                    variant={ordersVar.isPositive ? "success" : "warning"}
-                    size="xs"
-                    title={comparisonLabel}
-                  >
-                    {ordersVar.isPositive ? <ArrowUpRight className="w-3 h-3 mr-0.5" /> : <ArrowDownRight className="w-3 h-3 mr-0.5" />}
-                    {ordersVar.text}
-                  </Badge>
-                )}
-              </div>
-              <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                <span className="text-2xl font-semibold tracking-tight tabular-nums">
-                  {adsAvailable ? formatNumber(kpis.orders) : "—"}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  de {salesOrders != null ? formatNumber(salesOrders) : "—"} total
-                </span>
-              </div>
-              {adsOrdersShare != null ? (
-                <div
-                  className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-muted"
-                  role="progressbar"
-                  aria-label="Participação dos pedidos via Ads"
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-valuenow={adsOrdersShare}
-                >
-                  <div
-                    className="h-full rounded-full bg-primary transition-[width] duration-500"
-                    style={{ width: `${adsOrdersShare}%` }}
-                  />
-                </div>
-              ) : (
-                <div className="mt-3 text-[11px] text-muted-foreground">
-                  {adsAvailable && kpis.orders === 0 ? "Sem pedidos diretos via Ads no período" : ""}
-                </div>
-              )}
-              <div className="mt-2 text-[10px] text-muted-foreground">
-                Base: Conversões atribuídas via Ads vs Total de Pedidos da Operação
-              </div>
-            </section>
-
-            {/* KPI 3: Investimento, Planejado vs Realizado, ACOS e TACOS */}
-            <section className="min-w-0 py-4 xl:pl-5 xl:pr-0" aria-label="Investimento">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="text-xs font-medium text-muted-foreground">Investimento em Ads</h2>
-                    {spendVar && (
-                      <Badge
-                        variant={spendVar.isPositive ? "success" : "danger"}
-                        size="xs"
-                        title={comparisonLabel}
-                      >
-                        {spendVar.isPositive ? <ArrowDownRight className="w-3 h-3 mr-0.5" /> : <ArrowUpRight className="w-3 h-3 mr-0.5" />}
-                        {spendVar.text}
-                      </Badge>
-                    )}
-                  </div>
-                  <div className="mt-2 text-2xl font-semibold tracking-tight tabular-nums">
-                    {adsAvailable ? formatCurrency(kpis.spend) : "—"}
-                  </div>
-                  <div className="mt-1 text-[11px] text-muted-foreground">
-                    {kpis.budget > 0 ? (
-                      <span>
-                        Planejado: <strong className="text-foreground">{formatCurrency(kpis.budget)}</strong>{" "}
-                        ({((kpis.spend / kpis.budget) * 100).toFixed(0)}% executado)
-                      </span>
-                    ) : (
-                      <span>Sem orçamento planejado fixado</span>
-                    )}
-                  </div>
-                </div>
-
-                <div className="w-[46%] min-w-28 shrink-0" aria-label="Índices de desempenho">
-                  <div className="flex items-center justify-between gap-1 border-b border-border py-1.5">
-                    <span className="text-[10px] text-muted-foreground" title="Investimento ÷ Receita atribuída reportada pela plataforma de Ads">
-                      ACOS
-                    </span>
-                    <span className="font-mono text-sm font-semibold tabular-nums">
-                      {adsAvailable && kpis.acos !== null ? `${kpis.acos.toFixed(1).replace(".", ",")}%` : "—"}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between gap-1 py-1.5">
-                    <span className="text-[10px] text-muted-foreground" title="Investimento ÷ Faturamento Total da Operação (Vendas)">
-                      TACOS
-                    </span>
-                    <span className="font-mono text-sm font-semibold tabular-nums">
-                      {adsAvailable && kpis.tacos !== null ? `${kpis.tacos.toFixed(1).replace(".", ",")}%` : "—"}
-                    </span>
-                  </div>
-                  {!kpis.hasComparableTotalRevenue && adsAvailable && (
-                    <div className="text-[9px] text-amber-600 dark:text-amber-400 text-right">
-                      Faturamento total ausente no período
-                    </div>
-                  )}
-                  <div className="text-[9px] text-muted-foreground/80 text-right mt-0.5">
-                    ACOS: base Ads | TACOS: base Total
-                  </div>
-                </div>
-              </div>
-            </section>
-          </div>
-        </div>
-        <div className="grid grid-cols-1 items-stretch gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_340px] mb-6 sm:mb-8">
-          <AdsFunnelChart grid={performanceGrid} range={performanceRange} loading={isPerformanceLoading} error={performanceQuery.isError} />
-          <div className="relative h-full lg:min-h-[440px]">
-            <div className="lg:absolute lg:inset-0">
-              <MarketplaceCalendar className="h-full" />
-            </div>
-          </div>
-        </div>
-        <div className="mb-6 sm:mb-8 min-w-0">
-          <CampaignTable
-            dateRange={performanceRange}
-            rangeGrid={performanceGrid}
-            isRangeLoading={isPerformanceLoading}
+      <div className={styles.adBody}>
+        {selectedCampaign ? (
+          <AdsCampaignDetailView
+            campaign={selectedCampaign}
+            action={actionsMap[selectedCampaign.id] ?? "keep"}
+            onActionChange={updateAction}
+            onPlanAnother={(prefill) => openNewPlan(prefill)}
+            onEditDay={setEditDayTarget}
+            onOpenWeeklyBudget={() => {
+              setSelectedCampaign(null);
+              setRequestedCampaignsView("week");
+              setActiveSection("campaigns");
+            }}
           />
-        </div>
+        ) : (
+          <>
+        {activeSection === "overview" && (
+          <>
+            <div className={styles.adKpis}>
+              <button
+                type="button"
+                className={styles.adKpi}
+                onClick={() => setKpiInfoOpen(true)}
+                title="Entender Faturamento via Ads"
+              >
+                <span>Faturamento via Ads</span>
+                <strong>
+                  {adsAvailable && stats.hasData ? fmtMoney(stats.adsRevenue) : "—"}
+                </strong>
+                <small>
+                  {isComparing && prevStats
+                    ? renderDelta(stats.adsRevenue, prevStats.adsRevenue) ?? (
+                        <span>Sem base comparável</span>
+                      )
+                    : renderShare(stats.adsRevenue, stats.salesRevenue, "das vendas")}
+                </small>
+              </button>
 
+              <button
+                type="button"
+                className={styles.adKpi}
+                onClick={() => setKpiInfoOpen(true)}
+                title="Entender Pedidos via Ads"
+              >
+                <span>Pedidos via Ads</span>
+                <strong>{adsAvailable && stats.hasData ? fmtInt(stats.orders) : "—"}</strong>
+                <small>
+                  {isComparing && prevStats
+                    ? renderDelta(stats.orders, prevStats.orders) ?? (
+                        <span>Sem base comparável</span>
+                      )
+                    : renderShare(stats.orders, stats.salesOrders, "dos pedidos")}
+                </small>
+              </button>
+
+              <button
+                type="button"
+                className={styles.adKpi}
+                onClick={() => setKpiInfoOpen(true)}
+                title="Entender Investimento"
+              >
+                <span>Investimento</span>
+                <strong>{adsAvailable && stats.hasData ? fmtMoney(stats.spend) : "—"}</strong>
+                <small>
+                  {isComparing && prevStats ? renderDelta(stats.spend, prevStats.spend) : null}
+                  {stats.hasPlan ? (
+                    <>
+                      <span className={styles.budgetMini} aria-hidden="true">
+                        <i
+                          className={styles.budgetMiniFill}
+                          style={{ width: `${budgetPct}%` }}
+                        />
+                      </span>
+                      <span>de {fmtMoney(stats.budget)}</span>
+                    </>
+                  ) : !isComparing ? (
+                    <span>Sem verba planejada</span>
+                  ) : null}
+                </small>
+              </button>
+
+              <button
+                type="button"
+                className={styles.adKpi}
+                onClick={() => setKpiInfoOpen(true)}
+                title="Entender ROAS"
+              >
+                <span>ROAS</span>
+                <strong>{adsAvailable ? fmtRoas(stats.roas) : "—"}</strong>
+                <small>
+                  {isComparing && prevStats
+                    ? renderDelta(stats.roas, prevStats.roas) ?? (
+                        <span>Sem base comparável</span>
+                      )
+                    : <span>Retorno por real</span>}
+                </small>
+              </button>
+
+              <button
+                type="button"
+                className={styles.adKpi}
+                onClick={() => setKpiInfoOpen(true)}
+                title="Entender ACOS"
+              >
+                <span>ACOS</span>
+                <strong>{adsAvailable ? fmtPct1(stats.acos) : "—"}</strong>
+                <small>
+                  {isComparing && prevStats
+                    ? renderDelta(stats.acos, prevStats.acos) ?? (
+                        <span>Sem base comparável</span>
+                      )
+                    : <span>Sobre Ads</span>}
+                </small>
+              </button>
+
+              <button
+                type="button"
+                className={styles.adKpi}
+                onClick={() => setKpiInfoOpen(true)}
+                title="Entender TACOS"
+              >
+                <span>TACOS</span>
+                <strong>{adsAvailable ? fmtPct1(stats.tacos) : "—"}</strong>
+                <small>
+                  {isComparing && prevStats
+                    ? renderDelta(stats.tacos, prevStats.tacos) ?? (
+                        <span>Sem base comparável</span>
+                      )
+                    : <span>Sobre o total</span>}
+                </small>
+              </button>
+            </div>
+
+            <div className={styles.adInsights}>
+              <AdsJourneyPanel
+                campaigns={channelCampaigns}
+                allChannelCampaigns={allCampaigns}
+                stats={stats}
+                selectedChannel={selectedChannel}
+                onSelectChannel={setSelectedChannel}
+                onOpenCampaignDetail={openCampaignDetail}
+                onResetPeriod={handleResetPeriod}
+                isLoading={isPerformanceLoading}
+                auroraZoom={effectiveAuroraZoom}
+              />
+              <AdsUpcomingPanel
+                onOpenCalendar={handleOpenCalendar}
+                onPlanForEvent={handlePlanForEvent}
+                auroraZoom={effectiveAuroraZoom}
+              />
+            </div>
+          </>
+        )}
+
+        {activeSection === "campaigns" && (
+          <AdsCampaignsSection
+            {...campaignSectionProps}
+            compact={false}
+            requestedViewMode={requestedCampaignsView}
+            onRequestedViewModeHandled={() => setRequestedCampaignsView(null)}
+          />
+        )}
+        {activeSection === "overview" && (
+          <AdsCampaignsSection
+            {...campaignSectionProps}
+            compact
+            requestedViewMode={requestedCampaignsView}
+            onRequestedViewModeHandled={() => setRequestedCampaignsView(null)}
+          />
+        )}
+        {activeSection === "calendar" && (
+          <AdsCommercialCalendar
+            initialDate={calendarInitialDate}
+            performanceGrid={plannerGrid}
+            onPlanForDate={handlePlanForDate}
+            onSelectCampaignSku={handleSelectCampaignSku}
+            auroraZoom={effectiveAuroraZoom}
+          />
+        )}
+          </>
+        )}
+      </div>
+
+      <AdsNewPlanDialog
+        open={newPlanOpen}
+        onOpenChange={(open) => {
+          setNewPlanOpen(open);
+          if (!open) {
+            setNewPlanInitialDate(null);
+            setNewPlanInitialSku(null);
+            setNewPlanInitialBudget(null);
+          }
+        }}
+        initialDate={newPlanInitialDate ?? performanceRange.start}
+        initialChannel={planChannel}
+        initialSku={newPlanInitialSku}
+        initialBudget={newPlanInitialBudget}
+        auroraZoom={effectiveAuroraZoom}
+        catalog={planCatalog}
+        onSubmit={handleCreatePlan}
+        isSubmitting={upsertWeekly.isPending}
+      />
+
+      <AdsEditDayDialog
+        open={Boolean(editDayTarget)}
+        onOpenChange={(open: boolean) => {
+          if (!open) setEditDayTarget(null);
+        }}
+        target={editDayTarget}
+        isPending={upsertAdsSpend.isPending}
+        auroraZoom={effectiveAuroraZoom}
+        onSave={handleSaveDay}
+      />
+
+      <AdsKpiInfoDialog
+        open={kpiInfoOpen}
+        onOpenChange={setKpiInfoOpen}
+        stats={stats}
+        auroraZoom={effectiveAuroraZoom}
+      />
+
+      {isShopeeImportOpen && (
         <ShopeeAdsImportDialog
-          open={isShopeeImportOpen}
+          open
           onOpenChange={setIsShopeeImportOpen}
         />
-      </div>
-    </div>
-  );
-}
+      )}
+      {isMeliImportOpen && (
+        <MercadoLivreAdsImportDialog
+          open
+          onOpenChange={setIsMeliImportOpen}
+        />
+      )}
+      {isTikTokImportOpen && (
+        <TikTokAdsImportDialog
+          open
+          onOpenChange={setIsTikTokImportOpen}
+        />
+      )}
 
-function CampaignTable({
-  dateRange,
-  rangeGrid,
-  isRangeLoading,
-}: {
-  dateRange: { start: string; end: string };
-  rangeGrid: AdSpendWeeklyGrid[];
-  isRangeLoading: boolean;
-}) {
-  return (
-    <AdsWeeklyPlanner
-      dateRange={dateRange}
-      rangeGrid={rangeGrid}
-      isRangeLoading={isRangeLoading}
-    />
+      {isWorkbenchOpen && (
+        <SpreadsheetWorkbench
+          open
+          onClose={closeWorkbench}
+          stage="preview"
+          title="Conferência de investimento em Ads"
+          subtitle={`${formattedDateRange} · semanas sem investimento aparecem como pendência`}
+          context={[
+            `${performanceGrid.length} linha(s) no período`,
+            `${performanceGrid.filter((row) => !(row.weekly_spent > 0)).length} pendência(s)`,
+            "Shopee · Mercado Livre · TikTok",
+          ]}
+          rows={conference.rows}
+          onlyPendingDefault
+          fileName="Grade de Ads do período"
+          bannerCollapsed={bannerCollapsed}
+          onRestoreBanner={toggleBanner}
+          canConfirm={false}
+          permissionReason="Esta mesa só confere pendências: a gravação é feita pelo importador de cada canal, com prévia antes de aplicar."
+          confirmLabel="Importar planilha do canal"
+          summary={
+            <p className="text-muted-foreground">
+              {performanceGrid.filter((row) => !(row.weekly_spent > 0)).length} de{" "}
+              {performanceGrid.length} linha(s) sem investimento registrado · a ação de cada linha
+              abre o importador do canal correspondente.
+            </p>
+          }
+          renderRowAction={(row) => {
+            const channel = conference.channels.get(row.id);
+            const importer = channel ? resolveAdImporter(channel) : null;
+            if (!row.pending || !importer) {
+              return <span className="text-[11px] text-muted-foreground">—</span>;
+            }
+            return (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                onClick={() => {
+                  closeWorkbench();
+                  openImporterForChannel(importer);
+                }}
+                className="gap-1"
+              >
+                <FileSpreadsheet className="size-3" aria-hidden="true" />
+                Importar
+              </Button>
+            );
+          }}
+        />
+      )}
+    </div>
   );
 }

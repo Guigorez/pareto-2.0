@@ -173,20 +173,6 @@ async def delete_order(db: AsyncSession, order_id: int) -> bool:
     await db.flush()
     return True
 
-def calculate_siscomex(n: int) -> float:
-    """Calculates the Siscomex fee based on the number of additions (SKUs)."""
-    if n <= 0: return 0.0
-    base = 115.67
-    total = base
-    for i in range(1, n + 1):
-        if i <= 2: total += 38.56
-        elif i <= 5: total += 30.85
-        elif i <= 10: total += 23.14
-        elif i <= 20: total += 15.43
-        elif i <= 50: total += 7.72
-        else: total += 3.86
-    return total
-
 def calculate_definitive_total(costs: OperationDefinitiveCost) -> float:
     """Matches the Preco Definitivo grand total used by the frontend sheet."""
     import_tax_total = (

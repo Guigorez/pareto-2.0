@@ -131,7 +131,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-3xl h-[88vh] p-0 overflow-hidden flex flex-col bg-card text-foreground border-border">
-                <DialogHeader className="p-6 pb-4 border-b border-border bg-muted/20">
+                <DialogHeader className="p-4 pb-4 sm:p-6 sm:pb-4 border-b border-border bg-muted/20">
                     <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display flex items-center gap-2">
                         <Wrench className="w-4 h-4 text-amber-600" />
                         <span>{isEdit ? `Editar Molde · ${mold?.name}` : 'Cadastrar Nova Fábrica de Molde'}</span>
@@ -141,7 +141,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                     </DialogDescription>
                 </DialogHeader>
                 
-                <ScrollArea className="flex-1 p-6">
+                <ScrollArea className="flex-1 p-4 sm:p-6">
                     <Form {...form}>
                         <form id="mold-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pb-6">
                             
@@ -172,7 +172,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                                 <div className="sm:col-span-2 space-y-2 pt-1 border-t border-border/60">
                                     <FormField control={form.control} name="logo_url" render={({ field }) => (
                                         <FormItem>
-                                            <div className="flex items-center justify-between gap-2">
+                                            <div className="flex flex-wrap items-center justify-between gap-2">
                                                 <FormLabel className="text-[11px] font-medium text-foreground flex items-center gap-1.5">
                                                     <Sparkles className="w-3 h-3 text-amber-600" />
                                                     Selo da Empresa (Caminho ou URL do Logotipo)
@@ -183,7 +183,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                                                         variant="outline"
                                                         size="sm"
                                                         onClick={() => form.setValue("logo_url", "/logos/aoja_logo.png", { shouldDirty: true })}
-                                                        className="h-6 px-2 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer gap-1"
+                                                        className="h-6 max-sm:h-9 px-2 text-[10px] text-muted-foreground hover:text-foreground cursor-pointer gap-1"
                                                     >
                                                         <Check className="w-2.5 h-2.5 text-amber-600" />
                                                         Selo AOJA Padrão
@@ -194,7 +194,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                                                             variant="ghost"
                                                             size="sm"
                                                             onClick={() => form.setValue("logo_url", "", { shouldDirty: true })}
-                                                            className="h-6 px-1.5 text-[10px] text-muted-foreground hover:text-rose-600 cursor-pointer"
+                                                            className="h-6 max-sm:h-9 px-1.5 text-[10px] text-muted-foreground hover:text-rose-600 cursor-pointer"
                                                         >
                                                             Limpar
                                                         </Button>
@@ -398,8 +398,8 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                     </Form>
                 </ScrollArea>
                 
-                <div className="p-4 border-t border-border flex justify-end gap-2 bg-muted/20">
-                    <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 text-xs bg-card border-border hover:bg-muted text-foreground cursor-pointer">
+                <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-border flex justify-end gap-2 bg-muted/20">
+                    <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 max-sm:h-10 text-xs bg-card border-border hover:bg-muted text-foreground cursor-pointer">
                         Cancelar
                     </Button>
                     <Button 
@@ -407,7 +407,7 @@ export function MoldFormDialog({ open, onOpenChange, mold }: MoldFormDialogProps
                         size="sm"
                         form="mold-form" 
                         disabled={mutation.isPending}
-                        className="h-8 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 cursor-pointer"
+                        className="h-8 max-sm:h-10 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 cursor-pointer"
                     >
                         {mutation.isPending ? 'Salvando...' : isEdit ? 'Salvar Alterações' : 'Cadastrar Molde'}
                     </Button>

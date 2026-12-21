@@ -4,6 +4,7 @@ try:
 except ImportError:
     sentry_sdk = None
 
+import os
 import re
 import time
 import structlog
@@ -16,6 +17,7 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from slowapi.util import get_remote_address
 from sqlalchemy.exc import SQLAlchemyError
+from starlette.middleware.gzip import GZipMiddleware
 
 from app.core.config import settings
 from app.core.database import init_db
@@ -131,6 +133,9 @@ app.add_middleware(
         "X-Newest-Id",
     ],
 )
+
+# 2b. Transparent gzip compression for non-streaming JSON responses
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 
 # 3. Request correlation for logs, Sentry and audit events
 app.add_middleware(RequestContextMiddleware)
@@ -300,7 +305,6 @@ app.include_router(romaneio_router, prefix=f"{settings.API_V1_STR}/romaneio", ta
 app.include_router(correios_router, prefix=f"{settings.API_V1_STR}/correios", tags=["Correios CWS"])
 
 # --- STATIC FILES FOR UPLOADS ---
-import os
 from fastapi.staticfiles import StaticFiles
 
 UPLOAD_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "uploads"))
@@ -319,17 +323,17 @@ async def root():
 
 def configure_integrated_mcp(target_app: FastAPI):
     """Optionally mount the Streamable HTTP MCP subapp onto the main API."""
+    http_enabled = os.environ.get("PARETO_MCP_HTTP_ENABLED", "").strip().lower() in {"1", "true", "yes"}
+    if not http_enabled:
+        target_app.state.mcp_subapp = None
+        return None
+
     from app.modules.bot_query.http_server import (
         OAUTH_CLIENT_ID_ENV,
         RESOURCE_URL_ENV,
         _allow_dynamic_clients,
-        _http_enabled,
         build_http_mcp_app,
     )
-
-    if not _http_enabled():
-        target_app.state.mcp_subapp = None
-        return None
 
     has_client_rule = bool(os.environ.get(OAUTH_CLIENT_ID_ENV, "").strip()) or _allow_dynamic_clients()
     if not has_client_rule or not os.environ.get(RESOURCE_URL_ENV, "").strip():

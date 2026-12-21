@@ -35,6 +35,7 @@ import {
   formatPeriodDisplay,
   validateImportFileType,
   extractBeforeAfterUpdates,
+  summarizeImportCounts,
   type ShopeeUploadSummary,
   type ShopeeAdsBeforeAfterItem,
   type ShopeeAdsMetricSet,
@@ -240,6 +241,13 @@ export function ShopeeAdsImportDialog({
 
   const handleConfirmUpload = async () => {
     if (!selectedFile || !safety.isSafe) return;
+    const previewToken = preview?.reconciliation?.preview_token ?? "";
+    if (!previewToken) {
+      setParseError(
+        "A prévia não devolveu o token de integridade. Gere uma nova prévia antes de confirmar a gravação.",
+      );
+      return;
+    }
     setIsUploading(true);
     const formData = new FormData();
     formData.append("file", selectedFile);
@@ -248,7 +256,7 @@ export function ShopeeAdsImportDialog({
       const params = new URLSearchParams({
         resolution,
         distinct: String(distinctConfirmed),
-        preview_token: preview?.reconciliation?.preview_token || "",
+        preview_token: previewToken,
       });
       const { data } = await api.post<ShopeeUploadConfirmResponse>(
         `/ads/upload/shopee?${params.toString()}`,
@@ -302,6 +310,8 @@ export function ShopeeAdsImportDialog({
     preview?.before_after_preview,
     reconciliation,
   );
+  const importCounts = summarizeImportCounts(summary, uploadResult);
+  const hasPreviewToken = Boolean(reconciliation?.preview_token);
   const showResolutionChoices = Boolean(
     reconciliation &&
       (safety.conflictType === "cross_source" ||
@@ -349,7 +359,9 @@ export function ShopeeAdsImportDialog({
                 <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
-                    Importação Gravada com Sucesso
+                    {uploadResult.no_changes
+                      ? "Arquivo conferido — nada foi gravado"
+                      : "Importação Gravada com Sucesso"}
                   </h3>
                   <p className="text-xs text-emerald-700/90 dark:text-emerald-300/90 mt-1">
                     {uploadResult.no_changes ? (
@@ -373,6 +385,37 @@ export function ShopeeAdsImportDialog({
                   <p className="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">
                     Total gasto gravado: {formatCurrency(uploadResult.total_spent)} | GMV registrado: {formatCurrency(uploadResult.total_gmv)}
                   </p>
+                  <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3">
+                    <div className="rounded-lg border border-emerald-500/20 bg-white/60 dark:bg-zinc-900/40 p-2">
+                      <dt className="text-[10px] uppercase text-muted-foreground">Linhas lidas</dt>
+                      <dd className="text-sm font-semibold tabular-nums text-foreground">
+                        {importCounts.readRows ?? "—"}
+                      </dd>
+                    </div>
+                    <div className="rounded-lg border border-emerald-500/20 bg-white/60 dark:bg-zinc-900/40 p-2">
+                      <dt className="text-[10px] uppercase text-muted-foreground">Aplicadas</dt>
+                      <dd className="text-sm font-semibold tabular-nums text-foreground">
+                        {importCounts.appliedRows}
+                      </dd>
+                      <dd className="text-[10px] text-muted-foreground">
+                        {importCounts.insertedRows} nova(s) · {importCounts.updatedRows} atualizada(s)
+                      </dd>
+                    </div>
+                    <div className="rounded-lg border border-emerald-500/20 bg-white/60 dark:bg-zinc-900/40 p-2">
+                      <dt className="text-[10px] uppercase text-muted-foreground">Ignoradas</dt>
+                      <dd className="text-sm font-semibold tabular-nums text-foreground">
+                        {importCounts.skippedRows}
+                      </dd>
+                      <dd className="text-[10px] text-muted-foreground">sem alteração ou pausadas</dd>
+                    </div>
+                    <div className="rounded-lg border border-emerald-500/20 bg-white/60 dark:bg-zinc-900/40 p-2">
+                      <dt className="text-[10px] uppercase text-muted-foreground">Sem vínculo</dt>
+                      <dd className="text-sm font-semibold tabular-nums text-foreground">
+                        {importCounts.rejectedRows}
+                      </dd>
+                      <dd className="text-[10px] text-muted-foreground">não gravadas</dd>
+                    </div>
+                  </dl>
                 </div>
               </div>
 
@@ -675,6 +718,32 @@ export function ShopeeAdsImportDialog({
                           ? safety.guidance
                           : `${summary.ignored_rows_count} anúncio(s) pausado(s), sem gastos ou conversões, serão ignorados. Os resultados já registrados do GMV Max permanecem preservados; as demais linhas serão avaliadas normalmente.`}
                       </p>
+                    </div>
+                  )}
+
+                  {preview && !hasPreviewToken && (
+                    <div
+                      role="alert"
+                      className="p-3 rounded-xl border border-rose-500/30 bg-rose-500/10 text-xs text-rose-800 dark:text-rose-200"
+                    >
+                      <strong className="font-semibold">Prévia sem token de integridade.</strong>{" "}
+                      Gere novamente a prévia antes de confirmar; sem o token, a gravação não pode
+                      garantir que os dados não mudaram desde a conferência. Se o aviso persistir, a
+                      API conectada não oferece essa verificação.
+                    </div>
+                  )}
+
+                  {(reconciliation?.skipped_count ?? 0) > 0 && (
+                    <div
+                      role="status"
+                      className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-muted/20 p-3 text-xs dark:border-zinc-800/80"
+                    >
+                      <span className="font-semibold text-foreground">
+                        {reconciliation?.skipped_count} linha(s) sem alteração
+                      </span>{" "}
+                      <span className="text-muted-foreground">
+                        — os valores já coincidem com o banco e serão contados como ignorados, sem nova gravação.
+                      </span>
                     </div>
                   )}
 
@@ -1138,8 +1207,9 @@ export function ShopeeAdsImportDialog({
               <Button
                 size="sm"
                 variant={safety.isSafe ? "default" : "secondary"}
-                disabled={!preview || isUploading || isPreviewLoading || !safety.isSafe}
-                aria-disabled={!preview || isUploading || isPreviewLoading || !safety.isSafe}
+                disabled={!preview || isUploading || isPreviewLoading || !safety.isSafe || !hasPreviewToken}
+                aria-disabled={!preview || isUploading || isPreviewLoading || !safety.isSafe || !hasPreviewToken}
+                title={!hasPreviewToken ? "Gere novamente a prévia para obter o token de integridade." : undefined}
                 onClick={handleConfirmUpload}
                 className="text-xs gap-1.5"
               >

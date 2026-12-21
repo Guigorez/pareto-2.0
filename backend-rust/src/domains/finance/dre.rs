@@ -524,16 +524,16 @@ async fn decide_review(
         tracing::error!(error = %error, "DRE handler failure");
         DreError::Internal
     })?;
+    if status == "presented" {
+        return Err(DreError::BadRequest(
+            "Esta DRE já foi apresentada e não pode ser alterada sem reabertura.".into(),
+        ));
+    }
     if !["in_review", "approved", "changes_requested", "draft"].contains(&status.as_str())
         || (status == "draft" && payload.decision != "reopen")
     {
         return Err(DreError::BadRequest(
             "Não há uma revisão pendente ou ativa para este período da DRE.".into(),
-        ));
-    }
-    if status == "presented" {
-        return Err(DreError::BadRequest(
-            "Esta DRE já foi apresentada e não pode ser alterada sem reabertura.".into(),
         ));
     }
     let submitted_by: Option<String> = row.try_get("submitted_by").ok();

@@ -1,0 +1,976 @@
+/* Administração · ajustes mobile (≤767px), margens de 18px e alvos de toque.
+   O desktop permanece intacto: fora de @media só ficam auxiliares exclusivos
+   do mobile, ocultos por padrão. */
+
+.scrollHint {
+  display: none;
+}
+
+@media (max-width: 767px) {
+  .root {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Campos: 16px evitam o zoom automático do iOS; 44px garantem toque confortável. */
+  .root input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  .root select,
+  .root textarea,
+  .dialogContent input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  .dialogContent select,
+  .dialogContent textarea {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  .root textarea,
+  .dialogContent textarea {
+    padding-block: 10px;
+  }
+
+  .root [data-slot="select-trigger"],
+  .dialogContent [data-slot="select-trigger"] {
+    min-height: 44px;
+    height: 44px;
+    font-size: 13px;
+  }
+
+  .root input[type="checkbox"],
+  .root input[type="radio"],
+  .dialogContent input[type="checkbox"],
+  .dialogContent input[type="radio"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--aurora-purple);
+  }
+
+  .root [role="checkbox"],
+  .dialogContent [role="checkbox"] {
+    width: 22px;
+    height: 22px;
+  }
+
+  .selectContent [data-slot="select-item"] {
+    min-height: 44px;
+    padding-block: 10px;
+    font-size: 13px;
+  }
+
+  /* Botões e ações */
+  .actionButton {
+    height: 44px;
+    min-height: 44px;
+    padding-block: 0;
+    font-size: 13px;
+  }
+
+  .touchButton {
+    min-height: 44px;
+  }
+
+  .root [data-slot="button"]:not([data-size="unstyled"]):not([data-size="icon"]):not([data-size="icon-sm"]):not([data-size="icon-xs"]):not([data-size="xs"]) {
+    min-height: 44px;
+  }
+
+  .dialogContent [data-slot="button"][data-size="icon"],
+  .dialogContent [data-slot="button"][data-size="icon-sm"] {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+
+  .iconButton {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .fullWidth {
+    width: 100%;
+  }
+
+  .touchLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .inlineLink {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+
+  .allowWrap {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .formActions {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .formActions > span:empty {
+    display: none;
+  }
+
+  .formActions > button {
+    height: 44px;
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+
+  .formActions > button[type="submit"] {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .formActionsRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .formActionsRow > button {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  /* Diálogos (renderizados em portal, por isso recebem a classe própria). */
+  .dialogContent {
+    max-height: calc(100dvh - 24px);
+    padding: 18px;
+    border-radius: 16px;
+  }
+
+  .dialogContent > [data-slot="dialog-close"] {
+    top: 10px;
+    right: 10px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .dialogContent [data-slot="dialog-footer"] {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .dialogContent [data-slot="dialog-title"] {
+    min-width: 0;
+    padding-right: 40px;
+    overflow-wrap: anywhere;
+  }
+
+  .dialogContent [data-slot="dialog-footer"] > button,
+  .dialogContent [data-slot="dialog-footer"] > a {
+    width: 100%;
+    height: auto;
+    min-height: 44px;
+  }
+
+  .dialogContent [data-slot="button"] {
+    min-height: 44px;
+  }
+
+  /* Perfil e Empresa */
+  .brandCard {
+    aspect-ratio: auto;
+    max-height: none;
+    min-height: 196px;
+    padding: 18px;
+    border-radius: 18px;
+  }
+
+  .photoRow {
+    gap: 8px;
+  }
+
+  .photoRow > button {
+    height: 44px;
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+
+  .photoRow > span {
+    flex-basis: 100%;
+    line-height: 1.45;
+  }
+
+  .themeRow {
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding-block: 18px;
+  }
+
+  .themeRow > div[role="group"] {
+    margin-left: auto;
+    padding: 3px;
+    border-radius: 11px;
+  }
+
+  .themeRow > div[role="group"] > button {
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 13px;
+  }
+
+  .paletteButton {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+
+  .expandableCard {
+    padding: 14px;
+  }
+
+  /* Importação e CBM */
+  .compareHead {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .compareSelect {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+  }
+
+  .modelRow {
+    gap: 10px;
+    min-height: 60px;
+    padding: 8px 10px;
+  }
+
+  .modelRow > button {
+    min-height: 44px;
+  }
+
+  .modelRow small {
+    overflow: visible;
+    line-height: 1.25;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .modelInput {
+    flex: 0 0 96px;
+    width: 96px;
+    min-width: 88px;
+    max-width: 104px;
+    height: 44px;
+    min-height: 44px;
+    gap: 4px;
+    padding-inline: 8px;
+  }
+
+  .containerArt {
+    height: 172px;
+    margin-block: 14px 16px;
+  }
+
+  /* Módulos do ERP */
+  .moduleCard {
+    border-color: var(--aurora-line);
+    border-radius: 16px;
+    background: var(--aurora-panel);
+    color: var(--aurora-ink);
+  }
+
+  .moduleCard [data-slot="card-header"],
+  .moduleCard [data-slot="card-content"] {
+    padding-inline: 16px;
+  }
+
+  .moduleCard [data-slot="card-title"] {
+    color: var(--aurora-ink);
+    font-size: 14px;
+  }
+
+  .moduleCard [data-slot="card-description"] {
+    color: var(--aurora-muted);
+    line-height: 1.5;
+  }
+
+  .moduleSummary {
+    padding: 14px;
+    border-color: var(--aurora-line);
+    background: var(--aurora-canvas);
+  }
+
+  .moduleCard [data-slot="input"] {
+    border-color: var(--aurora-line);
+    background: var(--aurora-canvas);
+  }
+
+  .moduleCard input:disabled {
+    font-size: 12.5px;
+  }
+
+  /* Taxas e marketplaces */
+  .channelGrid {
+    gap: 8px;
+  }
+
+  .channelButton {
+    min-height: 48px;
+    gap: 8px;
+    padding: 10px;
+    font-size: 12.5px;
+  }
+
+  .valueRow {
+    gap: 10px;
+    padding-block: 10px;
+  }
+
+  .valueRow > div {
+    min-width: 0;
+  }
+
+  .configValueRow {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding-block: 12px;
+  }
+
+  .configValueRow > div:last-child {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .configValueRow > div:last-child > div:first-child {
+    flex: 1 1 auto;
+    width: auto;
+    max-width: none;
+  }
+
+  .compositionCard {
+    padding: 16px;
+  }
+
+  .disclosureButton {
+    min-height: 52px;
+    padding: 10px 8px;
+  }
+
+  .disclosureRow {
+    min-height: 56px;
+    padding-block: 12px;
+  }
+
+  .weightActions {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .weightActions > button {
+    flex: 1 1 130px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .weightSearch {
+    width: 100%;
+    max-width: none;
+  }
+
+  .weightFilters {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    width: 100%;
+  }
+
+  .dataTableScroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dataTable {
+    min-width: 760px;
+  }
+
+  .root .dataTable input {
+    height: 38px;
+    min-height: 38px;
+    font-size: 14px;
+  }
+
+  .freightTable {
+    min-width: 520px;
+  }
+
+  .root .freightTable input {
+    height: 40px;
+    min-height: 40px;
+    font-size: 14px;
+  }
+
+  .scrollHint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 8px;
+    color: var(--aurora-muted);
+    font-size: 11px;
+    line-height: 1.4;
+  }
+
+  /* Pessoas e acessos */
+  .scrollAnchor,
+  .memberRow,
+  .officeLayout {
+    scroll-margin-top: calc(var(--mobile-header-height, 56px) + 12px);
+  }
+
+  .peopleRoot {
+    min-width: 0;
+  }
+
+  .peopleTabsBar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    border-bottom: 0;
+  }
+
+  .peopleTablist {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .peopleTab {
+    height: auto;
+    min-height: 48px;
+    justify-content: flex-start;
+    gap: 7px;
+    padding: 8px 10px;
+    border: 1px solid var(--aurora-line);
+    border-radius: 12px;
+    background: var(--aurora-panel);
+    font-size: 12.5px;
+    line-height: 1.2;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .peopleTab[aria-selected="true"] {
+    border-color: color-mix(in srgb, var(--aurora-purple) 45%, var(--aurora-line));
+    background: var(--aurora-tint);
+  }
+
+  .peopleTab > span[aria-hidden="true"] {
+    display: none;
+  }
+
+  .peopleTab > svg {
+    display: none;
+  }
+
+  .peopleTab > span:not([aria-hidden]) {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .guidedButton {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    margin-bottom: 0;
+  }
+
+  .guidedSteps {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .guidedSteps > div {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 8px;
+    min-width: 0;
+    padding: 8px 10px;
+    text-align: left;
+  }
+
+  .guidedSteps > div > span {
+    font-size: 11.5px;
+    line-height: 1.2;
+    white-space: normal;
+  }
+
+  .guidedFooter {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .guidedFooter > button {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .peopleToolbar {
+    width: 100%;
+    gap: 8px;
+  }
+
+  .peopleToolbar > [data-slot="search-input-wrapper"] {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .viewToggle {
+    flex: 1 1 100%;
+    height: 50px;
+    padding: 3px;
+    border-radius: 12px;
+  }
+
+  .viewToggle > button {
+    flex: 1;
+    height: 44px;
+    min-height: 44px;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+
+  .peopleToolbar > [data-slot="button"] {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .officeLayout {
+    gap: 14px;
+  }
+
+  .memberAside {
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .personName {
+    overflow: visible;
+    font-size: 21px;
+    line-height: 1.15;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .personMeta {
+    overflow: visible;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .memberActions {
+    gap: 8px;
+  }
+
+  .memberActions > a,
+  .memberActions > button {
+    flex: 1 1 130px;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .asideLink {
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+
+  .agendaRow {
+    gap: 8px 12px;
+    padding-block: 12px;
+  }
+
+  .agendaRow button {
+    min-height: 44px;
+  }
+
+  .agendaRow a {
+    min-height: 44px;
+    align-items: flex-start;
+  }
+
+  .agendaRow a b {
+    overflow: visible;
+    line-height: 1.4;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .agendaRow > span:last-child {
+    white-space: normal;
+  }
+
+  /* Escritório ilustrado */
+  .officeCard {
+    min-height: 0;
+    padding: 16px 8px;
+    border-radius: 16px;
+  }
+
+  .officeScene {
+    width: 100%;
+    max-width: none;
+  }
+
+  .officeSeat {
+    width: 44px;
+    height: 44px;
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none !important;
+  }
+
+  .officeSeat > span:first-child {
+    width: 30px;
+    height: 30px;
+    border: 2px solid #fff;
+    box-shadow:
+      0 3px 5px #311a4680,
+      0 6px 12px #311b4d36;
+  }
+
+  .officeSeat[aria-pressed="true"] > span:first-child {
+    box-shadow:
+      0 0 0 3px var(--aurora-purple),
+      0 0 0 6px color-mix(in srgb, var(--aurora-purple) 20%, transparent),
+      0 4px 10px #422b6059;
+  }
+
+  .officeSeat > span[title="Online agora"] {
+    right: 5px;
+    bottom: 5px;
+  }
+
+  .officeSeatLabel {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+
+  .officeOverflow {
+    bottom: 4px;
+    gap: 6px;
+    max-width: calc(100% - 16px);
+    padding: 4px 6px;
+  }
+
+  .officeOverflowMember {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  /* Lista de pessoas e mapa de acesso */
+  .memberRow {
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .memberRow > [data-slot="button"] {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .memberRowResps {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .memberRowName {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .effectiveHead {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .effectiveHead > div {
+    min-width: 0;
+  }
+
+  .checkLabel {
+    height: auto;
+    min-height: 44px;
+  }
+
+  /* Equipes */
+  .listButton {
+    min-height: 48px;
+    padding-block: 10px;
+  }
+
+  .constellation {
+    height: 280px;
+    margin-block: 10px 14px;
+    border-radius: 16px;
+  }
+
+  .constellation > button {
+    min-width: 44px;
+  }
+
+  /* Responsabilidades */
+  .kpiGrid {
+    gap: 10px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+
+  .kpiCard {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--aurora-line);
+    border-left-width: 1px;
+    border-radius: 14px;
+    background: var(--aurora-panel);
+  }
+
+  .kpiCard p:first-child {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .kpiCard p:last-child {
+    font-size: 26px;
+  }
+
+  .catalogActions {
+    width: 100%;
+  }
+
+  .catalogActions > [data-slot="search-input-wrapper"] {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .catalogActions > button {
+    flex: 1 1 100%;
+    height: auto;
+    min-height: 44px;
+    padding-block: 10px;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .catalogRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px 12px;
+    padding: 14px;
+  }
+
+  .catalogRow > svg {
+    display: none;
+  }
+
+  .catalogName {
+    grid-column: 1 / -1;
+  }
+
+  .catalogName b {
+    overflow: visible;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .catalogField {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .catalogField::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--aurora-soft);
+    font-size: 10.5px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+  }
+
+  .catalogArea {
+    grid-column: 1;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+  }
+
+  .catalogCount {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  .catalogMembers {
+    grid-column: 1 / -1;
+  }
+
+  /* Seletor de capacidades (tabela vira cartões no mobile) */
+  .capabilityScroll {
+    overflow: visible;
+  }
+
+  .capabilityTable {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .capabilityTable thead {
+    display: none;
+  }
+
+  .capabilityTable tbody {
+    display: block;
+  }
+
+  .capabilityTable tbody tr {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 6px 8px;
+    align-items: start;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--aurora-line);
+  }
+
+  .capabilityTable tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .capabilityTable tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    text-align: left;
+  }
+
+  .capabilityTable tbody td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .capabilityTable tbody td:nth-child(2) {
+    grid-column: 2 / 4;
+    grid-row: 1;
+  }
+
+  .capabilityTable tbody td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .capabilityTable tbody td:nth-child(4) {
+    grid-column: 3;
+    grid-row: 2;
+    text-align: right;
+  }
+
+  .capabilityTable tbody td:nth-child(3) > * {
+    max-width: 100%;
+    height: auto;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  .presetButton {
+    min-height: 44px;
+  }
+
+  /* Editor de checklist dentro do diálogo de responsabilidade */
+  .checklistActions {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .checklistActions > button {
+    flex: 1 1 130px;
+    min-height: 44px;
+    height: auto;
+    padding-block: 10px;
+  }
+
+  .checklistRow {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) 44px;
+    grid-template-rows: auto auto;
+    align-items: center;
+    gap: 6px 8px;
+    padding: 10px;
+  }
+
+  .checklistRow > span:first-child {
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+  }
+
+  .checklistRow > input {
+    grid-column: 2;
+    grid-row: 1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .checklistRow > label {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    min-height: 32px;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  .checklistRow > button {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  /* Coberturas */
+  .coverageSubmit {
+    display: flex;
+  }
+
+  .coverageSubmit > button {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .coveragePreview {
+    min-height: 220px;
+    padding: 16px;
+    border-radius: 16px;
+  }
+
+  .coverageRow {
+    gap: 10px;
+    padding-block: 14px;
+  }
+}

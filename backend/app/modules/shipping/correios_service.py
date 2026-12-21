@@ -1044,31 +1044,12 @@ class CorreiosCwsService:
                 400,
             )
 
+        # Use only the active request company's ERP credentials. Querying sibling
+        # companies here would leak another tenant's ERP data across boundaries.
         candidate_creds: List[Dict[str, Any]] = [erp_creds]
-        seen_keys = {(erp_creds.get("server") or "", erp_creds.get("database") or "")}
 
-        if session is not None:
-            try:
-                from app.core.company import Company
-
-                res = await session.execute(select(Company).where(Company.is_active == True))  # noqa: E712
-                for comp in res.scalars().all():
-                    key = (comp.erp_server or "", comp.erp_database or "")
-                    if comp.erp_server and comp.erp_database and key not in seen_keys:
-                        seen_keys.add(key)
-                        candidate_creds.append(
-                            {
-                                "server": comp.erp_server,
-                                "database": comp.erp_database,
-                                "user": comp.erp_user,
-                                "password": comp.erp_password,
-                            }
-                        )
-            except Exception as exc:
-                log.debug("correios.nfe_sibling_company_lookup_skipped", error=str(exc))
-
-        # Run most-specific lookup strategies across all companies before weaker fallbacks
-        # so an unrelated same-number NF in the active company never shadows exact chave_nfe.
+        # Run most-specific lookup strategies before weaker fallbacks so an
+        # unrelated same-number NF never shadows an exact chave_nfe match.
         strategies: List[Dict[str, Optional[str]]] = []
         if len(clean_chave) == 44:
             strategies.append({"chave_nfe": clean_chave})

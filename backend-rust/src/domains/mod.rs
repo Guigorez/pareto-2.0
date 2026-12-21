@@ -1,7 +1,6 @@
 //! Backend route integration points. Empty routers are intentionally not migrated modules.
 
 pub(crate) mod aurora_collab;
-pub(crate) mod aurora_intelligence;
 pub(crate) mod desktop_update;
 pub(crate) mod finance;
 mod home_preferences;
@@ -38,5 +37,5 @@ pub(crate) fn router() -> Router<std::sync::Arc<crate::AppState>> {
         .merge(integrations::router())
         .merge(intelligence::router())
         .merge(aurora_collab::router())
-        .merge(aurora_intelligence::router())
+        .merge(desktop_update::router())
 }

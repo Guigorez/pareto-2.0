@@ -389,3 +389,53 @@ def test_tiktok_alerts_zero_revenue_with_spend_against_siblings_and_whole_file(s
     )
     assert preview_file["summary"]["can_import"] is True
     assert any("receita e pedidos zerados" in n for n in preview_file["summary"]["overlap_notes"])
+
+
+def test_tiktok_preview_token_rejects_stale_confirm_and_counts_skips(session: Session):
+    from fastapi import HTTPException
+
+    session.add_all([
+        ProductProfile(company_id=1, product_sku="AF-12L", tiktok_product_id="101"),
+        ProductProfile(company_id=1, product_sku="AF-5L", tiktok_product_id="102"),
+    ])
+    session.commit()
+
+    content = (
+        "Nome do produto,ID do produto,Custo,Pedidos de SKU,Receita bruta\n"
+        "AIR FRYER 12L,101,40.07,1,406.34\n"
+        "AIR FRYER 5L,102,19.21,2,303.14\n"
+    ).encode("utf-8")
+    filename = "Product_data_2026-11-12_-_2026-11-12.csv"
+
+    preview = AdsUploadService.preview_tiktok_file(
+        session=session, company_id=1, content=content, filename=filename
+    )
+    token = preview["preview_token"]
+    assert token
+
+    first = AdsUploadService.process_tiktok_file(
+        session=session, company_id=1, content=content, filename=filename, expected_token=token
+    )
+    assert first["inserted_count"] == 2
+
+    with pytest.raises(HTTPException) as stale:
+        AdsUploadService.process_tiktok_file(
+            session=session, company_id=1, content=content, filename=filename, expected_token=token
+        )
+    assert stale.value.status_code == 409
+
+    fresh = AdsUploadService.preview_tiktok_file(
+        session=session, company_id=1, content=content, filename=filename
+    )
+    assert {match["action"] for match in fresh["matches"]} == {"identical"}
+
+    repeated = AdsUploadService.process_tiktok_file(
+        session=session,
+        company_id=1,
+        content=content,
+        filename=filename,
+        expected_token=fresh["preview_token"],
+    )
+    assert repeated["inserted_count"] == 0
+    assert repeated["updated_count"] == 0
+    assert repeated["skipped_count"] == 2

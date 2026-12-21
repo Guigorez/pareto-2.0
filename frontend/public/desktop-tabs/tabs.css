@@ -1,0 +1,123 @@
+:root {
+  color-scheme: light;
+  --bar: #f8f8f8;
+  --line: rgba(0, 0, 0, 0.08);
+  --text: #09090b;
+  --muted: #555a63;
+  --hover: #e1e4e8;
+  --focus: #1758c7;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bar: #1b1b1d;
+  --line: rgba(255, 255, 255, 0.08);
+  --text: #fafafa;
+  --muted: #c2c5ca;
+  --hover: #34363b;
+  --focus: #8ab4ff;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+  background: var(--bar);
+  color: var(--text);
+  font: 13px/1.2 "Segoe UI", system-ui, sans-serif;
+}
+
+.titlebar {
+  display: flex;
+  align-items: stretch;
+  height: 100dvh;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
+}
+
+.app-title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 0 12px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+[data-theme="dark"] .app-title img { filter: brightness(0) invert(1); }
+
+.drag-space {
+  flex: 1 1 auto;
+  min-width: 12px;
+}
+
+.layout-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  padding-inline: 6px;
+}
+
+.layout-btn {
+  width: 28px;
+  height: 28px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--muted);
+}
+
+.layout-btn:hover { background: var(--hover); color: var(--text); }
+.layout-btn[aria-pressed="true"] { background: var(--hover); border-color: var(--line); color: var(--text); }
+.layout-btn svg { width: 15px; height: 15px; }
+#toggle-maximize-pane[aria-pressed="false"] .restore-pane-icon { display: none; }
+#toggle-maximize-pane[aria-pressed="true"] .expand-icon { display: none; }
+
+.window-controls { display: flex; flex: none; }
+.window-controls button {
+  width: 46px;
+  padding: 0;
+  border-radius: 0;
+  color: var(--text);
+  cursor: default;
+}
+.window-controls button:hover { background: var(--hover); }
+#window-close:hover { background: #c42b1c; color: #fff; }
+.caption-icon { font: 10px/1 "Segoe Fluent Icons", "Segoe MDL2 Assets"; }
+.restore-icon, [data-maximized="true"] .maximize-icon { display: none; }
+[data-maximized="true"] .restore-icon { display: block; }
+
+#status {
+  align-self: center;
+  max-width: 220px;
+  padding-inline: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+}
+#status:empty { display: none; }
+
+button {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+button[hidden] { display: none; }
+
+@media (forced-colors: active) {
+  .layout-btn[aria-pressed="true"] { border-color: Highlight; }
+}

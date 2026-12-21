@@ -366,6 +366,34 @@ async fn recommendation(
 
     let sales = sqlx::query("SELECT id,issue_date,status,channel,items FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 ORDER BY issue_date,id")
         .bind(company).bind(item.start_date).bind(item.end_date).fetch_all(&state.db).await.map_err(|_| crate::ApiError::Internal)?;
+    let mut sale_ids = Vec::with_capacity(sales.len());
+    for sale in &sales {
+        let sale_id: i32 = sale.try_get("id").map_err(|_| crate::ApiError::Internal)?;
+        sale_ids.push(sale_id as i64);
+    }
+    let mut item_rows_by_sale: HashMap<i64, Vec<(String, f64, Option<f64>)>> = HashMap::new();
+    for chunk in sale_ids.chunks(5000) {
+        let item_rows = sqlx::query(
+            "SELECT sale_id::bigint AS sale_id, code, quantity::float8 AS quantity, price::float8 AS price FROM sale_items WHERE company_id=$1 AND sale_id::bigint = ANY($2) ORDER BY id",
+        )
+        .bind(company)
+        .bind(chunk.to_vec())
+        .fetch_all(&state.db)
+        .await
+        .map_err(|_| crate::ApiError::Internal)?;
+        for row in item_rows {
+            let sale_id: i64 = row.try_get("sale_id").map_err(|_| crate::ApiError::Internal)?;
+            let code = row.try_get::<Option<String>, _>("code").ok().flatten();
+            let quantity = row.try_get::<f64, _>("quantity").ok();
+            let price = row.try_get::<Option<f64>, _>("price").ok().flatten();
+            if let (Some(code), Some(quantity)) = (code, quantity) {
+                item_rows_by_sale
+                    .entry(sale_id)
+                    .or_default()
+                    .push((code, quantity, price));
+            }
+        }
+    }
     let channel = item
         .channel
         .as_deref()
@@ -400,20 +428,9 @@ async fn recommendation(
             .try_get("items")
             .map_err(|_| crate::ApiError::Internal)?;
 
-        let mut item_rows = sqlx::query("SELECT code,quantity::float8 AS quantity,price::float8 AS price FROM sale_items WHERE sale_id=$1 AND company_id=$2 ORDER BY id")
-            .bind(sale_id)
-            .bind(company)
-            .fetch_all(&state.db)
-            .await
-            .map_err(|_| crate::ApiError::Internal)?
-            .into_iter()
-            .filter_map(|row| {
-                let code = row.try_get::<Option<String>, _>("code").ok().flatten()?;
-                let quantity = row.try_get::<f64, _>("quantity").ok()?;
-                let price = row.try_get::<Option<f64>, _>("price").ok().flatten();
-                Some((code, quantity, price))
-            })
-            .collect::<Vec<_>>();
+        let mut item_rows = item_rows_by_sale
+            .remove(&(sale_id as i64))
+            .unwrap_or_default();
 
         if item_rows.is_empty() {
             if let Some(raw) = raw_items {

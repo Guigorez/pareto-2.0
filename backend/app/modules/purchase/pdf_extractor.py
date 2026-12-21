@@ -178,8 +178,8 @@ def extract_import_costs_from_pdf(pdf_bytes: bytes) -> Dict[str, Any]:
 
     if HAS_FITZ:
         try:
-            doc = fitz.open(stream=pdf_bytes, filetype="pdf")
-            text, page_found = _find_closing_pages_fitz(doc)
+            with fitz.open(stream=pdf_bytes, filetype="pdf") as doc:
+                text, page_found = _find_closing_pages_fitz(doc)
         except Exception:
             text = ""
 

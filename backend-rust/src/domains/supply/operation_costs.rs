@@ -267,35 +267,37 @@ async fn put_costs(
     .execute(&mut *tx)
     .await
     .map_err(|_| internal())?;
-    for container_id in &containers {
-        sqlx::query(
-            r#"UPDATE purchase_order po SET
-             total_products_value=x.total_fob,total_freight=x.total_freight,
-             total_insurance=x.total_insurance,total_cif=x.total_cif,
-             total_ii=x.total_ii,total_ipi=x.total_ipi,total_pis=x.total_pis,
-             total_cofins=x.total_cofins,total_siscomex=x.total_siscomex,
-             total_import_cost=x.total_import_cost,final_total_cost=x.final_total_cost,
-             total_di_taxes=x.total_di_taxes,total_handling=x.total_handling,updated_at=now()
-           FROM (SELECT coalesce(sum(total_fob),0) AS total_fob,
-             coalesce(sum(freight_cost),0) AS total_freight,
-             coalesce(sum(insurance_cost),0) AS total_insurance,
-             coalesce(sum(customs_value),0) AS total_cif,
-             coalesce(sum(ii_value),0) AS total_ii,coalesce(sum(ipi_value),0) AS total_ipi,
-             coalesce(sum(pis_value),0) AS total_pis,coalesce(sum(cofins_value),0) AS total_cofins,
-             coalesce(sum(siscomex_value),0) AS total_siscomex,
-             coalesce(sum(total_import_cost),0) AS total_import_cost,
-             coalesce(sum(final_total_cost),0) AS final_total_cost,
-             coalesce(sum(di_taxes_value),0) AS total_di_taxes,
-             coalesce(sum(handling_cost),0) AS total_handling
-             FROM purchase_item WHERE company_id=$1 AND order_id=$2) x
-           WHERE po.company_id=$1 AND po.id=$2"#,
-        )
-        .bind(company_id)
-        .bind(container_id)
-        .execute(&mut *tx)
-        .await
-        .map_err(|_| internal())?;
-    }
+    sqlx::query(
+        r#"UPDATE purchase_order po SET
+         total_products_value=x.total_fob,total_freight=x.total_freight,
+         total_insurance=x.total_insurance,total_cif=x.total_cif,
+         total_ii=x.total_ii,total_ipi=x.total_ipi,total_pis=x.total_pis,
+         total_cofins=x.total_cofins,total_siscomex=x.total_siscomex,
+         total_import_cost=x.total_import_cost,final_total_cost=x.final_total_cost,
+         total_di_taxes=x.total_di_taxes,total_handling=x.total_handling,updated_at=now()
+       FROM (SELECT po2.id AS order_id,
+         coalesce(sum(i.total_fob),0) AS total_fob,
+         coalesce(sum(i.freight_cost),0) AS total_freight,
+         coalesce(sum(i.insurance_cost),0) AS total_insurance,
+         coalesce(sum(i.customs_value),0) AS total_cif,
+         coalesce(sum(i.ii_value),0) AS total_ii,coalesce(sum(i.ipi_value),0) AS total_ipi,
+         coalesce(sum(i.pis_value),0) AS total_pis,coalesce(sum(i.cofins_value),0) AS total_cofins,
+         coalesce(sum(i.siscomex_value),0) AS total_siscomex,
+         coalesce(sum(i.total_import_cost),0) AS total_import_cost,
+         coalesce(sum(i.final_total_cost),0) AS final_total_cost,
+         coalesce(sum(i.di_taxes_value),0) AS total_di_taxes,
+         coalesce(sum(i.handling_cost),0) AS total_handling
+         FROM purchase_order po2
+         LEFT JOIN purchase_item i ON i.company_id=po2.company_id AND i.order_id=po2.id
+         WHERE po2.company_id=$1 AND po2.operation_id=$2
+         GROUP BY po2.id) x
+       WHERE po.company_id=$1 AND po.operation_id=$2 AND po.id=x.order_id"#,
+    )
+    .bind(company_id)
+    .bind(operation_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|_| internal())?;
 
     let row = sqlx::query(
         "SELECT to_jsonb(c) AS value FROM purchase_definitive_cost c WHERE c.operation_id=$1",

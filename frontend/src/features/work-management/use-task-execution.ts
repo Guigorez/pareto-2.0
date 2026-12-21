@@ -7,7 +7,6 @@ import {
   addTaskResourceLink,
   applyExecutionProposal,
   fetchTaskExecutionContext,
-  fetchTaskResourceLinks,
   removeTaskResourceLink,
   runTaskExecutionChecks,
 } from "./api"
@@ -21,13 +20,6 @@ export function useTaskExecutionContext(taskId: number | null) {
     queryFn: () => fetchTaskExecutionContext(taskId!),
     enabled: Boolean(taskId),
     staleTime: 10_000,
-  })
-
-  const linksQuery = useQuery({
-    queryKey: ["task-resource-links", taskId],
-    queryFn: () => fetchTaskResourceLinks(taskId!),
-    enabled: Boolean(taskId),
-    staleTime: 30_000,
   })
 
   const runChecksMutation = useMutation({
@@ -48,7 +40,6 @@ export function useTaskExecutionContext(taskId: number | null) {
     mutationFn: (payload: TaskResourceLinkCreate) => addTaskResourceLink(taskId!, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["task-execution-context", taskId] })
-      queryClient.invalidateQueries({ queryKey: ["task-resource-links", taskId] })
       queryClient.invalidateQueries({ queryKey: ["work-item-context", taskId] })
       toast.success("Recurso operacional vinculado com sucesso.")
     },
@@ -62,7 +53,6 @@ export function useTaskExecutionContext(taskId: number | null) {
     mutationFn: (linkId: number) => removeTaskResourceLink(taskId!, linkId),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["task-execution-context", taskId] })
-      queryClient.invalidateQueries({ queryKey: ["task-resource-links", taskId] })
       queryClient.invalidateQueries({ queryKey: ["work-item-context", taskId] })
       toast.success("Vínculo operacional removido com sucesso.")
     },
@@ -82,7 +72,7 @@ export function useTaskExecutionContext(taskId: number | null) {
     }) => applyExecutionProposal(taskId!, proposalId, parameters),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["task-execution-context", taskId] })
-      queryClient.invalidateQueries({ queryKey: ["task-focus-plan", taskId] })
+      queryClient.invalidateQueries({ queryKey: ["focus-plan", taskId] })
       queryClient.invalidateQueries({ queryKey: ["work-item-context", taskId] })
       queryClient.invalidateQueries({ queryKey: ["work-items"] })
       queryClient.invalidateQueries({ queryKey: ["work-item", taskId] })
@@ -100,8 +90,8 @@ export function useTaskExecutionContext(taskId: number | null) {
     isError: contextQuery.isError,
     error: contextQuery.error,
     refetchContext: contextQuery.refetch,
-    links: linksQuery.data || contextQuery.data?.resource_links || [],
-    isLinksLoading: linksQuery.isLoading,
+    links: contextQuery.data?.resource_links || [],
+    isLinksLoading: contextQuery.isLoading,
     runChecks: runChecksMutation.mutate,
     isRunningChecks: runChecksMutation.isPending,
     addLink: addLinkMutation.mutate,
@@ -112,4 +102,3 @@ export function useTaskExecutionContext(taskId: number | null) {
     isApplyingProposal: applyProposalMutation.isPending,
   }
 }
-

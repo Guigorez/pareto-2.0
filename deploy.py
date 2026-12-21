@@ -379,9 +379,7 @@ def phase_push(branch: str) -> bool:
     )
     console.print(Panel(dash, box=box.SQUARE, border_style="white"))
     
-    import time
     with console.status("[bold white]TRANSMITTING DATA...[/bold white]", spinner="bouncingBar"):
-        time.sleep(1.5) # Fake delay for visual impact
         result = run_git("push", "origin", branch)
 
     # git push outputs to stderr even on success

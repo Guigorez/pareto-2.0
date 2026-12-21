@@ -35,7 +35,7 @@ const tabsListVariants = cva(
       variant: {
         default: "w-full justify-start gap-6 border-b border-border bg-transparent p-0 rounded-none -mb-px overflow-x-auto",
         line: "w-full justify-start gap-6 border-b border-border bg-transparent p-0 rounded-none -mb-px overflow-x-auto",
-        pills: "rounded-lg p-1 bg-muted/40 border border-border group-data-[orientation=horizontal]/tabs:h-9 w-fit justify-center gap-1",
+        pills: "rounded-lg p-1 bg-muted/40 border border-border group-data-[orientation=horizontal]/tabs:h-9 w-fit max-w-full overflow-x-auto no-scrollbar justify-center gap-1",
       },
     },
     defaultVariants: {
@@ -130,7 +130,7 @@ export function UnderlineTabs({
 
   return (
     <div className={cn("flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border mb-4", className)}>
-      <div className="flex items-center gap-6 overflow-x-auto -mb-px">
+      <div className="flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar -mb-px">
         {tabs.map((tab) => {
           const isActive = activeTab === tab.id
           const Icon = tab.icon

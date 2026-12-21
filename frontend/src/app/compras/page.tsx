@@ -1,22 +1,14 @@
-'use client'
+"use client";
 
-import { PurchasesExplorer } from '@/components/modules/purchases/PurchasesExplorer';
-import { useQuery } from '@tanstack/react-query';
-import { getOperations } from '@/api/purchase';
-import { useUserContext } from '@/context/UserContext';
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 export default function PurchasesPage() {
-    const { activeCompanySlug } = useUserContext();
-    const { data: operations, isLoading, refetch } = useQuery({
-        queryKey: ['import-operations', activeCompanySlug],
-        queryFn: () => getOperations()
-    });
+  const router = useRouter();
 
-    return (
-        <PurchasesExplorer
-            operations={operations || []}
-            isLoading={isLoading}
-            onRefresh={refetch}
-        />
-    );
+  useEffect(() => {
+    router.replace("/compras/embarques");
+  }, [router]);
+
+  return null;
 }

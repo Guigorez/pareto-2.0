@@ -444,10 +444,12 @@ def test_import_both_files_in_both_orders(sqlite_db_session):
     # Total investido = 11.25 + 15.19 + 30.00 + 30.00 = 86.44
     assert sum(s.spent for s in spends) == pytest.approx(86.44, rel=1e-2)
 
-    # REIMPORTAÇÃO (Idempotência)
+    # REIMPORTAÇÃO (Idempotência): linhas idênticas não são "gravadas" nem "atualizadas"
     res_reimport = AdsUploadService.process_shopee_file(session, 1, gmv_xlsx, "gmv.xlsx")
     session.commit()
-    assert res_reimport["inserted_count"] == 2
+    assert res_reimport["inserted_count"] == 0
+    assert res_reimport["updated_count"] == 0
+    assert res_reimport["skipped_count"] == 2
 
     spends_after = session.query(AdSpend).filter(AdSpend.company_id == 1, AdSpend.spend_date == t_date).all()
     assert len(spends_after) == 4
@@ -476,7 +478,9 @@ def test_import_both_files_in_both_orders(sqlite_db_session):
     # REIMPORTAÇÃO na Ordem B
     res_reimport_cpc = AdsUploadService.process_shopee_file(session, 2, cpc_xlsx, "cpc.xlsx")
     session.commit()
-    assert res_reimport_cpc["inserted_count"] == 2
+    assert res_reimport_cpc["inserted_count"] == 0
+    assert res_reimport_cpc["updated_count"] == 0
+    assert res_reimport_cpc["skipped_count"] == 2
     spends_b_after = session.query(AdSpend).filter(AdSpend.company_id == 2, AdSpend.spend_date == t_date).all()
     assert len(spends_b_after) == 4
     assert sum(s.spent for s in spends_b_after) == pytest.approx(86.44, rel=1e-2)

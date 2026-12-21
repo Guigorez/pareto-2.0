@@ -90,6 +90,7 @@ pub(super) const ZERO_DEFAULTS: &[&str] = &[
     "mc_sem_prejuizo_percent",
 ];
 
+#[allow(dead_code)]
 pub(super) const INSERT_VARIANT: &str = r#"INSERT INTO purchase_item_variant(company_id,item_id,voltage,quantity,fob_unit_price,selling_price,sku,
             unit_import_cost,unit_final_cost,margin_contribution,margin_contribution_percent,
             margin_net,margin_net_percent,margin_no_difal,margin_no_difal_percent)

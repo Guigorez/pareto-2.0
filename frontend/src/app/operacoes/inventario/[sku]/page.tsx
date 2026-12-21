@@ -1,1 +1,1 @@
-export { default } from "@/app/vendas/inventario/[sku]/page"
+export { default, generateStaticParams } from "@/app/vendas/inventario/[sku]/page";

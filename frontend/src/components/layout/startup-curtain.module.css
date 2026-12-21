@@ -8,9 +8,13 @@
   inset: 0;
   z-index: 80;
   overflow: hidden;
-  background: var(--sidebar);
-  color: var(--foreground);
+  background: linear-gradient(180deg, #272336 0%, #211e30 100%);
+  color: #fcfbfd;
   clip-path: inset(0);
+}
+
+:global(.dark) .curtain {
+  background: linear-gradient(180deg, #191725 0%, #191623 100%);
 }
 
 .brand {
@@ -27,10 +31,6 @@
 
 .mark {
   flex-shrink: 0;
-}
-
-:global(.dark) .mark {
-  filter: brightness(0) invert(1);
 }
 
 .wordmark {
@@ -111,6 +111,10 @@
 }
 
 @media (width < 48rem) {
+  .wordmark { font-size: clamp(25px, 7.5vw, 32px); }
+  .status { color: #c7c0d5; }
+  .curtain[data-ready="true"] { animation: curtain-fade 200ms ease-out both; }
+
   .frame {
     /* Mobile navigation is a drawer; leave no rail over the page. */
     --curtain-dock-width: 0px;

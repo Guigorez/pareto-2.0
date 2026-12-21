@@ -1,14 +1,12 @@
 "use client";
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import Underline from "@tiptap/extension-underline";
 import Superscript from "@tiptap/extension-superscript";
 import Highlight from "@tiptap/extension-highlight";
 import TaskList from "@tiptap/extension-task-list";
 import TaskItem from "@tiptap/extension-task-item";
-import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
 import TextAlign from "@tiptap/extension-text-align";
 import {
@@ -34,8 +32,6 @@ import {
   Highlighter,
   ChevronDown,
   Check,
-  X,
-  ExternalLink,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -86,21 +82,21 @@ export function RichTextEditor({
         heading: {
           levels: [1, 2, 3],
         },
+        underline: {},
+        link: {
+          openOnClick: false,
+          autolink: true,
+          defaultProtocol: "https",
+          HTMLAttributes: {
+            class: "text-primary underline underline-offset-2 font-medium hover:opacity-80 cursor-pointer",
+          },
+        },
       }),
-      Underline,
       Superscript,
       Highlight.configure({ multicolor: true }),
       TaskList,
       TaskItem.configure({
         nested: true,
-      }),
-      Link.configure({
-        openOnClick: false,
-        autolink: true,
-        defaultProtocol: "https",
-        HTMLAttributes: {
-          class: "text-primary underline underline-offset-2 font-medium hover:opacity-80 cursor-pointer",
-        },
       }),
       Placeholder.configure({
         placeholder,

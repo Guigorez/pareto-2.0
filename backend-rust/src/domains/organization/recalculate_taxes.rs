@@ -360,12 +360,18 @@ async fn recalculate_taxes(
         }
     }
 
+    let channel_rules = build_channel_rules(&configs, &valid_sales);
+
     let mut total_commission_brl = 0.0_f64;
     let mut total_freight_brl = 0.0_f64;
 
     for sale in &valid_sales {
         let sale_total = sale.total_value;
         let channel_name = sale.channel.as_deref().unwrap_or("");
+        let config_ch = normalize_channel_for_config(channel_name);
+        let Some(rules) = channel_rules.get(&config_ch) else {
+            continue;
+        };
         let sale_items = items_by_sale.get(&sale.id);
 
         if let Some(items) = sale_items.filter(|items| !items.is_empty()) {
@@ -389,9 +395,8 @@ async fn recalculate_taxes(
                 let (commission, erp_subsidy, freight) = compute_commission_and_freight(
                     item_rev,
                     qty,
-                    channel_name,
+                    rules,
                     share,
-                    &configs,
                     si.real_commission,
                     sale.real_freight,
                     weight_kg,
@@ -403,9 +408,8 @@ async fn recalculate_taxes(
             let (commission, erp_subsidy, freight) = compute_commission_and_freight(
                 sale_total,
                 1.0,
-                channel_name,
+                rules,
                 1.0,
-                &configs,
                 None,
                 sale.real_freight,
                 None,
@@ -771,45 +775,172 @@ fn json_f64(value: &Value) -> Option<f64> {
     }
 }
 
-fn find_matching_commission_rule(
-    price: f64,
-    channel_name: &str,
-    configs: &FinancialConfigs,
-) -> Option<serde_json::Map<String, Value>> {
-    let config_ch = normalize_channel_for_config(channel_name);
-    let rules_str = configs.text(&format!("marketplace_{config_ch}_commission_rules"))?;
-    let rules: Vec<Value> = serde_json::from_str(rules_str).ok()?;
+#[derive(Clone)]
+struct CommissionRule {
+    min_price: Option<f64>,
+    max_price: Option<f64>,
+    percent: f64,
+    fixed_fee: f64,
+    pix_subsidy_percent: f64,
+    erp_subsidy_percent: Option<f64>,
+}
+
+#[derive(Clone)]
+struct FreightWeightRow {
+    min_weight_kg: f64,
+    values: Option<Vec<f64>>,
+}
+
+#[derive(Clone)]
+struct FreightRules {
+    tier_min_prices: Vec<f64>,
+    weight_rows: Vec<FreightWeightRow>,
+}
+
+#[derive(Clone)]
+struct ChannelRules {
+    commission_rules: Vec<CommissionRule>,
+    freight_rules: Option<FreightRules>,
+    default_commission: f64,
+    erp_subsidy_default: f64,
+    freight_rate: f64,
+}
+
+fn parse_commission_rules(raw: Option<&str>) -> Vec<CommissionRule> {
+    let Some(raw) = raw else {
+        return Vec::new();
+    };
+    let Ok(parsed) = serde_json::from_str::<Value>(raw) else {
+        return Vec::new();
+    };
+    let Some(rules) = parsed.as_array() else {
+        return Vec::new();
+    };
+    let mut parsed_rules = Vec::with_capacity(rules.len());
     for rule in rules {
         let Some(obj) = rule.as_object() else {
             continue;
         };
-        let min_ok = match obj.get("minPrice").filter(|v| !v.is_null()) {
+        let min_price = match obj.get("minPrice").filter(|v| !v.is_null()) {
             Some(v) => match json_f64(v) {
-                Some(min_price) => price >= min_price,
+                Some(value) => Some(value),
                 None => continue,
             },
-            None => true,
+            None => None,
         };
-        let max_ok = match obj.get("maxPrice").filter(|v| !v.is_null()) {
+        let max_price = match obj.get("maxPrice").filter(|v| !v.is_null()) {
             Some(v) => match json_f64(v) {
-                Some(max_price) => price <= max_price,
+                Some(value) => Some(value),
                 None => continue,
             },
-            None => true,
+            None => None,
         };
-        if min_ok && max_ok {
-            return Some(obj.clone());
-        }
+        parsed_rules.push(CommissionRule {
+            min_price,
+            max_price,
+            percent: obj.get("percent").and_then(json_f64).unwrap_or(0.0),
+            fixed_fee: obj.get("fixedFee").and_then(json_f64).unwrap_or(0.0),
+            pix_subsidy_percent: obj
+                .get("pixSubsidyPercent")
+                .and_then(json_f64)
+                .unwrap_or(0.0),
+            erp_subsidy_percent: obj
+                .get("erpSubsidyPercent")
+                .filter(|v| !v.is_null())
+                .map(|v| json_f64(v).unwrap_or(0.0)),
+        });
     }
-    None
+    parsed_rules
+}
+
+fn parse_freight_rules(raw: Option<&str>) -> Option<FreightRules> {
+    let raw = raw?;
+    let parsed: Value = serde_json::from_str(raw).ok()?;
+    let obj = parsed.as_object()?;
+    let price_tiers = obj.get("priceTiers")?.as_array()?;
+    let weight_rows = obj.get("weightRows")?.as_array()?;
+    if price_tiers.is_empty() || weight_rows.is_empty() {
+        return None;
+    }
+    let mut tier_min_prices: Vec<f64> = price_tiers
+        .iter()
+        .map(|tier| tier.get("minPrice").and_then(json_f64).unwrap_or(0.0))
+        .collect();
+    tier_min_prices.sort_by(|a, b| a.total_cmp(b));
+    let mut parsed_rows: Vec<FreightWeightRow> = weight_rows
+        .iter()
+        .map(|row| FreightWeightRow {
+            min_weight_kg: row
+                .get("minWeightKg")
+                .and_then(json_f64)
+                .unwrap_or(0.0),
+            values: row
+                .get("values")
+                .and_then(Value::as_array)
+                .map(|values| values.iter().map(|v| json_f64(v).unwrap_or(0.0)).collect()),
+        })
+        .collect();
+    parsed_rows.sort_by(|a, b| a.min_weight_kg.total_cmp(&b.min_weight_kg));
+    Some(FreightRules {
+        tier_min_prices,
+        weight_rows: parsed_rows,
+    })
+}
+
+fn build_channel_rules(
+    configs: &FinancialConfigs,
+    sales: &[SaleRow],
+) -> HashMap<String, ChannelRules> {
+    let default_comm = configs.number("commission_percent", 0.0);
+    let default_freight = configs.number("freight_percent", 0.0);
+    let mut rules_by_channel = HashMap::new();
+    for sale in sales {
+        let config_ch = normalize_channel_for_config(sale.channel.as_deref().unwrap_or(""));
+        if rules_by_channel.contains_key(&config_ch) {
+            continue;
+        }
+        let commission_rules = parse_commission_rules(
+            configs.text(&format!("marketplace_{config_ch}_commission_rules")),
+        );
+        let freight_rules = parse_freight_rules(
+            configs.text(&format!("marketplace_{config_ch}_freight_rules")),
+        );
+        let default_commission =
+            configs.number(&format!("marketplace_{config_ch}_commission"), default_comm);
+        let erp_subsidy_default =
+            configs.number(&format!("marketplace_{config_ch}_erp_subsidy"), 0.0);
+        let freight_rate =
+            configs.number(&format!("marketplace_{config_ch}_freight"), default_freight) / 100.0;
+        rules_by_channel.insert(
+            config_ch,
+            ChannelRules {
+                commission_rules,
+                freight_rules,
+                default_commission,
+                erp_subsidy_default,
+                freight_rate,
+            },
+        );
+    }
+    rules_by_channel
+}
+
+fn find_matching_commission_rule<'a>(
+    price: f64,
+    rules: &'a ChannelRules,
+) -> Option<&'a CommissionRule> {
+    rules.commission_rules.iter().find(|rule| {
+        rule.min_price.is_none_or(|min_price| price >= min_price)
+            && rule.max_price.is_none_or(|max_price| price <= max_price)
+    })
 }
 
 fn resolve_commission(
     unit_price: f64,
     quantity: f64,
-    channel_name: &str,
-    configs: &FinancialConfigs,
+    rules: &ChannelRules,
     real_commission: Option<f64>,
+    matched_rule: Option<&CommissionRule>,
 ) -> f64 {
     if let Some(real) = real_commission {
         return real.abs();
@@ -819,22 +950,14 @@ fn resolve_commission(
     }
 
     let (commission_percent, fixed_fee, pix_subsidy_percent) =
-        if let Some(rule) = find_matching_commission_rule(unit_price, channel_name, configs) {
+        if let Some(rule) = matched_rule {
             (
-                rule.get("percent").and_then(json_f64).unwrap_or(0.0),
-                rule.get("fixedFee").and_then(json_f64).unwrap_or(0.0),
-                rule.get("pixSubsidyPercent")
-                    .and_then(json_f64)
-                    .unwrap_or(0.0),
+                rule.percent,
+                rule.fixed_fee,
+                rule.pix_subsidy_percent,
             )
         } else {
-            let config_ch = normalize_channel_for_config(channel_name);
-            let default_comm = configs.number("commission_percent", 0.0);
-            (
-                configs.number(&format!("marketplace_{config_ch}_commission"), default_comm),
-                0.0,
-                0.0,
-            )
+            (rules.default_commission, 0.0, 0.0)
         };
 
     let unit_commission = (unit_price * (commission_percent / 100.0))
@@ -845,10 +968,10 @@ fn resolve_commission(
 
 fn resolve_erp_subsidy_credit(
     item_total: f64,
-    channel_name: &str,
-    configs: &FinancialConfigs,
+    rules: &ChannelRules,
     real_commission: Option<f64>,
     unit_price: f64,
+    matched_rule: Option<&CommissionRule>,
 ) -> f64 {
     if real_commission.is_some() || item_total <= 0.0 {
         return 0.0;
@@ -856,19 +979,12 @@ fn resolve_erp_subsidy_credit(
 
     let mut raw_rate: Option<f64> = None;
     if unit_price > 0.0 {
-        if let Some(rule) = find_matching_commission_rule(unit_price, channel_name, configs) {
-            if let Some(val) = rule.get("erpSubsidyPercent").filter(|v| !v.is_null()) {
-                raw_rate = Some(json_f64(val).unwrap_or(0.0));
-            }
+        if let Some(rule) = matched_rule {
+            raw_rate = rule.erp_subsidy_percent;
         }
     }
 
-    let subsidy_pct = raw_rate
-        .unwrap_or_else(|| {
-            let config_ch = normalize_channel_for_config(channel_name);
-            configs.number(&format!("marketplace_{config_ch}_erp_subsidy"), 0.0)
-        })
-        .max(0.0);
+    let subsidy_pct = raw_rate.unwrap_or(rules.erp_subsidy_default).max(0.0);
 
     if subsidy_pct <= 0.0 {
         0.0
@@ -904,55 +1020,22 @@ fn resolve_billed_weight_kg(
 fn resolve_freight_rule_amount(
     unit_price: f64,
     weight_kg: f64,
-    config_ch: &str,
-    configs: &FinancialConfigs,
+    rules: &FreightRules,
 ) -> Option<f64> {
     if weight_kg <= 0.0 || unit_price <= 0.0 {
         return None;
     }
-    let rules_str = configs.text(&format!("marketplace_{config_ch}_freight_rules"))?;
-    let parsed: Value = serde_json::from_str(rules_str).ok()?;
-    let obj = parsed.as_object()?;
-    let mut price_tiers = obj.get("priceTiers")?.as_array()?.clone();
-    let mut weight_rows = obj.get("weightRows")?.as_array()?.clone();
-    if price_tiers.is_empty() || weight_rows.is_empty() {
+    if rules.tier_min_prices.is_empty() || rules.weight_rows.is_empty() {
         return None;
     }
 
-    price_tiers.sort_by(|a, b| {
-        let ma = a
-            .get("minPrice")
-            .and_then(json_f64)
-            .unwrap_or(0.0);
-        let mb = b
-            .get("minPrice")
-            .and_then(json_f64)
-            .unwrap_or(0.0);
-        ma.total_cmp(&mb)
-    });
-    weight_rows.sort_by(|a, b| {
-        let wa = a
-            .get("minWeightKg")
-            .and_then(json_f64)
-            .unwrap_or(0.0);
-        let wb = b
-            .get("minWeightKg")
-            .and_then(json_f64)
-            .unwrap_or(0.0);
-        wa.total_cmp(&wb)
-    });
-
-    let first_min_price = price_tiers[0]
-        .get("minPrice")
-        .and_then(json_f64)
-        .unwrap_or(0.0);
+    let first_min_price = rules.tier_min_prices[0];
     if unit_price < first_min_price {
         return Some(0.0);
     }
 
     let mut tier_idx = 0usize;
-    for (idx, tier) in price_tiers.iter().enumerate() {
-        let min_price = tier.get("minPrice").and_then(json_f64).unwrap_or(0.0);
+    for (idx, &min_price) in rules.tier_min_prices.iter().enumerate() {
         if unit_price >= min_price {
             tier_idx = idx;
         } else {
@@ -960,26 +1043,24 @@ fn resolve_freight_rule_amount(
         }
     }
 
-    let mut matched_row = &weight_rows[0];
-    for row in &weight_rows {
-        let min_weight = row.get("minWeightKg").and_then(json_f64).unwrap_or(0.0);
-        if weight_kg >= min_weight {
+    let mut matched_row = &rules.weight_rows[0];
+    for row in &rules.weight_rows {
+        if weight_kg >= row.min_weight_kg {
             matched_row = row;
         } else {
             break;
         }
     }
 
-    let values = matched_row.get("values")?.as_array()?;
+    let values = matched_row.values.as_ref()?;
     let val = values.get(tier_idx)?;
-    Some(json_f64(val).unwrap_or(0.0))
+    Some(*val)
 }
 
 fn resolve_freight(
     item_total: f64,
     revenue_ratio: f64,
-    configs: &FinancialConfigs,
-    channel_name: &str,
+    rules: &ChannelRules,
     real_freight: Option<f64>,
     unit_price: f64,
     quantity: f64,
@@ -988,28 +1069,25 @@ fn resolve_freight(
     if let Some(real) = real_freight {
         return real.abs() * revenue_ratio;
     }
-    let config_ch = normalize_channel_for_config(channel_name);
-    let default_freight = configs.number("freight_percent", 0.0);
-    let freight_rate =
-        configs.number(&format!("marketplace_{config_ch}_freight"), default_freight) / 100.0;
 
     if let Some(weight) = weight_kg.filter(|w| *w > 0.0) {
-        if let Some(rule_unit_freight) =
-            resolve_freight_rule_amount(unit_price, weight, &config_ch, configs)
-        {
-            return rule_unit_freight * (if quantity > 0.0 { quantity } else { 1.0 });
+        if let Some(freight_rules) = &rules.freight_rules {
+            if let Some(rule_unit_freight) =
+                resolve_freight_rule_amount(unit_price, weight, freight_rules)
+            {
+                return rule_unit_freight * (if quantity > 0.0 { quantity } else { 1.0 });
+            }
         }
     }
 
-    item_total * freight_rate
+    item_total * rules.freight_rate
 }
 
 fn compute_commission_and_freight(
     item_revenue: f64,
     quantity: f64,
-    channel_name: &str,
+    rules: &ChannelRules,
     revenue_ratio: f64,
-    configs: &FinancialConfigs,
     real_commission: Option<f64>,
     real_freight: Option<f64>,
     weight_kg: Option<f64>,
@@ -1019,20 +1097,29 @@ fn compute_commission_and_freight(
     } else {
         0.0
     };
-    let commission =
-        resolve_commission(unit_price, quantity, channel_name, configs, real_commission);
+    let matched_rule = if real_commission.is_none() && unit_price > 0.0 {
+        find_matching_commission_rule(unit_price, rules)
+    } else {
+        None
+    };
+    let commission = resolve_commission(
+        unit_price,
+        quantity,
+        rules,
+        real_commission,
+        matched_rule,
+    );
     let erp_subsidy = resolve_erp_subsidy_credit(
         item_revenue,
-        channel_name,
-        configs,
+        rules,
         real_commission,
         unit_price,
+        matched_rule,
     );
     let freight = resolve_freight(
         item_revenue,
         revenue_ratio,
-        configs,
-        channel_name,
+        rules,
         real_freight,
         unit_price,
         quantity,

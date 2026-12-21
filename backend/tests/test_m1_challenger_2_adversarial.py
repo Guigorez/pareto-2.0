@@ -466,10 +466,20 @@ class TestHomeHubBackwardCompatibility:
 
     @pytest.mark.anyio
     async def test_operation_note_mentions_substring_collision(self, hub_test_db: AsyncSession):
-        """EMPRICAL TEST: OperationNote.mentions.like('%user-1%') falsely matches 'user-10'."""
+        """SECURITY TEST: user-1 must not receive mentions written for user-10."""
+        operation = ImportOperation(
+            name="Collision operation",
+            company_id=10,
+            status="embarque_autorizado",
+            supplier="Factory A",
+        )
+        hub_test_db.add(operation)
+        await hub_test_db.commit()
+        await hub_test_db.refresh(operation)
+
         # Create note that mentions user-10, NOT user-1
         note = OperationNote(
-            operation_id=1,
+            operation_id=operation.id,
             author_id="boss",
             author_name="Admin",
             content="Task for @user-10",
@@ -487,16 +497,26 @@ class TestHomeHubBackwardCompatibility:
             )
         )
         res = await get_home_hub(req, hub_test_db)
-        # Because LIKE '%user-1%' matches '["user-10"]', user-1 incorrectly receives this mention!
+        # Quoted-id matching prevents '%user-1%' from colliding with '["user-10"]'.
         mentions = res["my_day"]["recent_mentions"]
-        assert len(mentions) == 1, "Demonstrating substring collision in LIKE query"
+        assert mentions == []
 
     @pytest.mark.anyio
     async def test_operation_note_cross_tenant_leak(self, hub_test_db: AsyncSession):
-        """EMPRICAL TEST: OperationNote is not scoped by company_id, causing cross-tenant mention leaks."""
-        # Note from an operation in another context
+        """SECURITY TEST: notes from another company must not leak mentions across tenants."""
+        operation = ImportOperation(
+            name="Other tenant operation",
+            company_id=20,
+            status="embarque_autorizado",
+            supplier="Factory B",
+        )
+        hub_test_db.add(operation)
+        await hub_test_db.commit()
+        await hub_test_db.refresh(operation)
+
+        # Note from an operation owned by another company
         note = OperationNote(
-            operation_id=999,  # Belongs to some other tenant or global
+            operation_id=operation.id,
             author_id="competitor",
             author_name="Secret Author",
             content="Confidential info for @shared-user",
@@ -513,8 +533,8 @@ class TestHomeHubBackwardCompatibility:
             )
         )
         res = await get_home_hub(req_tenant_10, hub_test_db)
-        # Mentions are returned without filtering by company_id!
-        assert len(res["my_day"]["recent_mentions"]) == 1
+        # Mentions are scoped to the requesting company via ImportOperation.
+        assert res["my_day"]["recent_mentions"] == []
 
 
 # =============================================================================

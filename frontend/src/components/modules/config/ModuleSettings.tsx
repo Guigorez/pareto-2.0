@@ -11,10 +11,18 @@ import { Save } from 'lucide-react'
 import { useAppConfigs, useUpdateConfig } from '@/hooks/use-app-config'
 import { toast } from 'sonner'
 import { useTranslation } from '@/hooks/use-translation'
+import { useUserContext } from '@/context/UserContext'
+import { cn } from '@/lib/utils'
+import {
+    buildEffectiveRateSummary,
+    resolveWorkspaceLabel,
+} from '@/components/modules/config/settings-status'
+import mobile from './admin-mobile.module.css'
 
 export function ModuleSettings() {
     const { t } = useTranslation()
     const { data: configs, isLoading } = useAppConfigs()
+    const { activeCompany, activeCompanySlug } = useUserContext()
     const updateConfig = useUpdateConfig()
     const [localConfigs, setLocalConfigs] = useState<Record<string, string>>({})
     const [isSavingSales, setIsSavingSales] = useState(false)
@@ -78,10 +86,14 @@ export function ModuleSettings() {
         )
     }
 
+    const workspaceLabel = resolveWorkspaceLabel(activeCompany, activeCompanySlug)
+    const rateSummary = buildEffectiveRateSummary(localConfigs)
+    const hasStoredRates = rateSummary.some((rate) => rate.value !== null)
+
     return (
-        <div className="space-y-6">
+        <div className={cn("space-y-6", mobile.root)}>
             {/* Vendas */}
-            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+            <Card className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs", mobile.moduleCard)}>
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -96,7 +108,7 @@ export function ModuleSettings() {
                             size="sm"
                             onClick={handleSaveSales}
                             disabled={isSavingSales}
-                            className="gap-2 shrink-0 h-8"
+                            className={cn("gap-2 shrink-0 h-8", mobile.actionButton)}
                         >
                             {isSavingSales ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
                             Salvar Vendas
@@ -150,7 +162,7 @@ export function ModuleSettings() {
             </Card>
 
             {/* Suprimentos */}
-            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+            <Card className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs", mobile.moduleCard)}>
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -165,7 +177,7 @@ export function ModuleSettings() {
                             size="sm"
                             onClick={handleSaveProcurement}
                             disabled={isSavingProcurement}
-                            className="gap-2 shrink-0 h-8"
+                            className={cn("gap-2 shrink-0 h-8", mobile.actionButton)}
                         >
                             {isSavingProcurement ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
                             Salvar Suprimentos
@@ -220,30 +232,45 @@ export function ModuleSettings() {
             </Card>
 
             {/* Simulador de Preço */}
-            <Card className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs">
+            <Card className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs", mobile.moduleCard)}>
                 <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-semibold text-foreground">
-                        Simulador de Preço (Configurações Globais)
+                        Taxas Aplicadas ao Simulador de Preço
                     </CardTitle>
                     <CardDescription className="text-xs text-muted-foreground mt-0.5">
-                        Estrutura padrão de custos e impostos aplicada na simulação de precificação de novos SKUs.
+                        Valores lidos das configurações da empresa {workspaceLabel}. A edição fica em
+                        Taxas &amp; Marketplaces.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="pt-0">
-                    <div className="p-3.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] flex flex-col sm:flex-row items-start sm:items-center gap-3">
-                        <div className="flex-1 space-y-0.5">
-                            <div className="flex items-center gap-2">
-                                <p className="text-xs font-semibold text-foreground">
-                                    {t('settingsModules.module.financialIntegration')}
-                                </p>
-                                <Badge variant="success" size="xs" className="font-mono">
-                                    Integrado
-                                </Badge>
-                            </div>
-                            <p className="text-xs text-muted-foreground leading-relaxed">
-                                {t('settingsModules.module.financialIntegrationDesc')}
+                    <div className={cn("p-3.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] space-y-3", mobile.moduleSummary)}>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-xs font-semibold text-foreground">
+                                Origem: configurações salvas da empresa
                             </p>
+                            <Badge
+                                variant={hasStoredRates ? 'secondary' : 'zinc'}
+                                size="xs"
+                                className="font-mono"
+                            >
+                                {hasStoredRates ? 'Lido da empresa ativa' : 'Sem valores salvos'}
+                            </Badge>
                         </div>
+                        <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                            {rateSummary.map((rate) => (
+                                <div key={rate.key} className="space-y-0.5">
+                                    <dt className="text-[11px] text-muted-foreground">{rate.label}</dt>
+                                    <dd className="font-mono text-xs font-semibold tabular-nums text-foreground">
+                                        {rate.value !== null ? `${rate.value}%` : 'Não configurado'}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                        <p className="text-[11px] text-muted-foreground leading-relaxed">
+                            {hasStoredRates
+                                ? 'Estes são os parâmetros usados na formação de preço e no DRE desta empresa. Alterações só valem depois de salvas.'
+                                : 'Nenhuma taxa foi salva para esta empresa. Os cálculos usam os padrões do sistema até que as taxas sejam configuradas.'}
+                        </p>
                     </div>
                 </CardContent>
             </Card>

@@ -13,7 +13,7 @@ use axum::{
 };
 use chrono::{SecondsFormat, Utc};
 use serde_json::{json, Value};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 mod observability;
 mod aurora_openapi;
@@ -54,6 +54,11 @@ async fn openapi() -> Json<Value> {
 }
 
 fn openapi_document() -> Value {
+    static DOCUMENT: OnceLock<Value> = OnceLock::new();
+    DOCUMENT.get_or_init(build_openapi_document).clone()
+}
+
+fn build_openapi_document() -> Value {
     let mut document = json!({
         "openapi": "3.1.0",
         "info": {
@@ -95,6 +100,10 @@ async fn oauth2_redirect() -> Html<&'static str> {
     )
 }
 
+pub(crate) fn register_app_state(state: &Arc<crate::AppState>) {
+    observability::register_app_state(state);
+}
+
 /// Adds the optional timing header consumed by the technical console.
 pub(crate) async fn process_time(request: Request<Body>, next: Next) -> Response {
     let meta = observability::capture_request_meta(&request);
@@ -104,8 +113,17 @@ pub(crate) async fn process_time(request: Request<Body>, next: Next) -> Response
     if let Ok(value) = elapsed.to_string().parse() {
         response.headers_mut().insert("x-process-time", value);
     }
+    let status = response.status().as_u16();
     if let Some(meta) = meta {
-        observability::record_response(meta, response.status().as_u16(), elapsed * 1000.0).await;
+        let elapsed_ms = elapsed * 1000.0;
+        if meta.requires_background_resolution(status) {
+            // Never block the HTTP response on JWT re-verification and identity lookups.
+            tokio::spawn(async move {
+                observability::record_response(meta, status, elapsed_ms).await;
+            });
+        } else {
+            observability::record_response(meta, status, elapsed_ms).await;
+        }
     }
     response
 }

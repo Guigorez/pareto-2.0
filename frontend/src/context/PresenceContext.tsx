@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react'
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react'
 import { useAuth } from '@clerk/nextjs'
 import Cookies from 'js-cookie'
 import api, { getApiUrl } from '@/services/api'
@@ -29,7 +29,8 @@ export interface PresenceContextValue {
 
 const PresenceContext = createContext<PresenceContextValue | null>(null)
 
-const HEARTBEAT_INTERVAL_MS = 20_000 // 20s heartbeat
+const HEARTBEAT_INTERVAL_MS = 60_000 // 60s heartbeat
+const HEARTBEAT_VISIBILITY_COOLDOWN_MS = 15_000 // min gap before visibility-triggered heartbeat
 const AWAY_IDLE_TIMEOUT_MS = 60_000 // 60s background/idle -> away
 
 function getOrCreateTabSessionId(): string {
@@ -62,9 +63,13 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
 
   const awayTimerRef = useRef<NodeJS.Timeout | null>(null)
   const statusRef = useRef<'online' | 'away'>('online')
+  const lastHeartbeatAtRef = useRef<number>(0)
 
   const sendHeartbeat = useCallback(async (forcedStatus?: 'online' | 'away') => {
     if (!currentUser) return
+    // Never fire heartbeat requests from a hidden/background tab.
+    if (typeof document !== 'undefined' && document.hidden) return
+    lastHeartbeatAtRef.current = Date.now()
     const status = forcedStatus || statusRef.current
     try {
       const token = await getTokenRef.current().catch(() => null)
@@ -83,7 +88,6 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
           name: currentUser.name,
           nickname: currentUser.nickname,
           email: currentUser.email,
-          avatar_base64: currentUser.avatar,
           company_slug: companySlug,
         },
         { headers }
@@ -114,10 +118,22 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     setIsLoading(true)
     sendHeartbeat('online')
 
-    // Interval heartbeat
-    const interval = setInterval(() => {
-      sendHeartbeat()
-    }, HEARTBEAT_INTERVAL_MS)
+    // Interval heartbeat, paused while the tab is hidden.
+    let interval: ReturnType<typeof setInterval> | null = null
+    const startInterval = () => {
+      if (interval === null) {
+        interval = setInterval(() => {
+          sendHeartbeat()
+        }, HEARTBEAT_INTERVAL_MS)
+      }
+    }
+    const stopInterval = () => {
+      if (interval !== null) {
+        clearInterval(interval)
+        interval = null
+      }
+    }
+    if (!document.hidden) startInterval()
 
     // Visibility / Focus handlers
     const handleVisibilityChange = () => {
@@ -127,8 +143,12 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
           awayTimerRef.current = null
         }
         statusRef.current = 'online'
-        sendHeartbeat('online')
+        startInterval()
+        if (Date.now() - lastHeartbeatAtRef.current >= HEARTBEAT_VISIBILITY_COOLDOWN_MS) {
+          sendHeartbeat('online')
+        }
       } else {
+        stopInterval()
         // Tab went to background -> schedule 'away' status after timeout
         if (!awayTimerRef.current) {
           awayTimerRef.current = setTimeout(() => {
@@ -142,7 +162,10 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     const handleFocus = () => {
       if (statusRef.current === 'away') {
         statusRef.current = 'online'
-        sendHeartbeat('online')
+        startInterval()
+        if (Date.now() - lastHeartbeatAtRef.current >= HEARTBEAT_VISIBILITY_COOLDOWN_MS) {
+          sendHeartbeat('online')
+        }
       }
     }
 
@@ -177,9 +200,10 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     window.addEventListener('beforeunload', handleBeforeUnload)
 
     return () => {
-      clearInterval(interval)
+      stopInterval()
       if (awayTimerRef.current) {
         clearTimeout(awayTimerRef.current)
+        awayTimerRef.current = null
       }
       document.removeEventListener('visibilitychange', handleVisibilityChange)
       window.removeEventListener('focus', handleFocus)
@@ -203,17 +227,17 @@ export function PresenceProvider({ children }: { children: React.ReactNode }) {
     [onlineUsers]
   )
 
+  const value = useMemo<PresenceContextValue>(() => ({
+    onlineUsers,
+    onlineCount: onlineUsers.length,
+    isLoading,
+    isUserOnline,
+    getUserPresence,
+    refresh,
+  }), [onlineUsers, isLoading, isUserOnline, getUserPresence, refresh])
+
   return (
-    <PresenceContext.Provider
-      value={{
-        onlineUsers,
-        onlineCount: onlineUsers.length,
-        isLoading,
-        isUserOnline,
-        getUserPresence,
-        refresh,
-      }}
-    >
+    <PresenceContext.Provider value={value}>
       {children}
     </PresenceContext.Provider>
   )

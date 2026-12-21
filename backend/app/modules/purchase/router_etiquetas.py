@@ -137,30 +137,9 @@ async def exportar_etiquetas(request: Request, file: UploadFile = File(...), db:
     try:
         rows = await asyncio.to_thread(erp_gateway.query_rows, query, tuple(search_terms_list) * 3)
     except Exception:
-        # Se falhar a consulta inicial, tenta o fallback antes de estourar erro
+        # Se falhar a consulta inicial, mantém o resultado vazio sem consultar
+        # credenciais ERP de outra empresa.
         pass
-
-    # Fallback para Novoon caso os pedidos sejam de TikTok (que pertencem a Novoon) e a empresa ativa no momento seja AnimoShop
-    if not rows and (marketplace == "tiktok" or any("novoon" in s.lower() for s in search_terms_list)):
-        try:
-            from app.core.company import Company
-            stmt = select(Company).where(Company.slug == "novoon")
-            res = await db.execute(stmt)
-            novoon = res.scalar_one_or_none()
-            if novoon and novoon.erp_database:
-                novoon_creds = {
-                    "server": novoon.erp_server,
-                    "database": novoon.erp_database,
-                    "user": novoon.erp_user,
-                    "password": novoon.erp_password,
-                }
-                novoon_rows = await asyncio.to_thread(
-                    erp_gateway.query_rows, query, tuple(search_terms_list) * 3, creds=novoon_creds
-                )
-                if novoon_rows:
-                    rows = novoon_rows
-        except Exception:
-            pass
 
     found_ids = set()
     enriched_records = []
