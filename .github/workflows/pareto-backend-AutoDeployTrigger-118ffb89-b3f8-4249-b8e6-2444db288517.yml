@@ -65,12 +65,22 @@ jobs:
           THE_CRON_SECRET: ${{ secrets.CRON_SECRET }}
           CLERK_ISSUER_VAL: ${{ vars.CLERK_ISSUER || 'https://moving-katydid-89.clerk.accounts.dev' }}
           CLERK_JWKS_VAL: ${{ vars.CLERK_JWKS_URL || 'https://moving-katydid-89.clerk.accounts.dev/.well-known/jwks.json' }}
+          DESKTOP_GH_TOKEN: ${{ secrets.PARETO_DESKTOP_GITHUB_TOKEN }}
         with:
           inlineScript: |
-            az containerapp secret set \
-              --name pareto-backend \
-              --resource-group rg-pareto \
-              --secrets cron-secret="$THE_CRON_SECRET"
+            if [ -n "$DESKTOP_GH_TOKEN" ]; then
+              az containerapp secret set \
+                --name pareto-backend \
+                --resource-group rg-pareto \
+                --secrets cron-secret="$THE_CRON_SECRET" desktop-gh-token="$DESKTOP_GH_TOKEN"
+              extra_env="PARETO_DESKTOP_GITHUB_TOKEN=secretref:desktop-gh-token"
+            else
+              az containerapp secret set \
+                --name pareto-backend \
+                --resource-group rg-pareto \
+                --secrets cron-secret="$THE_CRON_SECRET"
+              extra_env=""
+            fi
             az containerapp update \
               --name pareto-backend \
               --resource-group rg-pareto \
@@ -80,7 +90,8 @@ jobs:
                 "CRON_SECRET=secretref:cron-secret" \
                 "CLERK_ISSUER=$CLERK_ISSUER_VAL" \
                 "CLERK_JWKS_URL=$CLERK_JWKS_VAL" \
-                "PARETO_DESKTOP_GITHUB_REPO=Guigorez/pareto-releases"
+                "PARETO_DESKTOP_GITHUB_REPO=${{ github.repository }}" \
+                $extra_env
             latest_rev=$(az containerapp show --name pareto-backend --resource-group rg-pareto --query "properties.latestRevisionName" -o tsv)
             for i in $(seq 1 24); do
               ready_rev=$(az containerapp show --name pareto-backend --resource-group rg-pareto --query "properties.latestReadyRevisionName" -o tsv)

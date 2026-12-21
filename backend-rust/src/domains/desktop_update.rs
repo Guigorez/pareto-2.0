@@ -3,15 +3,24 @@ use std::{
     time::{Duration, Instant},
 };
 
-use axum::{extract::State, routing::get, Json, Router};
+use axum::{
+    extract::State,
+    http::{header, HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
+    routing::get,
+    Json, Router,
+};
 use serde::{Deserialize, Serialize};
-use tokio::sync::RwLock;
+use tokio::sync::{mpsc, RwLock};
+use tokio_stream::wrappers::ReceiverStream;
 
 use crate::AppState;
 
 const GITHUB_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
 const GITHUB_API_BASE: &str = "https://api.github.com";
 const GITHUB_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+const ASSET_API_TIMEOUT: Duration = Duration::from_secs(30);
+const ASSET_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(10 * 60);
 
 const ENV_VERSION: &str = "PARETO_DESKTOP_VERSION";
 const ENV_DOWNLOAD_URL: &str = "PARETO_DESKTOP_DOWNLOAD_URL";
@@ -21,9 +30,18 @@ const ENV_SHA256: &str = "PARETO_DESKTOP_SHA256";
 const ENV_MANIFEST_PATH: &str = "PARETO_DESKTOP_MANIFEST_PATH";
 const ENV_GITHUB_REPO: &str = "PARETO_DESKTOP_GITHUB_REPO";
 const ENV_GITHUB_TOKEN: &str = "PARETO_DESKTOP_GITHUB_TOKEN";
+const ENV_PUBLIC_API_URL: &str = "PARETO_PUBLIC_API_URL";
+const DEFAULT_PUBLIC_API_BASE: &str =
+    "https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io";
+const PROXY_DOWNLOAD_FILENAME_FALLBACK: &str = "pareto-update.exe";
 
 pub(crate) fn router() -> Router<Arc<AppState>> {
-    Router::new().route("/api/v1/desktop/update", get(get_desktop_update))
+    Router::new()
+        .route("/api/v1/desktop/update", get(get_desktop_update))
+        .route(
+            "/api/v1/desktop/update/download",
+            get(download_desktop_update),
+        )
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -42,6 +60,8 @@ struct DesktopUpdateManifest {
 
 #[derive(Debug, Clone, Deserialize)]
 struct GitHubAsset {
+    #[serde(default)]
+    id: u64,
     name: String,
     #[serde(default)]
     browser_download_url: Option<String>,
@@ -61,10 +81,29 @@ struct GitHubRelease {
 }
 
 #[derive(Debug, Clone)]
+struct GitHubReleaseSelection {
+    manifest: DesktopUpdateManifest,
+    asset_id: u64,
+    asset_name: String,
+}
+
+#[derive(Debug, Clone)]
 struct CachedGitHubManifest {
     repo: String,
     fetched_at: Instant,
     manifest: DesktopUpdateManifest,
+    asset_id: u64,
+    asset_name: String,
+}
+
+impl CachedGitHubManifest {
+    fn selection(&self) -> GitHubReleaseSelection {
+        GitHubReleaseSelection {
+            manifest: self.manifest.clone(),
+            asset_id: self.asset_id,
+            asset_name: self.asset_name.clone(),
+        }
+    }
 }
 
 fn github_cache() -> &'static RwLock<Option<CachedGitHubManifest>> {
@@ -72,11 +111,15 @@ fn github_cache() -> &'static RwLock<Option<CachedGitHubManifest>> {
     CACHE.get_or_init(|| RwLock::new(None))
 }
 
-async fn get_desktop_update(State(state): State<Arc<AppState>>) -> Json<DesktopUpdateManifest> {
-    Json(resolve_manifest(&state.client).await)
+async fn get_desktop_update(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Json<DesktopUpdateManifest> {
+    let public_base = public_api_base(&headers);
+    Json(resolve_manifest(&state.client, &public_base).await)
 }
 
-async fn resolve_manifest(client: &reqwest::Client) -> DesktopUpdateManifest {
+async fn resolve_manifest(client: &reqwest::Client, public_base: &str) -> DesktopUpdateManifest {
     if let Some(manifest) = manifest_from_env(|key| std::env::var(key).ok()) {
         return manifest;
     }
@@ -105,7 +148,11 @@ async fn resolve_manifest(client: &reqwest::Client) -> DesktopUpdateManifest {
     if let Some(repo) = env_non_empty(ENV_GITHUB_REPO) {
         let token = env_non_empty(ENV_GITHUB_TOKEN);
         match fetch_github_release(client, &repo, token.as_deref()).await {
-            Some(manifest) => return manifest,
+            Some(selection) => {
+                let mut manifest = selection.manifest;
+                apply_private_download_url(&mut manifest, token.is_some(), public_base);
+                return manifest;
+            }
             None => {
                 tracing::warn!(
                     repo = %repo,
@@ -116,6 +163,70 @@ async fn resolve_manifest(client: &reqwest::Client) -> DesktopUpdateManifest {
     }
 
     default_manifest()
+}
+
+fn apply_private_download_url(
+    manifest: &mut DesktopUpdateManifest,
+    has_token: bool,
+    public_base: &str,
+) {
+    if has_token {
+        manifest.download_url = Some(proxy_download_url(public_base, &manifest.version));
+    }
+}
+
+fn public_api_base(headers: &HeaderMap) -> String {
+    resolve_public_api_base(env_non_empty(ENV_PUBLIC_API_URL), headers)
+}
+
+fn resolve_public_api_base(env_public_api_url: Option<String>, headers: &HeaderMap) -> String {
+    if let Some(base) = non_empty_trimmed(env_public_api_url) {
+        return base;
+    }
+
+    if let Some(host) = headers
+        .get(header::HOST)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|host| !host.is_empty())
+    {
+        let proto = headers
+            .get("x-forwarded-proto")
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.split(',').next())
+            .map(str::trim)
+            .filter(|proto| {
+                proto.eq_ignore_ascii_case("http") || proto.eq_ignore_ascii_case("https")
+            })
+            .map(str::to_ascii_lowercase)
+            .unwrap_or_else(|| "https".to_string());
+        return format!("{proto}://{host}");
+    }
+
+    DEFAULT_PUBLIC_API_BASE.to_string()
+}
+
+fn proxy_download_url(public_base: &str, version: &str) -> String {
+    let base = public_base.trim().trim_end_matches('/');
+    let path = if base.ends_with("/api/v1") {
+        format!("{base}/desktop/update/download")
+    } else {
+        format!("{base}/api/v1/desktop/update/download")
+    };
+    format!("{path}?v={}", encode_query_component(version.trim()))
+}
+
+fn encode_query_component(value: &str) -> String {
+    let mut encoded = String::with_capacity(value.len());
+    for byte in value.bytes() {
+        match byte {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                encoded.push(byte as char);
+            }
+            _ => encoded.push_str(&format!("%{byte:02X}")),
+        }
+    }
+    encoded
 }
 
 fn default_manifest() -> DesktopUpdateManifest {
@@ -174,7 +285,7 @@ async fn fetch_github_release(
     client: &reqwest::Client,
     repo: &str,
     token: Option<&str>,
-) -> Option<DesktopUpdateManifest> {
+) -> Option<GitHubReleaseSelection> {
     let repo = repo.trim().trim_matches('/').to_string();
     if repo.is_empty() || !repo.contains('/') {
         return None;
@@ -184,7 +295,7 @@ async fn fetch_github_release(
         let guard = github_cache().read().await;
         if let Some(cached) = guard.as_ref() {
             if cached.repo == repo && cached.fetched_at.elapsed() < GITHUB_CACHE_TTL {
-                return Some(cached.manifest.clone());
+                return Some(cached.selection());
             }
         }
     }
@@ -222,20 +333,31 @@ async fn fetch_github_release(
             return None;
         }
     };
-    let manifest = manifest_from_github_release_bytes(&bytes)?;
+    let selection = selection_from_github_release_bytes(&bytes)?;
 
     let mut guard = github_cache().write().await;
     *guard = Some(CachedGitHubManifest {
         repo,
         fetched_at: Instant::now(),
-        manifest: manifest.clone(),
+        manifest: selection.manifest.clone(),
+        asset_id: selection.asset_id,
+        asset_name: selection.asset_name.clone(),
     });
-    Some(manifest)
+    Some(selection)
+}
+
+fn selection_from_github_release_bytes(raw: &[u8]) -> Option<GitHubReleaseSelection> {
+    let release: GitHubRelease = serde_json::from_slice(raw).ok()?;
+    selection_from_github_release(&release)
+}
+
+#[cfg(test)]
+fn selection_from_github_release_json(raw: &str) -> Option<GitHubReleaseSelection> {
+    selection_from_github_release_bytes(raw.as_bytes())
 }
 
 fn manifest_from_github_release_bytes(raw: &[u8]) -> Option<DesktopUpdateManifest> {
-    let release: GitHubRelease = serde_json::from_slice(raw).ok()?;
-    manifest_from_github_release(&release)
+    selection_from_github_release_bytes(raw).map(|selection| selection.manifest)
 }
 
 #[cfg(test)]
@@ -243,7 +365,7 @@ fn manifest_from_github_release_json(raw: &str) -> Option<DesktopUpdateManifest>
     manifest_from_github_release_bytes(raw.as_bytes())
 }
 
-fn manifest_from_github_release(release: &GitHubRelease) -> Option<DesktopUpdateManifest> {
+fn selection_from_github_release(release: &GitHubRelease) -> Option<GitHubReleaseSelection> {
     let version = release
         .tag_name
         .trim()
@@ -258,13 +380,228 @@ fn manifest_from_github_release(release: &GitHubRelease) -> Option<DesktopUpdate
     let download_url = non_empty_trimmed(asset.browser_download_url.clone())?;
     let sha256 = sha256_from_digest(asset.digest.as_deref());
 
-    normalize_manifest(DesktopUpdateManifest {
+    let manifest = normalize_manifest(DesktopUpdateManifest {
         version,
         download_url: Some(download_url),
         notes: release.body.clone(),
         published_at: release.published_at.clone(),
         sha256,
+    })?;
+
+    Some(GitHubReleaseSelection {
+        manifest,
+        asset_id: asset.id,
+        asset_name: asset.name.trim().to_string(),
     })
+}
+
+async fn download_desktop_update(State(state): State<Arc<AppState>>) -> Response {
+    let Some(repo) = env_non_empty(ENV_GITHUB_REPO) else {
+        return status_response(
+            StatusCode::NOT_FOUND,
+            "desktop update release is not configured",
+        );
+    };
+    let token = env_non_empty(ENV_GITHUB_TOKEN);
+    let Some(selection) = fetch_github_release(&state.client, &repo, token.as_deref()).await else {
+        return status_response(
+            StatusCode::NOT_FOUND,
+            "desktop update release is not available",
+        );
+    };
+    if selection.asset_id == 0 {
+        return status_response(
+            StatusCode::NOT_FOUND,
+            "desktop update asset is not available",
+        );
+    }
+
+    let repo = repo.trim().trim_matches('/');
+    let asset_url = format!(
+        "{GITHUB_API_BASE}/repos/{repo}/releases/assets/{}",
+        selection.asset_id
+    );
+    let api_client = match reqwest::Client::builder()
+        .redirect(reqwest::redirect::Policy::none())
+        .connect_timeout(Duration::from_secs(5))
+        .timeout(ASSET_API_TIMEOUT)
+        .build()
+    {
+        Ok(client) => client,
+        Err(err) => {
+            tracing::warn!(repo = %repo, error = %err, "Failed to build GitHub asset client.");
+            return status_response(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "failed to initialize download client",
+            );
+        }
+    };
+
+    let mut request = api_client
+        .get(&asset_url)
+        .header("Accept", "application/octet-stream")
+        .header("User-Agent", "pareto-sales-api");
+    if let Some(token) = token.as_deref() {
+        request = request.header("Authorization", format!("Bearer {token}"));
+    }
+
+    let response = match request.send().await {
+        Ok(response) => response,
+        Err(err) => {
+            tracing::warn!(repo = %repo, error = %err, "GitHub asset request failed.");
+            return status_response(
+                StatusCode::BAD_GATEWAY,
+                "failed to reach GitHub release asset",
+            );
+        }
+    };
+
+    let upstream = if response.status().is_success() {
+        response
+    } else if response.status().is_redirection() {
+        let Some(location) = response
+            .headers()
+            .get(header::LOCATION)
+            .and_then(|value| value.to_str().ok())
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_string)
+        else {
+            tracing::warn!(repo = %repo, "GitHub asset redirect had no Location header.");
+            return status_response(
+                StatusCode::BAD_GATEWAY,
+                "invalid GitHub release asset redirect",
+            );
+        };
+
+        let download_client = match reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .timeout(ASSET_DOWNLOAD_TIMEOUT)
+            .build()
+        {
+            Ok(client) => client,
+            Err(err) => {
+                tracing::warn!(repo = %repo, error = %err, "Failed to build asset download client.");
+                return status_response(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "failed to initialize download client",
+                );
+            }
+        };
+
+        // The signed storage URL authenticates itself; forwarding the GitHub
+        // Authorization header would make S3/GitHub reject the request.
+        match download_client
+            .get(&location)
+            .header("User-Agent", "pareto-sales-api")
+            .send()
+            .await
+        {
+            Ok(response) if response.status().is_success() => response,
+            Ok(response) => {
+                let status = response.status();
+                tracing::warn!(
+                    repo = %repo,
+                    status = %status,
+                    "Signed release asset URL returned an error status."
+                );
+                if status == StatusCode::NOT_FOUND {
+                    return status_response(
+                        StatusCode::NOT_FOUND,
+                        "desktop update asset not found",
+                    );
+                }
+                return status_response(
+                    StatusCode::BAD_GATEWAY,
+                    "failed to download GitHub release asset",
+                );
+            }
+            Err(err) => {
+                tracing::warn!(repo = %repo, error = %err, "Signed release asset request failed.");
+                return status_response(
+                    StatusCode::BAD_GATEWAY,
+                    "failed to download GitHub release asset",
+                );
+            }
+        }
+    } else if response.status() == StatusCode::NOT_FOUND {
+        return status_response(StatusCode::NOT_FOUND, "desktop update asset not found");
+    } else {
+        tracing::warn!(
+            repo = %repo,
+            status = %response.status(),
+            "GitHub asset request returned an error status."
+        );
+        return status_response(
+            StatusCode::BAD_GATEWAY,
+            "GitHub release asset request failed",
+        );
+    };
+
+    stream_asset_response(upstream, &selection.asset_name)
+}
+
+fn stream_asset_response(mut upstream: reqwest::Response, asset_name: &str) -> Response {
+    let (tx, rx) = mpsc::channel::<Result<axum::body::Bytes, std::io::Error>>(8);
+    tokio::spawn(async move {
+        loop {
+            match upstream.chunk().await {
+                Ok(Some(chunk)) => {
+                    if tx.send(Ok(chunk)).await.is_err() {
+                        break;
+                    }
+                }
+                Ok(None) => break,
+                Err(err) => {
+                    let _ = tx
+                        .send(Err(std::io::Error::new(
+                            std::io::ErrorKind::Other,
+                            format!("upstream asset stream failed: {err}"),
+                        )))
+                        .await;
+                    break;
+                }
+            }
+        }
+    });
+
+    let filename = sanitize_filename(asset_name);
+    let disposition = format!("attachment; filename=\"{filename}\"");
+    match Response::builder()
+        .status(StatusCode::OK)
+        .header(header::CONTENT_TYPE, "application/octet-stream")
+        .header(header::CONTENT_DISPOSITION, disposition)
+        .body(axum::body::Body::from_stream(ReceiverStream::new(rx)))
+    {
+        Ok(response) => response,
+        Err(_) => status_response(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "failed to build download response",
+        ),
+    }
+}
+
+fn sanitize_filename(name: &str) -> String {
+    let cleaned: String = name
+        .trim()
+        .chars()
+        .map(|ch| {
+            if ch == '"' || ch == '\r' || ch == '\n' || ch == '\\' || ch == '/' {
+                '_'
+            } else {
+                ch
+            }
+        })
+        .collect();
+    if cleaned.is_empty() {
+        PROXY_DOWNLOAD_FILENAME_FALLBACK.to_string()
+    } else {
+        cleaned
+    }
+}
+
+fn status_response(status: StatusCode, message: &'static str) -> Response {
+    (status, message).into_response()
 }
 
 fn select_windows_installer(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
@@ -512,5 +849,119 @@ mod tests {
         assert_eq!(value["notes"], "Notas");
         assert_eq!(value["publishedAt"], "2026-01-01T00:00:00Z");
         assert_eq!(value["sha256"], "deadbeef");
+    }
+
+    fn header_map_with(host: Option<&str>, proto: Option<&str>) -> HeaderMap {
+        let mut headers = HeaderMap::new();
+        if let Some(host) = host {
+            headers.insert(header::HOST, host.parse().unwrap());
+        }
+        if let Some(proto) = proto {
+            headers.insert("x-forwarded-proto", proto.parse().unwrap());
+        }
+        headers
+    }
+
+    #[test]
+    fn github_release_selection_extracts_asset_id_and_asset_name() {
+        let selection = selection_from_github_release_json(
+            r#"{
+                "tag_name": "v0.7.0",
+                "assets": [
+                    {"id": 111, "name": "Pareto_0.7.0.msi", "browser_download_url": "https://example.com/pareto.msi"},
+                    {"id": 222, "name": "Pareto_0.7.0_x64-setup.exe", "browser_download_url": "https://example.com/pareto.exe"},
+                    {"id": 333, "name": "source.zip", "browser_download_url": "https://example.com/source.zip"}
+                ]
+            }"#,
+        )
+        .expect("github release selection should resolve");
+
+        assert_eq!(selection.asset_id, 222);
+        assert_eq!(selection.asset_name, "Pareto_0.7.0_x64-setup.exe");
+        assert_eq!(selection.manifest.version, "0.7.0");
+        assert_eq!(
+            selection.manifest.download_url.as_deref(),
+            Some("https://example.com/pareto.exe")
+        );
+    }
+
+    #[test]
+    fn private_github_mode_points_download_url_to_backend_proxy() {
+        let selection = selection_from_github_release_json(
+            r#"{
+                "tag_name": "v0.8.0",
+                "assets": [
+                    {"id": 42, "name": "Pareto_0.8.0_x64-setup.exe", "browser_download_url": "https://example.com/pareto.exe"}
+                ]
+            }"#,
+        )
+        .expect("github release selection should resolve");
+        let mut manifest = selection.manifest;
+
+        let public_base = resolve_public_api_base(
+            None,
+            &header_map_with(Some("api.pareto.test"), Some("https")),
+        );
+        apply_private_download_url(&mut manifest, true, &public_base);
+
+        assert_eq!(
+            manifest.download_url.as_deref(),
+            Some("https://api.pareto.test/api/v1/desktop/update/download?v=0.8.0")
+        );
+    }
+
+    #[test]
+    fn public_github_mode_keeps_browser_download_url() {
+        let mut manifest = selection_from_github_release_json(
+            r#"{
+                "tag_name": "v0.8.0",
+                "assets": [
+                    {"id": 42, "name": "Pareto_0.8.0_x64-setup.exe", "browser_download_url": "https://example.com/pareto.exe"}
+                ]
+            }"#,
+        )
+        .expect("github release selection should resolve")
+        .manifest;
+
+        apply_private_download_url(&mut manifest, false, "https://api.pareto.test");
+
+        assert_eq!(
+            manifest.download_url.as_deref(),
+            Some("https://example.com/pareto.exe")
+        );
+    }
+
+    #[test]
+    fn proxy_download_url_uses_env_public_api_url_and_fallback() {
+        assert_eq!(
+            proxy_download_url("https://api.pareto.test", "0.8.0"),
+            "https://api.pareto.test/api/v1/desktop/update/download?v=0.8.0"
+        );
+        assert_eq!(
+            proxy_download_url("https://api.pareto.test/api/v1/", "0.8.0"),
+            "https://api.pareto.test/api/v1/desktop/update/download?v=0.8.0"
+        );
+        assert_eq!(
+            resolve_public_api_base(
+                Some("https://custom.pareto.test".to_string()),
+                &header_map_with(Some("ignored.test"), None),
+            ),
+            "https://custom.pareto.test"
+        );
+        assert_eq!(
+            resolve_public_api_base(
+                None,
+                &header_map_with(Some("proxy.local:8788"), Some("http")),
+            ),
+            "http://proxy.local:8788"
+        );
+        assert_eq!(
+            resolve_public_api_base(None, &header_map_with(None, None)),
+            DEFAULT_PUBLIC_API_BASE
+        );
+        assert_eq!(
+            proxy_download_url(DEFAULT_PUBLIC_API_BASE, "0.8.0"),
+            "https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1/desktop/update/download?v=0.8.0"
+        );
     }
 }

@@ -166,7 +166,7 @@ jobs:
         env:
           VERSION: ${{ steps.meta.outputs.version }}
           TAG: ${{ steps.meta.outputs.tag }}
-          REPOSITORY: ${{ vars.PARETO_RELEASES_REPO || 'Guigorez/pareto-releases' }}
+          REPOSITORY: ${{ github.repository }}
           RELEASE_NOTES: ${{ inputs.release_notes }}
         run: |
           $ErrorActionPreference = "Stop"
