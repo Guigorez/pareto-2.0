@@ -1,0 +1,516 @@
+use std::{
+    sync::{Arc, OnceLock},
+    time::{Duration, Instant},
+};
+
+use axum::{extract::State, routing::get, Json, Router};
+use serde::{Deserialize, Serialize};
+use tokio::sync::RwLock;
+
+use crate::AppState;
+
+const GITHUB_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
+const GITHUB_API_BASE: &str = "https://api.github.com";
+const GITHUB_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
+
+const ENV_VERSION: &str = "PARETO_DESKTOP_VERSION";
+const ENV_DOWNLOAD_URL: &str = "PARETO_DESKTOP_DOWNLOAD_URL";
+const ENV_NOTES: &str = "PARETO_DESKTOP_NOTES";
+const ENV_PUBLISHED_AT: &str = "PARETO_DESKTOP_PUBLISHED_AT";
+const ENV_SHA256: &str = "PARETO_DESKTOP_SHA256";
+const ENV_MANIFEST_PATH: &str = "PARETO_DESKTOP_MANIFEST_PATH";
+const ENV_GITHUB_REPO: &str = "PARETO_DESKTOP_GITHUB_REPO";
+const ENV_GITHUB_TOKEN: &str = "PARETO_DESKTOP_GITHUB_TOKEN";
+
+pub(crate) fn router() -> Router<Arc<AppState>> {
+    Router::new().route("/api/v1/desktop/update", get(get_desktop_update))
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DesktopUpdateManifest {
+    version: String,
+    #[serde(default, alias = "download_url")]
+    download_url: Option<String>,
+    #[serde(default)]
+    notes: Option<String>,
+    #[serde(default, alias = "published_at")]
+    published_at: Option<String>,
+    #[serde(default)]
+    sha256: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct GitHubAsset {
+    name: String,
+    #[serde(default)]
+    browser_download_url: Option<String>,
+    #[serde(default)]
+    digest: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct GitHubRelease {
+    tag_name: String,
+    #[serde(default)]
+    body: Option<String>,
+    #[serde(default)]
+    published_at: Option<String>,
+    #[serde(default)]
+    assets: Vec<GitHubAsset>,
+}
+
+#[derive(Debug, Clone)]
+struct CachedGitHubManifest {
+    repo: String,
+    fetched_at: Instant,
+    manifest: DesktopUpdateManifest,
+}
+
+fn github_cache() -> &'static RwLock<Option<CachedGitHubManifest>> {
+    static CACHE: OnceLock<RwLock<Option<CachedGitHubManifest>>> = OnceLock::new();
+    CACHE.get_or_init(|| RwLock::new(None))
+}
+
+async fn get_desktop_update(State(state): State<Arc<AppState>>) -> Json<DesktopUpdateManifest> {
+    Json(resolve_manifest(&state.client).await)
+}
+
+async fn resolve_manifest(client: &reqwest::Client) -> DesktopUpdateManifest {
+    if let Some(manifest) = manifest_from_env(|key| std::env::var(key).ok()) {
+        return manifest;
+    }
+
+    if let Some(path) = env_non_empty(ENV_MANIFEST_PATH) {
+        match std::fs::read_to_string(&path) {
+            Ok(raw) => match manifest_from_json_str(&raw) {
+                Some(manifest) => return manifest,
+                None => {
+                    tracing::warn!(
+                        path = %path,
+                        "Desktop update manifest file is invalid; falling back."
+                    );
+                }
+            },
+            Err(err) => {
+                tracing::warn!(
+                    path = %path,
+                    error = %err,
+                    "Failed to read desktop update manifest file; falling back."
+                );
+            }
+        }
+    }
+
+    if let Some(repo) = env_non_empty(ENV_GITHUB_REPO) {
+        let token = env_non_empty(ENV_GITHUB_TOKEN);
+        match fetch_github_release(client, &repo, token.as_deref()).await {
+            Some(manifest) => return manifest,
+            None => {
+                tracing::warn!(
+                    repo = %repo,
+                    "Failed to resolve desktop update from GitHub Releases; falling back."
+                );
+            }
+        }
+    }
+
+    default_manifest()
+}
+
+fn default_manifest() -> DesktopUpdateManifest {
+    DesktopUpdateManifest {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        download_url: None,
+        notes: None,
+        published_at: None,
+        sha256: None,
+    }
+}
+
+fn env_non_empty(key: &str) -> Option<String> {
+    non_empty_trimmed(std::env::var(key).ok())
+}
+
+fn non_empty_trimmed(value: Option<String>) -> Option<String> {
+    value
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn normalize_manifest(mut manifest: DesktopUpdateManifest) -> Option<DesktopUpdateManifest> {
+    manifest.version = manifest.version.trim().to_string();
+    if manifest.version.is_empty() {
+        return None;
+    }
+    manifest.download_url = non_empty_trimmed(manifest.download_url);
+    manifest.notes = non_empty_trimmed(manifest.notes);
+    manifest.published_at = non_empty_trimmed(manifest.published_at);
+    manifest.sha256 = non_empty_trimmed(manifest.sha256);
+    Some(manifest)
+}
+
+fn manifest_from_env<F>(get_env: F) -> Option<DesktopUpdateManifest>
+where
+    F: Fn(&str) -> Option<String>,
+{
+    let version = non_empty_trimmed(get_env(ENV_VERSION))?;
+    let manifest = DesktopUpdateManifest {
+        version,
+        download_url: non_empty_trimmed(get_env(ENV_DOWNLOAD_URL)),
+        notes: non_empty_trimmed(get_env(ENV_NOTES)),
+        published_at: non_empty_trimmed(get_env(ENV_PUBLISHED_AT)),
+        sha256: non_empty_trimmed(get_env(ENV_SHA256)),
+    };
+    normalize_manifest(manifest)
+}
+
+fn manifest_from_json_str(raw: &str) -> Option<DesktopUpdateManifest> {
+    let manifest: DesktopUpdateManifest = serde_json::from_str(raw).ok()?;
+    normalize_manifest(manifest)
+}
+
+async fn fetch_github_release(
+    client: &reqwest::Client,
+    repo: &str,
+    token: Option<&str>,
+) -> Option<DesktopUpdateManifest> {
+    let repo = repo.trim().trim_matches('/').to_string();
+    if repo.is_empty() || !repo.contains('/') {
+        return None;
+    }
+
+    {
+        let guard = github_cache().read().await;
+        if let Some(cached) = guard.as_ref() {
+            if cached.repo == repo && cached.fetched_at.elapsed() < GITHUB_CACHE_TTL {
+                return Some(cached.manifest.clone());
+            }
+        }
+    }
+
+    let url = format!("{GITHUB_API_BASE}/repos/{repo}/releases/latest");
+    let mut request = client
+        .get(&url)
+        .timeout(GITHUB_REQUEST_TIMEOUT)
+        .header("Accept", "application/vnd.github+json")
+        .header("User-Agent", "pareto-sales-api")
+        .header("X-GitHub-Api-Version", "2022-11-28");
+    if let Some(token) = token.map(str::trim).filter(|token| !token.is_empty()) {
+        request = request.header("Authorization", format!("Bearer {token}"));
+    }
+
+    let response = match request.send().await {
+        Ok(response) => response,
+        Err(err) => {
+            tracing::warn!(repo = %repo, error = %err, "GitHub Releases request failed.");
+            return None;
+        }
+    };
+    if !response.status().is_success() {
+        tracing::warn!(
+            repo = %repo,
+            status = %response.status(),
+            "GitHub Releases returned an error status."
+        );
+        return None;
+    }
+    let bytes = match response.bytes().await {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            tracing::warn!(repo = %repo, error = %err, "Failed to read GitHub Releases body.");
+            return None;
+        }
+    };
+    let manifest = manifest_from_github_release_bytes(&bytes)?;
+
+    let mut guard = github_cache().write().await;
+    *guard = Some(CachedGitHubManifest {
+        repo,
+        fetched_at: Instant::now(),
+        manifest: manifest.clone(),
+    });
+    Some(manifest)
+}
+
+fn manifest_from_github_release_bytes(raw: &[u8]) -> Option<DesktopUpdateManifest> {
+    let release: GitHubRelease = serde_json::from_slice(raw).ok()?;
+    manifest_from_github_release(&release)
+}
+
+#[cfg(test)]
+fn manifest_from_github_release_json(raw: &str) -> Option<DesktopUpdateManifest> {
+    manifest_from_github_release_bytes(raw.as_bytes())
+}
+
+fn manifest_from_github_release(release: &GitHubRelease) -> Option<DesktopUpdateManifest> {
+    let version = release
+        .tag_name
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .trim()
+        .to_string();
+    if version.is_empty() {
+        return None;
+    }
+
+    let asset = select_windows_installer(&release.assets)?;
+    let download_url = non_empty_trimmed(asset.browser_download_url.clone())?;
+    let sha256 = sha256_from_digest(asset.digest.as_deref());
+
+    normalize_manifest(DesktopUpdateManifest {
+        version,
+        download_url: Some(download_url),
+        notes: release.body.clone(),
+        published_at: release.published_at.clone(),
+        sha256,
+    })
+}
+
+fn select_windows_installer(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
+    let candidates: Vec<&GitHubAsset> = assets
+        .iter()
+        .filter(|asset| {
+            asset
+                .browser_download_url
+                .as_deref()
+                .is_some_and(|url| !url.trim().is_empty())
+        })
+        .collect();
+    candidates
+        .iter()
+        .copied()
+        .find(|asset| has_installer_extension(&asset.name, ".exe"))
+        .or_else(|| {
+            candidates
+                .iter()
+                .copied()
+                .find(|asset| has_installer_extension(&asset.name, ".msi"))
+        })
+}
+
+fn has_installer_extension(name: &str, extension: &str) -> bool {
+    name.trim().to_ascii_lowercase().ends_with(extension)
+}
+
+fn sha256_from_digest(digest: Option<&str>) -> Option<String> {
+    let digest = digest?.trim();
+    let (algorithm, value) = digest.split_once(':')?;
+    if !algorithm.trim().eq_ignore_ascii_case("sha256") {
+        return None;
+    }
+    let value = value.trim();
+    if value.is_empty() {
+        None
+    } else {
+        Some(value.to_ascii_lowercase())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn env_map(entries: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
+        let entries: Vec<(String, String)> = entries
+            .iter()
+            .map(|(key, value)| ((*key).to_string(), (*value).to_string()))
+            .collect();
+        move |key: &str| {
+            entries
+                .iter()
+                .find(|(entry_key, _)| entry_key == key)
+                .map(|(_, value)| value.clone())
+        }
+    }
+
+    #[test]
+    fn manifest_from_env_requires_version_and_trims_values() {
+        let manifest = manifest_from_env(env_map(&[
+            (ENV_VERSION, " 0.2.0 "),
+            (ENV_DOWNLOAD_URL, " https://example.com/pareto.exe "),
+            (ENV_NOTES, " Melhorias "),
+            (ENV_PUBLISHED_AT, " 2026-01-01T00:00:00Z "),
+            (ENV_SHA256, " abcdef "),
+        ]))
+        .expect("env manifest should resolve");
+
+        assert_eq!(manifest.version, "0.2.0");
+        assert_eq!(
+            manifest.download_url.as_deref(),
+            Some("https://example.com/pareto.exe")
+        );
+        assert_eq!(manifest.notes.as_deref(), Some("Melhorias"));
+        assert_eq!(
+            manifest.published_at.as_deref(),
+            Some("2026-01-01T00:00:00Z")
+        );
+        assert_eq!(manifest.sha256.as_deref(), Some("abcdef"));
+    }
+
+    #[test]
+    fn manifest_from_env_disables_mode_without_version() {
+        assert!(manifest_from_env(env_map(&[(
+            ENV_DOWNLOAD_URL,
+            "https://example.com/pareto.exe"
+        )]))
+        .is_none());
+        assert!(manifest_from_env(env_map(&[(ENV_VERSION, "   ")])).is_none());
+    }
+
+    #[test]
+    fn manifest_from_env_drops_empty_optional_fields() {
+        let manifest = manifest_from_env(env_map(&[
+            (ENV_VERSION, "0.2.0"),
+            (ENV_DOWNLOAD_URL, "  "),
+            (ENV_NOTES, ""),
+            (ENV_PUBLISHED_AT, " "),
+            (ENV_SHA256, ""),
+        ]))
+        .expect("env manifest should resolve");
+
+        assert_eq!(manifest.version, "0.2.0");
+        assert_eq!(manifest.download_url, None);
+        assert_eq!(manifest.notes, None);
+        assert_eq!(manifest.published_at, None);
+        assert_eq!(manifest.sha256, None);
+    }
+
+    #[test]
+    fn manifest_from_json_accepts_camel_case_and_snake_case() {
+        let camel = manifest_from_json_str(
+            r#"{
+                "version": "0.3.0",
+                "downloadUrl": "https://example.com/pareto.exe",
+                "notes": "Notas",
+                "publishedAt": "2026-02-01T00:00:00Z",
+                "sha256": "deadbeef"
+            }"#,
+        )
+        .expect("camelCase manifest should parse");
+        assert_eq!(camel.version, "0.3.0");
+        assert_eq!(
+            camel.download_url.as_deref(),
+            Some("https://example.com/pareto.exe")
+        );
+        assert_eq!(camel.notes.as_deref(), Some("Notas"));
+        assert_eq!(camel.published_at.as_deref(), Some("2026-02-01T00:00:00Z"));
+        assert_eq!(camel.sha256.as_deref(), Some("deadbeef"));
+
+        let snake = manifest_from_json_str(
+            r#"{
+                "version": " 0.3.1 ",
+                "download_url": "https://example.com/pareto.msi",
+                "published_at": "2026-02-02T00:00:00Z"
+            }"#,
+        )
+        .expect("snake_case manifest should parse");
+        assert_eq!(snake.version, "0.3.1");
+        assert_eq!(
+            snake.download_url.as_deref(),
+            Some("https://example.com/pareto.msi")
+        );
+        assert_eq!(snake.notes, None);
+        assert_eq!(snake.published_at.as_deref(), Some("2026-02-02T00:00:00Z"));
+        assert_eq!(snake.sha256, None);
+    }
+
+    #[test]
+    fn manifest_from_json_rejects_invalid_or_empty_version() {
+        assert!(manifest_from_json_str("not json").is_none());
+        assert!(manifest_from_json_str(r#"{"notes":"sem versão"}"#).is_none());
+        assert!(manifest_from_json_str(r#"{"version":"   "}"#).is_none());
+    }
+
+    #[test]
+    fn default_manifest_uses_package_version_and_null_fields() {
+        let manifest = default_manifest();
+        assert_eq!(manifest.version, env!("CARGO_PKG_VERSION"));
+        assert_eq!(manifest.download_url, None);
+        assert_eq!(manifest.notes, None);
+        assert_eq!(manifest.published_at, None);
+        assert_eq!(manifest.sha256, None);
+    }
+
+    #[test]
+    fn github_release_prefers_exe_over_msi() {
+        let manifest = manifest_from_github_release_json(
+            r#"{
+                "tag_name": "v0.4.0",
+                "body": "Correções",
+                "published_at": "2026-03-01T12:00:00Z",
+                "assets": [
+                    {"name": "Pareto_0.4.0.msi", "browser_download_url": "https://example.com/pareto.msi"},
+                    {"name": "Pareto_0.4.0_x64-setup.exe", "browser_download_url": "https://example.com/pareto.exe", "digest": "sha256:ABCDEF1234"},
+                    {"name": "source.zip", "browser_download_url": "https://example.com/source.zip"}
+                ]
+            }"#,
+        )
+        .expect("github release should resolve");
+
+        assert_eq!(manifest.version, "0.4.0");
+        assert_eq!(
+            manifest.download_url.as_deref(),
+            Some("https://example.com/pareto.exe")
+        );
+        assert_eq!(manifest.notes.as_deref(), Some("Correções"));
+        assert_eq!(
+            manifest.published_at.as_deref(),
+            Some("2026-03-01T12:00:00Z")
+        );
+        assert_eq!(manifest.sha256.as_deref(), Some("abcdef1234"));
+    }
+
+    #[test]
+    fn github_release_falls_back_to_msi_and_ignores_assets_without_url() {
+        let manifest = manifest_from_github_release_json(
+            r#"{
+                "tag_name": "0.5.0",
+                "assets": [
+                    {"name": "Pareto.exe", "browser_download_url": "   "},
+                    {"name": "Pareto_0.5.0.msi", "browser_download_url": "https://example.com/pareto.msi", "digest": "sha512:ignored"}
+                ]
+            }"#,
+        )
+        .expect("github release should resolve");
+
+        assert_eq!(manifest.version, "0.5.0");
+        assert_eq!(
+            manifest.download_url.as_deref(),
+            Some("https://example.com/pareto.msi")
+        );
+        assert_eq!(manifest.notes, None);
+        assert_eq!(manifest.published_at, None);
+        assert_eq!(manifest.sha256, None);
+    }
+
+    #[test]
+    fn github_release_requires_installer_asset_and_version() {
+        assert!(manifest_from_github_release_json(
+            r#"{"tag_name":"v0.6.0","assets":[{"name":"source.zip","browser_download_url":"https://example.com/source.zip"}]}"#
+        )
+        .is_none());
+        assert!(manifest_from_github_release_json(
+            r#"{"tag_name":"  ","assets":[{"name":"Pareto.exe","browser_download_url":"https://example.com/pareto.exe"}]}"#
+        )
+        .is_none());
+        assert!(manifest_from_github_release_json("not json").is_none());
+    }
+
+    #[test]
+    fn manifest_serializes_camel_case_for_desktop_client() {
+        let manifest = DesktopUpdateManifest {
+            version: "0.1.0".to_string(),
+            download_url: Some("https://example.com/pareto.exe".to_string()),
+            notes: Some("Notas".to_string()),
+            published_at: Some("2026-01-01T00:00:00Z".to_string()),
+            sha256: Some("deadbeef".to_string()),
+        };
+        let value = serde_json::to_value(&manifest).unwrap();
+        assert_eq!(value["version"], "0.1.0");
+        assert_eq!(value["downloadUrl"], "https://example.com/pareto.exe");
+        assert_eq!(value["notes"], "Notas");
+        assert_eq!(value["publishedAt"], "2026-01-01T00:00:00Z");
+        assert_eq!(value["sha256"], "deadbeef");
+    }
+}

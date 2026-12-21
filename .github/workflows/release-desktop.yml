@@ -1,0 +1,218 @@
+name: Release Desktop
+
+on:
+  push:
+    tags:
+      - "desktop-v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versão do app (ex.: 0.2.0)"
+        required: true
+        type: string
+      api_url:
+        description: "URL da API embutida no app (padrão: variável PARETO_PRODUCTION_API_URL)"
+        required: false
+        type: string
+        default: ""
+      release_notes:
+        description: "Notas da release"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build and publish Windows installer
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v6
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "desktop-tauri -> target"
+
+      - name: Resolve release metadata
+        id: meta
+        shell: pwsh
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ($env:EVENT_NAME -eq "workflow_dispatch") {
+            $version = "$env:INPUT_VERSION".Trim()
+            if (-not $version) {
+              throw "O input 'version' é obrigatório no workflow_dispatch."
+            }
+          } else {
+            $tag = "$env:REF_NAME".Trim()
+            if ($tag -match '^desktop-v(?<version>.+)$') {
+              $version = $Matches["version"]
+            } else {
+              throw "Tag de release inválida: $tag"
+            }
+          }
+
+          $version = $version -replace '^desktop-v', ''
+          $version = $version -replace '^v', ''
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$') {
+            throw "Versão inválida '$version'. Use SemVer, por exemplo 0.2.0."
+          }
+
+          $tag = "desktop-v$version"
+          Write-Host "Versão: $version | Tag: $tag"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag"
+
+      - name: Validate release configuration
+        shell: pwsh
+        env:
+          API_URL: ${{ inputs.api_url || vars.PARETO_PRODUCTION_API_URL || 'https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1' }}
+          CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          if ([string]::IsNullOrWhiteSpace($env:API_URL)) {
+            throw "Informe 'api_url' ou configure a variável PARETO_PRODUCTION_API_URL."
+          }
+          if ([string]::IsNullOrWhiteSpace($env:CLERK_PUBLISHABLE_KEY)) {
+            Write-Warning "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY não configurada; o app será gerado sem chave Clerk."
+          }
+
+      - name: Sync desktop version
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $version = $env:VERSION
+          $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+          $tauriConfigPath = Join-Path $PWD "desktop-tauri/tauri.conf.json"
+          $tauriConfig = [System.IO.File]::ReadAllText($tauriConfigPath)
+          $tauriVersionRegex = [regex]'(?m)^([ \t]*"version"[ \t]*:[ \t]*")[^"]*(")'
+          if (-not $tauriVersionRegex.IsMatch($tauriConfig)) {
+            throw "Campo 'version' não encontrado em desktop-tauri/tauri.conf.json."
+          }
+          $tauriConfigUpdated = $tauriVersionRegex.Replace($tauriConfig, ('${1}' + $version + '${2}'), 1)
+          [System.IO.File]::WriteAllText($tauriConfigPath, $tauriConfigUpdated, $utf8NoBom)
+
+          $cargoPath = Join-Path $PWD "desktop-tauri/Cargo.toml"
+          $cargo = [System.IO.File]::ReadAllText($cargoPath)
+          $packageSection = [regex]::Match($cargo, '(?ms)^\[package\][ \t]*\r?\n.*?(?=^\[|\z)')
+          if (-not $packageSection.Success) {
+            throw "Seção [package] não encontrada em desktop-tauri/Cargo.toml."
+          }
+          $cargoVersionRegex = [regex]'(?m)^([ \t]*version[ \t]*=[ \t]*")[^"]*(")'
+          if (-not $cargoVersionRegex.IsMatch($packageSection.Value)) {
+            throw "Campo version não encontrado na seção [package] de desktop-tauri/Cargo.toml."
+          }
+          $packageUpdated = $cargoVersionRegex.Replace($packageSection.Value, ('${1}' + $version + '${2}'), 1)
+          $cargoUpdated = $cargo.Substring(0, $packageSection.Index) + $packageUpdated + $cargo.Substring($packageSection.Index + $packageSection.Length)
+          [System.IO.File]::WriteAllText($cargoPath, $cargoUpdated, $utf8NoBom)
+          Write-Host "Versão $version sincronizada em tauri.conf.json e Cargo.toml."
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build desktop frontend
+        working-directory: frontend
+        env:
+          NEXT_PUBLIC_API_URL: ${{ inputs.api_url || vars.PARETO_PRODUCTION_API_URL || 'https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1' }}
+          PARETO_DESKTOP_API_URL: ${{ inputs.api_url || vars.PARETO_PRODUCTION_API_URL || 'https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1' }}
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+        run: npm run build:desktop
+
+      - name: Install Tauri CLI
+        run: npm install --global "@tauri-apps/cli@^2"
+
+      - name: Prepare Tauri build override
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $overridePath = Join-Path $env:RUNNER_TEMP "pareto-tauri-release.json"
+          $overrideJson = '{"build":{"beforeBuildCommand":""}}'
+          [System.IO.File]::WriteAllText($overridePath, $overrideJson, (New-Object System.Text.UTF8Encoding($false)))
+          Add-Content -Path $env:GITHUB_ENV -Value "TAURI_RELEASE_OVERRIDE=$overridePath"
+
+      - name: Build NSIS and MSI installers
+        working-directory: desktop-tauri
+        shell: pwsh
+        env:
+          NEXT_PUBLIC_API_URL: ${{ inputs.api_url || vars.PARETO_PRODUCTION_API_URL || 'https://pareto-backend.kindgrass-6cb50414.brazilsouth.azurecontainerapps.io/api/v1' }}
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY || secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          tauri build --bundles nsis,msi --config "$env:TAURI_RELEASE_OVERRIDE"
+
+      - name: Build latest.json
+        id: manifest
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          REPOSITORY: ${{ github.repository }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $nsisDir = Join-Path $PWD "desktop-tauri/target/release/bundle/nsis"
+          $installer = Get-ChildItem -LiteralPath $nsisDir -Filter "*-setup.exe" -File |
+            Sort-Object LastWriteTime -Descending |
+            Select-Object -First 1
+          if ($null -eq $installer) {
+            throw "Instalador NSIS *-setup.exe não encontrado em $nsisDir."
+          }
+
+          $sha256 = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          $downloadUrl = "https://github.com/$env:REPOSITORY/releases/download/$env:TAG/$($installer.Name)"
+          $notes = ""
+          if (-not [string]::IsNullOrEmpty($env:RELEASE_NOTES)) {
+            $notes = $env:RELEASE_NOTES
+          }
+          $manifest = [ordered]@{
+            version = $env:VERSION
+            downloadUrl = $downloadUrl
+            notes = $notes
+            publishedAt = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+            sha256 = $sha256
+          }
+          $latestPath = Join-Path $nsisDir "latest.json"
+          $latestJson = $manifest | ConvertTo-Json -Depth 5
+          [System.IO.File]::WriteAllText($latestPath, $latestJson, (New-Object System.Text.UTF8Encoding($false)))
+
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "installer=$($installer.FullName)"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "latest_json=$latestPath"
+          Add-Content -Path $env:GITHUB_OUTPUT -Value "sha256=$sha256"
+          Write-Host "Instalador: $($installer.FullName)"
+          Write-Host ("Tamanho: {0:N2} MB" -f ($installer.Length / 1MB))
+          Write-Host "SHA-256: $sha256"
+          Write-Host $latestJson
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Pareto Aurora ${{ steps.meta.outputs.version }}
+          body: ${{ inputs.release_notes }}
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+          files: |
+            desktop-tauri/target/release/bundle/nsis/*-setup.exe
+            desktop-tauri/target/release/bundle/nsis/latest.json
+            desktop-tauri/target/release/bundle/msi/*.msi

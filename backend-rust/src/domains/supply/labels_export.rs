@@ -28,6 +28,11 @@ use tiberius::Query;
 use crate::AppState;
 
 const MAX_UPLOAD_BYTES: usize = 25 * 1024 * 1024;
+/// BIFF (legacy) workbooks are OLE2 compound files. Shopee sometimes serves
+/// them under an `.xlsx` name, so the signature matters as much as the suffix.
+const OLE2_SIGNATURE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+const LEGACY_XLS_ERROR: &str =
+    "Formato .xls legado (BIFF) não é suportado. Salve a planilha como .xlsx ou CSV e envie novamente.";
 
 pub(super) fn router() -> Router<Arc<AppState>> {
     Router::new().route(
@@ -111,12 +116,8 @@ async fn export_labels(
     let Some(filename) = filename.filter(|value| !value.trim().is_empty()) else {
         return bad("campo file obrigatório");
     };
-    if filename
-        .rsplit('.')
-        .next()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("xls"))
-    {
-        return bad("Formato .xls ainda não disponível; envie CSV ou .xlsx.");
+    if is_legacy_xls(&filename, &bytes) {
+        return bad(LEGACY_XLS_ERROR);
     }
     let upload = match parse_upload(&filename, &bytes) {
         Ok(upload) => upload,
@@ -129,7 +130,12 @@ async fn export_labels(
         .await;
     let company_name = match company_row {
         Ok(Some(row)) => row.try_get::<String, _>("name").unwrap_or_default(),
-        Ok(None) => return internal("company_lookup", format!("active company {company_id} not found")),
+        Ok(None) => {
+            return internal(
+                "company_lookup",
+                format!("active company {company_id} not found"),
+            )
+        }
         Err(err) => return internal("company_lookup", err),
     };
 
@@ -145,7 +151,10 @@ async fn export_labels(
         Err(_) => match super::inventory_sync::company_credentials(&state.db, company_id).await {
             Ok(Some(credentials)) => Box::new(SqlServerLabelOrderSource::new(credentials)),
             Ok(None) => {
-                tracing::warn!(company_id, "labels export requested without ERP credentials");
+                tracing::warn!(
+                    company_id,
+                    "labels export requested without ERP credentials"
+                );
                 return erp_unavailable();
             }
             Err(error) => return error,
@@ -156,7 +165,10 @@ async fn export_labels(
         match super::inventory_sync::company_credentials(&state.db, company_id).await {
             Ok(Some(credentials)) => Box::new(SqlServerLabelOrderSource::new(credentials)),
             Ok(None) => {
-                tracing::warn!(company_id, "labels export requested without ERP credentials");
+                tracing::warn!(
+                    company_id,
+                    "labels export requested without ERP credentials"
+                );
                 return erp_unavailable();
             }
             Err(error) => return error,
@@ -644,12 +656,39 @@ fn detect_label_layout(filename: &str, rows: &[Vec<String>]) -> Result<(String, 
     )
 }
 
+fn is_legacy_xls(filename: &str, bytes: &[u8]) -> bool {
+    let extension = filename.rsplit('.').next().unwrap_or_default().trim();
+    extension.eq_ignore_ascii_case("xls") || bytes.starts_with(&OLE2_SIGNATURE)
+}
+
 fn normalize_identifier(raw: &str, order_id: bool) -> String {
-    let trimmed = raw.trim();
+    let trimmed = raw
+        .trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}' || c == '\u{00a0}')
+        .trim();
+    // Spreadsheet numeric cells may arrive as `123.0`; strip only that artifact
+    // so identifiers keep their leading zeros as text.
+    let trimmed = strip_integral_decimal(trimmed);
     if order_id {
-        trimmed.replace("LU-", "")
+        strip_lu_prefix(&trimmed)
     } else {
-        trimmed.to_owned()
+        trimmed
+    }
+}
+
+fn strip_integral_decimal(value: &str) -> String {
+    if let Some(digits) = value.strip_suffix(".0") {
+        if !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()) {
+            return digits.to_owned();
+        }
+    }
+    value.to_owned()
+}
+
+fn strip_lu_prefix(value: &str) -> String {
+    if value.len() >= 3 && value[..3].eq_ignore_ascii_case("LU-") {
+        value[3..].trim().to_owned()
+    } else {
+        value.to_owned()
     }
 }
 
@@ -1032,6 +1071,30 @@ mod tests {
     fn erp_unavailable_returns_503_with_detail_instead_of_500() {
         let response = erp_unavailable();
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[test]
+    fn legacy_xls_is_rejected_by_suffix_and_by_ole2_signature() {
+        assert!(is_legacy_xls("etiquetas.xls", b"qualquer coisa"));
+        assert!(is_legacy_xls("etiquetas.XLS", b""));
+        assert!(is_legacy_xls(
+            "etiquetas.xlsx",
+            &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0x00]
+        ));
+        assert!(!is_legacy_xls("etiquetas.csv", b"Order ID\n"));
+        assert!(!is_legacy_xls("etiquetas.xlsx", b"PK\x03\x04"));
+        assert!(LEGACY_XLS_ERROR.contains(".xlsx"));
+    }
+
+    #[test]
+    fn identifiers_keep_leading_zeros_and_drop_only_transport_noise() {
+        assert_eq!(normalize_identifier("000123", true), "000123");
+        assert_eq!(normalize_identifier("LU-000987", true), "000987");
+        assert_eq!(normalize_identifier("lu- 42", true), "42");
+        assert_eq!(normalize_identifier(" 123.0 ", true), "123");
+        assert_eq!(normalize_identifier("0012.0", true), "0012");
+        assert_eq!(normalize_identifier("\u{feff}BR-77", false), "BR-77");
+        assert_eq!(normalize_identifier("LU-9", false), "LU-9");
     }
 
     #[tokio::test]

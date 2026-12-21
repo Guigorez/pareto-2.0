@@ -1,7 +1,6 @@
 //! Sales sync status, job history and the manually queued sync worker.
 mod source;
 mod worker;
-mod historical;
 mod reconcile_recent;
 
 use axum::{
@@ -89,7 +88,6 @@ pub(super) fn router() -> Router<Arc<AppState>> {
         .route("/api/v1/sync/jobs/:job_id", get(get_job))
         .route("/api/v1/sync/next", get(next_sync))
         .route("/api/v1/sync/resync-range", post(resync_range))
-        .merge(historical::router())
 }
 
 #[derive(Deserialize)]

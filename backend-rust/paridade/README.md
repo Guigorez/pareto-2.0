@@ -4,6 +4,8 @@ Artefatos locais para inventariar o catálogo HTTP Python efetivamente montado e
 
 ## Baseline reproduzível deste checkout
 
+O baseline preserva o catálogo capturado em 04/12/2026. Depois da captura, o Rust deixou de expor a Retrospectiva Mensal e os endpoints legados `POST /api/v1/sales/sync/bulk` e `POST /api/v1/sales/sync/{year}`. Use `POST /api/v1/sync/resync-range` para sincronizar por intervalo.
+
 Executado em 04/12/2026 com `backend/.venv` e configuração local:
 
 ```powershell

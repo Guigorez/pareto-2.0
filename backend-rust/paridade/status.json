@@ -302,9 +302,9 @@
       "method": "GET",
       "path": "/api/v1/sales/analytics/retrospective",
       "python": "montado",
-      "rust": "montado",
-      "catalog_match": true,
-      "http_equality": "Seven local HTTP checks passed, including the default Home request, year rollover, empty period and tenant denial. Month 13 intentionally returns Rust 400 and legacy Python 500."
+      "rust": "retirado",
+      "catalog_match": false,
+      "http_equality": "Historical parity evidence only. The Rust route was retired with the monthly retrospective UI."
     }
   ],
   "catalog_totals": {

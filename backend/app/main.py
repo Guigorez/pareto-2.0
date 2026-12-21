@@ -96,7 +96,12 @@ async def health_check():
 app.add_middleware(CompanyMiddleware)
 
 # 2. CORS (Outer - Security Headers)
-CORS_ALLOW_ORIGINS = [str(origin) for origin in settings.BACKEND_CORS_ORIGINS]
+CORS_ALLOW_ORIGINS = [
+    *map(str, settings.BACKEND_CORS_ORIGINS),
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+]
 CORS_ALLOW_ORIGIN_REGEX = r"https://.*\.vercel\.app|https?://(localhost|127\.0\.0\.1)(:\d+)?"
 _CORS_ORIGIN_PATTERN = re.compile(CORS_ALLOW_ORIGIN_REGEX)
 
@@ -246,6 +251,7 @@ from app.modules.rma.router import router as rma_router
 from app.modules.integrations.microsoft.router import router as microsoft_router
 from app.modules.shipping.router import router as shipping_router
 from app.modules.shipping.correios_router import router as correios_router
+from app.modules.romaneio.router import router as romaneio_router
 
 app.include_router(sales_router, prefix=f"{settings.API_V1_STR}/sales", tags=["Sales"])
 app.include_router(sales_sync_router, prefix=f"{settings.API_V1_STR}/sync", tags=["Sales Sync"])
@@ -290,6 +296,7 @@ app.include_router(abc_xyz_router, prefix=f"{settings.API_V1_STR}/inventory", ta
 app.include_router(mercado_livre_router, prefix=f"{settings.API_V1_STR}/ml", tags=["Mercado Livre"])
 app.include_router(microsoft_router, prefix=f"{settings.API_V1_STR}", tags=["Integrations - Microsoft"])
 app.include_router(shipping_router, prefix=f"{settings.API_V1_STR}/shipping", tags=["Shipping"])
+app.include_router(romaneio_router, prefix=f"{settings.API_V1_STR}/romaneio", tags=["Romaneio / Devoluções"])
 app.include_router(correios_router, prefix=f"{settings.API_V1_STR}/correios", tags=["Correios CWS"])
 
 # --- STATIC FILES FOR UPLOADS ---

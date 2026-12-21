@@ -304,24 +304,55 @@ fn read_xlsx_rows(bytes: &[u8]) -> ApiResult<Vec<Vec<String>>> {
 /// Reads an upload as delimited text or the first XLSX worksheet using the
 /// same ZIP, expansion, row and cell limits as marketplace ingestion.
 pub(crate) fn read_tabular_rows(filename: &str, bytes: &[u8]) -> Result<Vec<Vec<String>>, String> {
-    if bytes.is_empty() { return Err("Arquivo vazio.".into()); }
-    if bytes.len() > MAX_SIZE { return Err("Arquivo muito grande. Máximo: 20 MB".into()); }
+    if bytes.is_empty() {
+        return Err("Arquivo vazio.".into());
+    }
+    if bytes.len() > MAX_SIZE {
+        return Err("Arquivo muito grande. Máximo: 20 MB".into());
+    }
     let xlsx = filename.to_ascii_lowercase().ends_with(".xlsx") || bytes.starts_with(b"PK\x03\x04");
     let rows = if xlsx {
-        read_xlsx_rows(bytes).map_err(|e| match e { FinanceError::BadRequest(s) => s, _ => "Falha ao ler arquivo XLSX.".into() })?
+        read_xlsx_rows(bytes).map_err(|e| match e {
+            FinanceError::BadRequest(s) => s,
+            _ => "Falha ao ler arquivo XLSX.".into(),
+        })?
     } else {
-        let text = decode_csv(bytes).map_err(|e| match e { FinanceError::BadRequest(s) => s, _ => "Falha ao decodificar CSV.".into() })?;
-        let mut scores = [(',',0usize),(';',0),('|',0),('\t',0)];
-        for line in text.lines().filter(|l|!l.trim().is_empty()).take(20) {
-            for (delimiter,score) in &mut scores { *score += line.matches(*delimiter).count(); }
+        let text = decode_csv(bytes).map_err(|e| match e {
+            FinanceError::BadRequest(s) => s,
+            _ => "Falha ao decodificar CSV.".into(),
+        })?;
+        let mut scores = [(',', 0usize), (';', 0), ('|', 0), ('\t', 0)];
+        for line in text.lines().filter(|l| !l.trim().is_empty()).take(20) {
+            for (delimiter, score) in &mut scores {
+                *score += line.matches(*delimiter).count();
+            }
         }
-        let delimiter=scores.into_iter().max_by_key(|(_,n)|*n).filter(|(_,n)|*n>0).map(|(d,_)|d).unwrap_or(',');
-        csv_rows(&text,delimiter).map_err(|e| match e { FinanceError::BadRequest(s) => s, _ => "Falha ao ler CSV.".into() })?
+        let delimiter = scores
+            .into_iter()
+            .max_by_key(|(_, n)| *n)
+            .filter(|(_, n)| *n > 0)
+            .map(|(d, _)| d)
+            .unwrap_or(',');
+        csv_rows(&text, delimiter).map_err(|e| match e {
+            FinanceError::BadRequest(s) => s,
+            _ => "Falha ao ler CSV.".into(),
+        })?
     };
-    if rows.len()>MAX_XLSX_ROWS || rows.iter().any(|r|r.len()>MAX_XLSX_COLUMNS) || rows.iter().map(Vec::len).sum::<usize>()>MAX_XLSX_CELLS {
+    if rows.len() > MAX_XLSX_ROWS
+        || rows.iter().any(|r| r.len() > MAX_XLSX_COLUMNS)
+        || rows.iter().map(Vec::len).sum::<usize>() > MAX_XLSX_CELLS
+    {
         return Err("Arquivo excede o limite de linhas ou células.".into());
     }
-    Ok(rows.into_iter().map(|row|row.into_iter().map(|cell|cell.trim().to_owned()).collect::<Vec<_>>()).filter(|row|row.iter().any(|v|!v.is_empty())).collect())
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            row.into_iter()
+                .map(|cell| cell.trim().to_owned())
+                .collect::<Vec<_>>()
+        })
+        .filter(|row| row.iter().any(|v| !v.is_empty()))
+        .collect())
 }
 
 fn parse_marketplace_xlsx(bytes: &[u8], requested: &str) -> ApiResult<(String, Vec<RawRecord>)> {

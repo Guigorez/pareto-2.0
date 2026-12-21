@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 
 mod observability;
+mod aurora_openapi;
 
 pub(crate) fn router() -> Router<Arc<crate::AppState>> {
     Router::new()
@@ -53,7 +54,7 @@ async fn openapi() -> Json<Value> {
 }
 
 fn openapi_document() -> Value {
-    json!({
+    let mut document = json!({
         "openapi": "3.1.0",
         "info": {
             "title": "Pareto Rust API",
@@ -71,7 +72,9 @@ fn openapi_document() -> Value {
             "securitySchemes": { "BearerAuth": { "type": "http", "scheme": "bearer", "bearerFormat": "JWT" } },
             "schemas": { "Health": { "type": "object", "properties": { "status": { "type": "string", "const": "ok" }, "timestamp": { "type": "string", "format": "date-time" } }, "required": ["status", "timestamp"] } }
         }
-    })
+    });
+    aurora_openapi::extend(&mut document["paths"]);
+    document
 }
 
 async fn swagger_ui() -> Html<&'static str> {

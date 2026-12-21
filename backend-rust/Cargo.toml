@@ -2,6 +2,7 @@
 name = "pareto-sales-api"
 version = "0.1.0"
 edition = "2021"
+default-run = "pareto-sales-api"
 
 [features]
 inventory-sync-fixture = []
@@ -27,6 +28,7 @@ async-trait = "0.1"
 tiberius = { version = "0.12", default-features = false, features = ["tds73", "rustls"] }
 tokio-util = { version = "0.7", features = ["compat"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "time", "sync", "signal"] }
+tokio-stream = { version = "0.1", features = ["sync"] }
 tower-http = { version = "0.6", features = ["cors", "trace"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

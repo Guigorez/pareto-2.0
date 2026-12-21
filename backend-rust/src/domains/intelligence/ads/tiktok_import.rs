@@ -106,6 +106,13 @@ async fn preview(
         obj.remove("_operations");
         obj.remove("_skipped");
         obj.remove("_semantic");
+        let token = obj
+            .get("reconciliation")
+            .and_then(|value| value.get("preview_token"))
+            .cloned();
+        if let Some(token) = token {
+            obj.insert("preview_token".into(), token);
+        }
     }
     audit_preview(
         &mut conn,

@@ -125,12 +125,8 @@ async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> Api
         );
     };
     let start = NaiveDate::from_ymd_opt(min_year, min_month, 1).ok_or(FinanceError::Internal)?;
-    let end_month =
-        NaiveDate::from_ymd_opt(max_year, max_month, 1).ok_or(FinanceError::Internal)?;
-    let end = end_month
-        .checked_add_months(chrono::Months::new(1))
-        .ok_or(FinanceError::Internal)?
-        - chrono::Duration::days(1);
+    // Close the window on the real last day of the month (28/29/30/31).
+    let end = super::last_day_of_month(max_year, max_month).ok_or(FinanceError::Internal)?;
     let mut order_ids: Vec<String> = records
         .iter()
         .filter_map(|r| r.try_get::<Option<String>, _>("order_id").ok().flatten())
@@ -396,6 +392,19 @@ async fn confirm(
     let actor = crate::resolve_user_id(&state, &subject)
         .await
         .map_err(|_| FinanceError::Unauthorized)?;
+    // An empty selection is a valid outcome, not a confirmation: report it
+    // explicitly instead of claiming consolidation work that never happened.
+    if input.accepted_match_ids.is_empty() && input.cancel_sale_ids.is_empty() {
+        return Ok(Json(json!({
+            "status": "no_changes",
+            "updated": 0,
+            "message": "Nenhuma alteração selecionada",
+            "sales_consolidated": 0,
+            "items_consolidated": 0,
+            "sales_cancelled": 0,
+            "errors": [],
+        })));
+    }
     let preview = build_preview(&state, company_id, input.upload_id).await?;
     let matches = preview
         .get("matched")
@@ -465,7 +474,14 @@ async fn confirm(
     }
     record_audit(&mut tx,company_id,&actor,"finance.marketplace_consolidation_confirmed","marketplace_sales_upload",Some(input.upload_id),None,json!({"sales_consolidated":sales_done,"items_consolidated":items_done,"sales_cancelled":cancelled,"sale_ids":sale_ids})).await?;
     tx.commit().await.map_err(|_| FinanceError::Internal)?;
-    Ok(Json(
-        json!({"sales_consolidated":sales_done,"items_consolidated":items_done,"sales_cancelled":cancelled,"errors":errors}),
-    ))
+    let updated = sales_done + cancelled;
+    Ok(Json(json!({
+        "status": if updated == 0 { "no_changes" } else { "applied" },
+        "updated": updated,
+        "message": if updated == 0 { "Nenhuma alteração aplicada" } else { "Alterações aplicadas" },
+        "sales_consolidated":sales_done,
+        "items_consolidated":items_done,
+        "sales_cancelled":cancelled,
+        "errors":errors,
+    })))
 }

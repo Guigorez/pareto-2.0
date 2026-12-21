@@ -216,8 +216,11 @@ fn default_color() -> String {
 
 async fn fetch_category(db: &PgPool, company_id: i64, id: i64) -> ApiResult<Category> {
     sqlx::query_as::<_, (i64, String, String, Option<String>, DateTime<Utc>, DateTime<Utc>)>(
-        "SELECT id, name, color, description, created_at, updated_at FROM financial_categories WHERE company_id=$1 AND id=$2",
-    ).bind(company_id).bind(id).fetch_optional(db).await.map_err(|_| FinanceError::Internal)?
+        "SELECT id::bigint, name, color, description, created_at::timestamptz, updated_at::timestamptz FROM financial_categories WHERE company_id=$1 AND id=$2",
+    ).bind(company_id).bind(id).fetch_optional(db).await.map_err(|err| {
+        tracing::error!(?err, company_id, category_id = id, "failed to fetch financial category");
+        FinanceError::Internal
+    })?
         .map(|(id,name,color,description,created_at,updated_at)| Category{id,name,color,description,created_at,updated_at})
         .ok_or(FinanceError::NotFound)
 }
@@ -228,8 +231,11 @@ async fn list_categories(
 ) -> ApiResult<Json<Vec<Category>>> {
     let c = company(&headers, &s).await?;
     let rows = sqlx::query_as::<_, (i64,String,String,Option<String>,DateTime<Utc>,DateTime<Utc>)>(
-        "SELECT id,name,color,description,created_at,updated_at FROM financial_categories WHERE company_id=$1 ORDER BY name,id",
-    ).bind(c).fetch_all(&s.db).await.map_err(|_|FinanceError::Internal)?;
+        "SELECT id::bigint,name,color,description,created_at::timestamptz,updated_at::timestamptz FROM financial_categories WHERE company_id=$1 ORDER BY name,id",
+    ).bind(c).fetch_all(&s.db).await.map_err(|err| {
+        tracing::error!(?err, company_id = c, "failed to list financial categories");
+        FinanceError::Internal
+    })?;
     Ok(Json(
         rows.into_iter()
             .map(
@@ -265,7 +271,7 @@ async fn create_category(
     let actor = require_capability(&headers, &s, c, "finance.categories_manage").await?;
     let mut tx = s.db.begin().await.map_err(|_| FinanceError::Internal)?;
     let row=sqlx::query_as::<_,(i64,String,String,Option<String>,DateTime<Utc>,DateTime<Utc>)>(
-        "INSERT INTO financial_categories(company_id,name,color,description) VALUES($1,$2,$3,$4) RETURNING id,name,color,description,created_at,updated_at",
+        "INSERT INTO financial_categories(company_id,name,color,description) VALUES($1,$2,$3,$4) RETURNING id::bigint,name,color,description,created_at::timestamptz,updated_at::timestamptz",
     ).bind(c).bind(&input.name).bind(&input.color).bind(&input.description).fetch_one(&mut *tx).await.map_err(db_write_error)?;
     record_audit(
         &mut tx,
@@ -341,7 +347,10 @@ async fn update_category(
     let before = sqlx::query_as::<_,(String,String,Option<String>)>("SELECT name,color,description FROM financial_categories WHERE company_id=$1 AND id=$2 FOR UPDATE").bind(c).bind(id).fetch_optional(&mut *tx).await.map_err(|_|FinanceError::Internal)?.ok_or(FinanceError::NotFound)?;
     sqlx::query("UPDATE financial_categories SET name=COALESCE($3,name),color=COALESCE($4,color),description=CASE WHEN $5 THEN $6 ELSE description END,updated_at=now() WHERE company_id=$1 AND id=$2")
         .bind(c).bind(id).bind(name.clone()).bind(color.clone()).bind(description.is_some()).bind(description.clone().flatten()).execute(&mut *tx).await.map_err(db_write_error)?;
-    let after = sqlx::query_as::<_,(String,String,Option<String>,DateTime<Utc>,DateTime<Utc>)>("SELECT name,color,description,created_at,updated_at FROM financial_categories WHERE company_id=$1 AND id=$2").bind(c).bind(id).fetch_one(&mut *tx).await.map_err(|_|FinanceError::Internal)?;
+    let after = sqlx::query_as::<_,(String,String,Option<String>,DateTime<Utc>,DateTime<Utc>)>("SELECT name,color,description,created_at::timestamptz,updated_at::timestamptz FROM financial_categories WHERE company_id=$1 AND id=$2").bind(c).bind(id).fetch_one(&mut *tx).await.map_err(|err| {
+        tracing::error!(?err, company_id = c, category_id = id, "failed to reload updated financial category");
+        FinanceError::Internal
+    })?;
     record_audit(&mut tx,c,&actor,"finance.category_updated","financial_category",Some(id),Some(&after.0),json!({"before":{"name":before.0,"color":before.1},"requested":input,"after":{"name":after.0,"color":after.1}})).await?;
     tx.commit().await.map_err(|_| FinanceError::Internal)?;
     Ok(Json(Category {
@@ -423,51 +432,92 @@ struct Posting {
     updated_at: DateTime<Utc>,
 }
 
-const POSTING_SELECT: &str = r#"SELECT p.id,p.company_id,p.type,p.title,p.category_id,c.name AS category_name,p.dre_subcategory,
- p.competence_date,p.due_date,p.payment_date,p.amount::text AS amount,p.fines::text AS fines,p.interest::text AS interest,
- p.status,p.barcode,p.beneficiary,p.payment_method,p.payment_pix_key,p.payment_bank,p.payment_agency,p.payment_account,
- p.observation,p.attachments,p.recurrence_id,p.recurrence_period,p.created_at,p.updated_at
+const POSTING_SELECT: &str = r#"SELECT p.id::bigint AS id,p.company_id::bigint AS company_id,p.type,p.title,p.category_id::bigint AS category_id,c.name AS category_name,p.dre_subcategory,
+ p.competence_date,p.due_date,p.payment_date,COALESCE(p.amount,0)::text AS amount,COALESCE(p.fines,0)::text AS fines,COALESCE(p.interest,0)::text AS interest,
+ p.status,p.barcode,COALESCE(p.beneficiary,'') AS beneficiary,p.payment_method,p.payment_pix_key,p.payment_bank,p.payment_agency,p.payment_account,
+ p.observation,COALESCE(p.attachments,'[]') AS attachments,p.recurrence_id,p.recurrence_period,p.created_at::timestamptz AS created_at,p.updated_at::timestamptz AS updated_at
  FROM financial_postings p LEFT JOIN financial_categories c ON c.id=p.category_id AND c.company_id=p.company_id"#;
+
+fn required_column<T>(row: &sqlx::postgres::PgRow, column: &str) -> ApiResult<T>
+where
+    for<'r> T: sqlx::Decode<'r, Postgres> + sqlx::Type<Postgres>,
+{
+    row.try_get::<T, _>(column).map_err(|err| {
+        tracing::error!(?err, column, "failed to decode financial posting column");
+        FinanceError::Internal
+    })
+}
+
+fn decode_i64(row: &sqlx::postgres::PgRow, column: &str) -> ApiResult<i64> {
+    match row.try_get::<i64, _>(column) {
+        Ok(value) => Ok(value),
+        Err(big_err) => match row.try_get::<i32, _>(column) {
+            Ok(value) => Ok(i64::from(value)),
+            Err(int_err) => {
+                tracing::error!(?big_err, ?int_err, column, "failed to decode integer column");
+                Err(FinanceError::Internal)
+            }
+        },
+    }
+}
+
+fn decode_optional_i64(
+    row: &sqlx::postgres::PgRow,
+    column: &str,
+) -> ApiResult<Option<i64>> {
+    match row.try_get::<Option<i64>, _>(column) {
+        Ok(value) => Ok(value),
+        Err(big_err) => match row.try_get::<Option<i32>, _>(column) {
+            Ok(value) => Ok(value.map(i64::from)),
+            Err(int_err) => {
+                tracing::error!(
+                    ?big_err,
+                    ?int_err,
+                    column,
+                    "failed to decode optional integer column"
+                );
+                Err(FinanceError::Internal)
+            }
+        },
+    }
+}
 
 fn posting_from_row(r: sqlx::postgres::PgRow) -> ApiResult<Posting> {
     let raw: String = r.try_get("attachments").unwrap_or_else(|_| "[]".into());
     Ok(Posting {
-        id: r.try_get("id").map_err(|_| FinanceError::Internal)?,
-        kind: r.try_get("type").map_err(|_| FinanceError::Internal)?,
-        title: r.try_get("title").map_err(|_| FinanceError::Internal)?,
-        category_id: r.try_get("category_id").ok(),
-        category_name: r.try_get("category_name").ok(),
-        dre_subcategory: r.try_get("dre_subcategory").ok(),
-        competence_date: r.try_get("competence_date").ok(),
-        due_date: r.try_get("due_date").map_err(|_| FinanceError::Internal)?,
-        payment_date: r.try_get("payment_date").ok(),
-        amount: decimal_text(r.try_get("amount").map_err(|_| FinanceError::Internal)?)?,
-        fines: decimal_text(r.try_get("fines").map_err(|_| FinanceError::Internal)?)?,
-        interest: decimal_text(r.try_get("interest").map_err(|_| FinanceError::Internal)?)?,
-        status: r.try_get("status").map_err(|_| FinanceError::Internal)?,
-        barcode: r.try_get("barcode").ok(),
-        beneficiary: r
-            .try_get("beneficiary")
-            .map_err(|_| FinanceError::Internal)?,
-        payment_method: r.try_get("payment_method").ok(),
-        payment_pix_key: r.try_get("payment_pix_key").ok(),
-        payment_bank: r.try_get("payment_bank").ok(),
-        payment_agency: r.try_get("payment_agency").ok(),
-        payment_account: r.try_get("payment_account").ok(),
-        observation: r.try_get("observation").ok(),
+        id: decode_i64(&r, "id")?,
+        kind: required_column(&r, "type")?,
+        title: required_column(&r, "title")?,
+        category_id: decode_optional_i64(&r, "category_id")?,
+        category_name: required_column(&r, "category_name")?,
+        dre_subcategory: required_column(&r, "dre_subcategory")?,
+        competence_date: required_column(&r, "competence_date")?,
+        due_date: required_column(&r, "due_date")?,
+        payment_date: required_column(&r, "payment_date")?,
+        amount: decimal_text(required_column(&r, "amount")?)?,
+        fines: decimal_text(required_column(&r, "fines")?)?,
+        interest: decimal_text(required_column(&r, "interest")?)?,
+        status: required_column(&r, "status")?,
+        barcode: required_column(&r, "barcode")?,
+        beneficiary: required_column(&r, "beneficiary")?,
+        payment_method: required_column(&r, "payment_method")?,
+        payment_pix_key: required_column(&r, "payment_pix_key")?,
+        payment_bank: required_column(&r, "payment_bank")?,
+        payment_agency: required_column(&r, "payment_agency")?,
+        payment_account: required_column(&r, "payment_account")?,
+        observation: required_column(&r, "observation")?,
         attachments: serde_json::from_str(&raw).unwrap_or_else(|_| json!([])),
-        recurrence_id: r.try_get("recurrence_id").ok(),
-        recurrence_period: r.try_get("recurrence_period").ok(),
-        created_at: r
-            .try_get("created_at")
-            .map_err(|_| FinanceError::Internal)?,
-        updated_at: r
-            .try_get("updated_at")
-            .map_err(|_| FinanceError::Internal)?,
+        recurrence_id: required_column(&r, "recurrence_id")?,
+        recurrence_period: required_column(&r, "recurrence_period")?,
+        created_at: decode_required_utc_timestamp(&r, "created_at")?,
+        updated_at: decode_required_utc_timestamp(&r, "updated_at")?,
     })
 }
 fn decimal_text(raw: String) -> ApiResult<Decimal> {
-    raw.parse().map_err(|_| FinanceError::Internal)
+    raw.parse().map_err(|err| {
+        tracing::error!(?err, raw, "failed to parse monetary value");
+        FinanceError::Internal
+    })
 }
 
 #[derive(Deserialize)]
@@ -487,7 +537,7 @@ async fn list_postings(
     Query(q): Query<PostingQuery>,
 ) -> ApiResult<Json<Vec<Posting>>> {
     let c = company(&headers, &s).await?;
-    if q.offset.unwrap_or(0) < 0 || q.limit.unwrap_or(50) < 1 || q.limit.unwrap_or(50) > 500 {
+    if q.offset.unwrap_or(0) < 0 || q.limit.unwrap_or(50) < 1 || q.limit.unwrap_or(50) > 5000 {
         return Err(FinanceError::BadRequest("invalid pagination".into()));
     }
     let basis = match q.date_basis.as_deref().unwrap_or("due_date") {
@@ -508,7 +558,10 @@ async fn list_postings(
         .bind(q.offset.unwrap_or(0))
         .fetch_all(&s.db)
         .await
-        .map_err(|_| FinanceError::Internal)?;
+        .map_err(|err| {
+            tracing::error!(?err, company_id = c, "failed to list financial postings");
+            FinanceError::Internal
+        })?;
     let mut postings = rows
         .into_iter()
         .map(posting_from_row)
@@ -517,13 +570,16 @@ async fn list_postings(
     for posting in &mut postings {
         if posting.status == "pending" && posting.due_date < today {
             let updated = sqlx::query_scalar::<_, DateTime<Utc>>(
-                "UPDATE financial_postings SET status='overdue',updated_at=now() WHERE company_id=$1 AND id=$2 AND status='pending' RETURNING updated_at",
+                "UPDATE financial_postings SET status='overdue',updated_at=now() WHERE company_id=$1 AND id=$2 AND status='pending' RETURNING updated_at::timestamptz",
             )
             .bind(c)
             .bind(posting.id)
             .fetch_optional(&s.db)
             .await
-            .map_err(|_| FinanceError::Internal)?;
+            .map_err(|err| {
+                tracing::error!(?err, company_id = c, posting_id = posting.id, "failed to mark financial posting as overdue");
+                FinanceError::Internal
+            })?;
             if let Some(updated_at) = updated {
                 posting.status = "overdue".into();
                 posting.updated_at = updated_at;
@@ -634,8 +690,11 @@ async fn list_posting_comments(
     if !exists {
         return Err(FinanceError::NotFound);
     }
-    let rows = sqlx::query("SELECT id,company_id,posting_id,user_id,user_name,user_avatar,content,created_at,updated_at FROM financial_posting_comments WHERE company_id=$1 AND posting_id=$2 ORDER BY created_at ASC,id ASC")
-        .bind(c).bind(id).fetch_all(&s.db).await.map_err(|_|FinanceError::Internal)?;
+    let rows = sqlx::query("SELECT id::bigint,company_id::bigint,posting_id::bigint,user_id,user_name,user_avatar,content,created_at::timestamptz,updated_at::timestamptz FROM financial_posting_comments WHERE company_id=$1 AND posting_id=$2 ORDER BY created_at ASC,id ASC")
+        .bind(c).bind(id).fetch_all(&s.db).await.map_err(|err| {
+            tracing::error!(?err, company_id = c, posting_id = id, "failed to list financial posting comments");
+            FinanceError::Internal
+        })?;
     rows.into_iter()
         .map(|r| {
             Ok(PostingComment {
@@ -687,7 +746,7 @@ async fn create_posting_comment(
     .await
     .map_err(|_| FinanceError::Internal)?
     .ok_or(FinanceError::NotFound)?;
-    let r = sqlx::query("INSERT INTO financial_posting_comments(company_id,posting_id,user_id,user_name,user_avatar,content,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,now(),now()) RETURNING id,company_id,posting_id,user_id,user_name,user_avatar,content,created_at,updated_at")
+    let r = sqlx::query("INSERT INTO financial_posting_comments(company_id,posting_id,user_id,user_name,user_avatar,content,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,now(),now()) RETURNING id::bigint,company_id::bigint,posting_id::bigint,user_id,user_name,user_avatar,content,created_at::timestamptz,updated_at::timestamptz")
         .bind(c).bind(id).bind(&user_id).bind(&user_name).bind(&user_avatar).bind(content).fetch_one(&mut *tx).await.map_err(db_write_error)?;
     let comment = PostingComment {
         id: r.try_get("id").map_err(|_| FinanceError::Internal)?,
@@ -762,7 +821,10 @@ async fn get_posting_audit(
     if !exists {
         return Err(FinanceError::NotFound);
     }
-    let rows=sqlx::query("SELECT id,occurred_at,action,actor_id,actor_name_snapshot,changes_json,outcome,reason FROM audit_events WHERE company_id=$1 AND entity_type='financial_posting' AND entity_id=$2 ORDER BY occurred_at DESC,id DESC LIMIT 50").bind(c).bind(id.to_string()).fetch_all(&s.db).await.map_err(|_|FinanceError::Internal)?;
+    let rows=sqlx::query("SELECT id::bigint AS id,occurred_at::timestamptz AS occurred_at,action,actor_id,actor_name_snapshot,changes_json,outcome,reason FROM audit_events WHERE company_id=$1 AND entity_type='financial_posting' AND entity_id=$2 ORDER BY occurred_at DESC,id DESC LIMIT 50").bind(c).bind(id.to_string()).fetch_all(&s.db).await.map_err(|err| {
+        tracing::error!(?err, company_id = c, posting_id = id, "failed to load financial posting audit");
+        FinanceError::Internal
+    })?;
     rows.into_iter().map(|r| {
         let raw: Option<String> = r.try_get("changes_json").map_err(|_|FinanceError::Internal)?;
         let changes: Option<Value> = raw
@@ -778,18 +840,111 @@ struct Attachment {
     name: String,
     url: String,
 }
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[derive(Deserialize, Clone, Debug)]
 struct Recurrence {
+    #[serde(
+        default = "one",
+        alias = "installments",
+        alias = "installment_count",
+        alias = "parcelas",
+        deserialize_with = "flexible_i32"
+    )]
     count: i32,
-    #[serde(default = "monthly")]
+    #[serde(
+        default = "monthly",
+        alias = "frequency",
+        alias = "interval",
+        alias = "recurrence_frequency"
+    )]
     period: String,
 }
 fn monthly() -> String {
     "monthly".into()
 }
+fn one() -> i32 {
+    1
+}
+/// Recurrence fields may arrive as numbers or as numeric strings (the posting
+/// sheet keeps the installment count in a text input).
+fn flexible_i32<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<i32, D::Error> {
+    let value = serde_json::Value::deserialize(deserializer)?;
+    match value {
+        serde_json::Value::Number(number) => number
+            .as_i64()
+            .and_then(|value| i32::try_from(value).ok())
+            .ok_or_else(|| serde::de::Error::custom("recurrence count must be an integer")),
+        serde_json::Value::String(text) => parse_i32(&text)
+            .ok_or_else(|| serde::de::Error::custom("recurrence count must be an integer")),
+        _ => Err(serde::de::Error::custom(
+            "recurrence count must be an integer",
+        )),
+    }
+}
+fn parse_i32(text: &str) -> Option<i32> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    if let Ok(value) = trimmed.parse::<i32>() {
+        return Some(value);
+    }
+    let number = trimmed.parse::<f64>().ok()?;
+    if !number.is_finite() || number.fract() != 0.0 {
+        return None;
+    }
+    i32::try_from(number as i64).ok()
+}
+fn flexible_optional_i32<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<i32>, D::Error> {
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match value {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Number(number)) => {
+            Ok(number.as_i64().and_then(|value| i32::try_from(value).ok()))
+        }
+        Some(serde_json::Value::String(text)) => Ok(parse_i32(&text)),
+        _ => Err(serde::de::Error::custom(
+            "recurrence count must be an integer",
+        )),
+    }
+}
+fn flexible_optional_bool<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<bool>, D::Error> {
+    let value = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match value {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Bool(flag)) => Ok(Some(flag)),
+        Some(serde_json::Value::String(text)) => match text.trim().to_ascii_lowercase().as_str() {
+            "true" | "1" | "yes" | "sim" => Ok(Some(true)),
+            "false" | "0" | "no" | "nao" | "não" | "" => Ok(Some(false)),
+            _ => Err(serde::de::Error::custom(
+                "recurrence flag must be a boolean",
+            )),
+        },
+        _ => Err(serde::de::Error::custom(
+            "recurrence flag must be a boolean",
+        )),
+    }
+}
+/// Canonical recurrence periods used by the posting sheet; any other value is
+/// stored as sent, matching the previous contract.
+fn normalize_period(raw: &str) -> String {
+    match raw.trim().to_lowercase().as_str() {
+        "" => "monthly".into(),
+        "mensal" | "mes" | "mês" | "month" => "monthly".into(),
+        "semanal" | "semana" | "week" => "weekly".into(),
+        "anual" | "ano" | "year" => "yearly".into(),
+        other => other.to_owned(),
+    }
+}
+#[derive(Clone, Debug)]
+struct RecurrencePlan {
+    count: i32,
+    period: String,
+}
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct PostingInput {
     #[serde(rename = "type")]
     kind: String,
@@ -817,6 +972,55 @@ struct PostingInput {
     #[serde(default)]
     attachments: Vec<Attachment>,
     recurrence: Option<Recurrence>,
+    /// Flat recurrence flags accepted for compatibility with clients that do
+    /// not send the nested `recurrence` object.
+    #[serde(
+        default,
+        alias = "is_recurrent",
+        alias = "recurring",
+        deserialize_with = "flexible_optional_bool"
+    )]
+    is_recurring: Option<bool>,
+    #[serde(
+        default,
+        alias = "installments",
+        alias = "installment_count",
+        alias = "recurrence_installments",
+        alias = "parcelas",
+        deserialize_with = "flexible_optional_i32"
+    )]
+    recurrence_count: Option<i32>,
+    #[serde(default, alias = "recurrence_frequency", alias = "frequency")]
+    recurrence_period: Option<String>,
+}
+impl PostingInput {
+    /// Merges the nested and flat recurrence contracts into one plan.
+    ///
+    /// The nested object wins when present; otherwise the flat fields are used,
+    /// honoring an explicit `is_recurring=false` as "single posting".
+    fn recurrence_plan(&self) -> Option<RecurrencePlan> {
+        if let Some(recurrence) = &self.recurrence {
+            return Some(RecurrencePlan {
+                count: recurrence.count.max(1),
+                period: normalize_period(&recurrence.period),
+            });
+        }
+        let count = self.recurrence_count.map(|count| count.max(1));
+        let active = self
+            .is_recurring
+            .unwrap_or_else(|| count.is_some_and(|count| count > 1));
+        if !active {
+            return None;
+        }
+        Some(RecurrencePlan {
+            count: count.unwrap_or(1),
+            period: self
+                .recurrence_period
+                .as_deref()
+                .map(normalize_period)
+                .unwrap_or_else(monthly),
+        })
+    }
 }
 fn pending() -> String {
     "pending".into()
@@ -847,8 +1051,13 @@ fn validate_posting(p: &PostingInput) -> ApiResult<()> {
             "monetary values must be >= 0".into(),
         ));
     }
-    if let Some(r) = &p.recurrence {
-        if r.count < 1 || r.count > 60 {
+    if let Some(count) = p
+        .recurrence
+        .as_ref()
+        .map(|recurrence| recurrence.count)
+        .or(p.recurrence_count)
+    {
+        if !(1..=60).contains(&count) {
             return Err(FinanceError::BadRequest(
                 "recurrence count must be between 1 and 60".into(),
             ));
@@ -912,6 +1121,7 @@ fn db_write_error(e: sqlx::Error) -> FinanceError {
             return FinanceError::BadRequest("resource already exists".into());
         }
     }
+    tracing::error!(?e, "financial database write failed");
     FinanceError::Internal
 }
 
@@ -925,7 +1135,8 @@ async fn create_posting(
     validate_posting(&p)?;
     validate_category_and_subcategory(&s.db, c, &p).await?;
     let mut tx = s.db.begin().await.map_err(|_| FinanceError::Internal)?;
-    let count = p.recurrence.as_ref().map(|r| r.count).unwrap_or(1);
+    let plan = p.recurrence_plan();
+    let count = plan.as_ref().map(|plan| plan.count).unwrap_or(1);
     let recurrence_id = if count > 1 {
         Some(
             sqlx::query_scalar::<_, String>("SELECT gen_random_uuid()::text")
@@ -936,14 +1147,15 @@ async fn create_posting(
     } else {
         None
     };
-    let period = p.recurrence.as_ref().map(|r| r.period.clone());
+    let period = plan.as_ref().map(|plan| plan.period.clone());
+    let period_kind = plan.as_ref().map(|plan| plan.period.as_str());
     let mut first = None;
     for index in 0..count {
-        let due = add_months(p.due_date, index);
+        let due = recurrence_date(p.due_date, index, period_kind);
         let comp = p
             .competence_date
             .unwrap_or_else(|| first_of_previous_month(p.due_date));
-        let competence = add_months(comp, index);
+        let competence = recurrence_date(comp, index, period_kind);
         let title = if count > 1 {
             format!("{} ({}/{})", p.title, index + 1, count)
         } else {
@@ -961,7 +1173,7 @@ async fn create_posting(
         } else {
             p.payment_date
         };
-        let id=sqlx::query_scalar::<_,i64>("INSERT INTO financial_postings(company_id,type,title,category_id,dre_subcategory,competence_date,due_date,payment_date,amount,fines,interest,status,barcode,beneficiary,payment_method,payment_pix_key,payment_bank,payment_agency,payment_account,observation,attachments,recurrence_id,recurrence_period) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING id")
+        let id=sqlx::query_scalar::<_,i64>("INSERT INTO financial_postings(company_id,type,title,category_id,dre_subcategory,competence_date,due_date,payment_date,amount,fines,interest,status,barcode,beneficiary,payment_method,payment_pix_key,payment_bank,payment_agency,payment_account,observation,attachments,recurrence_id,recurrence_period) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING id::bigint")
         .bind(c).bind(&p.kind).bind(title).bind(p.category_id).bind(&p.dre_subcategory).bind(competence).bind(due).bind(payment).bind(p.amount).bind(p.fines).bind(p.interest).bind(status).bind(&p.barcode).bind(&p.beneficiary).bind(&p.payment_method).bind(&p.payment_pix_key).bind(&p.payment_bank).bind(&p.payment_agency).bind(&p.payment_account).bind(&p.observation).bind(serde_json::to_string(&p.attachments).unwrap_or_else(|_|"[]".into())).bind(&recurrence_id).bind(&period).fetch_one(&mut *tx).await.map_err(db_write_error)?;
         if first.is_none() {
             first = Some(id);
@@ -1029,6 +1241,14 @@ fn add_months(d: NaiveDate, n: i32) -> NaiveDate {
     let day = d.day().min(days_in_month(y, m));
     NaiveDate::from_ymd_opt(y, m, day).unwrap_or(d)
 }
+/// Advances a due/competence date by `index` recurrence periods.
+fn recurrence_date(base: NaiveDate, index: i32, period: Option<&str>) -> NaiveDate {
+    match period {
+        Some("weekly") => base + chrono::Duration::days(7 * i64::from(index)),
+        Some("yearly") => add_months(base, index * 12),
+        _ => add_months(base, index),
+    }
+}
 fn days_in_month(y: i32, m: u32) -> u32 {
     let next = if m == 12 {
         NaiveDate::from_ymd_opt(y + 1, 1, 1)
@@ -1068,6 +1288,21 @@ async fn update_posting(
         "payment_account",
         "observation",
         "attachments",
+        // Recurrence keys are accepted but not re-scheduled on edit, matching
+        // the legacy contract (the sheet sends the same payload for create and
+        // update).
+        "recurrence",
+        "is_recurring",
+        "is_recurrent",
+        "recurring",
+        "recurrence_count",
+        "recurrence_period",
+        "recurrence_frequency",
+        "frequency",
+        "installments",
+        "installment_count",
+        "recurrence_installments",
+        "parcelas",
     ];
     let patch = p
         .as_object()
@@ -1192,7 +1427,10 @@ async fn list_dre_subcategories(
 ) -> ApiResult<Json<Vec<DreSubcategory>>> {
     let c = company(&headers, &s).await?;
     ensure_default_dre_subcategories(&s.db, c).await?;
-    let rows=sqlx::query("SELECT id,code,label,block,sort_order,is_active FROM dre_subcategory_definitions WHERE company_id=$1 AND is_active=TRUE ORDER BY block,sort_order,label").bind(c).fetch_all(&s.db).await.map_err(|_|FinanceError::Internal)?;
+    let rows=sqlx::query("SELECT id::bigint,code,label,block,sort_order,is_active FROM dre_subcategory_definitions WHERE company_id=$1 AND is_active=TRUE ORDER BY block,sort_order,label").bind(c).fetch_all(&s.db).await.map_err(|err| {
+        tracing::error!(?err, company_id = c, "failed to list DRE subcategories");
+        FinanceError::Internal
+    })?;
     Ok(Json(
         rows.into_iter()
             .map(|r| DreSubcategory {
@@ -1225,7 +1463,7 @@ async fn create_dre_subcategory(
     if !["cogs", "variable", "fixed", "financial", "revenue_special"].contains(&block.as_str()) {
         return Err(FinanceError::BadRequest("invalid block".into()));
     }
-    let r=sqlx::query("INSERT INTO dre_subcategory_definitions(company_id,code,label,block,sort_order,is_active) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,code,label,block,sort_order,is_active").bind(c).bind(code).bind(label).bind(block).bind(p.sort_order.unwrap_or(0)).bind(p.is_active.unwrap_or(true)).fetch_one(&s.db).await.map_err(db_write_error)?;
+    let r=sqlx::query("INSERT INTO dre_subcategory_definitions(company_id,code,label,block,sort_order,is_active) VALUES($1,$2,$3,$4,$5,$6) RETURNING id::bigint,code,label,block,sort_order,is_active").bind(c).bind(code).bind(label).bind(block).bind(p.sort_order.unwrap_or(0)).bind(p.is_active.unwrap_or(true)).fetch_one(&s.db).await.map_err(db_write_error)?;
     Ok((
         StatusCode::CREATED,
         Json(DreSubcategory {
@@ -1246,7 +1484,7 @@ async fn update_dre_subcategory(
 ) -> ApiResult<Json<Value>> {
     let c = company(&headers, &s).await?;
     require_capability(&headers, &s, c, "finance.dre_manage").await?;
-    let r=sqlx::query("UPDATE dre_subcategory_definitions SET label=COALESCE($3,label),block=COALESCE($4,block),sort_order=COALESCE($5,sort_order),is_active=COALESCE($6,is_active),updated_at=now() WHERE company_id=$1 AND id=$2 RETURNING id,code,label,block,sort_order,is_active").bind(c).bind(id).bind(p.label).bind(p.block).bind(p.sort_order).bind(p.is_active).fetch_optional(&s.db).await.map_err(|_|FinanceError::Internal)?.ok_or(FinanceError::NotFound)?;
+    let r=sqlx::query("UPDATE dre_subcategory_definitions SET label=COALESCE($3,label),block=COALESCE($4,block),sort_order=COALESCE($5,sort_order),is_active=COALESCE($6,is_active),updated_at=now() WHERE company_id=$1 AND id=$2 RETURNING id::bigint,code,label,block,sort_order,is_active").bind(c).bind(id).bind(p.label).bind(p.block).bind(p.sort_order).bind(p.is_active).fetch_optional(&s.db).await.map_err(|_|FinanceError::Internal)?.ok_or(FinanceError::NotFound)?;
     Ok(Json(
         json!({"id":r.get::<i64,_>("id"),"code":r.get::<String,_>("code"),"label":r.get::<String,_>("label"),"block":r.get::<String,_>("block"),"sort_order":r.get::<i32,_>("sort_order"),"is_active":r.get::<bool,_>("is_active")}),
     ))
@@ -1277,15 +1515,57 @@ async fn get_patrimonio(
     headers: HeaderMap,
 ) -> ApiResult<Json<Value>> {
     let c = company(&headers, &s).await?;
-    let row=sqlx::query("SELECT scope,metric_overrides_json,animoshop_portfolio_json,bank_accounts_json,history_json,updated_at,updated_by_name FROM financial_patrimonio_states WHERE company_id=$1").bind(c).fetch_optional(&s.db).await.map_err(|_|FinanceError::Internal)?;
+    let row=sqlx::query("SELECT scope,metric_overrides_json,animoshop_portfolio_json,bank_accounts_json,history_json,updated_at::timestamptz AS updated_at,updated_by_name FROM financial_patrimonio_states WHERE company_id=$1").bind(c).fetch_optional(&s.db).await.map_err(|err| {
+        tracing::error!(?err, company_id = c, "failed to load financial patrimonio state");
+        FinanceError::Internal
+    })?;
     let Some(r) = row else {
         return Ok(Json(
             json!({"initialized":false,"scope":"propria","metric_overrides":{},"animoshop_portfolio":null,"bank_accounts":null,"history":[]}),
         ));
     };
+    let scope = r
+        .try_get::<String, _>("scope")
+        .unwrap_or_else(|_| "propria".to_owned());
+    let updated_by_name = r
+        .try_get::<Option<String>, _>("updated_by_name")
+        .ok()
+        .flatten();
+    let updated_at = decode_utc_timestamp(&r, "updated_at");
     Ok(Json(
-        json!({"initialized":true,"scope":r.get::<String,_>("scope"),"metric_overrides":parse_json(r.try_get("metric_overrides_json").ok(),json!({})),"animoshop_portfolio":parse_json(r.try_get("animoshop_portfolio_json").ok(),Value::Null),"bank_accounts":parse_json(r.try_get("bank_accounts_json").ok(),Value::Null),"history":parse_json(r.try_get("history_json").ok(),json!([])),"updated_at":r.get::<DateTime<Utc>,_>("updated_at"),"updated_by_name":r.get::<Option<String>,_>("updated_by_name")}),
+        json!({"initialized":true,"scope":scope,"metric_overrides":parse_json(r.try_get("metric_overrides_json").ok(),json!({})),"animoshop_portfolio":parse_json(r.try_get("animoshop_portfolio_json").ok(),Value::Null),"bank_accounts":parse_json(r.try_get("bank_accounts_json").ok(),Value::Null),"history":parse_json(r.try_get("history_json").ok(),json!([])),"updated_at":updated_at,"updated_by_name":updated_by_name}),
     ))
+}
+/// Decode a timestamp column that may be stored as either `TIMESTAMPTZ` or
+/// `TIMESTAMP` (without timezone, assumed UTC) without panicking.
+fn decode_utc_timestamp(row: &sqlx::postgres::PgRow, column: &str) -> Option<DateTime<Utc>> {
+    if let Ok(value) = row.try_get::<DateTime<Utc>, _>(column) {
+        return Some(value);
+    }
+    row.try_get::<chrono::NaiveDateTime, _>(column)
+        .ok()
+        .map(|value| value.and_utc())
+}
+
+fn decode_required_utc_timestamp(
+    row: &sqlx::postgres::PgRow,
+    column: &str,
+) -> ApiResult<DateTime<Utc>> {
+    match row.try_get::<DateTime<Utc>, _>(column) {
+        Ok(value) => Ok(value),
+        Err(tz_err) => match row.try_get::<chrono::NaiveDateTime, _>(column) {
+            Ok(value) => Ok(value.and_utc()),
+            Err(naive_err) => {
+                tracing::error!(
+                    ?tz_err,
+                    ?naive_err,
+                    column,
+                    "failed to decode timestamp column"
+                );
+                Err(FinanceError::Internal)
+            }
+        },
+    }
 }
 #[derive(Deserialize)]
 struct PatrimonioUpdate {
@@ -1333,6 +1613,73 @@ mod tests {
             add_months(NaiveDate::from_ymd_opt(2026, 1, 31).unwrap(), 1),
             NaiveDate::from_ymd_opt(2026, 2, 28).unwrap()
         );
+    }
+
+    fn posting_input(payload: serde_json::Value) -> PostingInput {
+        serde_json::from_value(payload).expect("posting payload")
+    }
+
+    fn base_payload() -> serde_json::Value {
+        json!({
+            "type": "payable",
+            "title": "Aluguel",
+            "due_date": "2026-01-31",
+            "amount": 1000,
+            "beneficiary": "Imobiliaria",
+        })
+    }
+
+    #[test]
+    fn flat_recurrence_fields_generate_installments() {
+        // Payload sent by the posting sheet: flat flags and a string count.
+        let mut payload = base_payload();
+        let object = payload.as_object_mut().unwrap();
+        object.insert("is_recurrent".into(), json!(true));
+        object.insert("recurrence_count".into(), json!("6"));
+        object.insert("recurrence_period".into(), json!("weekly"));
+        let plan = posting_input(payload).recurrence_plan().unwrap();
+        assert_eq!(plan.count, 6);
+        assert_eq!(plan.period, "weekly");
+        assert_eq!(
+            recurrence_date(
+                NaiveDate::from_ymd_opt(2026, 1, 31).unwrap(),
+                2,
+                Some("weekly")
+            ),
+            NaiveDate::from_ymd_opt(2026, 2, 14).unwrap()
+        );
+    }
+
+    #[test]
+    fn nested_recurrence_accepts_frequency_alias() {
+        let mut payload = base_payload();
+        payload.as_object_mut().unwrap().insert(
+            "recurrence".into(),
+            json!({"frequency": "yearly", "count": 3}),
+        );
+        let plan = posting_input(payload).recurrence_plan().unwrap();
+        assert_eq!(plan.count, 3);
+        assert_eq!(plan.period, "yearly");
+    }
+
+    #[test]
+    fn disabled_flat_recurrence_keeps_single_posting() {
+        let mut payload = base_payload();
+        let object = payload.as_object_mut().unwrap();
+        object.insert("is_recurring".into(), json!(false));
+        object.insert("recurrence_count".into(), json!(12));
+        assert!(posting_input(payload).recurrence_plan().is_none());
+    }
+
+    #[test]
+    fn recurrence_count_out_of_range_is_rejected() {
+        let mut payload = base_payload();
+        payload
+            .as_object_mut()
+            .unwrap()
+            .insert("recurrence".into(), json!({"count": 61}));
+        let input = posting_input(payload);
+        assert!(validate_posting(&input).is_err());
     }
 
     #[tokio::test]

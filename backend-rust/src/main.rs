@@ -102,6 +102,7 @@ struct Sale {
     id: i64,
     company_id: i64,
     day: NaiveDate,
+    order_hour: Option<i32>,
     channel: String,
     revenue: f64,
     cost: f64,
@@ -156,6 +157,17 @@ struct Series {
     total_orders: Vec<Point>,
     average_ticket: Vec<Point>,
     average_cost: Vec<Point>,
+}
+#[derive(Serialize, Clone)]
+struct HourlySeries {
+    total_revenue: Vec<Point>,
+    total_orders: Vec<Point>,
+    average_ticket: Vec<Point>,
+    average_cost: Vec<Point>,
+    orders_total: i64,
+    orders_with_hour: i64,
+    orders_without_hour: i64,
+    revenue_without_hour: f64,
 }
 #[derive(Serialize, Clone)]
 struct Kpis {
@@ -221,6 +233,7 @@ struct StatePerf {
 struct Comparison {
     kpis: Kpis,
     kpi_series: Option<Series>,
+    hourly_series: Option<HourlySeries>,
     channel_performance: Option<Vec<Channel>>,
     top_products: Option<Vec<Product>>,
     start_date: NaiveDate,
@@ -232,6 +245,7 @@ struct Dashboard {
     top_products: Vec<Product>,
     channel_performance: Vec<Channel>,
     kpi_series: Series,
+    hourly_series: Option<HourlySeries>,
     city_performance: Vec<City>,
     state_performance: Vec<StatePerf>,
     previous: Option<Comparison>,
@@ -371,7 +385,7 @@ async fn decoding_key_for_kid(s: &AppState, kid: &str) -> Result<DecodingKey, Ap
     found.ok_or(ApiError::Unauthorized)
 }
 
-async fn verified_claims(headers: &HeaderMap, s: &AppState) -> Result<Claims, ApiError> {
+pub(crate) async fn verified_claims(headers: &HeaderMap, s: &AppState) -> Result<Claims, ApiError> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -595,7 +609,7 @@ async fn sales_for(
     start: NaiveDate,
     end: NaiveDate,
 ) -> Result<Vec<Sale>, ApiError> {
-    let q=String::from("SELECT id,company_id,issue_date,channel,total_value::float8 AS total_value,total_cost::float8 AS total_cost,items_count,freight_value::float8 AS freight_value,real_freight::float8 AS real_freight,difal_amount::float8 AS difal_amount,consolidated_at,real_ads_cost::float8 AS real_ads_cost,uf,city,items FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $4 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $5 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $6 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $7 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $8 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $9 AND UPPER(TRIM(COALESCE(status,''))) NOT IN ($10,$11) ORDER BY issue_date,id");
+    let q=String::from("SELECT id,company_id,issue_date,order_hour,channel,total_value::float8 AS total_value,total_cost::float8 AS total_cost,items_count,freight_value::float8 AS freight_value,real_freight::float8 AS real_freight,difal_amount::float8 AS difal_amount,consolidated_at,real_ads_cost::float8 AS real_ads_cost,uf,city,items FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $4 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $5 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $6 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $7 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $8 AND UPPER(TRIM(COALESCE(status,''))) NOT LIKE $9 AND UPPER(TRIM(COALESCE(status,''))) NOT IN ($10,$11) ORDER BY issue_date,id");
     let rows = sqlx::query(&q)
         .bind(company)
         .bind(start)
@@ -626,6 +640,7 @@ async fn sales_for(
                     .map_err(|_| ApiError::Internal)?,
             ),
             day: r.try_get("issue_date").map_err(|_| ApiError::Internal)?,
+            order_hour: r.try_get::<Option<i32>, _>("order_hour").ok().flatten(),
             channel: r
                 .try_get::<Option<String>, _>("channel")
                 .ok()
@@ -1489,6 +1504,74 @@ fn series(rows: &[Sale], start: NaiveDate, end: NaiveDate) -> Series {
         average_cost: cost,
     }
 }
+fn hourly_series(rows: &[Sale], day: NaiveDate) -> HourlySeries {
+    let mut buckets: [(f64, f64, i64); 24] = [(0., 0., 0); 24];
+    let mut orders_total = 0i64;
+    let mut orders_with_hour = 0i64;
+    let mut revenue_without_hour = 0.;
+    for sale in rows {
+        orders_total += 1;
+        let sale_cost = if sale.cost > 0. {
+            sale.cost
+        } else {
+            items(sale)
+                .iter()
+                .map(|item| item.cost * item.qty)
+                .sum()
+        };
+        match sale.order_hour {
+            Some(hour) if (0..24).contains(&hour) => {
+                let bucket = &mut buckets[hour as usize];
+                bucket.0 += sale.revenue;
+                bucket.1 += sale_cost;
+                bucket.2 += 1;
+                orders_with_hour += 1;
+            }
+            _ => revenue_without_hour += sale.revenue,
+        }
+    }
+    let mut rev = Vec::with_capacity(24);
+    let mut ord = Vec::with_capacity(24);
+    let mut ticket = Vec::with_capacity(24);
+    let mut cost = Vec::with_capacity(24);
+    for (hour, (revenue, sale_cost, orders)) in buckets.into_iter().enumerate() {
+        let ds = format!("{}T{:02}:00:00", day, hour);
+        rev.push(Point {
+            date: ds.clone(),
+            value: round(revenue),
+        });
+        ord.push(Point {
+            date: ds.clone(),
+            value: orders as f64,
+        });
+        ticket.push(Point {
+            date: ds.clone(),
+            value: round(if orders > 0 {
+                revenue / orders as f64
+            } else {
+                0.
+            }),
+        });
+        cost.push(Point {
+            date: ds,
+            value: round(if orders > 0 {
+                sale_cost / orders as f64
+            } else {
+                0.
+            }),
+        });
+    }
+    HourlySeries {
+        total_revenue: rev,
+        total_orders: ord,
+        average_ticket: ticket,
+        average_cost: cost,
+        orders_total,
+        orders_with_hour,
+        orders_without_hour: orders_total - orders_with_hour,
+        revenue_without_hour: round(revenue_without_hour),
+    }
+}
 fn products(rows: &[Sale]) -> Vec<Product> {
     let mut m: BTreeMap<
         (String, String),
@@ -1618,6 +1701,11 @@ fn period(rows: &[Sale], start: NaiveDate, end: NaiveDate, include_products: boo
     Comparison {
         kpis: kpis(&a),
         kpi_series: Some(series(rows, start, end)),
+        hourly_series: if start == end {
+            Some(hourly_series(rows, start))
+        } else {
+            None
+        },
         channel_performance: Some(channels(rows, a.revenue)),
         top_products: if include_products {
             Some(products(rows))
@@ -1806,6 +1894,11 @@ pub(crate) async fn dashboard_for_company(
         top_products: top,
         channel_performance: channels,
         kpi_series: series(&series_rows, ss, end),
+        hourly_series: if start == end {
+            Some(hourly_series(&filtered, start))
+        } else {
+            None
+        },
         city_performance: cities,
         state_performance: states,
         previous,
@@ -2093,8 +2186,14 @@ fn build_app(state: Arc<AppState>) -> Router {
     Router::<Arc<AppState>>::new()
         .route("/api/v1/sales/dashboard", get(dashboard))
         .merge(domains::router())
+        .merge(domains::desktop_update::router())
+        .merge(domains::realtime_events::routes())
         .merge(infra_http::router())
-        .with_state(state)
+        .with_state(state.clone())
+        .layer(axum::middleware::from_fn_with_state(
+            state,
+            domains::realtime_events::realtime_mutation_middleware,
+        ))
         .layer(axum::middleware::from_fn(infra_http::process_time))
         .layer(TraceLayer::new_for_http())
         .layer(cors)
@@ -2140,10 +2239,26 @@ async fn main() {
     let max_connections = resolve_db_pool_max_connections();
     let db = PgPoolOptions::new()
         .max_connections(max_connections)
-        .acquire_timeout(StdDuration::from_secs(5))
+        .test_before_acquire(true)
+        .idle_timeout(StdDuration::from_secs(300))
+        .max_lifetime(StdDuration::from_secs(1800))
+        .acquire_timeout(StdDuration::from_secs(8))
         .connect(&db_url)
         .await
         .expect("cannot connect to PostgreSQL");
+    domains::realtime_events::spawn_pg_listener(db_url.clone());
+    if let Err(err) = domains::aurora_collab::ensure_schema(&db).await {
+        tracing::warn!(
+            %err,
+            "aurora_collab schema is unavailable; /api/v1/aurora collaboration routes will answer 503 until the schema is versioned and provisioned"
+        );
+    }
+    if let Err(err) = domains::aurora_intelligence::ensure_schema(&db).await {
+        tracing::warn!(
+            %err,
+            "aurora_intelligence schema is unavailable; /api/v1/aurora intelligence routes will answer 503 until the schema is versioned and provisioned"
+        );
+    }
     let issuer = resolve_issuer().expect("invalid CLERK_ISSUER configuration");
     let jwks_url = env::var("CLERK_JWKS_URL")
         .unwrap_or_else(|_| format!("{}/.well-known/jwks.json", issuer.trim_end_matches('/')));
@@ -2209,6 +2324,7 @@ mod tests {
                     id: rows.len() as i64 + 1,
                     company_id: 7,
                     day,
+                    order_hour: None,
                     channel: if index < count * 3 / 5 {
                         "MERCADO LIVRE"
                     } else {
@@ -2268,11 +2384,71 @@ mod tests {
         assert_eq!(channel_totals[1].revenue, 1200.);
     }
     #[test]
+    fn hourly_series_uses_real_order_hour_and_reports_missing_hour_orders() {
+        let day = NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        let row = |id: i64, order_hour: Option<i32>, revenue: f64, cost: f64| Sale {
+            id,
+            company_id: 7,
+            day,
+            order_hour,
+            channel: "SHOPEE".into(),
+            revenue,
+            cost,
+            items: 1,
+            freight: 0.,
+            marketplace_freight: None,
+            difal: 0.,
+            consolidated: true,
+            ads: None,
+            deductions: 0.,
+            tax_credit: 0.,
+            uf: None,
+            city: None,
+            raw_items: Value::Null,
+        };
+        let rows = vec![
+            row(1, Some(9), 100., 40.),
+            row(2, Some(9), 50., 20.),
+            row(3, Some(14), 200., 80.),
+            row(4, None, 70., 30.),
+            row(5, Some(24), 25., 10.),
+        ];
+        let hourly = hourly_series(&rows, day);
+
+        assert_eq!(hourly.total_revenue.len(), 24);
+        assert_eq!(hourly.orders_total, 5);
+        assert_eq!(hourly.orders_with_hour, 3);
+        assert_eq!(hourly.orders_without_hour, 2);
+        assert_eq!(hourly.revenue_without_hour, 95.);
+        assert_eq!(hourly.total_revenue[9].date, "2026-12-20T09:00:00");
+        assert_eq!(hourly.total_revenue[9].value, 150.);
+        assert_eq!(hourly.total_orders[9].value, 2.);
+        assert_eq!(hourly.average_ticket[9].value, 75.);
+        assert_eq!(hourly.average_cost[9].value, 30.);
+        assert_eq!(hourly.total_revenue[14].value, 200.);
+        assert_eq!(hourly.average_ticket[14].value, 200.);
+        assert_eq!(hourly.total_revenue[0].value, 0.);
+        let series_total: f64 = hourly.total_revenue.iter().map(|point| point.value).sum();
+        assert_eq!(series_total, 350.);
+
+        let single = period(&rows, day, day, false);
+        assert_eq!(
+            single
+                .hourly_series
+                .as_ref()
+                .map(|series| series.orders_with_hour),
+            Some(3)
+        );
+        let multi = period(&rows, day - Duration::days(1), day, false);
+        assert!(multi.hourly_series.is_none());
+    }
+    #[test]
     fn product_and_channel_filters_are_applied() {
         let sale = Sale {
             id: 1,
             company_id: 1,
             day: NaiveDate::from_ymd_opt(2026, 6, 1).unwrap(),
+            order_hour: None,
             channel: "SHOPEE".into(),
             revenue: 100.,
             cost: 30.,
@@ -2307,6 +2483,7 @@ mod tests {
             id: 88,
             company_id: 1,
             day: NaiveDate::from_ymd_opt(2026, 6, 1).unwrap(),
+            order_hour: None,
             channel: "SHOPEE".into(),
             revenue: 100.0,
             cost: 20.0,
@@ -2351,6 +2528,7 @@ mod tests {
             id: 12,
             company_id: 1,
             day: NaiveDate::from_ymd_opt(2026, 4, 10).unwrap(),
+            order_hour: None,
             channel: "MERCADO LIVRE".into(),
             revenue: 120.,
             cost: 0.,
@@ -2402,6 +2580,7 @@ mod tests {
             id,
             company_id: 1,
             day: NaiveDate::parse_from_str(day, "%Y-%m-%d").unwrap(),
+            order_hour: None,
             channel: channel.into(),
             revenue,
             cost,
@@ -2563,6 +2742,56 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(absent.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[tokio::test]
+    async fn retired_sales_routes_are_absent_and_range_sync_remains_mounted() {
+        use tower::ServiceExt;
+
+        let state = Arc::new(AppState {
+            db: PgPoolOptions::new()
+                .connect_lazy("postgres://pareto:pareto@127.0.0.1:1/test")
+                .unwrap(),
+            jwks_url: "http://127.0.0.1:1/jwks".into(),
+            issuer: "https://issuer.invalid".into(),
+            client: reqwest::Client::new(),
+        });
+        let app = build_app(state);
+        for (method, path, expected_status) in [
+            (
+                axum::http::Method::GET,
+                "/api/v1/sales/analytics/retrospective",
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                axum::http::Method::POST,
+                "/api/v1/sales/sync/bulk?start_year=2024&end_year=2025",
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                axum::http::Method::POST,
+                "/api/v1/sales/sync/2025",
+                StatusCode::NOT_FOUND,
+            ),
+            (
+                axum::http::Method::POST,
+                "/api/v1/sync/resync-range?start_date=2025-01-01&end_date=2025-12-31",
+                StatusCode::UNAUTHORIZED,
+            ),
+        ] {
+            let response = app
+                .clone()
+                .oneshot(
+                    axum::http::Request::builder()
+                        .method(method)
+                        .uri(path)
+                        .body(axum::body::Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), expected_status, "{path}");
+        }
     }
 
     static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());

@@ -49,6 +49,7 @@ struct PreviewQuery {
 struct ConfirmQuery {
     spend_date: Option<String>,
     replace_policy: Option<String>,
+    preview_token: Option<String>,
 }
 
 fn fail(status: StatusCode, detail: impl Into<String>) -> Response {
@@ -79,6 +80,55 @@ fn parse_spend_date(raw: Option<&str>) -> ApiResult<Option<NaiveDate>> {
         .filter(|d| d.to_string() == text)
         .map(Some)
         .ok_or_else(|| fail(StatusCode::UNPROCESSABLE_ENTITY, "Data spend_date inválida. Use YYYY-MM-DD."))
+}
+
+/// Token determinístico da prévia do Mercado Livre.
+///
+/// Muda quando o arquivo, a data escolhida ou o estado já gravado para os SKUs
+/// mudam, permitindo recusar (409) uma confirmação feita sobre uma prévia obsoleta.
+fn import_token(company_id: i64, inspection: &MlInspection) -> String {
+    const SUMMARY_KEYS: [&str; 22] = [
+        "report_type",
+        "period_start",
+        "period_end",
+        "is_multi_day",
+        "date_valid",
+        "can_import",
+        "total_file_rows",
+        "valid_data_rows",
+        "matched_rows_count",
+        "ignored_rows_count",
+        "importable_rows_count",
+        "no_changes",
+        "unmapped_rows_count",
+        "aggregate_rows_count",
+        "total_spent",
+        "total_gmv",
+        "total_orders",
+        "has_updates",
+        "updated_rows_count",
+        "identical_rows_count",
+        "has_manual_collision",
+        "has_divergent_collision",
+    ];
+    let summary: serde_json::Map<String, Value> = SUMMARY_KEYS
+        .iter()
+        .map(|key| {
+            (
+                (*key).to_owned(),
+                inspection.summary.get(*key).cloned().unwrap_or(Value::Null),
+            )
+        })
+        .collect();
+    let payload = json!({
+        "company_id": company_id,
+        "channel": "ML",
+        "day": inspection.target_date.map(|day| day.to_string()),
+        "summary": Value::Object(summary),
+        "matches": inspection.matches.clone(),
+        "unmapped": inspection.unmapped_products.clone(),
+    });
+    format!("{:x}", Sha256::digest(payload.to_string().as_bytes()))
 }
 
 fn validate_extension(filename: &str, bytes: &[u8]) -> ApiResult<String> {
@@ -128,6 +178,7 @@ async fn preview(
     )
     .await?;
 
+    let preview_token = import_token(actor.company_id, &inspection);
     let result = json!({
         "success": true,
         "summary": inspection.summary,
@@ -135,6 +186,7 @@ async fn preview(
         "unmapped_products": inspection.unmapped_products,
         "aggregate_rows": inspection.aggregate_rows,
         "replace_policy_options": ["upsert"],
+        "preview_token": preview_token,
     });
 
     record_preview_audit(
@@ -190,6 +242,21 @@ async fn confirm(
         spend_date,
     )
     .await?;
+
+    let current_token = import_token(actor.company_id, &inspection);
+    if let Some(expected) = query
+        .preview_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        if current_token != expected {
+            return Err(fail(
+                StatusCode::CONFLICT,
+                "Os dados ou a escolha mudaram. Gere uma nova prévia antes de confirmar.",
+            ));
+        }
+    }
 
     let target_date = match (
         inspection.target_date,
@@ -363,12 +430,11 @@ async fn confirm(
             let action = m.get("action").and_then(Value::as_str).unwrap_or("insert");
 
             if seen_sku_actions.insert(sku.clone()) {
-                if action == "update" {
-                    updated_count += 1;
-                } else if action == "identical" {
-                    skipped_count += 1;
+                match action {
+                    "update" => updated_count += 1,
+                    "identical" => skipped_count += 1,
+                    _ => inserted_count += 1,
                 }
-                inserted_count += 1;
             }
 
             let spent = m.get("spent").and_then(Value::as_f64).unwrap_or(0.0);
@@ -2852,4 +2918,41 @@ async fn inspect_ml_file(
         ext_to_sku,
         sku_to_group,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn inspection() -> MlInspection {
+        MlInspection {
+            summary: json!({"can_import": true, "total_spent": 10.0, "filename": "a.csv"}),
+            matches: vec![json!({"ml_product_id": "MLB1", "product_sku": "SKU", "spent": 10.0})],
+            unmapped_products: vec![],
+            aggregate_rows: vec![],
+            target_date: NaiveDate::from_ymd_opt(2026, 12, 1),
+            date_error: None,
+            is_multi_day: false,
+            manual_collision_skus: vec![],
+            divergent_collision_skus: vec![],
+            ambiguous_collision_skus: vec![],
+            regressive_collision_skus: vec![],
+            updated_skus: vec![],
+            inserted_skus: vec![],
+            raw_item_records: vec![],
+            ext_to_sku: HashMap::new(),
+            sku_to_group: HashMap::new(),
+        }
+    }
+
+    #[test]
+    fn preview_token_is_stable_only_while_state_is_unchanged() {
+        let base = inspection();
+        assert_eq!(import_token(1, &base), import_token(1, &base));
+        assert_ne!(import_token(1, &base), import_token(2, &base));
+
+        let mut changed = inspection();
+        changed.matches = vec![json!({"ml_product_id": "MLB1", "product_sku": "SKU", "spent": 11.0})];
+        assert_ne!(import_token(1, &base), import_token(1, &changed));
+    }
 }

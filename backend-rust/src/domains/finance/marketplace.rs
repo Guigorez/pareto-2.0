@@ -6,7 +6,7 @@ use axum::{
     routing::get,
     Json, Router,
 };
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use rust_decimal::Decimal;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -261,9 +261,82 @@ fn channels(marketplace: &str) -> Vec<String> {
 
 #[derive(Deserialize)]
 struct PeriodQuery {
-    start_date: NaiveDate,
-    end_date: NaiveDate,
+    start_date: Option<NaiveDate>,
+    end_date: Option<NaiveDate>,
+    /// Optional month selectors. When the explicit range is absent, the whole
+    /// month is used, ending on its real last day (28/29/30/31).
+    mes: Option<String>,
+    ano: Option<i32>,
     marketplace: Option<String>,
+}
+
+/// Last calendar day of `month`, computed from the following month instead of
+/// assuming day 28.
+pub(super) fn last_day_of_month(year: i32, month: u32) -> Option<NaiveDate> {
+    let (next_year, next_month) = if month == 12 {
+        (year + 1, 1)
+    } else {
+        (year, month + 1)
+    };
+    NaiveDate::from_ymd_opt(next_year, next_month, 1)?.pred_opt()
+}
+
+pub(super) fn month_bounds(year: i32, month: u32) -> Option<(NaiveDate, NaiveDate)> {
+    let start = NaiveDate::from_ymd_opt(year, month, 1)?;
+    Some((start, last_day_of_month(year, month)?))
+}
+
+fn parse_month(value: &str) -> Option<u32> {
+    if let Ok(number) = value.trim().parse::<u32>() {
+        return (1..=12).contains(&number).then_some(number);
+    }
+    match value.trim().to_lowercase().as_str() {
+        "janeiro" | "jan" => Some(1),
+        "fevereiro" | "fev" => Some(2),
+        "março" | "marco" | "mar" => Some(3),
+        "abril" | "abr" => Some(4),
+        "maio" | "mai" => Some(5),
+        "junho" | "jun" => Some(6),
+        "julho" | "jul" => Some(7),
+        "agosto" | "ago" => Some(8),
+        "setembro" | "set" => Some(9),
+        "outubro" | "out" => Some(10),
+        "novembro" | "nov" => Some(11),
+        "dezembro" | "dez" => Some(12),
+        _ => None,
+    }
+}
+
+/// Resolves the reporting window. Explicit dates win; otherwise the selected
+/// month is expanded to its real last day.
+fn period_bounds(q: &PeriodQuery) -> ApiResult<(NaiveDate, NaiveDate)> {
+    if let (Some(start), Some(end)) = (q.start_date, q.end_date) {
+        if start > end {
+            return Err(FinanceError::BadRequest(
+                "start_date must be <= end_date".into(),
+            ));
+        }
+        return Ok((start, end));
+    }
+    if let (Some(month), Some(year)) = (
+        q.mes.as_deref().and_then(parse_month),
+        q.ano.or_else(|| q.start_date.map(|date| date.year())),
+    ) {
+        return month_bounds(year, month).ok_or(FinanceError::Internal);
+    }
+    match (q.start_date, q.end_date) {
+        (Some(start), None) => Ok((
+            start,
+            last_day_of_month(start.year(), start.month()).ok_or(FinanceError::Internal)?,
+        )),
+        (None, Some(end)) => Ok((
+            NaiveDate::from_ymd_opt(end.year(), end.month(), 1).ok_or(FinanceError::Internal)?,
+            end,
+        )),
+        _ => Err(FinanceError::BadRequest(
+            "start_date/end_date or mes/ano is required".into(),
+        )),
+    }
 }
 
 async fn coverage(
@@ -275,13 +348,14 @@ async fn coverage(
     if let Some(slug) = q.marketplace.as_deref() {
         validate_marketplace(slug)?;
     }
+    let (start_date, end_date) = period_bounds(&q)?;
     let names = q
         .marketplace
         .as_deref()
         .filter(|slug| *slug != "auto")
         .map(channels);
     let rows=sqlx::query("SELECT total_value::numeric AS total_value,consolidated_at IS NOT NULL AS is_consolidated FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND ($4::text[] IS NULL OR btrim(channel)=ANY($4))")
-        .bind(company_id).bind(q.start_date).bind(q.end_date).bind(names).fetch_all(&state.db).await.map_err(|_|FinanceError::Internal)?;
+        .bind(company_id).bind(start_date).bind(end_date).bind(names).fetch_all(&state.db).await.map_err(|_|FinanceError::Internal)?;
     let mut total = Decimal::ZERO;
     let mut consolidated = Decimal::ZERO;
     let mut consolidated_count = 0_i64;
@@ -304,7 +378,7 @@ async fn coverage(
         Decimal::ZERO
     };
     Ok(Json(
-        json!({"start_date":q.start_date.to_string(),"end_date":q.end_date.to_string(),"total_revenue":total.round_dp(2).to_string().parse::<f64>().unwrap_or(0.0),"consolidated_revenue":consolidated.round_dp(2).to_string().parse::<f64>().unwrap_or(0.0),"coverage_pct":pct.to_string().parse::<f64>().unwrap_or(0.0),"total_sales":rows.len(),"consolidated_sales":consolidated_count}),
+        json!({"start_date":start_date.to_string(),"end_date":end_date.to_string(),"total_revenue":total.round_dp(2).to_string().parse::<f64>().unwrap_or(0.0),"consolidated_revenue":consolidated.round_dp(2).to_string().parse::<f64>().unwrap_or(0.0),"coverage_pct":pct.to_string().parse::<f64>().unwrap_or(0.0),"total_sales":rows.len(),"consolidated_sales":consolidated_count}),
     ))
 }
 
@@ -319,9 +393,10 @@ async fn gap_report(
         .as_deref()
         .ok_or_else(|| FinanceError::BadRequest("marketplace is required".into()))?;
     validate_marketplace(slug)?;
+    let (start_date, end_date) = period_bounds(&q)?;
     let names = channels(slug);
     let rows=sqlx::query("SELECT id,erp_order_id,marketplace_order_id,issue_date,total_value::numeric AS total_value,channel,status,consolidated_at IS NOT NULL AS is_consolidated FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND btrim(channel)=ANY($4) ORDER BY issue_date DESC")
-        .bind(company_id).bind(q.start_date).bind(q.end_date).bind(names).fetch_all(&state.db).await.map_err(|_|FinanceError::Internal)?;
+        .bind(company_id).bind(start_date).bind(end_date).bind(names).fetch_all(&state.db).await.map_err(|_|FinanceError::Internal)?;
     let mut consolidated = 0_i64;
     let mut items = Vec::new();
     for row in &rows {
@@ -340,6 +415,71 @@ async fn gap_report(
     }));
     }
     Ok(Json(
-        json!({"marketplace":slug,"start_date":q.start_date.to_string(),"end_date":q.end_date.to_string(),"total_erp_sales":rows.len(),"consolidated_sales":consolidated,"gap_sales":items.len(),"items":items}),
+        json!({"marketplace":slug,"start_date":start_date.to_string(),"end_date":end_date.to_string(),"total_erp_sales":rows.len(),"consolidated_sales":consolidated,"gap_sales":items.len(),"items":items}),
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn month_bounds_use_the_real_last_day() {
+        for (year, month, day) in [(2026, 1, 31), (2026, 2, 28), (2028, 2, 29), (2026, 4, 30)] {
+            let (start, end) = month_bounds(year, month).unwrap();
+            assert_eq!(start.day(), 1);
+            assert_eq!(end.day(), day, "unexpected last day for {year}-{month}");
+        }
+    }
+
+    #[test]
+    fn period_query_expands_selected_month_and_rejects_inverted_range() {
+        let query = PeriodQuery {
+            start_date: None,
+            end_date: None,
+            mes: Some("Fevereiro".into()),
+            ano: Some(2028),
+            marketplace: Some("shopee".into()),
+        };
+        let (start, end) = period_bounds(&query).unwrap();
+        assert_eq!(start, NaiveDate::from_ymd_opt(2028, 2, 1).unwrap());
+        assert_eq!(end, NaiveDate::from_ymd_opt(2028, 2, 29).unwrap());
+
+        let inverted = PeriodQuery {
+            start_date: Some(NaiveDate::from_ymd_opt(2026, 3, 10).unwrap()),
+            end_date: Some(NaiveDate::from_ymd_opt(2026, 3, 1).unwrap()),
+            mes: None,
+            ano: None,
+            marketplace: Some("shopee".into()),
+        };
+        assert!(period_bounds(&inverted).is_err());
+    }
+
+    #[test]
+    fn period_query_accepts_numeric_month_and_explicit_dates() {
+        let query = PeriodQuery {
+            start_date: None,
+            end_date: None,
+            mes: Some("04".into()),
+            ano: Some(2026),
+            marketplace: None,
+        };
+        let (_, end) = period_bounds(&query).unwrap();
+        assert_eq!(end, NaiveDate::from_ymd_opt(2026, 4, 30).unwrap());
+
+        let explicit = PeriodQuery {
+            start_date: Some(NaiveDate::from_ymd_opt(2026, 4, 3).unwrap()),
+            end_date: Some(NaiveDate::from_ymd_opt(2026, 4, 9).unwrap()),
+            mes: Some("01".into()),
+            ano: Some(2020),
+            marketplace: None,
+        };
+        assert_eq!(
+            period_bounds(&explicit).unwrap(),
+            (
+                NaiveDate::from_ymd_opt(2026, 4, 3).unwrap(),
+                NaiveDate::from_ymd_opt(2026, 4, 9).unwrap()
+            )
+        );
+    }
 }

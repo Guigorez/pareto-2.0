@@ -70,11 +70,13 @@ jobs:
             az containerapp update \
               --name pareto-backend \
               --resource-group rg-pareto \
+              --min-replicas 1 \
               --set-env-vars \
                 "ENV=production" \
                 "CRON_SECRET=secretref:cron-secret" \
                 "CLERK_ISSUER=$CLERK_ISSUER_VAL" \
-                "CLERK_JWKS_URL=$CLERK_JWKS_VAL"
+                "CLERK_JWKS_URL=$CLERK_JWKS_VAL" \
+                "PARETO_DESKTOP_GITHUB_REPO=${{ github.repository }}"
             latest_rev=$(az containerapp show --name pareto-backend --resource-group rg-pareto --query "properties.latestRevisionName" -o tsv)
             for i in $(seq 1 24); do
               ready_rev=$(az containerapp show --name pareto-backend --resource-group rg-pareto --query "properties.latestReadyRevisionName" -o tsv)

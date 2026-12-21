@@ -21,7 +21,6 @@ mod buyer_analytics;
 mod period_comparison;
 mod product_channels;
 mod product_trends;
-mod retrospective;
 mod sop_matrix;
 mod elasticity;
 
@@ -37,7 +36,6 @@ pub(crate) fn router() -> Router<Arc<AppState>> {
         .merge(category_monthly::router())
         .merge(buyer_analytics::router())
         .merge(period_comparison::router())
-        .merge(retrospective::router())
         .merge(sop_matrix::router())
         .merge(elasticity::router())
 }
