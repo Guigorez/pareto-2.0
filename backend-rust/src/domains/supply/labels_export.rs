@@ -66,6 +66,112 @@ fn erp_unavailable() -> Response {
         .into_response()
 }
 
+fn forbidden() -> Response {
+    (
+        StatusCode::FORBIDDEN,
+        Json(json!({"detail": "permission denied"})),
+    )
+        .into_response()
+}
+
+/// Capability resolution for the label export mirrors the Python
+/// `capability_guard` contract against the current Better Auth schema: the
+/// `"user"` table has no `role` column, so authority comes from explicit
+/// superuser identity and active company-scoped grants only.
+const LABEL_CAPABILITY_QUERY: &str = r#"
+    SELECT
+      EXISTS (
+        SELECT 1
+        FROM user_access_role_assignments ura
+        JOIN access_roles ar
+          ON ar.id=ura.role_id AND ar.company_id=ura.company_id AND ar.is_active
+        JOIN access_role_capabilities arc ON arc.role_id=ar.id
+        JOIN access_capabilities ac ON ac.id=arc.capability_id AND ac.key=$3
+        WHERE ura.company_id=$1 AND ura.user_id=$2 AND ura.is_active
+          AND (ura.starts_at IS NULL OR ura.starts_at<=now())
+          AND (ura.ends_at IS NULL OR ura.ends_at>now())
+          AND ar.default_scope IN ('company','global')
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM user_responsibility_assignments ura
+        JOIN operational_responsibilities r
+          ON r.id=ura.responsibility_id AND r.company_id=ura.company_id AND r.is_active
+        JOIN responsibility_capabilities rc ON rc.responsibility_id=r.id
+        JOIN access_capabilities ac ON ac.id=rc.capability_id AND ac.key=$3
+        WHERE ura.company_id=$1 AND ura.user_id=$2 AND ura.is_active
+          AND (ura.starts_at IS NULL OR ura.starts_at<=now())
+          AND (ura.ends_at IS NULL OR ura.ends_at>now())
+          AND (r.default_scope IN ('company','global')
+            OR (r.default_scope='team' AND r.team_id IS NOT NULL))
+          AND NOT EXISTS (
+            SELECT 1 FROM coverage_plans cp
+            JOIN coverage_assignments ca ON ca.coverage_plan_id=cp.id
+            WHERE cp.company_id=$1 AND cp.absent_user_id=$2 AND cp.status='active'
+              AND ca.mode='replace' AND ca.responsibility_id=r.id
+              AND cp.starts_at<=now() AND cp.ends_at>now()
+          )
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM coverage_plans cp
+        JOIN coverage_assignments ca ON ca.coverage_plan_id=cp.id
+        JOIN operational_responsibilities r
+          ON r.id=ca.responsibility_id AND r.company_id=cp.company_id AND r.is_active
+        JOIN responsibility_capabilities rc ON rc.responsibility_id=r.id
+        JOIN access_capabilities ac ON ac.id=rc.capability_id AND ac.key=$3
+        WHERE cp.company_id=$1 AND ca.target_user_id=$2 AND cp.status='active'
+          AND cp.starts_at<=now() AND cp.ends_at>now()
+          AND NOT (
+            ca.mode='read_only'
+            AND ac.action NOT IN ('view','view_own','view_team','view_company')
+          )
+          AND (r.default_scope IN ('company','global')
+            OR (r.default_scope='team' AND r.team_id IS NOT NULL))
+      ) AS allowed
+"#;
+
+async fn require_labels_export_capability(
+    pool: &PgPool,
+    company_id: i64,
+    clerk_sub: &str,
+) -> Result<(), Response> {
+    let user = sqlx::query(
+        r#"SELECT u.id::text AS user_id, u.email AS email
+           FROM "account" a JOIN "user" u ON u.id=a."userId"
+           WHERE a."providerId"='clerk' AND a."accountId"=$1
+           LIMIT 1"#,
+    )
+    .bind(clerk_sub)
+    .fetch_optional(pool)
+    .await
+    .map_err(|err| internal("label_capability", err))?;
+    let Some(user) = user else {
+        return Err(forbidden());
+    };
+    let email: Option<String> = user
+        .try_get("email")
+        .map_err(|err| internal("label_capability", err))?;
+    if crate::is_explicit_superuser_email(email.as_deref()) {
+        return Ok(());
+    }
+    let user_id: String = user
+        .try_get("user_id")
+        .map_err(|err| internal("label_capability", err))?;
+    let allowed = sqlx::query_scalar::<_, bool>(LABEL_CAPABILITY_QUERY)
+        .bind(company_id)
+        .bind(&user_id)
+        .bind("procurement.labels_export")
+        .fetch_one(pool)
+        .await
+        .map_err(|err| internal("label_capability", err))?;
+    if allowed {
+        Ok(())
+    } else {
+        Err(forbidden())
+    }
+}
+
 async fn export_labels(
     State(state): State<Arc<AppState>>,
     headers: HeaderMap,
@@ -79,10 +185,7 @@ async fn export_labels(
         Ok(company) => company,
         Err(error) => return error.into_response(),
     };
-    if let Err(error) =
-        super::require_capability(&state.db, company_id, &subject, "procurement.labels_export")
-            .await
-    {
+    if let Err(error) = require_labels_export_capability(&state.db, company_id, &subject).await {
         return error;
     }
 
@@ -1389,6 +1492,25 @@ mod tests {
     fn erp_unavailable_returns_503_with_detail_instead_of_500() {
         let response = erp_unavailable();
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    #[test]
+    fn forbidden_returns_403() {
+        assert_eq!(forbidden().status(), StatusCode::FORBIDDEN);
+    }
+
+    #[test]
+    fn label_capability_query_uses_existing_better_auth_schema() {
+        // Production `"user"` has no `role` column; referencing it made every
+        // labels export request fail with 500 before reading the upload.
+        assert!(!LABEL_CAPABILITY_QUERY.contains("u.role"));
+        assert!(!LABEL_CAPABILITY_QUERY.contains("\"user\".role"));
+        assert!(LABEL_CAPABILITY_QUERY.contains("user_access_role_assignments"));
+        assert!(LABEL_CAPABILITY_QUERY.contains("user_responsibility_assignments"));
+        assert!(LABEL_CAPABILITY_QUERY.contains("coverage_assignments"));
+        assert!(LABEL_CAPABILITY_QUERY.contains("access_capabilities"));
+        assert!(LABEL_CAPABILITY_QUERY.contains("ca.mode='read_only'"));
+        assert!(LABEL_CAPABILITY_QUERY.contains("ac.key=$3"));
     }
 
     #[test]
