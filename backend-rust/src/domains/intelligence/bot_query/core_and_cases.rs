@@ -28,8 +28,11 @@ const CASE_CATEGORIES: &[&str] = &[
     "ADS_OVERSPEND",
 ];
 
+mod mcp_http;
+
 pub(super) fn router() -> Router<Arc<AppState>> {
     Router::new()
+        .merge(mcp_http::routes())
         .route("/api/v1/bot-query/companies", get(companies))
         .route("/api/v1/bot-query", get(query))
         .route("/api/v1/bot-query/cases", get(list_cases).post(upsert_case))
