@@ -397,13 +397,12 @@ async fn resolve_app_state() -> Option<Arc<AppState>> {
     }
     FALLBACK_APP_STATE
         .get_or_init(|| async {
-            let db_url = std::env::var("DATABASE_URL")
-                .ok()?
-                .replace("postgresql+asyncpg://", "postgres://");
+            let db_url = crate::normalize_database_url(&std::env::var("DATABASE_URL").ok()?);
+            let db_options = crate::build_pg_connect_options(&db_url).ok()?;
             let db = sqlx::postgres::PgPoolOptions::new()
                 .max_connections(2)
                 .acquire_timeout(Duration::from_secs(5))
-                .connect(&db_url)
+                .connect_with(db_options)
                 .await
                 .ok()?;
             let issuer =

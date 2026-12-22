@@ -2359,28 +2359,49 @@ fn normalize_database_url(raw: &str) -> String {
 }
 
 fn build_pg_connect_options(db_url: &str) -> Result<PgConnectOptions, sqlx::Error> {
-    Ok(db_url
+    let options = db_url
         .parse::<PgConnectOptions>()?
         // Neon PgBouncer runs in transaction pooling mode: cached prepared
         // statements can point at a different backend session.
         .statement_cache_capacity(0)
-        .application_name("pareto-rust")
-        .options([
-            ("statement_timeout", "30000"),
-            ("lock_timeout", "5000"),
-            ("idle_in_transaction_session_timeout", "60000"),
-        ]))
+        .application_name("pareto-rust");
+    if is_pooled_database_url(db_url) {
+        // PgBouncer rejects unknown startup parameters such as the timeout
+        // options below with 08P01. Any options already present in the URL
+        // (e.g. Neon's `endpoint=`) are preserved by the parse above.
+        return Ok(options);
+    }
+    Ok(options.options([
+        ("statement_timeout", "30000"),
+        ("lock_timeout", "5000"),
+        ("idle_in_transaction_session_timeout", "60000"),
+    ]))
 }
 
 fn is_pooled_database_url(url: &str) -> bool {
-    let host_part = url
+    let lower = url.trim().to_ascii_lowercase();
+    let without_scheme = lower
         .split_once("://")
         .map(|(_, rest)| rest)
-        .unwrap_or(url)
-        .split(['/', '?'])
+        .unwrap_or(&lower);
+    let (authority_and_path, query) = without_scheme
+        .split_once('?')
+        .unwrap_or((without_scheme, ""));
+    let host_part = authority_and_path
+        .rsplit_once('@')
+        .map(|(_, host)| host)
+        .unwrap_or(authority_and_path)
+        .split('/')
         .next()
         .unwrap_or("");
-    host_part.to_ascii_lowercase().contains("-pooler")
+    let host = host_part.split(':').next().unwrap_or(host_part);
+    let pooled_query = query.split('&').any(|pair| {
+        matches!(
+            pair.split_once('='),
+            Some(("pgbouncer", value)) if value == "true" || value == "1"
+        )
+    });
+    host.contains("-pooler") || host.contains("pooler.") || pooled_query
 }
 
 fn listener_database_url(pooled_db_url: &str) -> String {
@@ -2506,6 +2527,51 @@ mod tests {
         assert_eq!(
             normalize_database_url("postgres://user:pass@host:5432/db"),
             "postgres://user:pass@host:5432/db"
+        );
+    }
+    #[test]
+    fn pooled_database_urls_skip_unsupported_startup_options() {
+        let pooled =
+            "postgres://user:pass@ep-foo-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require";
+        assert!(is_pooled_database_url(pooled));
+        let options = build_pg_connect_options(pooled).expect("pooled url must parse");
+        assert_eq!(
+            options.get_host(),
+            "ep-foo-pooler.sa-east-1.aws.neon.tech"
+        );
+        assert_eq!(options.get_database(), Some("neondb"));
+        assert_eq!(options.get_application_name(), Some("pareto-rust"));
+        assert_eq!(options.get_options(), None);
+
+        let pooled_with_endpoint = "postgres://user:pass@ep-foo-pooler.sa-east-1.aws.neon.tech/neondb?sslmode=require&options=endpoint%3Dep-foo";
+        assert!(is_pooled_database_url(pooled_with_endpoint));
+        let options = build_pg_connect_options(pooled_with_endpoint).expect("url must parse");
+        assert_eq!(options.get_options(), Some("endpoint=ep-foo"));
+
+        assert!(is_pooled_database_url(
+            "postgres://user:pass@pooler.example.com:6432/neondb"
+        ));
+        assert!(is_pooled_database_url(
+            "postgres://user:pass@db.example.com:5432/neondb?pgbouncer=true"
+        ));
+        assert!(!is_pooled_database_url(
+            "postgres://user:pass@localhost:5432/pareto"
+        ));
+    }
+    #[test]
+    fn direct_database_urls_keep_transaction_timeouts() {
+        let direct = "postgres://user:pass@localhost:5432/pareto";
+        assert!(!is_pooled_database_url(direct));
+        let options = build_pg_connect_options(direct).expect("direct url must parse");
+        assert_eq!(options.get_host(), "localhost");
+        assert_eq!(options.get_port(), 5432);
+        assert_eq!(options.get_database(), Some("pareto"));
+        assert_eq!(options.get_application_name(), Some("pareto-rust"));
+        assert_eq!(
+            options.get_options(),
+            Some(
+                "-c statement_timeout=30000 -c lock_timeout=5000 -c idle_in_transaction_session_timeout=60000"
+            )
         );
     }
     #[test]
