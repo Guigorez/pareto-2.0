@@ -304,11 +304,11 @@ async fn persist_sales(
                 OR sales.real_freight IS DISTINCT FROM (CASE WHEN sales.consolidated_at IS NOT NULL THEN sales.real_freight ELSE COALESCE(EXCLUDED.real_freight,sales.real_freight) END) \
                 OR sales.difal_amount IS DISTINCT FROM EXCLUDED.difal_amount \
                 OR sales.marketplace_order_id IS DISTINCT FROM COALESCE(EXCLUDED.marketplace_order_id,sales.marketplace_order_id) \
-             RETURNING id,erp_order_id \
+             RETURNING id,erp_order_id::bigint AS erp_order_id \
              ) \
              SELECT id,erp_order_id FROM upserted \
              UNION \
-             SELECT id,erp_order_id FROM sales WHERE company_id=$1 AND erp_order_id=ANY($2::bigint[])",
+             SELECT id,erp_order_id::bigint AS erp_order_id FROM sales WHERE company_id=$1 AND erp_order_id=ANY($2::bigint[])",
         )
         .bind(company_id)
         .bind(&erp_order_ids)
@@ -329,13 +329,22 @@ async fn persist_sales(
         .bind(now)
         .fetch_all(&mut *tx)
         .await
-        .map_err(|_| "sale upsert failed")?;
+        .map_err(|err| {
+            tracing::error!(company_id, job_id, error = %err, "sale upsert SQL failed");
+            "sale upsert failed"
+        })?;
         let mut sale_ids = HashMap::<i64, i32>::with_capacity(stored.len());
         for row in stored {
-            let sale_id: i32 = row.try_get("id").map_err(|_| "sale upsert failed")?;
+            let sale_id: i32 = row.try_get("id").map_err(|err| {
+                tracing::error!(company_id, job_id, error = %err, "sale id decode failed");
+                "sale upsert failed"
+            })?;
             let erp_order_id: i64 = row
                 .try_get("erp_order_id")
-                .map_err(|_| "sale upsert failed")?;
+                .map_err(|err| {
+                    tracing::error!(company_id, job_id, error = %err, "sale erp_order_id decode failed");
+                    "sale upsert failed"
+                })?;
             sale_ids.insert(erp_order_id, sale_id);
         }
         let mut target_sale_ids = Vec::new();
@@ -449,7 +458,10 @@ async fn rebuild_daily_summary(
         .bind(end)
         .execute(&mut **tx)
         .await
-        .map_err(|_| "daily summary rebuild failed")?;
+        .map_err(|err| {
+            tracing::error!(company_id, error = %err, "daily summary rebuild SQL failed");
+            "daily summary rebuild failed"
+        })?;
     Ok(())
 }
 
@@ -589,7 +601,10 @@ async fn upsert_items(
     .bind(costs)
     .execute(&mut **tx)
     .await
-    .map_err(|_| "sale item upsert failed")?;
+    .map_err(|err| {
+        tracing::error!(company_id, error = %err, "sale item upsert SQL failed");
+        "sale item upsert failed"
+    })?;
     // Match the Python sync: remove obsolete, non-consolidated item rows only for
     // orders where the ERP returned at least one item. Consolidated fields survive.
     let mut active_sale_ids = Vec::new();
