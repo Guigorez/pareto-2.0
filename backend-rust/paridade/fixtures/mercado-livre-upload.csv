@@ -1,4 +1,0 @@
-Número da venda;Data de venda;Estado;Título do anúncio;SKU;Unidades;Receita por produtos (BRL);Tarifa de venda e impostos (BRL);Receita por envio (BRL);Tarifas de envio (BRL);Cancelamentos e reembolsos (BRL)
-9001001;12/06/2026;Entregada;Mixer portátil;SKU-ML-1;2;199,90;-20,00;-2,00;-8,00;0,00
-9001002;13/06/2026;Cancelada pelo comprador;Produto cancelado;SKU-ML-2;1;50,00;-5,00;0,00;-4,00;0,00
-9001003;14/06/2026;Entregada;Air Fryer;SKU-ML-3;1;300,00;-30,00;0,00;-12,00;-5,00

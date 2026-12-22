@@ -18,8 +18,8 @@ import {
 
 /**
  * Campos planos de recorrência usados historicamente pelo formulário.
- * Ficam fora do `PostingCreate` porque o backend (Python e, de forma estrita,
- * o Rust com `deny_unknown_fields`) só entende `recurrence: { count, period }`.
+ * Ficam fora do `PostingCreate` porque o backend (com `deny_unknown_fields`)
+ * só entende `recurrence: { count, period }`.
  */
 export interface PostingCreateFormInput extends Omit<PostingCreate, "recurrence"> {
     is_recurrent?: boolean;
@@ -35,10 +35,9 @@ const RECURRENCE_MAX_COUNT = 60;
  * FIN-124/125 — normaliza o payload para o contrato real da API.
  *
  * Antes o formulário enviava `is_recurrent` / `recurrence_period` /
- * `recurrence_count` planos: o Python os ignorava (criava 1 lançamento em vez
- * de N) e o Rust respondia 422 por causa de campos desconhecidos. Aqui a
- * recorrência é sempre serializada como objeto aninhado e os campos legados são
- * descartados.
+ * `recurrence_count` planos, o que causava 422 por causa de campos
+ * desconhecidos. Aqui a recorrência é sempre serializada como objeto aninhado
+ * e os campos legados são descartados.
  */
 export function buildPostingCreatePayload(input: PostingCreateFormInput): PostingCreate {
     const {

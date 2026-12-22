@@ -220,7 +220,6 @@ fn resolve_photo_directory(
     manifest_dir
         .parent()
         .unwrap_or_else(|| FsPath::new("."))
-        .join("backend")
         .join("uploads")
         .join("products")
 }
@@ -295,11 +294,7 @@ mod tests {
         let _guard = TempDirGuard(root.clone());
 
         let manifest_dir = root.join("repo").join("backend-rust");
-        let expected_fallback = root
-            .join("repo")
-            .join("backend")
-            .join("uploads")
-            .join("products");
+        let expected_fallback = root.join("repo").join("uploads").join("products");
         let cwd_without_uploads = root.join("empty-cwd");
         fs::create_dir_all(&cwd_without_uploads).expect("create empty cwd");
 

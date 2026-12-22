@@ -1,6 +1,0 @@
--- Own fixture entry point; all records and keys are synthetic.
-\ir organization_directory_mutations.psql
-\ir organization_coverage.psql
-ALTER TABLE teams ADD COLUMN description text, ADD COLUMN created_at timestamp DEFAULT CURRENT_TIMESTAMP;
-UPDATE teams SET description = 'Equipe da primeira empresa' WHERE id = 11;
-SELECT setval(pg_get_serial_sequence('organization_team_memberships','id'), (SELECT max(id) FROM organization_team_memberships));

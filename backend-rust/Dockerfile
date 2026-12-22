@@ -25,6 +25,7 @@ RUN apt-get update \
     && install -d -o 10001 -g 10001 /app/uploads /app/uploads/products /app/uploads/purchase /app/uploads/finance
 
 WORKDIR /app
+COPY --chown=10001:10001 backend-rust/assets/reports ./assets/reports
 COPY --from=build /src/backend-rust/target/release/pareto-sales-api /usr/local/bin/pareto-sales-api
 
 ENV BIND_ADDR=0.0.0.0:8000 TZ=America/Sao_Paulo PARETO_PRODUCT_PHOTO_DIR=/app/uploads/products

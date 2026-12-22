@@ -106,6 +106,7 @@ pub(crate) async fn connect_tiberius<C: AsRef<ErpCredentials>>(
     config.database(&creds.database);
     config.authentication(AuthMethod::sql_server(&creds.user, &creds.password));
     config.encryption(tiberius::EncryptionLevel::Off);
+    config.trust_cert();
 
     let addr = config.get_addr();
     let connect_fut = async {
@@ -148,5 +149,38 @@ mod tests {
             ("::1".to_owned(), 1433)
         );
         assert!(split_server("   ").is_err());
+    }
+
+    #[tokio::test]
+    #[ignore = "requires live DATABASE_URL and ERP network access"]
+    async fn erp_live_connect_smoke() {
+        dotenvy::dotenv().ok();
+        let db_url = std::env::var("DATABASE_URL").expect("DATABASE_URL required");
+        let normalized = if let Some(rest) = db_url.strip_prefix("postgresql+asyncpg://") {
+            format!("postgres://{rest}")
+        } else {
+            db_url
+        };
+        let pool = PgPool::connect(&normalized).await.expect("pg connect");
+        for cid in [1_i64, 2_i64] {
+            let creds = load_company_erp_creds(&pool, cid)
+                .await
+                .expect("load creds")
+                .expect("company creds present");
+            let mut client = connect_tiberius(&creds, DEFAULT_ERP_CONNECT_TIMEOUT_SECS)
+                .await
+                .expect("ERP connect_tiberius failed");
+            let row = client
+                .simple_query("SELECT 1 AS ok")
+                .await
+                .expect("SELECT 1")
+                .into_row()
+                .await
+                .expect("row")
+                .expect("some row");
+            let ok: i32 = row.get::<i32, _>(0).expect("i32");
+            assert_eq!(ok, 1);
+            println!("Company {cid} ({}) ERP SELECT 1 -> OK", creds.database);
+        }
     }
 }

@@ -1,1 +1,0 @@
-"""Shopee return manifests."""

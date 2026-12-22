@@ -1,5 +1,5 @@
 //! Proforma and mold invoices. Kept separate so the other reports module stays
-//! stable while these templates preserve the workbook layout used by Python.
+//! stable while these templates preserve the expected workbook layout.
 use super::*;
 use chrono::Datelike;
 use rust_xlsxwriter::{FormatAlign, Image};
@@ -80,6 +80,32 @@ fn val_date(value: &str, full: bool) -> String {
         format!("{:02}{suffix} {month} {}", d.day(), d.year())
     }
 }
+fn report_asset_roots() -> Vec<std::path::PathBuf> {
+    let mut roots = Vec::new();
+    let mut push = |root: std::path::PathBuf| {
+        if !roots.contains(&root) {
+            roots.push(root);
+        }
+    };
+    if let Ok(cwd) = std::env::current_dir() {
+        push(cwd.join("assets").join("reports"));
+        push(cwd.join("backend-rust").join("assets").join("reports"));
+    }
+    push(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("assets")
+            .join("reports"),
+    );
+    roots
+}
+
+fn report_asset_path(file_name: &str) -> Option<std::path::PathBuf> {
+    report_asset_roots()
+        .into_iter()
+        .map(|root| root.join(file_name))
+        .find(|path| path.is_file())
+}
+
 fn all_items<'a>(containers: &'a [Value]) -> Vec<&'a Value> {
     containers
         .iter()
@@ -642,24 +668,30 @@ pub(super) fn mold_xlsx(
     // Resolve only shipped assets or files beneath frontend/public; never let
     // a saved logo path escape those roots.
     let logo = text(ov, "logo_url", &text(fac, "logo_url", ""));
-    let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../backend/app/modules/reports/assets");
+    let asset_roots = report_asset_roots();
     let public = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../frontend/public");
     let aoja = seller_name.to_lowercase().contains("aoja") || logo.to_lowercase().contains("aoja");
     let candidates = if aoja {
-        vec![assets.join("aoja_logo.png")]
+        asset_roots
+            .iter()
+            .map(|root| root.join("aoja_logo.png"))
+            .collect::<Vec<_>>()
     } else if !logo.is_empty() {
         let base = std::path::Path::new(&logo).file_name().unwrap_or_default();
-        vec![
-            assets.join(base),
-            public.join(logo.trim_start_matches(&['/', '\\'][..])),
-        ]
+        let mut candidates: Vec<_> = asset_roots
+            .iter()
+            .map(|root| root.join(base))
+            .collect();
+        candidates.push(public.join(logo.trim_start_matches(&['/', '\\'][..])));
+        candidates
     } else {
         Vec::new()
     };
+    let mut allowed_roots = asset_roots;
+    allowed_roots.push(public);
     if let Some(path) = candidates.into_iter().find(|p| {
         p.canonicalize().ok().is_some_and(|resolved| {
-            [&assets, &public].iter().any(|root| {
+            allowed_roots.iter().any(|root| {
                 root.canonicalize()
                     .ok()
                     .is_some_and(|allowed| resolved.starts_with(allowed))
@@ -779,9 +811,7 @@ pub(super) fn mold_xlsx(
     ] {
         put(ws, hdr, c, h, &center)?;
     }
-    let photo = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../backend/app/modules/reports/assets/mold_tool_photo.png");
-    let mold_image = if photo.exists() {
+    let mold_image = if let Some(photo) = report_asset_path("mold_tool_photo.png") {
         Some(
             Image::new(&photo)
                 .map_err(|_| err())?
@@ -971,7 +1001,7 @@ mod parity_fixtures {
         let op =
             json!({"name":"SYNTHETIC-PI","invoice_number":"BASE-PI","dispatch_port":"Navegantes"});
         let photo_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../backend/app/modules/reports/assets/mold_tool_photo.png");
+            .join("assets/reports/mold_tool_photo.png");
         let photo = std::fs::read(photo_path).unwrap();
         let containers = vec![
             json!({"supplier":"Fixture Factory","factory_data":{"shipper_name":"Fixture Seller","shipper_address":"Fixture Road 1","shipper_contact":"+1 555 0100","shipper_email":"seller@example.test","port_of_loading":"Ningbo"},"mold_factory_data":{"seller_name":"Fixture Tooling","seller_address":"Tool Road","seller_phone":"+1 555 0101"},"items":[{"product_name":"Fixture kettle","product_code":"FK-1","description":"Fixture description","quantity":2,"unit_fob":100.0,"unit_exw":80.0,"photo_url":"https://fixture.invalid/photo.png","variants":[{"quantity":2,"fob_unit_price":100.0,"sku":"FK-1-B"}]}]}),

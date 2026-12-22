@@ -1,9 +1,5 @@
 # Dependencies
 node_modules/
-.venv/
-venv/
-venv_*/
-env/
 
 # Codex remote attachments
 .codex-remote-attachments/
@@ -18,32 +14,9 @@ env/
 .next/
 out/
 build/
+dist/
 target/
 **/target/
-
-# Python
-__pycache__/
-.pytest_cache/
-.pytest-tmp*/
-**/.pytest-tmp*/
-**/.tmp_test/
-*.py[cod]
-*$py.class
-*.so
-.Python
-dist/
-downloads/
-eggs/
-.eggs/
-# lib/  <-- REMOVED to allow frontend/src/lib
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
 
 # Frontend Libs (Explicitly allow)
 !frontend/src/lib/
@@ -59,7 +32,7 @@ uploads/
 *.sqlite
 *.sqlite3
 *.sql
-!/backend-rust/migrations/integrations/*.sql
+!/backend-rust/migrations/*.sql
 *.dump
 
 # Logs
@@ -82,9 +55,6 @@ Thumbs.db
 # Legacy/Cleanup
 OLD/
 
-# Debug scripts and dumps
-debug_*.py
-dump_*.py
 # Windows reserved filenames
 [Nn][Uu][Ll]
 /nul
@@ -98,7 +68,6 @@ planilhas/
 # Project specific
 latest_files.txt
 frontend/build_output.txt
-backend/err.log
 frontend/err.log
 tmp/
 display-traduzido-pt-br.png
@@ -113,15 +82,6 @@ display-traduzido-pt-br.png
 skills-lock.json
 **/skills-lock.json
 scratch/
-
-# Forecast laboratory local artifacts.  Model weights and raw tenant exports
-# must never be committed; only sanitized fixtures and source scripts belong in
-# version control.
-forecast-lab/.hf_cache/
-forecast-lab/.venv/
-forecast-lab/dataset*.json
-forecast-lab/results/
-forecast-lab/*.log
 
 # Test artifacts
 test-results/

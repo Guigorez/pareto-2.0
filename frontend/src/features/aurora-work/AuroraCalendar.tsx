@@ -367,7 +367,7 @@ export function AuroraCalendar() {
     enabled: ready,
     retry: false,
     queryFn: async ({ signal }) => {
-      // FastAPI accepts inclusive dates. Rust uses timestamp filters.
+      // Send both inclusive date keys and timestamp filters for compatibility.
       const { data } = await api.get<UnifiedCalendarState>("/tasks/calendar", {
         headers: { "X-Company-Slug": company },
         params: { start, end, start_date: start + "T00:00:00Z", end_date: end + "T23:59:59.999Z" },

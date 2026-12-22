@@ -28,9 +28,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-node@v6
         with:
-          python-version: "3.11"
+          node-version: "20"
 
       - name: Collect deterministic SRE signals
         env:
@@ -42,7 +42,7 @@ jobs:
           SRE_SENTRY_QUERY: ${{ vars.SRE_SENTRY_QUERY || 'is:unresolved lastSeen:-24h' }}
           SRE_HEALTH_TIMEOUT_SECONDS: ${{ vars.SRE_HEALTH_TIMEOUT_SECONDS || '60' }}
           SRE_MAIN_BRANCH: main
-        run: python scripts/sre_observer.py --output-dir sre-output
+        run: node scripts/sre_observer.mjs --output-dir sre-output
 
       - name: Upload SRE report
         if: always()

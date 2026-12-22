@@ -11,7 +11,7 @@ import {
 } from "@/types/marketplace";
 
 // ---------------------------------------------------------------------------
-// Helpers — Pydantic v2 serializa Decimal como string; normalizar para number
+// Helpers — o backend serializa Decimal como string; normalizar para number
 // ---------------------------------------------------------------------------
 const toNum = (v: unknown): number => {
   const n = Number(v);

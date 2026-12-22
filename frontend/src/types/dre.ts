@@ -1,7 +1,7 @@
 /**
  * DRE (Demonstrativo de Resultado do Exercício) & Operações Types.
- * Matches backend schemas in `app.modules.finance.dre_schemas`
- * and extends them with operational rolling cash and UI models.
+ * Matches the backend schemas and extends them with operational rolling cash
+ * and UI models.
  */
 
 export interface DRELineItem {

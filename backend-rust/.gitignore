@@ -5,8 +5,3 @@
 /.rustup-vendas/
 /backend-rust/.rustup-vendas/
 /.tmp-*
-/paridade/.tmp*/
-/paridade/pareto-bot-correios-*/
-
-# Local parity tests build their databases from checked-in synthetic SQL.
-!/paridade/fixtures/*.sql

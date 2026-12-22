@@ -1,8 +1,7 @@
 //! Company-scoped XLSX reports for import operations.
 //!
-//! The templates intentionally keep the user-visible sheets/cells and totals
-//! of `backend/app/modules/reports/xlsx`. Spreadsheet styling is shared here;
-//! report data is always loaded through the selected company.
+//! Spreadsheet styling is shared here; report data is always loaded through
+//! the selected company.
 
 use axum::{
     body::Body,
@@ -85,8 +84,8 @@ async fn authorize(state: &crate::AppState, headers: &HeaderMap) -> Result<i64, 
         return Ok(actor.company_id);
     }
     // Keep the same grant, responsibility, coverage and team-scope logic as
-    // the other Rust routes. Python's report capability also accepts any
-    // active team because legacy procurement records have no team owner.
+    // the other Rust routes. The report capability also accepts any active
+    // team because legacy procurement records have no team owner.
     let access_actor = crate::domains::work::actor_context(headers, state).await?;
     let mut allowed = crate::domains::work::has_capability(
         state,
@@ -850,7 +849,7 @@ mod tests {
     #[tokio::test]
     async fn writes_operation_report_parity_workbooks_for_python_comparison() {
         let fixture_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("paridade/fixtures/operation_reports.json");
+            .join("fixtures/operation_reports.json");
         let fixture: Value = serde_json::from_slice(&std::fs::read(fixture_path).unwrap()).unwrap();
         let op = &fixture["operation"];
         let containers = fixture["containers"].as_array().unwrap();

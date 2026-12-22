@@ -12,8 +12,7 @@ binary mounts this router with the shared pool and identity helpers.
 - Inventory sync status and manual trigger. The trigger checks `inventory.sync`
   and allows one active job per company in each API process. The worker reads
   SQL Server and writes the inventory and daily snapshots in a PostgreSQL transaction.
-  The [local HTTP test](../../../paridade/run_supply_http_parity.py) uses a fixture
-  as the ERP source to exercise retries, rollback and isolation between companies.
+  Retries, rollback and isolation between companies are handled by the worker.
 - Product groups list/create, group item list/create/update/delete, group delete.
 - Purchase order list/detail/create/update/delete and item create/update/delete.
 - Import operation list/detail/create/update/delete.
@@ -45,11 +44,6 @@ contract range of 1–2000.
 
 ## Validation state
 
-`paridade/run_supply_http_parity.py` runs the Python and Rust APIs against a
-disposable PostgreSQL 18 fixture with generated RS256 JWKS and loopback-only
-listeners. It compares complete inventory and analytics response bodies,
-including normalized `sale_items`, stock aging, opportunity cost, GMROI, limit
-validation envelopes, cross-company 403 responses, and explicit outcomes for
-active and inactive team identities. It does not cover the full route surface,
-all capability sources, production schema/identity integration, or transactional
-behavior across every mutation; production cutover is not claimed.
+Full route-surface coverage, all capability sources, production
+schema/identity integration, and transactional behavior across every mutation
+remain pending; production cutover is not claimed.

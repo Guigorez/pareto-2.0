@@ -85,17 +85,24 @@ impl SqlServerSalesSource {
             &self.credentials.password,
         ));
         config.encryption(tiberius::EncryptionLevel::Off);
+        config.trust_cert();
         let socket = timeout(ERP_CONNECT_TIMEOUT, TcpStream::connect(config.get_addr()))
             .await
             .map_err(|_| SalesSourceError("ERP connection timed out"))?
-            .map_err(|_| SalesSourceError("ERP connection failed"))?;
+            .map_err(|err| {
+                tracing::error!(host = %host, port, error = %err, "ERP TCP connection failed");
+                SalesSourceError("ERP connection failed")
+            })?;
         socket
             .set_nodelay(true)
             .map_err(|_| SalesSourceError("ERP connection setup failed"))?;
         timeout(ERP_CONNECT_TIMEOUT, Client::connect(config, socket.compat_write()))
             .await
             .map_err(|_| SalesSourceError("ERP login timed out"))?
-            .map_err(|_| SalesSourceError("ERP login failed"))
+            .map_err(|err| {
+                tracing::error!(host = %host, port, database = %self.credentials.database, error = %err, "ERP TDS login failed");
+                SalesSourceError("ERP login failed")
+            })
     }
 }
 

@@ -245,6 +245,7 @@ impl SqlServerMetaSource {
             &self.credentials.password,
         ));
         config.encryption(tiberius::EncryptionLevel::Off);
+        config.trust_cert();
 
         let addr = config.get_addr();
         let connect_fut = async {

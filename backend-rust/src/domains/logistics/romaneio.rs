@@ -1411,7 +1411,6 @@ fn resolve_upload_root(
     Ok(manifest_dir
         .parent()
         .unwrap_or_else(|| FsPath::new("."))
-        .join("backend")
         .join("private_uploads")
         .join("romaneio"))
 }
@@ -2105,13 +2104,13 @@ mod tests {
     #[test]
     fn evidence_root_must_be_private() {
         let root = resolve_upload_root(
-            Some(OsStr::new("D:/Pareto/backend/uploads/romaneio")),
+            Some(OsStr::new("D:/Pareto/uploads/romaneio")),
             None,
             FsPath::new("D:/Pareto/backend-rust"),
         );
         assert!(root.is_err());
         let private = resolve_upload_root(
-            Some(OsStr::new("D:/Pareto/backend/private_uploads/romaneio")),
+            Some(OsStr::new("D:/Pareto/private_uploads/romaneio")),
             None,
             FsPath::new("D:/Pareto/backend-rust"),
         )

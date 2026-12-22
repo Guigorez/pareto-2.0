@@ -1074,7 +1074,7 @@ async fn public_images(raw_urls: &[String]) -> HashMap<String, Vec<u8>> {
         #[cfg(test)]
         if raw == "https://fixture.invalid/report-photo.png" {
             let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../backend/app/modules/reports/assets/mold_tool_photo.png");
+                .join("assets/reports/mold_tool_photo.png");
             if let Ok(bytes) = std::fs::read(path) {
                 out.insert(raw.clone(), bytes);
             }

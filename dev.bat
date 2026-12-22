@@ -1,2 +1,2 @@
 @echo off
-uv run --project backend python dev.py %*
+powershell -ExecutionPolicy Bypass -File "%~dp0dev.ps1" %*

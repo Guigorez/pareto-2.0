@@ -17,71 +17,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-node@v6
         with:
-          python-version: "3.11"
+          node-version: "20"
       - name: Check repository hygiene
-        run: python scripts/check_repository_hygiene.py
+        run: node scripts/check_repository_hygiene.mjs
       - name: Check architecture boundaries
-        run: python scripts/check_architecture_boundaries.py
+        run: node scripts/check_architecture_boundaries.mjs
       - name: Test repository automation
-        run: python -m unittest discover -s scripts/tests -p "test_*.py" -v
+        run: node --test scripts/tests/*.test.mjs
       - name: Validate Docker Compose
         run: |
           cp .env.example .env
           docker compose config --quiet
-
-  backend:
-    runs-on: ubuntu-latest
-    env:
-      RUST_EXTRACTOR_DLL: ${{ github.workspace }}/extratores_boleto/rust_extractor/target/release/libboleto_extractor_rust.so
-    defaults:
-      run:
-        working-directory: backend
-    steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
-      - name: Cache uv
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/uv
-          key: ${{ runner.os }}-uv-${{ hashFiles('backend/uv.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-uv-
-      - name: Install UV
-        run: python -m pip install uv==0.12.3
-      - name: Install locked dependencies
-        run: uv sync --frozen --all-groups
-      - name: Set up Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-      - name: Cache Rust extractor
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: extratores_boleto/rust_extractor
-      - name: Build native Rust extractors
-        run: cargo build --release --locked --lib --manifest-path ../extratores_boleto/rust_extractor/Cargo.toml
-      - name: Critical lint
-        run: uv run ruff check app scripts tests
-      - name: Import FastAPI application and check routes
-        env:
-          ENV: test
-          SECRET_KEY: ci-only-secret
-          DATABASE_URL: sqlite+aiosqlite:///./ci.db
-        run: uv run python scripts/check_routes.py
-      - name: Check OpenAPI contract
-        env:
-          ENV: test
-          SECRET_KEY: ci-only-secret
-          DATABASE_URL: sqlite+aiosqlite:///./ci.db
-        run: uv run python scripts/generate_openapi.py --check
-      - name: Run complete backend test suite
-        env:
-          ENV: test
-          SECRET_KEY: ci-only-secret
-          DATABASE_URL: sqlite+aiosqlite:///./ci.db
-        run: uv run pytest -q
 
   backend-rust:
     runs-on: ubuntu-latest
@@ -128,10 +76,6 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
-      - name: Check generated API types
-        run: |
-          npm run api:types
-          git diff --exit-code -- src/generated/api-schema.d.ts
       - name: Build frontend
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
