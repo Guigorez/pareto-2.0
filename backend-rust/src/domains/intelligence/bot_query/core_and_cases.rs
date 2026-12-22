@@ -338,24 +338,30 @@ async fn pareto_ads_revenue(
     channel: Option<&str>,
     sku_filter: Option<&str>,
 ) -> Result<f64, Response> {
-    let spends = db(sqlx::query("SELECT trim(product_sku) AS sku,spend_date,COALESCE(NULLIF(trim(marketplace),''),NULLIF(trim(channel),''),'GLOBAL') AS marketplace,orders_with_ads FROM ad_spend WHERE company_id=$1 AND spend_date BETWEEN $2 AND $3 AND orders_with_ads>0 AND ($4::text IS NULL OR upper(trim(coalesce(marketplace,channel,'')))=$4) AND ($5::text IS NULL OR trim(product_sku)=$5)")
+    let spends = db(sqlx::query("SELECT trim(product_sku) AS sku,spend_date,COALESCE(NULLIF(trim(marketplace),''),NULLIF(trim(channel),''),'GLOBAL') AS marketplace,coalesce(orders_with_ads,0)::bigint AS orders_with_ads,coalesce(items_sold,0)::bigint AS items_sold,coalesce(revenue,0)::float8 AS revenue FROM ad_spend WHERE company_id=$1 AND spend_date BETWEEN $2 AND $3 AND (coalesce(revenue,0)>0 OR coalesce(items_sold,0)>0 OR coalesce(orders_with_ads,0)>0) AND ($4::text IS NULL OR upper(trim(coalesce(marketplace,channel,'')))=$4) AND ($5::text IS NULL OR trim(product_sku)=$5)")
         .bind(company).bind(start).bind(end).bind(channel).bind(sku_filter).fetch_all(&state.db).await)?;
     if spends.is_empty() {
         return Ok(0.0);
     }
-    let mut spend_groups: BTreeMap<(String, String), BTreeMap<NaiveDate, i64>> = BTreeMap::new();
+    let mut spend_groups: BTreeMap<(String, String), BTreeMap<NaiveDate, (i64, i64, f64)>> =
+        BTreeMap::new();
     let mut skus = HashSet::new();
     for row in &spends {
         let sku: String = row.get("sku");
         let date: NaiveDate = row.get("spend_date");
         let raw_mkt: String = row.get("marketplace");
         let market = normalize_marketplace(&raw_mkt);
-        let count: i32 = row.get("orders_with_ads");
-        *spend_groups
+        let orders_count: i64 = row.get("orders_with_ads");
+        let items_count: i64 = row.get("items_sold");
+        let reported_rev: f64 = row.get("revenue");
+        let entry = spend_groups
             .entry((sku.clone(), market))
             .or_default()
             .entry(date)
-            .or_default() += i64::from(count);
+            .or_default();
+        entry.0 += orders_count;
+        entry.1 += items_count;
+        entry.2 += reported_rev;
         skus.insert(sku);
     }
     let mappings=db(sqlx::query("SELECT trim(sku) AS sku,material_id FROM inventory WHERE company_id=$1 AND trim(sku)=ANY($2)")
@@ -368,7 +374,7 @@ async fn pareto_ads_revenue(
         material_to_sku.insert(code.clone(), product);
         codes.insert(code);
     }
-    let sales=db(sqlx::query("SELECT id,issue_date,upper(trim(channel)) AS channel,total_value::float8 AS total_value FROM sales WHERE company_id=$1 AND issue_date BETWEEN $2 AND $3 AND upper(trim(coalesce(status,''))) NOT IN ('CANCELED','CANCELLED','CANCELADO','CANCELADA','REFUNDED','REFUND','RETURNED','RETURN','DEVOLVIDO','DEVOLVIDA','REEMBOLSADO','REEMBOLSADA','ESTORNADO','ESTORNADA') AND upper(trim(coalesce(status,''))) NOT LIKE '%CANCEL%' AND upper(trim(coalesce(status,''))) NOT LIKE '%REFUND%' AND upper(trim(coalesce(status,''))) NOT LIKE '%RETURN%' AND upper(trim(coalesce(status,''))) NOT LIKE '%DEVOL%' AND upper(trim(coalesce(status,''))) NOT LIKE '%REEMB%' AND upper(trim(coalesce(status,''))) NOT LIKE '%ESTORN%'")
+    let sales=db(sqlx::query("SELECT id,issue_date,upper(trim(channel)) AS channel,total_value::float8 AS total_value FROM sales WHERE company_id=$1 AND issue_date BETWEEN $2 AND $3 AND upper(trim(coalesce(status,''))) NOT IN ('CANCELED','CANCELLED','CANCELADO','CANCELADA','REFUNDED','REFUND','RETURNED','RETURN','DEVOLVIDO','DEVOLVIDA','REEMBOLSADO','REEMBOLSADA','ESTORNADO','ESTORNADA','NOTFOUND','TO_CONFIRM') AND upper(trim(coalesce(status,''))) NOT LIKE '%CANCEL%' AND upper(trim(coalesce(status,''))) NOT LIKE '%REFUND%' AND upper(trim(coalesce(status,''))) NOT LIKE '%RETURN%' AND upper(trim(coalesce(status,''))) NOT LIKE '%DEVOL%' AND upper(trim(coalesce(status,''))) NOT LIKE '%REEMB%' AND upper(trim(coalesce(status,''))) NOT LIKE '%ESTORN%'")
         .bind(company).bind(start).bind(end).fetch_all(&state.db).await)?;
     let sale_map: HashMap<i32, (NaiveDate, String, f64)> = sales
         .iter()
@@ -384,11 +390,12 @@ async fn pareto_ads_revenue(
         })
         .collect();
     let sale_ids = sale_map.keys().copied().collect::<Vec<_>>();
-    if sale_ids.is_empty() {
-        return Ok(0.0);
-    }
-    let item_rows=db(sqlx::query("SELECT sale_id,trim(code) AS code,quantity::float8 AS quantity,price::float8 AS price FROM sale_items WHERE company_id=$1 AND sale_id=ANY($2)")
-        .bind(company).bind(sale_ids).fetch_all(&state.db).await)?;
+    let item_rows = if sale_ids.is_empty() {
+        Vec::new()
+    } else {
+        db(sqlx::query("SELECT sale_id,trim(code) AS code,quantity::float8 AS quantity,price::float8 AS price FROM sale_items WHERE company_id=$1 AND sale_id=ANY($2)")
+            .bind(company).bind(sale_ids).fetch_all(&state.db).await)?
+    };
     let mut totals = HashMap::<i32, f64>::new();
     for row in &item_rows {
         let id: i32 = row.get("sale_id");
@@ -396,6 +403,7 @@ async fn pareto_ads_revenue(
             row.get::<f64, _>("quantity") * row.get::<f64, _>("price");
     }
     let mut valid_orders = HashMap::<(String, String, NaiveDate), HashSet<i32>>::new();
+    let mut valid_items = HashMap::<(String, String, NaiveDate), i64>::new();
     let mut valid_revenue = HashMap::<(String, String, NaiveDate), f64>::new();
     for row in item_rows {
         let sale_id: i32 = row.get("sale_id");
@@ -413,7 +421,9 @@ async fn pareto_ads_revenue(
         let Some((date, market, total)) = sale_map.get(&sale_id) else {
             continue;
         };
-        let raw = row.get::<f64, _>("quantity") * row.get::<f64, _>("price");
+        let qty = row.get::<f64, _>("quantity");
+        let qty_eff = if qty == 0.0 { 1.0 } else { qty };
+        let raw = qty_eff * row.get::<f64, _>("price");
         let item_total = totals.get(&sale_id).copied().unwrap_or_default();
         let allocated = if item_total > 0.0 && *total > 0.0 {
             *total * (raw / item_total)
@@ -422,6 +432,7 @@ async fn pareto_ads_revenue(
         };
         let key = (sku, market.clone(), *date);
         valid_orders.entry(key.clone()).or_default().insert(sale_id);
+        *valid_items.entry(key.clone()).or_default() += qty_eff as i64;
         *valid_revenue.entry(key).or_default() += allocated;
     }
     let mut total = 0.0;
@@ -432,42 +443,48 @@ async fn pareto_ads_revenue(
                 dates.insert(*date);
             }
         }
-        let mut points = Vec::<(f64, i64, i64)>::new();
+        let mut reported_total = 0.0;
+        let mut fallback_value = 0.0;
+        let mut fallback_revenue = 0.0;
+        let mut fallback_orders = 0i64;
+        let mut fallback_ads = 0i64;
+        let mut fallback_matched = 0i64;
         for date in dates {
             let key = (sku.clone(), market.clone(), date);
             let rev = valid_revenue.get(&key).copied().unwrap_or_default();
             let order_count = valid_orders.get(&key).map_or(0, |ids| ids.len() as i64);
-            let ads_count = ads_by_date.get(&date).copied().unwrap_or_default();
-            points.push((rev, order_count, ads_count));
-        }
-        let mut value = 0.0;
-        let mut day_revenue = 0.0;
-        let mut day_orders = 0i64;
-        let mut day_ads = 0i64;
-        let mut matched_ads = 0i64;
-        for (revenue, valid, ads) in points {
-            let effective = ads.min(valid);
-            if valid > 0 {
-                value += revenue * (effective as f64 / valid as f64);
+            let item_count = valid_items.get(&key).copied().unwrap_or_default();
+            let (ads_orders, ads_items, reported_rev) =
+                ads_by_date.get(&date).copied().unwrap_or_default();
+            if reported_rev > 0.0 {
+                reported_total += reported_rev;
+                continue;
             }
-            day_revenue += revenue;
-            day_orders += valid;
-            day_ads += ads;
-            if revenue > 0.0 && valid > 0 && ads > 0 {
-                matched_ads += effective;
+            if rev > 0.0 && ads_items > 0 && item_count > 0 {
+                fallback_value += rev * (ads_items.min(item_count) as f64 / item_count as f64);
+            } else if rev > 0.0 && ads_orders > 0 && order_count > 0 {
+                fallback_value += rev * (ads_orders.min(order_count) as f64 / order_count as f64);
+            }
+            fallback_revenue += rev;
+            fallback_orders += order_count;
+            fallback_ads += ads_orders;
+            if rev > 0.0 && order_count > 0 && ads_orders > 0 {
+                fallback_matched += ads_orders.min(order_count);
             }
         }
-        let effective = day_ads.min(day_orders);
-        if effective > matched_ads && day_orders > matched_ads && day_revenue > value {
-            value = round2(
-                value
-                    + (day_revenue - value)
-                        * ((effective - matched_ads) as f64 / (day_orders - matched_ads) as f64),
-            );
+        let effective = fallback_ads.min(fallback_orders);
+        let fallback_final = if effective > fallback_matched
+            && fallback_orders > fallback_matched
+            && fallback_revenue > fallback_value
+        {
+            fallback_value
+                + (fallback_revenue - fallback_value)
+                    * ((effective - fallback_matched) as f64
+                        / (fallback_orders - fallback_matched) as f64)
         } else {
-            value = round2(value);
-        }
-        total += value;
+            fallback_value
+        };
+        total += round2(reported_total + fallback_final);
     }
     Ok(round2(total))
 }
