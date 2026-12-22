@@ -4,16 +4,12 @@ import { useState, useMemo, useEffect, useRef, type ComponentProps } from "react
 import Link from "next/link"
 import {
     Calendar, Plus, Target, AlertTriangle,
-    Save, ChevronDown, History, Check,
-    Gauge, CalendarDays, MessageSquare, Trash2
+    Save, ChevronDown, ChevronRight, History, Check,
+    Gauge, CalendarDays, MessageSquare, Trash2, X
 } from "lucide-react"
 import { BareButton, Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import {
-    Table, TableBody, TableCell, TableHead,
-    TableHeader, TableRow
-} from "@/components/ui/table"
 import {
     Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog"
@@ -155,14 +151,19 @@ export default function GoalsPage() {
         return () => window.removeEventListener("beforeunload", handleBeforeUnload)
     }, [hasChanges])
 
+    const [historyOpen, setHistoryOpen] = useState(false)
     const handlePeriodChange = (newPeriod: string) => {
-        if (newPeriod === selectedPeriod) return
+        if (newPeriod === selectedPeriod) {
+            setHistoryOpen(false)
+            return
+        }
         if (hasChanges) {
             const confirmed = window.confirm("Há alterações não salvas na meta deste período. Deseja trocar de mês e descartar as alterações?")
             if (!confirmed) return
         }
         setHasChanges(false)
         setSelectedPeriod(newPeriod)
+        setHistoryOpen(false)
     }
     const [isSaving, setIsSaving] = useState(false)
     const [isDeleting, setIsDeleting] = useState(false)
@@ -688,86 +689,106 @@ export default function GoalsPage() {
     )
 
     const historyDialog = cycleList.length > 0 ? (
-        <Dialog>
+        <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
             <DialogTrigger asChild>
                 <BareButton type="button" className={styles.coastButton}>
                     <History className="size-[15px]" aria-hidden="true" />
                     Histórico
                 </BareButton>
             </DialogTrigger>
-            <DialogContent className="w-full max-w-xl max-h-[85vh] overflow-y-auto gap-4 rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-5 text-[var(--aurora-ink)] shadow-xl sm:p-6">
-                <DialogHeader className="gap-1.5 pr-8">
-                    <div
-                        className="mb-1 flex size-9 items-center justify-center rounded-full bg-[var(--aurora-tint)] text-[var(--aurora-purple)]"
-                        aria-hidden="true"
-                    >
-                        <History className="size-4" strokeWidth={1.75} />
+            <DialogContent
+                showCloseButton={false}
+                overlayClassName={styles.historyOverlay}
+                className={styles.historyDialog}
+            >
+                <DialogHeader className={styles.historyHeader}>
+                    <div className={styles.historyHeading}>
+                        <DialogTitle className={styles.historyTitle}>
+                            Histórico de Metas
+                        </DialogTitle>
+                        <DialogDescription className={styles.historyDescription}>
+                            Visualize e acesse todos os ciclos de metas configurados.
+                        </DialogDescription>
                     </div>
-                    <DialogTitle className="font-[var(--aurora-serif)] text-xl font-normal leading-tight tracking-tight text-[var(--aurora-ink)]">
-                        Histórico de Metas
-                    </DialogTitle>
-                    <DialogDescription className="text-xs leading-relaxed text-[var(--aurora-muted)]">
-                        Visualize e acesse todos os ciclos de metas configurados.
-                    </DialogDescription>
+                    <DialogClose asChild>
+                        <button
+                            type="button"
+                            className={styles.historyClose}
+                            aria-label="Fechar"
+                            title="Fechar"
+                        >
+                            <X className="size-4" aria-hidden="true" />
+                        </button>
+                    </DialogClose>
                 </DialogHeader>
 
-                <div className="overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)]">
-                    <Table>
-                        <TableHeader className="bg-transparent">
-                            <TableRow
-                                className="border-b border-[var(--aurora-line)] bg-transparent hover:bg-transparent"
-                                style={{ borderColor: "var(--aurora-line)" }}
-                            >
-                                <TableHead className="h-9 text-[11px] font-medium text-[var(--aurora-muted)]">Período</TableHead>
-                                <TableHead className="h-9 text-right text-[11px] font-medium text-[var(--aurora-muted)]">Vol</TableHead>
-                                <TableHead className="h-9 text-right text-[11px] font-medium text-[var(--aurora-muted)]">Meta R$</TableHead>
-                                <TableHead className="h-9 text-right text-[11px] font-medium text-[var(--aurora-muted)]">Real R$</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
+                <div className={styles.historyTableWrap}>
+                    <table className={styles.historyTable} aria-label="Histórico de metas por período">
+                        <thead>
+                            <tr>
+                                <th scope="col" className={styles.historyColPeriod}>Período</th>
+                                <th scope="col" className={styles.historyColNumber}>Volume</th>
+                                <th scope="col" className={styles.historyColNumber}>Meta</th>
+                                <th scope="col" className={styles.historyColNumber}>Realizado</th>
+                                <th scope="col" className={styles.historyColChevron}>
+                                    <span className="sr-only">Abrir período</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody>
                             {cycleList.map((cycle) => {
                                 const isActive = cycle.period === selectedPeriod
+                                const openCycle = () => handlePeriodChange(cycle.period)
                                 return (
-                                    <TableRow
+                                    <tr
                                         key={cycle.id}
+                                        className={cn(styles.historyRow, isActive && styles.historyRowActive)}
                                         aria-current={isActive ? "true" : undefined}
-                                        className={cn(
-                                            "cursor-pointer border-b border-[var(--aurora-line)] last:border-0 transition-colors",
-                                            isActive
-                                                ? "bg-[var(--aurora-tint)] hover:bg-[var(--aurora-tint)]"
-                                                : "hover:bg-[var(--aurora-hover)]"
-                                        )}
-                                        onClick={() => handlePeriodChange(cycle.period)}
+                                        tabIndex={0}
+                                        onClick={openCycle}
+                                        onKeyDown={(event) => {
+                                            if (event.target !== event.currentTarget) return
+                                            if (event.key === "Enter" || event.key === " ") {
+                                                event.preventDefault()
+                                                openCycle()
+                                            }
+                                        }}
                                     >
-                                        <TableCell className="text-xs font-medium whitespace-nowrap text-[var(--aurora-ink)]">
-                                            {cycle.month_name} {cycle.year}
-                                        </TableCell>
-                                        <TableCell className="text-right text-xs tabular-nums text-[var(--aurora-muted)]">
+                                        <th scope="row" className={styles.historyPeriod}>
+                                            <span className={styles.historyPeriodText}>
+                                                {cycle.month_name} {cycle.year}
+                                            </span>
+                                            {isActive && (
+                                                <span className={styles.historyCurrent}>Atual</span>
+                                            )}
+                                        </th>
+                                        <td className={cn(styles.historyCell, styles.historyCellNumber)}>
                                             {cycle.target_items.toLocaleString("pt-BR")}
-                                        </TableCell>
-                                        <TableCell className="text-right text-xs tabular-nums text-[var(--aurora-muted)]">
+                                        </td>
+                                        <td className={cn(styles.historyCell, styles.historyCellNumber)}>
                                             {fmt.format(cycle.target_revenue)}
-                                        </TableCell>
-                                        <TableCell className="text-right text-xs font-medium tabular-nums text-[var(--aurora-green)]">
+                                        </td>
+                                        <td className={cn(styles.historyCell, styles.historyCellNumber, styles.historyCellReal)}>
                                             {fmt.format(cycle.actual_revenue || 0)}
-                                        </TableCell>
-                                    </TableRow>
+                                        </td>
+                                        <td className={cn(styles.historyCell, styles.historyCellChevron)} aria-hidden="true">
+                                            <ChevronRight className="size-3.5" />
+                                        </td>
+                                    </tr>
                                 )
                             })}
-                        </TableBody>
-                    </Table>
+                        </tbody>
+                    </table>
                 </div>
 
-                <DialogFooter className="mt-1 flex items-center justify-end gap-2 border-t border-[var(--aurora-line)] pt-4">
+                <DialogFooter className={styles.historyFooter}>
+                    <span className={styles.historyHint}>
+                        Tab navega entre os ciclos · Enter abre
+                    </span>
                     <DialogClose asChild>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="border border-[var(--aurora-line)] bg-transparent text-[var(--aurora-ink)] shadow-none hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] dark:border-[var(--aurora-line)] dark:bg-transparent dark:text-[var(--aurora-ink)] dark:hover:bg-[var(--aurora-hover)]"
-                        >
+                        <button type="button" className={styles.historyDone}>
                             Fechar
-                        </Button>
+                        </button>
                     </DialogClose>
                 </DialogFooter>
             </DialogContent>

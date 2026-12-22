@@ -9,14 +9,12 @@ import {
   ClipboardList,
   MessageSquare,
   Plus,
-  RefreshCw,
   Ship,
 } from "lucide-react";
 
 import { getOperations, type ImportOperation, type PurchaseItem } from "@/api/purchase";
 import { BareButton } from "@/components/ui/button";
 import { CreateOperationDialog } from "@/components/modules/purchases/CreateOperationDialog";
-import { SyncSOPDialog } from "@/components/modules/purchases/SyncSOPDialog";
 import { useUserContext } from "@/context/UserContext";
 import { useAuroraViewportScale } from "@/features/operacoes/aurora/use-aurora-viewport-scale";
 import styles from "@/features/compras/aurora/importacoes-aurora.module.css";
@@ -198,7 +196,6 @@ function ImportacoesContent() {
     sku: string | null;
   }>({ operationId: null, sku: null });
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [syncDialogOpen, setSyncDialogOpen] = useState(false);
 
   const selectedOperation = useMemo<ImportOperation | null>(() => {
     if (operations.length === 0) return null;
@@ -294,16 +291,6 @@ function ImportacoesContent() {
               US$
             </button>
           </div>
-
-          <BareButton
-            type="button"
-            className={styles.coastButton}
-            onClick={() => setSyncDialogOpen(true)}
-            title="Sincronizar operações com o S&OP"
-          >
-            <RefreshCw className="size-[15px]" aria-hidden="true" />
-            <span>S&OP</span>
-          </BareButton>
 
           <BareButton
             type="button"
@@ -481,11 +468,6 @@ function ImportacoesContent() {
       </div>
 
       <CreateOperationDialog open={createDialogOpen} onOpenChange={handleCreateDialogChange} />
-      <SyncSOPDialog
-        open={syncDialogOpen}
-        onOpenChange={setSyncDialogOpen}
-        operations={operations}
-      />
     </>
   );
 }

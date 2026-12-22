@@ -14,7 +14,6 @@ import {
   ArrowUpRight,
   Check,
   ChevronDown,
-  FileSpreadsheet,
   Maximize2,
   MessageSquare,
   Plus,
@@ -23,7 +22,6 @@ import {
 import { toast } from "sonner";
 import api from "@/services/api";
 import type { DashboardResponse } from "@/types/dashboard";
-import { Button } from "@/components/ui/button";
 import {
   Popover,
   PopoverContent,
@@ -40,7 +38,7 @@ import {
   useProductProfileCatalog,
   type ProductProfileCatalogItem,
 } from "@/hooks/use-product-profile";
-import type { WorkbenchRow } from "@/components/aurora/SpreadsheetWorkbench";
+import type { AdsInvestmentConferenceRow } from "@/components/modules/marketing/aurora/AdsInvestmentConferenceDialog";
 import { useSpreadsheetWorkbench } from "@/components/aurora/SpreadsheetWorkbenchContext";
 import type { MarketplaceEvent } from "@/data/marketplace-calendar";
 
@@ -56,8 +54,11 @@ const TikTokAdsImportDialog = dynamic(
   () => import("@/components/modules/marketing/TikTokAdsImportDialog").then((mod) => mod.TikTokAdsImportDialog),
   { ssr: false },
 );
-const SpreadsheetWorkbench = dynamic(
-  () => import("@/components/aurora/SpreadsheetWorkbench").then((mod) => mod.SpreadsheetWorkbench),
+const AdsInvestmentConferenceDialog = dynamic(
+  () =>
+    import("@/components/modules/marketing/aurora/AdsInvestmentConferenceDialog").then(
+      (mod) => mod.AdsInvestmentConferenceDialog,
+    ),
   { ssr: false },
 );
 import {
@@ -643,27 +644,23 @@ function MarketingPageContent() {
     toggleBanner,
   } = useSpreadsheetWorkbench();
 
-  const conference = useMemo(() => {
-    const channels = new Map<string, string>();
-    const rows: WorkbenchRow[] = performanceGrid.map((row, index) => {
-      const id = `${row.product_sku || row.product_name || "sem-sku"}::${row.week_start_date}::${row.channel}::${index}`;
-      channels.set(id, row.channel);
-      const pending = !(row.weekly_spent > 0);
-      return {
-        id,
-        identifier: row.product_sku || row.product_name || "—",
-        sourceLine: index + 1,
-        previousValue: pending ? "sem investimento" : fmtMoney(row.weekly_spent),
-        proposedValue: pending ? "a importar" : fmtMoney(row.weekly_spent),
-        difference: null,
-        reason: pending
-          ? `Semana de ${row.week_start_date} em ${row.channel} sem investimento registrado — importe a planilha do canal.`
-          : `Investimento já registrado em ${row.channel}.`,
-        pending,
-      };
-    });
-    return { rows, channels };
-  }, [performanceGrid]);
+  const conferenceRows = useMemo<AdsInvestmentConferenceRow[]>(
+    () =>
+      performanceGrid.map((row, index) => {
+        const pending = !(row.weekly_spent > 0);
+        return {
+          id: `${row.product_sku || row.product_name || "sem-sku"}::${row.week_start_date}::${row.channel}::${index}`,
+          sku: row.product_sku || row.product_name || "—",
+          productName: row.product_name?.trim() || null,
+          weekStart: row.week_start_date,
+          channelId: normalizeAdsChannel(row.channel, row.marketplace),
+          amount: row.weekly_spent,
+          pending,
+          importer: resolveAdImporter(row.channel),
+        };
+      }),
+    [performanceGrid],
+  );
 
   useEffect(() => () => closeWorkbench(), [closeWorkbench]);
 
@@ -1027,7 +1024,7 @@ function MarketingPageContent() {
                   type="button"
                   className={cn(styles.coastButton, styles.coastDemoButton)}
                   onClick={openWorkbench}
-                  title="Abrir a Mesa de Planilhas em tela cheia para conferir as semanas pendentes"
+                  title="Abrir a Conferência de investimento em Ads"
                 >
                   <Maximize2 className="size-[15px]" aria-hidden="true" />
                   <span>Conferir</span>
@@ -1292,53 +1289,21 @@ function MarketingPageContent() {
       )}
 
       {isWorkbenchOpen && (
-        <SpreadsheetWorkbench
+        <AdsInvestmentConferenceDialog
           open
           onClose={closeWorkbench}
-          stage="preview"
           title="Conferência de investimento em Ads"
-          subtitle={`${formattedDateRange} · semanas sem investimento aparecem como pendência`}
-          context={[
-            `${performanceGrid.length} linha(s) no período`,
-            `${performanceGrid.filter((row) => !(row.weekly_spent > 0)).length} pendência(s)`,
-            "Shopee · Mercado Livre · TikTok",
-          ]}
-          rows={conference.rows}
+          subtitle={formattedDateRange}
+          rows={conferenceRows}
           onlyPendingDefault
-          fileName="Grade de Ads do período"
           bannerCollapsed={bannerCollapsed}
           onRestoreBanner={toggleBanner}
-          canConfirm={false}
-          permissionReason="Esta mesa só confere pendências: a gravação é feita pelo importador de cada canal, com prévia antes de aplicar."
-          confirmLabel="Importar planilha do canal"
-          summary={
-            <p className="text-muted-foreground">
-              {performanceGrid.filter((row) => !(row.weekly_spent > 0)).length} de{" "}
-              {performanceGrid.length} linha(s) sem investimento registrado · a ação de cada linha
-              abre o importador do canal correspondente.
-            </p>
-          }
-          renderRowAction={(row) => {
-            const channel = conference.channels.get(row.id);
-            const importer = channel ? resolveAdImporter(channel) : null;
-            if (!row.pending || !importer) {
-              return <span className="text-[11px] text-muted-foreground">—</span>;
-            }
-            return (
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() => {
-                  closeWorkbench();
-                  openImporterForChannel(importer);
-                }}
-                className="gap-1"
-              >
-                <FileSpreadsheet className="size-3" aria-hidden="true" />
-                Importar
-              </Button>
-            );
+          zoom={effectiveAuroraZoom}
+          permissionNote="Os valores só são gravados após a confirmação no importador do canal."
+          onOpenImporter={(row) => {
+            if (!row.importer) return;
+            closeWorkbench();
+            openImporterForChannel(row.importer);
           }}
         />
       )}

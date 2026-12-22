@@ -555,10 +555,6 @@ function ProductFichaAurora({
                   style={
                     activeProduct?.hasDistinctName
                       ? {
-                          height: "auto",
-                          minHeight: 33,
-                          paddingTop: 4,
-                          paddingBottom: 4,
                           maxWidth: "min(280px, calc(100vw - 2rem))",
                         }
                       : undefined
@@ -596,13 +592,8 @@ function ProductFichaAurora({
                     />
                   )}
                   {activeProduct?.hasDistinctName ? (
-                    <span className="flex min-w-0 flex-col items-start text-left leading-tight">
-                      <span className="max-w-[190px] truncate font-medium">
-                        {activeProduct.name}
-                      </span>
-                      <span className="max-w-[190px] truncate font-mono text-[10.5px] font-normal opacity-70">
-                        {activeSku}
-                      </span>
+                    <span className="min-w-0 max-w-[190px] truncate font-medium">
+                      {activeProduct.name}
                     </span>
                   ) : (
                     <span>{activeProduct?.sku || activeSku || "SKU"}</span>

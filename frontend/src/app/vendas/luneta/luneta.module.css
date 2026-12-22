@@ -589,6 +589,393 @@
   outline-offset: 2px;
 }
 
+/* ---------------------------------------------------------------------------
+   Modal Histórico de Metas — superfície editorial Pareto Aurora
+   --------------------------------------------------------------------------- */
+.historyOverlay {
+  background: rgb(36 28 52 / 0.34);
+  -webkit-backdrop-filter: blur(6px) saturate(0.9);
+  backdrop-filter: blur(6px) saturate(0.9);
+}
+
+:global(.dark) .historyOverlay,
+:global([data-theme="dark"]) .historyOverlay {
+  background: rgb(9 7 16 / 0.62);
+}
+
+.historyDialog {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(680px, calc(100vw - 24px));
+  max-width: min(680px, calc(100vw - 24px));
+  max-height: min(86dvh, 720px);
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--aurora-line, #eae8ee);
+  border-radius: 20px;
+  background: var(--aurora-canvas, #ffffff);
+  color: var(--aurora-ink, #24212e);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.5),
+    0 28px 70px -28px rgb(27 18 43 / 0.48);
+}
+
+:global(.dark) .historyDialog,
+:global([data-theme="dark"]) .historyDialog {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.05),
+    0 28px 70px -24px rgb(0 0 0 / 0.68);
+}
+
+.historyHeader {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--aurora-line, #eae8ee);
+}
+
+.historyHeading {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.historyTitle {
+  margin: 0;
+  color: var(--aurora-ink, #24212e);
+  font: normal 22px/1.15 var(--aurora-serif, Georgia, "Times New Roman", serif);
+  letter-spacing: -0.03em;
+  text-align: left;
+}
+
+.historyDescription {
+  margin: 0;
+  color: var(--aurora-muted, #736f7e);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.historyClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  margin: -4px -6px 0 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--aurora-muted, #736f7e);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.historyClose:hover {
+  background: var(--aurora-hover, #f6f5fa);
+  color: var(--aurora-ink, #24212e);
+}
+
+.historyClose:focus-visible {
+  outline: 2px solid var(--aurora-purple, #7753d9);
+  outline-offset: 2px;
+}
+
+.historyTableWrap {
+  min-width: 0;
+  min-height: 0;
+  padding: 0 20px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.historyTable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--aurora-ink, #24212e);
+  font-size: 13px;
+}
+
+.historyTable thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--aurora-canvas, #fff);
+  height: 38px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--aurora-line, #eae8ee);
+  color: var(--aurora-muted, #736f7e);
+  font-size: 11px;
+  font-weight: 560;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.historyTable thead th:first-child {
+  padding-left: 4px;
+}
+
+.historyTable thead th:last-child {
+  padding-right: 4px;
+}
+
+.historyTable .historyColNumber {
+  text-align: right;
+}
+
+.historyRow {
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.historyRow:hover {
+  background: color-mix(in srgb, var(--aurora-hover, #f6f5fa) 82%, transparent);
+}
+
+.historyRow:focus-visible {
+  background: var(--aurora-hover, #f6f5fa);
+  box-shadow: inset 0 0 0 1.5px var(--aurora-purple, #7753d9);
+}
+
+.historyRowActive,
+.historyRowActive:hover {
+  background: color-mix(in srgb, var(--aurora-tint, #f0ebff) 58%, transparent);
+  box-shadow: inset 2px 0 0 var(--aurora-purple, #7753d9);
+}
+
+.historyRowActive:focus-visible {
+  box-shadow:
+    inset 2px 0 0 var(--aurora-purple, #7753d9),
+    inset 0 0 0 1.5px var(--aurora-purple, #7753d9);
+}
+
+.historyTable tbody th,
+.historyTable tbody td {
+  padding: 13px 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--aurora-line, #eae8ee) 76%, transparent);
+  vertical-align: middle;
+}
+
+.historyTable tbody th:first-child,
+.historyTable tbody td:first-child {
+  padding-left: 4px;
+}
+
+.historyTable tbody td:last-child {
+  padding-right: 4px;
+}
+
+.historyTable tbody tr:last-child th,
+.historyTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.historyPeriod {
+  text-align: left;
+  font-weight: inherit;
+  white-space: nowrap;
+}
+
+.historyPeriodText {
+  color: var(--aurora-ink, #24212e);
+  font-size: 13px;
+  font-weight: 560;
+  letter-spacing: -0.01em;
+}
+
+.historyCurrent {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--aurora-purple, #7753d9) 13%, transparent);
+  color: var(--aurora-deep, #6842c2);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  vertical-align: middle;
+}
+
+.historyCell {
+  color: var(--aurora-muted, #736f7e);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  white-space: nowrap;
+}
+
+.historyTable .historyCellNumber {
+  text-align: right;
+}
+
+.historyTable .historyCellReal {
+  color: var(--aurora-green, #118366);
+  font-weight: 600;
+}
+
+.historyCellChevron {
+  width: 24px;
+  padding-left: 4px;
+  color: var(--aurora-soft, #8a8696);
+  text-align: right;
+}
+
+.historyCellChevron svg {
+  display: block;
+  margin-left: auto;
+  transition:
+    transform 140ms ease,
+    color 140ms ease;
+}
+
+.historyRow:hover .historyCellChevron svg,
+.historyRow:focus-visible .historyCellChevron svg {
+  color: var(--aurora-deep, #6842c2);
+  transform: translateX(2px);
+}
+
+.historyRowActive .historyCellChevron svg {
+  color: var(--aurora-purple, #7753d9);
+}
+
+.historyFooter {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--aurora-line, #eae8ee);
+}
+
+.historyHint {
+  color: var(--aurora-muted, #736f7e);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.historyDone {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--aurora-line, #eae8ee);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--aurora-ink, #24212e);
+  box-shadow: none;
+  font-size: 12.5px;
+  font-weight: 520;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease;
+}
+
+.historyDone:hover {
+  background: var(--aurora-hover, #f6f5fa);
+  border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 30%, var(--aurora-line, #eae8ee));
+  color: var(--aurora-deep, #6842c2);
+}
+
+.historyDone:focus-visible {
+  outline: 2px solid var(--aurora-purple, #7753d9);
+  outline-offset: 2px;
+}
+
+@media (max-width: 560px) {
+  .historyDialog {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    border-radius: 18px;
+  }
+
+  .historyHeader {
+    padding: 16px 16px 12px;
+  }
+
+  .historyTitle {
+    font-size: 20px;
+  }
+
+  .historyTableWrap {
+    padding: 0 12px;
+  }
+
+  .historyTable {
+    font-size: 12px;
+  }
+
+  .historyTable thead th {
+    height: 34px;
+    padding: 8px 6px;
+    font-size: 10.5px;
+  }
+
+  .historyTable tbody th,
+  .historyTable tbody td {
+    padding: 11px 6px;
+  }
+
+  .historyPeriodText {
+    font-size: 12.5px;
+  }
+
+  .historyCurrent {
+    margin-left: 5px;
+    padding: 1px 5px;
+    font-size: 9.5px;
+  }
+
+  .historyCell {
+    font-size: 12px;
+  }
+
+  .historyCellChevron {
+    width: 18px;
+    padding-left: 2px;
+  }
+
+  .historyFooter {
+    justify-content: flex-end;
+    padding: 10px 14px 12px;
+  }
+
+  .historyHint {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .historyClose,
+  .historyRow,
+  .historyCellChevron svg,
+  .historyDone {
+    transition: none;
+  }
+}
+
 @container (max-width: 900px) {
   .goalsBody {
     --body-pad: 18px;

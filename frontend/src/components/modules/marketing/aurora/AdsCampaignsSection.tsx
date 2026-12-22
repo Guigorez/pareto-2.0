@@ -1396,7 +1396,7 @@ export function AdsCampaignsSection({
                 }}
               >
                 <ListFilter className="size-4 text-muted-foreground" aria-hidden="true" />
-                <span className="flex-1">Conferir pendências (Mesa de planilhas)</span>
+                <span className="flex-1">Conferir investimento em Ads</span>
                 <ChevronRight className="size-3.5 text-muted-foreground" aria-hidden="true" />
               </button>
             </div>
