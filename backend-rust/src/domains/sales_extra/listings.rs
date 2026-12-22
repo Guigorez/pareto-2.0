@@ -160,6 +160,7 @@ struct Product {
     first_seen: usize,
     qty: i64,
     revenue: f64,
+    ads_revenue: f64,
     cost: f64,
     tax_credit: f64,
     channel_revenue: HashMap<String, f64>,
@@ -199,7 +200,7 @@ async fn top_products(
         .map(normalize)
         .filter(|s| !s.is_empty())
         .collect();
-    let sales=sqlx::query("SELECT id::bigint AS id,total_value::float8 AS revenue,channel,status,uf,real_freight::float8 AS real_freight,items::text AS items FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND upper(trim(coalesce(status,''))) NOT IN ('REFUNDED','REEMBOLSADO','REEMBOLSADA','CANCELED','CANCELLED','CANCELADO','CANCELADA','RETURNED','DEVOLVIDO','DEVOLVIDA','ESTORNADO','ESTORNADA','NOTFOUND','TO_CONFIRM') AND upper(trim(coalesce(status,''))) NOT LIKE ALL(ARRAY['%CANCEL%','%REFUND%','%REEMBOLS%','%RETURN%','%DEVOLV%','%ESTORN%','%TO_CONFIRM%']) ORDER BY id")
+    let sales=sqlx::query("SELECT id::bigint AS id,total_value::float8 AS revenue,channel,status,uf,real_freight::float8 AS real_freight,real_ads_cost::float8 AS real_ads_cost,items::text AS items FROM sales WHERE company_id=$1 AND issue_date >= $2 AND issue_date <= $3 AND upper(trim(coalesce(status,''))) NOT IN ('REFUNDED','REEMBOLSADO','REEMBOLSADA','CANCELED','CANCELLED','CANCELADO','CANCELADA','RETURNED','DEVOLVIDO','DEVOLVIDA','ESTORNADO','ESTORNADA','NOTFOUND','TO_CONFIRM') AND upper(trim(coalesce(status,''))) NOT LIKE ALL(ARRAY['%CANCEL%','%REFUND%','%REEMBOLS%','%RETURN%','%DEVOLV%','%ESTORN%','%TO_CONFIRM%']) ORDER BY id")
         .bind(company).bind(start).bind(end).fetch_all(&state.db).await.map_err(|_|crate::ApiError::Internal)?;
     let ids: Vec<i64> = sales
         .iter()
@@ -371,6 +372,10 @@ async fn top_products(
             .try_get::<Option<f64>, _>("revenue")
             .map_err(|_| crate::ApiError::Internal)?
             .unwrap_or(0.);
+        let ads_attributed = sale
+            .try_get::<Option<f64>, _>("real_ads_cost")
+            .map_err(|_| crate::ApiError::Internal)?
+            .is_some_and(|value| value > 0.0);
         let stored = item_map.remove(&id);
         let real_freight = if stored.is_some() {
             sale.try_get::<Option<f64>, _>("real_freight")
@@ -485,6 +490,9 @@ async fn top_products(
             }
             p.qty += qty as i64;
             p.revenue += rev;
+            if ads_attributed {
+                p.ads_revenue += rev;
+            }
             p.cost += cost + deduction;
             p.tax_credit += credits.get(&key).copied().unwrap_or(0.0) * qty;
             *p.channel_revenue.entry(channel.clone()).or_default() += rev;
@@ -523,23 +531,14 @@ async fn top_products(
                 })
                 .sum();
             let margin = p.revenue - p.cost - ads + p.tax_credit;
-            let decimal = |value| format!("{value:.1}").parse::<f64>().unwrap_or(0.0);
-            let margin_pct = if p.revenue > 0.0 {
-                decimal(margin / p.revenue * 100.0)
-            } else {
-                0.0
-            };
-            let ads_pct = if p.revenue > 0.0 {
-                decimal(ads / p.revenue * 100.0)
-            } else {
-                0.0
-            };
+            let margin_pct = percent_1dp(margin, p.revenue);
+            let (acos_pct, tacos_pct) = ads_percentages(ads, p.ads_revenue, p.revenue);
             (
                 p.first_seen,
                 json!({
                     "product_sku":key,"product_name":p.name,"orders_count":p.orders.len(),
                     "items_sold":p.qty,"total_revenue":p.revenue,"margin_percent":margin_pct,
-                    "acos":ads_pct,"tacos":ads_pct,"image_url":p.image,
+                    "acos":acos_pct,"tacos":tacos_pct,"image_url":p.image,
                 }),
             )
         })
@@ -560,6 +559,22 @@ async fn top_products(
     }
     Ok(Json(result.into_iter().map(|(_, v)| v).collect()))
 }
+fn percent_1dp(numerator: f64, denominator: f64) -> f64 {
+    if denominator <= 0.0 {
+        return 0.0;
+    }
+    format!("{:.1}", numerator / denominator * 100.0)
+        .parse::<f64>()
+        .unwrap_or(0.0)
+}
+
+fn ads_percentages(ads: f64, ads_revenue: f64, total_revenue: f64) -> (f64, f64) {
+    (
+        percent_1dp(ads, ads_revenue),
+        percent_1dp(ads, total_revenue),
+    )
+}
+
 fn normalize(value: &str) -> String {
     value
         .to_lowercase()
@@ -569,4 +584,22 @@ fn normalize(value: &str) -> String {
         .replace(['ó', 'ò', 'ô', 'õ', 'ö'], "o")
         .replace(['ú', 'ù', 'û', 'ü'], "u")
         .replace('ç', "c")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn acos_uses_ads_revenue_while_tacos_uses_total_revenue() {
+        let (acos, tacos) = ads_percentages(10.0, 100.0, 200.0);
+        assert_eq!(acos, 10.0);
+        assert_eq!(tacos, 5.0);
+        assert!(tacos < acos);
+
+        // Without Ads-attributed revenue ACOS must not silently copy TACOS.
+        let (acos, tacos) = ads_percentages(10.0, 0.0, 200.0);
+        assert_eq!(acos, 0.0);
+        assert_eq!(tacos, 5.0);
+    }
 }

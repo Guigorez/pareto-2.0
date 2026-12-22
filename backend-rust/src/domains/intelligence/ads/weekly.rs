@@ -270,12 +270,89 @@ fn valid_sale(status: &str) -> bool {
             .iter()
             .any(|token| s.contains(token))
 }
-fn estimate_ads_revenue(revenue: f64, orders: i64, ads: i64) -> f64 {
-    if revenue <= 0.0 || orders <= 0 || ads <= 0 {
-        0.0
-    } else {
-        round(revenue * ads.min(orders) as f64 / orders as f64, 2)
+fn estimate_ads_revenue(
+    revenue: f64,
+    orders: i64,
+    ads_orders: i64,
+    items: i64,
+    ads_items: i64,
+) -> f64 {
+    if revenue <= 0.0 {
+        return 0.0;
     }
+    if ads_items > 0 && items > 0 {
+        round(revenue * ads_items.min(items) as f64 / items as f64, 2)
+    } else if ads_orders > 0 && orders > 0 {
+        round(revenue * ads_orders.min(orders) as f64 / orders as f64, 2)
+    } else {
+        0.0
+    }
+}
+
+#[derive(Clone, Copy)]
+struct AdsAttributionInput {
+    reported_revenue: f64,
+    erp_revenue: f64,
+    erp_orders: i64,
+    ads_orders: i64,
+    erp_items: i64,
+    ads_items: i64,
+}
+
+fn day_ads_revenue(input: &AdsAttributionInput) -> (f64, bool) {
+    if input.reported_revenue > 0.0 {
+        (round(input.reported_revenue, 2), false)
+    } else {
+        (
+            estimate_ads_revenue(
+                input.erp_revenue,
+                input.erp_orders,
+                input.ads_orders,
+                input.erp_items,
+                input.ads_items,
+            ),
+            true,
+        )
+    }
+}
+
+fn percent(numerator: f64, denominator: f64) -> Option<f64> {
+    (denominator > 0.0).then(|| round(numerator / denominator * 100.0, 1))
+}
+
+fn compute_ads_attribution(days: &[AdsAttributionInput]) -> (Vec<f64>, f64) {
+    let mut per_day = Vec::with_capacity(days.len());
+    let mut fallback_ads = 0.0;
+    let mut fallback_revenue = 0.0;
+    let mut fallback_orders = 0i64;
+    let mut fallback_ads_orders = 0i64;
+    let mut fallback_matched = 0i64;
+    for input in days {
+        let (ads_rev, used_fallback) = day_ads_revenue(input);
+        per_day.push(ads_rev);
+        if used_fallback {
+            fallback_ads += ads_rev;
+            fallback_revenue += input.erp_revenue;
+            fallback_orders += input.erp_orders;
+            fallback_ads_orders += input.ads_orders;
+            if input.erp_revenue > 0.0 && input.erp_orders > 0 && input.ads_orders > 0 {
+                fallback_matched += input.ads_orders.min(input.erp_orders);
+            }
+        }
+    }
+    let effective = fallback_ads_orders.min(fallback_orders);
+    let spillover = if effective > fallback_matched
+        && fallback_orders > fallback_matched
+        && fallback_revenue > fallback_ads
+    {
+        (fallback_revenue - fallback_ads)
+            * ((effective - fallback_matched) as f64
+                / (fallback_orders - fallback_matched) as f64)
+    } else {
+        0.0
+    };
+    let total = round(per_day.iter().sum::<f64>() + spillover, 2);
+    (per_day, total)
 }
 
 pub(crate) async fn build_grid(
@@ -688,30 +765,19 @@ pub(crate) async fn build_grid(
             }
             inputs.push((d, m, order_ids.len() as i64, items, revenue));
         }
-        let ads_days: Vec<f64> = inputs
+        let attribution_inputs: Vec<AdsAttributionInput> = inputs
             .iter()
-            .map(|(_, m, o, _, rev)| estimate_ads_revenue(*rev, *o, m.orders_ads))
+            .map(|(_, m, orders, items, rev)| AdsAttributionInput {
+                reported_revenue: m.revenue,
+                erp_revenue: *rev,
+                erp_orders: *orders,
+                ads_orders: m.orders_ads,
+                erp_items: *items,
+                ads_items: m.items_sold,
+            })
             .collect();
-        let sum_ads: f64 = ads_days.iter().sum();
+        let (ads_days, ads_total) = compute_ads_attribution(&attribution_inputs);
         let sum_rev: f64 = inputs.iter().map(|v| v.4).sum();
-        let sum_orders: i64 = inputs.iter().map(|v| v.2).sum();
-        let sum_ads_orders: i64 = inputs.iter().map(|v| v.1.orders_ads).sum();
-        let matched: i64 = inputs
-            .iter()
-            .filter(|v| v.4 > 0.0 && v.2 > 0 && v.1.orders_ads > 0)
-            .map(|v| v.1.orders_ads.min(v.2))
-            .sum();
-        let effective = sum_ads_orders.min(sum_orders);
-        let ads_total = if effective > matched && sum_orders > matched && sum_rev > sum_ads {
-            round(
-                sum_ads
-                    + (sum_rev - sum_ads)
-                        * ((effective - matched) as f64 / (sum_orders - matched) as f64),
-                2,
-            )
-        } else {
-            round(sum_ads, 2)
-        };
         let mut days = Vec::new();
         let (
             mut weekly_budget,
@@ -727,7 +793,7 @@ pub(crate) async fn build_grid(
         for (idx, (d, m, orders, items, rev)) in inputs.iter().enumerate() {
             let ads_rev = ads_days[idx];
             let sources:Vec<Value>=day_records.iter().filter(|s|s.day==*d).map(|s|json!({"product_sku":s.sku.trim(),"budget":s.budget,"spent":s.spent,"orders_with_ads":s.orders_ads,"total_orders":s.total_orders,"impressions":s.impressions,"clicks":s.clicks,"revenue":s.revenue,"items_sold":s.items_sold,"add_to_cart":s.add_to_cart})).collect();
-            days.push(json!({"date":d,"budget":m.budget,"spent":m.spent,"orders_with_ads":m.orders_ads,"total_orders":orders,"total_items":items,"impressions":m.impressions,"clicks":m.clicks,"revenue":round(ads_rev,2),"total_sales_revenue":rev,"sources":sources,"items_sold":m.items_sold,"add_to_cart":m.add_to_cart,"acos":if ads_rev>0.0{Some(round(m.spent/ads_rev*100.0,1))}else{None::<f64>},"tacos":if *rev>0.0{Some(round(m.spent/rev*100.0,1))}else{None::<f64>}}));
+            days.push(json!({"date":d,"budget":m.budget,"spent":m.spent,"orders_with_ads":m.orders_ads,"total_orders":orders,"total_items":items,"impressions":m.impressions,"clicks":m.clicks,"revenue":round(ads_rev,2),"total_sales_revenue":rev,"sources":sources,"items_sold":m.items_sold,"add_to_cart":m.add_to_cart,"acos":percent(m.spent,ads_rev),"tacos":percent(m.spent,*rev)}));
             weekly_budget += m.budget;
             weekly_spent += m.spent;
             weekly_impressions += m.impressions;
@@ -738,16 +804,8 @@ pub(crate) async fn build_grid(
             weekly_orders += orders;
             weekly_items += items;
         }
-        let tacos = if sum_rev > 0.0 {
-            Some(weekly_spent / sum_rev * 100.0)
-        } else {
-            None
-        };
-        let acos = if ads_total > 0.0 {
-            Some(round(weekly_spent / ads_total * 100.0, 1))
-        } else {
-            None
-        };
+        let tacos = percent(weekly_spent, sum_rev).map(|value| round(value, 1));
+        let acos = percent(weekly_spent, ads_total).map(|value| round(value, 1));
         let mut target_margin = None;
         let mut margins = Vec::new();
         for member in &members {
@@ -1091,4 +1149,71 @@ pub(super) async fn audit(
     db(sqlx::query("INSERT INTO audit_events(occurred_at,company_id,actor_type,actor_id,actor_name_snapshot,action,entity_type,entity_id,entity_label_snapshot,outcome,changes_json,source_client,request_id,created_at) VALUES(now(),$1,'user',$2,(SELECT name FROM \"user\" WHERE id=$2),$3,'ad_spend',$4,$5,'success',$6,'web',$7,now())")
         .bind(company).bind(actor).bind(action).bind(entity_id.map(|id| id.to_string())).bind(label).bind(changes.to_string()).bind(headers.get("x-request-id").and_then(|v|v.to_str().ok())).execute(&mut **tx).await)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input(
+        reported_revenue: f64,
+        erp_revenue: f64,
+        erp_orders: i64,
+        ads_orders: i64,
+        erp_items: i64,
+        ads_items: i64,
+    ) -> AdsAttributionInput {
+        AdsAttributionInput {
+            reported_revenue,
+            erp_revenue,
+            erp_orders,
+            ads_orders,
+            erp_items,
+            ads_items,
+        }
+    }
+
+    #[test]
+    fn reported_revenue_takes_priority_over_erp_estimate() {
+        let day = input(800.0, 1000.0, 1, 1, 10, 2);
+        let (per_day, total) = compute_ads_attribution(&[day]);
+        assert_eq!(per_day, vec![800.0]);
+        assert_eq!(total, 800.0);
+
+        let acos = percent(100.0, total).unwrap();
+        let tacos = percent(100.0, day.erp_revenue).unwrap();
+        assert_eq!(acos, 12.5);
+        assert_eq!(tacos, 10.0);
+        assert!(tacos < acos);
+    }
+
+    #[test]
+    fn fallback_uses_items_so_one_order_with_two_items_gets_half_revenue() {
+        let day = input(0.0, 200.0, 1, 1, 2, 1);
+        let (per_day, total) = compute_ads_attribution(&[day]);
+        assert_eq!(per_day, vec![100.0]);
+        assert_eq!(total, 100.0);
+    }
+
+    #[test]
+    fn zero_ads_revenue_keeps_acos_none_and_tacos_some() {
+        let day = input(0.0, 500.0, 2, 0, 2, 0);
+        let (per_day, total) = compute_ads_attribution(&[day]);
+        assert_eq!(per_day, vec![0.0]);
+        assert_eq!(total, 0.0);
+        assert_eq!(percent(100.0, total), None);
+        assert_eq!(percent(100.0, day.erp_revenue), Some(20.0));
+    }
+
+    #[test]
+    fn spillover_only_applies_to_days_using_erp_fallback() {
+        let reported = input(800.0, 1000.0, 1, 1, 0, 0);
+        let fallback_a = input(0.0, 1000.0, 1, 2, 0, 0);
+        let fallback_b = input(0.0, 1000.0, 2, 0, 0, 0);
+        let (per_day, total) = compute_ads_attribution(&[reported, fallback_a, fallback_b]);
+        assert_eq!(per_day, vec![800.0, 1000.0, 0.0]);
+        // Spillover calculado apenas nos dias de fallback: 1000 + 1000 * (1/2) = 1500.
+        // O dia reportado permanece em 800, total = 800 + 1500 = 2300.
+        assert_eq!(total, 2300.0);
+    }
 }

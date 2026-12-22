@@ -173,7 +173,10 @@ function addDayToCampaign(campaign: MutableCampaign, day: AdSpendDailyGrid) {
   existing.clicks += clicks
   existing.revenue += revenue
   if (existing.total_sales_revenue != null || day.total_sales_revenue != null) {
-    existing.total_sales_revenue = (existing.total_sales_revenue || 0) + (day.total_sales_revenue || 0)
+    existing.total_sales_revenue = Math.max(
+      existing.total_sales_revenue ?? 0,
+      day.total_sales_revenue ?? 0,
+    );
   }
   existing.items_sold += day.items_sold || 0
   existing.add_to_cart += addToCart

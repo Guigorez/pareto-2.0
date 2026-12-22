@@ -71,6 +71,34 @@ struct Spend {
     ads_group_id: Option<i64>,
     category: String,
     marketplace: Option<String>,
+    revenue: f64,
+    items_sold: i64,
+}
+
+#[derive(Clone, Default)]
+struct SpendDay {
+    orders_with_ads: i64,
+    revenue: f64,
+    items_sold: i64,
+}
+
+fn estimate_ads_revenue(
+    revenue: f64,
+    orders: i64,
+    ads_orders: i64,
+    items: i64,
+    ads_items: i64,
+) -> f64 {
+    if revenue <= 0.0 {
+        return 0.0;
+    }
+    if ads_items > 0 && items > 0 {
+        round2(revenue * ads_items.min(items) as f64 / items as f64)
+    } else if ads_orders > 0 && orders > 0 {
+        round2(revenue * ads_orders.min(orders) as f64 / orders as f64)
+    } else {
+        0.0
+    }
 }
 
 async fn dashboard(
@@ -253,7 +281,8 @@ pub(crate) async fn dashboard_data(
     let mut valid_orders = HashSet::new();
     let mut total_revenue = 0.0;
     let mut total_cost = 0.0;
-    let mut sku_daily: HashMap<(String, String, NaiveDate), (HashSet<i64>, f64)> = HashMap::new();
+    let mut sku_daily: HashMap<(String, String, NaiveDate), (HashSet<i64>, f64, i64)> =
+        HashMap::new();
     for sale in &sales {
         if !valid_status(&sale.status) {
             continue;
@@ -296,13 +325,15 @@ pub(crate) async fn dashboard_data(
             let v = sku_daily.entry(k).or_default();
             v.0.insert(sale.id);
             v.1 += revenue;
+            v.2 += item.quantity as i64;
         }
     }
     let total_budget: f64 = spends.iter().map(|s| s.budget).sum();
     let total_spent: f64 = spends.iter().map(|s| s.spent).sum();
-    let mut spend_groups: HashMap<(Vec<String>, String), HashMap<NaiveDate, i64>> = HashMap::new();
+    let mut spend_groups: HashMap<(Vec<String>, String), HashMap<NaiveDate, SpendDay>> =
+        HashMap::new();
     for row in &spends {
-        if row.orders_with_ads <= 0 {
+        if row.orders_with_ads <= 0 && row.revenue <= 0.0 {
             continue;
         }
         let channel = normalize_channel(
@@ -333,55 +364,71 @@ pub(crate) async fn dashboard_data(
             vec![row.sku.trim().to_owned()]
         };
         let key = (members, channel);
-        *spend_groups
+        let entry = spend_groups
             .entry(key)
             .or_default()
             .entry(row.day)
-            .or_default() += row.orders_with_ads;
+            .or_default();
+        entry.orders_with_ads += row.orders_with_ads;
+        entry.revenue += row.revenue;
+        entry.items_sold += row.items_sold;
     }
     let mut attributed = 0.0;
-    for ((members, channel), orders_by_day) in spend_groups {
-        let mut dates: HashSet<NaiveDate> = orders_by_day.keys().copied().collect();
+    for ((members, channel), spend_by_day) in spend_groups {
+        let mut dates: HashSet<NaiveDate> = spend_by_day.keys().copied().collect();
         for ((sku, ch, day), _) in &sku_daily {
             if members.contains(sku) && ch == &channel {
                 dates.insert(*day);
             }
         }
+        let mut fallback_ads = 0.0;
+        let mut fallback_revenue = 0.0;
+        let mut fallback_orders = 0_i64;
+        let mut fallback_ads_orders = 0_i64;
+        let mut fallback_matched = 0_i64;
         let mut daily_ads = 0.0;
-        let mut matched = 0_i64;
-        let mut orders_total = 0_i64;
-        let mut ads_total = 0_i64;
-        let mut revenue_total = 0.0;
         for day in dates {
             let mut order_ids: HashSet<i64> = HashSet::new();
             let mut rev = 0.0;
+            let mut items = 0_i64;
             for member in &members {
-                if let Some((orders, r)) = sku_daily.get(&(member.clone(), channel.clone(), day)) {
+                if let Some((orders, r, it)) =
+                    sku_daily.get(&(member.clone(), channel.clone(), day))
+                {
                     order_ids.extend(orders.iter().copied());
                     rev += r;
+                    items += it;
                 }
             }
-            let orders = order_ids.len() as i64;
-            let ads = orders_by_day.get(&day).copied().unwrap_or(0);
-            let day_ads = if rev > 0.0 && orders > 0 && ads > 0 {
-                round2(rev * (ads.min(orders) as f64 / orders as f64))
+            let sales_orders = order_ids.len() as i64;
+            let spend = spend_by_day.get(&day).cloned().unwrap_or_default();
+            let ads = spend.orders_with_ads;
+            let used_fallback = spend.revenue <= 0.0;
+            let day_ads = if used_fallback {
+                estimate_ads_revenue(rev, sales_orders, ads, items, spend.items_sold)
             } else {
-                0.0
+                round2(spend.revenue)
             };
             daily_ads += day_ads;
-            revenue_total += rev;
-            orders_total += orders;
-            ads_total += ads;
-            if rev > 0.0 && orders > 0 && ads > 0 {
-                matched += ads.min(orders);
+            if used_fallback {
+                fallback_ads += day_ads;
+                fallback_revenue += rev;
+                fallback_orders += sales_orders;
+                fallback_ads_orders += ads;
+                if rev > 0.0 && sales_orders > 0 && ads > 0 {
+                    fallback_matched += ads.min(sales_orders);
+                }
             }
         }
-        let effective = ads_total.min(orders_total);
-        if effective > matched && orders_total > matched && revenue_total > daily_ads {
-            let spill = effective - matched;
-            let remaining = orders_total - matched;
+        let effective = fallback_ads_orders.min(fallback_orders);
+        if effective > fallback_matched
+            && fallback_orders > fallback_matched
+            && fallback_revenue > fallback_ads
+        {
+            let spill = effective - fallback_matched;
+            let remaining = fallback_orders - fallback_matched;
             daily_ads = (daily_ads
-                + (revenue_total - daily_ads) * (spill as f64 / remaining as f64) * 100.0)
+                + (fallback_revenue - fallback_ads) * (spill as f64 / remaining as f64) * 100.0)
                 .round()
                 / 100.0;
         }
@@ -407,7 +454,7 @@ async fn load_spends(
     start: NaiveDate,
     end: NaiveDate,
 ) -> Result<Vec<Spend>, crate::ApiError> {
-    let rows=sqlx::query("SELECT trim(product_sku) AS sku,channel,spend_date,coalesce(budget,0)::float8 AS budget,coalesce(spent,0)::float8 AS spent,coalesce(orders_with_ads,0)::bigint AS orders_with_ads,ads_group_id::bigint AS ads_group_id,coalesce(ads_category,'DIARIO') AS ads_category,marketplace FROM ad_spend WHERE company_id=$1 AND spend_date >= $2 AND spend_date <= $3").bind(company).bind(start).bind(end).fetch_all(db).await.map_err(|_|crate::ApiError::Internal)?;
+    let rows=sqlx::query("SELECT trim(product_sku) AS sku,channel,spend_date,coalesce(budget,0)::float8 AS budget,coalesce(spent,0)::float8 AS spent,coalesce(orders_with_ads,0)::bigint AS orders_with_ads,ads_group_id::bigint AS ads_group_id,coalesce(ads_category,'DIARIO') AS ads_category,marketplace,coalesce(revenue,0)::float8 AS revenue,coalesce(items_sold,0)::bigint AS items_sold FROM ad_spend WHERE company_id=$1 AND spend_date >= $2 AND spend_date <= $3").bind(company).bind(start).bind(end).fetch_all(db).await.map_err(|_|crate::ApiError::Internal)?;
     rows.into_iter()
         .map(|r| {
             Ok(Spend {
@@ -431,6 +478,12 @@ async fn load_spends(
                     .map_err(|_| crate::ApiError::Internal)?,
                 marketplace: r
                     .try_get("marketplace")
+                    .map_err(|_| crate::ApiError::Internal)?,
+                revenue: r
+                    .try_get("revenue")
+                    .map_err(|_| crate::ApiError::Internal)?,
+                items_sold: r
+                    .try_get("items_sold")
                     .map_err(|_| crate::ApiError::Internal)?,
             })
         })

@@ -130,6 +130,16 @@ const EMPTY_ADS_GRID: AdSpendWeeklyGrid[] = [];
 const ACTIONS_STORAGE_KEY = "pareto.ads.actions.v1";
 const PLAN_CHANNEL_IDS: ConcreteAdsChannelId[] = ["SHOPEE", "ML", "AMAZON", "MAGALU", "TIKTOK"];
 
+// Valores de canal aceitos pelo filtro do /sales/dashboard (nomes exibidos em channel_performance).
+const SALES_DASHBOARD_CHANNEL_BY_ID: Record<ConcreteAdsChannelId, string> = {
+  ML: "MERCADO LIVRE",
+  SHOPEE: "SHOPEE",
+  AMAZON: "AMAZON",
+  MAGALU: "MAGALU",
+  TIKTOK: "TIKTOK",
+  SITE: "SITE",
+};
+
 type AdImporter = "shopee" | "meli" | "tiktok";
 
 /** Canal da grade de Ads → importador que grava a planilha daquele canal. */
@@ -410,8 +420,11 @@ function MarketingPageContent() {
   });
   const comparisonGrid = comparisonQuery.data ?? EMPTY_ADS_GRID;
 
+  const salesChannel =
+    selectedChannel === "ALL" ? null : SALES_DASHBOARD_CHANNEL_BY_ID[selectedChannel];
+
   const salesQuery = useQuery({
-    queryKey: ["ads-sales-summary", performanceRange.start, performanceRange.end],
+    queryKey: ["ads-sales-summary", performanceRange.start, performanceRange.end, salesChannel ?? "ALL"],
     queryFn: async () => {
       const params = new URLSearchParams({
         start_date: performanceRange.start,
@@ -420,6 +433,7 @@ function MarketingPageContent() {
         include_previous: "false",
         include_month: "false",
       });
+      if (salesChannel) params.set("channel", salesChannel);
       const { data } = await api.get<DashboardResponse>(`/sales/dashboard?${params.toString()}`);
       return data;
     },
@@ -428,7 +442,12 @@ function MarketingPageContent() {
   const salesOrders = salesQuery.isError ? null : (salesQuery.data?.kpis.total_orders ?? null);
 
   const comparisonSalesQuery = useQuery({
-    queryKey: ["ads-sales-summary", comparisonRange.start, comparisonRange.end],
+    queryKey: [
+      "ads-sales-summary",
+      comparisonRange.start,
+      comparisonRange.end,
+      salesChannel ?? "ALL",
+    ],
     enabled: isComparing,
     queryFn: async () => {
       const params = new URLSearchParams({
@@ -438,6 +457,7 @@ function MarketingPageContent() {
         include_previous: "false",
         include_month: "false",
       });
+      if (salesChannel) params.set("channel", salesChannel);
       const { data } = await api.get<DashboardResponse>(`/sales/dashboard?${params.toString()}`);
       return data;
     },

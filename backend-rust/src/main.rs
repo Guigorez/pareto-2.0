@@ -1602,11 +1602,12 @@ fn hourly_series(rows: &[Sale], day: NaiveDate) -> HourlySeries {
 fn products(rows: &[Sale]) -> Vec<Product> {
     let mut m: BTreeMap<
         (String, String),
-        (f64, f64, f64, f64, f64, i64, std::collections::HashSet<i64>),
+        (f64, f64, f64, f64, f64, f64, i64, std::collections::HashSet<i64>),
     > = BTreeMap::new();
     let mut ads_seen = std::collections::HashSet::<(String, String, String)>::new();
     for s in rows {
         let sale_items = cached_items(s);
+        let ads_attributed = s.ads.is_some_and(|spend| spend > 0.);
         // Python allocates the full order total (including buyer freight) across
         // products by each item's share of the merchandise value.
         let order_weight: f64 = sale_items.iter().map(|item| item.price * item.qty).sum();
@@ -1623,9 +1624,18 @@ fn products(rows: &[Sale]) -> Vec<Product> {
                 i.name.clone()
             };
             let sku_key = i.sku.clone().unwrap_or_default();
-            let e = m
-                .entry((sku_key.clone(), name.clone()))
-                .or_insert_with(|| (0., 0., 0., 0., 0., 0, std::collections::HashSet::new()));
+            let e = m.entry((sku_key.clone(), name.clone())).or_insert_with(|| {
+                (
+                    0.,
+                    0.,
+                    0.,
+                    0.,
+                    0.,
+                    0.,
+                    0,
+                    std::collections::HashSet::new(),
+                )
+            });
             let item_weight = i.price * i.qty;
             let item_revenue = if order_weight > 0. {
                 s.revenue * item_weight / order_weight
@@ -1641,29 +1651,38 @@ fn products(rows: &[Sale]) -> Vec<Product> {
             {
                 e.4 += i.dashboard_ads_spend;
             }
-            e.5 += i.qty as i64;
-            e.6.insert(s.id);
+            if ads_attributed {
+                e.5 += item_revenue;
+            }
+            e.6 += i.qty as i64;
+            e.7.insert(s.id);
         }
     }
     let mut out: Vec<_> = m
         .into_iter()
         .map(
-            |((sku, name), (rev, cost, deductions, tax_credit, ads, qty, orders))| Product {
-                product_sku: if sku.is_empty() { None } else { Some(sku) },
-                product_name: name,
-                orders_count: orders.len() as i64,
-                items_sold: qty,
-                total_revenue: round(rev),
-                margin_percent: ((if rev > 0. {
-                    (rev - cost - deductions - ads + tax_credit) / rev * 100.
-                } else {
-                    0.
-                }) * 10.0)
-                    .round_ties_even()
-                    / 10.0,
-                acos: round(if rev > 0. { ads / rev * 100. } else { 0. }),
-                tacos: round(if rev > 0. { ads / rev * 100. } else { 0. }),
-                image_url: None,
+            |((sku, name), (rev, cost, deductions, tax_credit, ads, ads_revenue, qty, orders))| {
+                Product {
+                    product_sku: if sku.is_empty() { None } else { Some(sku) },
+                    product_name: name,
+                    orders_count: orders.len() as i64,
+                    items_sold: qty,
+                    total_revenue: round(rev),
+                    margin_percent: ((if rev > 0. {
+                        (rev - cost - deductions - ads + tax_credit) / rev * 100.
+                    } else {
+                        0.
+                    }) * 10.0)
+                        .round_ties_even()
+                        / 10.0,
+                    acos: round(if ads_revenue > 0. {
+                        ads / ads_revenue * 100.
+                    } else {
+                        0.
+                    }),
+                    tacos: round(if rev > 0. { ads / rev * 100. } else { 0. }),
+                    image_url: None,
+                }
             },
         )
         .collect();
@@ -2849,6 +2868,54 @@ mod tests {
         assert_eq!(by_sku["SKU-B"], 40.);
         let metrics = kpis(&agg(&[sale]));
         assert_eq!(metrics.ads_spend, None);
+    }
+    #[test]
+    fn product_and_channel_acos_use_ads_attributed_revenue_while_tacos_use_total_revenue() {
+        let sale = |id: i64, ads: Option<f64>, item_ads_spend: f64| Sale {
+            id,
+            company_id: 1,
+            day: NaiveDate::from_ymd_opt(2026, 5, 10).unwrap(),
+            order_hour: None,
+            channel: "SHOPEE".into(),
+            revenue: 100.,
+            cost: 40.,
+            items: 1,
+            freight: 0.,
+            marketplace_freight: None,
+            difal: 0.,
+            consolidated: false,
+            ads,
+            deductions: 0.0,
+            tax_credit: 0.0,
+            uf: None,
+            city: None,
+            raw_items: serde_json::json!([{
+                "code": "SKU-A",
+                "name": "Alfa",
+                "quantity": 1,
+                "price": 100,
+                "cost": 40,
+                "__dashboard_ads_spend": item_ads_spend
+            }]),
+            parsed_items: OnceLock::new(),
+        };
+        // One order attributed to Ads (R$100 revenue, R$10 spend) and one
+        // organic order (R$100) for the same product/channel.
+        let rows = vec![sale(1, Some(10.), 10.), sale(2, None, 10.)];
+        let product = &products(&rows)[0];
+        assert_eq!(product.total_revenue, 200.);
+        assert_eq!(product.acos, 10.);
+        assert_eq!(product.tacos, 5.);
+        assert!(product.tacos < product.acos);
+        let channel = &channels(&rows, 200.)[0];
+        assert_eq!(channel.acos, 10.);
+        assert_eq!(channel.tacos, 5.);
+        assert!(channel.tacos < channel.acos);
+
+        // Without Ads-attributed revenue ACOS must not silently copy TACOS.
+        let only_organic = products(&[sale(3, None, 5.)]);
+        assert_eq!(only_organic[0].acos, 0.);
+        assert_eq!(only_organic[0].tacos, 5.);
     }
     #[test]
     fn matches_python_april_dashboard_reconciliation_fixture() {

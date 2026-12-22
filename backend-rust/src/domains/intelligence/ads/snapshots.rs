@@ -16,7 +16,7 @@ use crate::{authenticate, authorized_actor, AppState};
 
 type ApiResult = Result<Response, Response>;
 const CHANNEL: &str = "GLOBAL";
-const CANCELLED: [&str; 8] = [
+const CANCELLED: [&str; 11] = [
     "cancel",
     "cancelad",
     "cancelled",
@@ -25,6 +25,9 @@ const CANCELLED: [&str; 8] = [
     "devol",
     "devold",
     "chargeback",
+    "refund",
+    "reembols",
+    "returned",
 ];
 
 pub(super) fn router() -> Router<Arc<AppState>> {
