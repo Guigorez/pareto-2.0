@@ -9,7 +9,11 @@ RUN mkdir -p backend-rust/src \
     && printf 'fn main() {}\n' > backend-rust/src/main.rs \
     && cargo build --release --locked --bin pareto-sales-api --manifest-path backend-rust/Cargo.toml
 COPY backend-rust/src ./backend-rust/src
-RUN cargo build --release --locked --bin pareto-sales-api --manifest-path backend-rust/Cargo.toml
+# Ensure Cargo sees a newer entrypoint and remove the stub artifacts before the real build.
+RUN touch backend-rust/src/main.rs \
+    && rm -f backend-rust/target/release/pareto-sales-api \
+        backend-rust/target/release/deps/pareto_sales_api* \
+    && cargo build --release --locked --bin pareto-sales-api --manifest-path backend-rust/Cargo.toml
 
 FROM debian:bookworm-slim
 

@@ -6,7 +6,8 @@ import base64
 import hashlib
 import io
 import time
-from datetime import date, timedelta
+import zipfile
+from datetime import date, datetime, timedelta
 from typing import Any
 
 import jwt
@@ -15,6 +16,7 @@ from openpyxl.formatting.rule import FormulaRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
+from openpyxl.writer.excel import ExcelWriter
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import Session as SQLModelSession
 
@@ -554,6 +556,36 @@ def _write_daily_block_strip(
         tc += 5
 
     return row_cursor + 1
+
+
+_FIXED_XLSX_TIMESTAMP = datetime(2000, 1, 1, 0, 0, 0)
+_FIXED_ZIP_DATE_TIME = (2000, 1, 1, 0, 0, 0)
+
+
+def _save_deterministic_xlsx(wb: openpyxl.Workbook) -> bytes:
+    """Serialize the workbook with fixed metadata and ZIP timestamps.
+
+    openpyxl otherwise stamps the current time into ``docProps/core.xml`` and
+    every ZIP entry. Rebuilding the same export a second later (e.g. when the
+    signed download URL is fetched after the metadata response) then produces
+    different DEFLATE output and a different ``size_bytes``.
+    """
+    wb.properties.created = _FIXED_XLSX_TIMESTAMP
+    wb.properties.modified = _FIXED_XLSX_TIMESTAMP
+    raw = io.BytesIO()
+    archive = zipfile.ZipFile(raw, "w", zipfile.ZIP_DEFLATED, allowZip64=True)
+    ExcelWriter(wb, archive).save()
+
+    normalized = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(raw.getvalue()), "r") as src, zipfile.ZipFile(
+        normalized, "w", zipfile.ZIP_DEFLATED
+    ) as dst:
+        for item in src.infolist():
+            fixed = zipfile.ZipInfo(item.filename, date_time=_FIXED_ZIP_DATE_TIME)
+            fixed.compress_type = zipfile.ZIP_DEFLATED
+            fixed.external_attr = item.external_attr
+            dst.writestr(fixed, src.read(item.filename))
+    return normalized.getvalue()
 
 
 def build_ads_excel_bytes(
@@ -1115,9 +1147,7 @@ def build_ads_excel_bytes(
         ws_mes_produto.column_dimensions[get_column_letter(col_idx)].width = 16
     ws_mes_produto.column_dimensions["A"].width = 22
 
-    buf = io.BytesIO()
-    wb.save(buf)
-    return buf.getvalue(), wb.sheetnames
+    return _save_deterministic_xlsx(wb), wb.sheetnames
 
 
 async def export_company_marketing_excel(
