@@ -75,7 +75,7 @@ jobs:
             throw "Versão inválida '$version'. Use SemVer, por exemplo 0.2.0."
           }
 
-          $tag = "desktop-v$version"
+          $tag = "v$version"
           Write-Host "Versão: $version | Tag: $tag"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version"
           Add-Content -Path $env:GITHUB_OUTPUT -Value "tag=$tag"
@@ -179,7 +179,7 @@ jobs:
           }
 
           $sha256 = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          $downloadUrl = "https://github.com/$env:REPOSITORY/releases/download/$env:TAG/$($installer.Name)"
+          $downloadUrl = "https://github.com/$env:REPOSITORY/releases/download/$env:TAG/$($installer.Name.Replace(" ", "."))"
           $notes = ""
           if (-not [string]::IsNullOrEmpty($env:RELEASE_NOTES)) {
             $notes = $env:RELEASE_NOTES

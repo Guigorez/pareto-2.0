@@ -49,6 +49,7 @@ import {
 } from "@/hooks/use-correios"
 
 import { PackagingPresetDialog } from "./packaging-preset-dialog"
+import { partyPresets } from "./party-presets"
 import { PartyFormCard } from "./party-form-card"
 import { PrepostagensListTab } from "./prepostagens-list-tab"
 import { findMatchingEmbalagemPreset } from "./preset-matcher"
@@ -873,15 +874,16 @@ export default function CorreiosWorkspace() {
                         party={remetente}
                         onChange={handleRemetenteChange}
                         emailRequired={logisticaReversa}
-                        presets={
-                          contractRemetente && !logisticaReversa
+                        presets={[
+                          ...partyPresets("remetente", handleRemetenteChange),
+                          ...(contractRemetente && !logisticaReversa
                             ? [{
                                 id: "contract-remetente",
                                 label: "Padrão do contrato",
                                 onSelect: () => setRemetenteOverride(cloneParty(contractRemetente)),
                               }]
-                            : []
-                        }
+                            : []),
+                        ]}
                       />
                       {editingRemetente && remetenteComplete && !logisticaReversa ? (
                         <div className={styles.partyFoot}>
@@ -937,15 +939,16 @@ export default function CorreiosWorkspace() {
                     }
                     party={destinatario}
                     onChange={setDestinatario}
-                    presets={
-                      contractReversaDestinatario && logisticaReversa
+                    presets={[
+                      ...partyPresets("destinatario", setDestinatario),
+                      ...(contractReversaDestinatario && logisticaReversa
                         ? [{
                             id: "contract-reversa",
                             label: "Destino da reversa",
                             onSelect: () => setDestinatario(cloneParty(contractReversaDestinatario)),
                           }]
-                        : []
-                    }
+                        : []),
+                    ]}
                   />
                 </section>
 
