@@ -1,9 +1,8 @@
 use super::support::{bad_request, internal, require};
 use crate::AppState;
 use axum::{
-    body::{to_bytes, Body},
-    extract::{Path, Request, State},
-    http::{HeaderMap, Method, StatusCode},
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{delete, get},
     Json, Router,
@@ -14,7 +13,6 @@ use serde_json::{json, Value};
 use sqlx::{PgPool, Row};
 use std::{
     collections::HashMap,
-    env,
     fmt,
     sync::{Arc, Mutex, OnceLock, RwLock},
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -22,29 +20,47 @@ use std::{
 use tiberius::{AuthMethod, Client, Config};
 use tokio::net::TcpStream;
 use tokio_util::compat::TokioAsyncWriteCompatExt;
+pub(crate) mod native;
+mod danfe;
 const PRESETS_KEY: &str = "correios_embalagens_presets";
 const CORREIOS_BASE_URL: &str = "https://api.correios.com.br";
 const CREDENTIALS_CONFIG_KEY: &str = "correios_cws_credentials";
 pub(super) fn router() -> Router<Arc<AppState>> {
     Router::new()
         .route("/api/v1/correios/setup", get(setup))
-        .route("/api/v1/correios/cep/:cep", get(forward))
-        .route("/api/v1/correios/pedidos/buscar", get(forward))
-        .route("/api/v1/correios/prepostagens", get(forward).post(forward))
-        .route("/api/v1/correios/prepostagens/rotulo/pdf", get(forward))
+        .route("/api/v1/correios/cep/:cep", get(native::http_lookup_cep))
+        .route(
+            "/api/v1/correios/pedidos/buscar",
+            get(native::http_lookup_order),
+        )
+        .route(
+            "/api/v1/correios/prepostagens",
+            get(native::http_list_prepostagens).post(native::http_create_prepostagem),
+        )
+        .route(
+            "/api/v1/correios/prepostagens/rotulo/pdf",
+            get(native::http_label_pdf),
+        )
         .route(
             "/api/v1/correios/prepostagens/nota-fiscal/pdf",
-            get(forward),
+            get(native::http_nota_fiscal_pdf),
         )
-        .route("/api/v1/correios/prepostagens/:id/declaracao", get(forward))
-        .route("/api/v1/correios/prepostagens/:id", delete(forward))
-        .route("/api/v1/correios/rastreio/:code", get(forward))
+        .route(
+            "/api/v1/correios/prepostagens/:id/declaracao",
+            get(native::http_declaracao),
+        )
+        .route(
+            "/api/v1/correios/prepostagens/:id",
+            delete(native::http_cancel_prepostagem),
+        )
+        .route("/api/v1/correios/rastreio/:code", get(native::http_tracking))
         .route("/api/v1/correios/embalagens", get(presets).post(add_preset))
         .route(
             "/api/v1/correios/embalagens/:preset_id",
             delete(remove_preset),
         )
 }
+#[derive(Debug)]
 struct CorreiosFailure {
     status: StatusCode,
     message: String,
@@ -948,31 +964,7 @@ async fn setup(
     headers: HeaderMap,
 ) -> Result<Json<CorreiosSetupResponse>, Response> {
     let (company, _) = require(&headers, &s, "operations.view").await?;
-    let now = now_secs();
-    let mut values = if let Some(values) = cached_setup_row(company, now) {
-        values
-    } else {
-        let Some(credentials) = company_credentials(&s.db, company).await? else {
-            return Err((
-                StatusCode::BAD_REQUEST,
-                Json(json!({"detail": "Credenciais do ERP não configuradas para esta empresa."})),
-            )
-                .into_response());
-        };
-        let values = match load_setup_row(&credentials).await? {
-            Some(values) => values,
-            None => {
-                return Err((
-                    StatusCode::NOT_FOUND,
-                    Json(json!({"detail": "Configuração dos Correios (ECOM_CORREIOSSETUP) não encontrada no ERP."})),
-                )
-                    .into_response())
-            }
-        };
-        store_setup_row(company, &values, now + SETUP_CACHE_TTL_SECS);
-        values
-    };
-    apply_credentials_override(&s, company, &mut values).await?;
+    let values = native::resolve_setup(&s, company).await?;
     let (_, ambiente) = get_token(&s, &values, false)
         .await
         .map_err(CorreiosFailure::into_response)?;
@@ -980,97 +972,6 @@ async fn setup(
     Ok(Json(build_setup_response(&ambiente, &values, servicos)))
 }
 
-async fn forward(State(s): State<Arc<AppState>>, req: Request) -> Result<Response, Response> {
-    let headers = req.headers().clone();
-    let path = req.uri().path().to_string();
-    let method = req.method().clone();
-    let query = req.uri().query().map(str::to_owned);
-    let write = method != Method::GET;
-    let capability = if write {
-        "operations.manage"
-    } else {
-        "operations.view"
-    };
-    let (company, _) = require(&headers, &s, capability).await?;
-    if write
-        && headers
-            .get("idempotency-key")
-            .and_then(|x| x.to_str().ok())
-            .is_none_or(|x| x.trim().is_empty())
-    {
-        return Err(bad_request(
-            "Idempotency-Key is required for Correios mutations",
-        ));
-    }
-    let mut adapter_path = path
-        .strip_prefix("/api/v1/correios")
-        .unwrap_or("")
-        .to_owned();
-    if let Some(q) = query {
-        adapter_path.push('?');
-        adapter_path.push_str(&q);
-    }
-    let body = to_bytes(req.into_body(), 4 * 1024 * 1024)
-        .await
-        .map_err(|_| bad_request("request body too large"))?;
-    adapter_request(&s, company, method, &adapter_path, &headers, body).await
-}
-
-/// Forward a tenant-authorized Bot Correios operation through the same local
-/// adapter boundary as the first-party Correios routes.
-pub(crate) async fn adapter_request(
-    s: &AppState,
-    company: i64,
-    method: Method,
-    path_and_query: &str,
-    headers: &HeaderMap,
-    body: axum::body::Bytes,
-) -> Result<Response, Response> {
-    let base = env::var("CORREIOS_ADAPTER_URL").map_err(|_| {
-        (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({"detail":"Correios adapter is not configured"})),
-        )
-            .into_response()
-    })?;
-    if !(base.starts_with("http://127.0.0.1:")
-        || base.starts_with("http://localhost:")
-        || base.starts_with("http://[::1]:"))
-    {
-        return Err((
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(json!({"detail":"Correios adapter must be a loopback service"})),
-        )
-            .into_response());
-    }
-    let url = format!("{}{}", base.trim_end_matches('/'), path_and_query);
-    let mut call = s
-        .client
-        .request(method, &url)
-        .header("x-company-id", company.to_string());
-    for key in ["content-type", "accept", "idempotency-key"] {
-        if let Some(v) = headers.get(key) {
-            call = call.header(key, v);
-        }
-    }
-    let upstream = call.body(body).send().await.map_err(|_| {
-        (
-            StatusCode::BAD_GATEWAY,
-            Json(json!({"detail":"Correios adapter unavailable"})),
-        )
-            .into_response()
-    })?;
-    let status =
-        StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY);
-    let mut b = Response::builder().status(status);
-    for key in ["content-type", "content-disposition", "cache-control"] {
-        if let Some(v) = upstream.headers().get(key) {
-            b = b.header(key, v);
-        }
-    }
-    let bytes = upstream.bytes().await.map_err(|_| internal())?;
-    b.body(Body::from(bytes)).map_err(|_| internal())
-}
 #[derive(Serialize, Deserialize, Clone)]
 pub(crate) struct Preset {
     id: String,

@@ -28,7 +28,7 @@
 | `PARETO_PRODUCT_PHOTO_DIR` | **Sim** | **Crítica.** Definir `PARETO_PRODUCT_PHOTO_DIR=/app/uploads/products`. Sem ela, `product_photos.rs` usa `CARGO_MANIFEST_DIR/../backend/uploads/products` gravado na compilação (`/src/backend/uploads/products`, inexistente no runtime Docker). |
 | `CRON_SECRET` | **Sim** | Obrigatória para autenticar `/api/v1/cron/*` via header `x-cron-secret`. |
 | `BACKEND_CORS_ORIGINS` | Recomendada | JSON array ou lista separada por vírgula; sem ela usa lista padrão (`localhost:3000`, `127.0.0.1:3000`, `*.vercel.app`). |
-| `CORREIOS_ADAPTER_URL` | Se Correios ativo | Deve apontar obrigatoriamente para loopback (`http://127.0.0.1:...`, `http://localhost:...` ou `http://[::1]:...`); caso contrário retorna `503`. |
+| `CORREIOS_ADAPTER_URL` | N?o | Removida: as rotas Correios agora s?o nativas no `backend-rust` (CWS + ERP direto), sem sidecar/adaptador loopback. |
 | `ML_CLIENT_ID`, `ML_CLIENT_SECRET`, `ML_REDIRECT_URI` | Se ML OAuth ativo | `ML_STATE_SECRET` opcional (usa `SECRET_KEY` se ausente). URLs de override exigem `https://` ou loopback. |
 | `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_REDIRECT_URI` | Se Microsoft ativo | Opcionais: `MICROSOFT_TENANT_ID` (default `common`), `FRONTEND_URL`. |
 | `FORECAST_WRITE_ACTIONS_ENABLED` | Gate explícito | Manter `false` até liberação formal (`POST /forecasting/recommendation` e criação de PO retornam `503` quando desabilitado). |
@@ -98,8 +98,8 @@ Executar contra ambiente de homologação (ou container Rust apontado para ambie
 2. **SQL Server ERP (AtonERP)**
    - `GET /api/v1/config/erp-meta` com empresa real configurada (`companies.erp_*`): confirmar retorno do schema sem exposição de `erp_password` nos logs ou JSON e respeitando timeouts (`15s` login / `60s` query).
    - `POST /api/v1/inventory/sync-weights` (preferencialmente em modo/empresa controlada) e `POST /api/v1/purchase/labels/export` com pedidos reais para confirmar leitura via `tiberius` no SQL Server de produção/homologação.
-3. **Correios (`CORREIOS_ADAPTER_URL`)**
-   - Subir o adaptador local em loopback no mesmo host/pod e configurar `CORREIOS_ADAPTER_URL=http://127.0.0.1:<porta>`.
+3. **Correios (nativo no `backend-rust`)**
+   - N?o requer adaptador local: pedidos/CEP/pr?-postagens/r?tulos/DANFE falam direto com o ERP (Tiberius) e o CWS dos Correios. Validar com credenciais ERP reais da empresa.
    - Validar `GET /api/v1/correios/setup`, `GET /api/v1/correios/cep/{cep}`, `GET /api/v1/correios/rastreio/{code}` e criação/cancelamento de pré-postagem em homologação com `Idempotency-Key` (e replay idempotente).
 4. **Mercado Livre OAuth**
    - Validar `GET /api/v1/ml/auth/login` -> consentimento no portal ML -> retorno em `GET /api/v1/ml/auth/callback` com assinatura HS256 (`ML_STATE_SECRET` ou `SECRET_KEY`).

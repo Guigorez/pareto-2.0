@@ -11,6 +11,7 @@ labels-export-http-fixture = []
 
 [dependencies]
 axum = { version = "0.7", features = ["query", "json", "multipart", "ws"] }
+base64 = "0.22"
 chrono = { version = "0.4", features = ["serde"] }
 dotenvy = "0.15"
 jsonwebtoken = "9"

@@ -1,7 +1,6 @@
 use axum::{
-    body::to_bytes,
     extract::{rejection::QueryRejection, Query, State},
-    http::{HeaderMap, Method, StatusCode},
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post},
     Json, Router,
@@ -13,6 +12,7 @@ use sqlx::Row;
 use std::sync::Arc;
 
 use crate::AppState;
+use crate::domains::logistics::correios::native;
 
 type ApiResult = Result<Response, Response>;
 
@@ -63,39 +63,6 @@ async fn context(
         .await
         .map_err(IntoResponse::into_response)?;
     Ok((company, actor))
-}
-
-async fn adapter(
-    state: &AppState,
-    company: i64,
-    method: Method,
-    path_and_query: &str,
-    headers: &HeaderMap,
-    body: Vec<u8>,
-) -> ApiResult {
-    let body = axum::body::Bytes::from(body);
-    crate::domains::logistics::correios::adapter_request(
-        state,
-        company,
-        method,
-        path_and_query,
-        headers,
-        body,
-    )
-    .await
-}
-
-async fn response_json(response: Response) -> Result<(StatusCode, Value), Response> {
-    let status = response.status();
-    let bytes = to_bytes(response.into_body(), 4 * 1024 * 1024)
-        .await
-        .map_err(|_| internal())?;
-    let value = if bytes.is_empty() {
-        Value::Null
-    } else {
-        serde_json::from_slice(&bytes).map_err(|_| internal())?
-    };
-    Ok((status, value))
 }
 
 #[derive(Deserialize)]
@@ -174,33 +141,15 @@ async fn prepostagens(
             "Informe codigo_objeto ou eticket.",
         ));
     }
-    let mut params = vec![
-        format!("status={}", query.status),
-        format!("page={}", query.page),
-        format!("size={}", query.size),
-    ];
-    if let Some(code) = query.codigo_objeto {
-        params.push(format!("codigo_objeto={}", code));
-    }
-    if let Some(ticket) = query.eticket {
-        params.push(format!("eticket={}", percent_encode(&ticket)));
-    }
-    if let Some(reverse) = query.logistica_reversa {
-        params.push(format!("logistica_reversa={reverse}"));
-    }
-    let response = adapter(
-        &state,
-        company,
-        Method::GET,
-        &format!("/prepostagens?{}", params.join("&")),
-        &headers,
-        Vec::new(),
-    )
-    .await?;
-    let (status, mut value) = response_json(response).await?;
-    if !status.is_success() {
-        return Ok((status, Json(value)).into_response());
-    }
+    let list_params = native::PrepostagemListParams {
+        status: Some(query.status.clone()),
+        codigo_objeto: query.codigo_objeto.clone(),
+        eticket: query.eticket.clone(),
+        logistica_reversa: query.logistica_reversa.clone(),
+        page: Some(query.page),
+        size: Some(query.size),
+    };
+    let mut value = native::list_prepostagens(&state, company, list_params).await?;
     if !value.get("itens").is_some_and(Value::is_array) {
         value["itens"] = json!([]);
     }
@@ -251,7 +200,7 @@ async fn prepostagens(
     if !value.get("has_next").is_some_and(Value::is_boolean) {
         value["has_next"] = json!(false);
     }
-    Ok((status, Json(value)).into_response())
+    Ok(Json(value).into_response())
 }
 
 #[derive(Deserialize)]
@@ -274,30 +223,15 @@ async fn tracking(
         ));
     }
     let code = query.codigo_objeto.to_ascii_uppercase();
-    let response = adapter(
-        &state,
-        company,
-        Method::GET,
-        &format!("/rastreio/{code}"),
-        &headers,
-        Vec::new(),
-    )
-    .await?;
-    if !response.status().is_success() {
-        return Ok(response);
-    }
-    let (status, value) = response_json(response).await?;
-    Ok((
-        status,
-        Json(json!({
-            "codigo_objeto": value["codigo_objeto"].as_str().unwrap_or(&code),
-            "categoria": value["categoria"].as_str().unwrap_or_default(),
-            "dt_prevista": value["dt_prevista"].as_str().unwrap_or_default(),
-            "peso": value["peso"],
-            "eventos": value["eventos"].as_array().map(Vec::as_slice).unwrap_or_default(),
-        })),
-    )
-        .into_response())
+    let value = native::tracking(&state, company, &code).await?;
+    Ok(Json(json!({
+        "codigo_objeto": value["codigo_objeto"].as_str().unwrap_or(&code),
+        "categoria": value["categoria"].as_str().unwrap_or_default(),
+        "dt_prevista": value["dt_prevista"].as_str().unwrap_or_default(),
+        "peso": value["peso"],
+        "eventos": value["eventos"].as_array().map(Vec::as_slice).unwrap_or_default(),
+    }))
+    .into_response())
 }
 
 fn tracking_code_valid(code: &str) -> bool {
@@ -306,19 +240,6 @@ fn tracking_code_valid(code: &str) -> bool {
         && bytes[..2].iter().all(u8::is_ascii_alphabetic)
         && bytes[2..11].iter().all(u8::is_ascii_digit)
         && bytes[11..].iter().all(u8::is_ascii_alphabetic)
-}
-
-fn percent_encode(input: &str) -> String {
-    input
-        .bytes()
-        .map(|byte| {
-            if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
-                (byte as char).to_string()
-            } else {
-                format!("%{byte:02X}")
-            }
-        })
-        .collect()
 }
 
 #[derive(Deserialize)]
@@ -353,34 +274,16 @@ async fn create_prepostagem(
     if let Some(value) = replay {
         return Ok((StatusCode::CREATED, Json(value)).into_response());
     }
-    let raw_body = serde_json::to_vec(&payload).map_err(|_| internal())?;
-    let mut adapter_headers = headers.clone();
-    adapter_headers.insert(
-        "idempotency-key",
-        body.idempotency_key
-            .parse()
-            .map_err(|_| fail(StatusCode::BAD_REQUEST, "invalid idempotency key"))?,
-    );
-    let response = match adapter(
-        &state,
-        company,
-        Method::POST,
-        "/prepostagens",
-        &adapter_headers,
-        raw_body,
-    )
-    .await
-    {
-        Ok(response) => response,
-        Err(error) => return Err(error),
-    };
-    let (status, mut value) = response_json(response).await?;
-    if !status.is_success() {
-        if status.is_client_error() {
-            clear_reservation(&state, company, "correios.create", &body.idempotency_key).await?;
+    let mut value = match native::create_prepostagem(&state, company, &payload).await {
+        Ok(value) => value,
+        Err(error) => {
+            let status = error.status();
+            if status.is_client_error() {
+                clear_reservation(&state, company, "correios.create", &body.idempotency_key).await?;
+            }
+            return Err(error);
         }
-        return Ok((status, Json(value)).into_response());
-    }
+    };
     if value
         .get("id")
         .and_then(Value::as_str)
@@ -460,29 +363,16 @@ async fn cancel_prepostagem(
     if let Some(value) = replay {
         return Ok(Json(value).into_response());
     }
-    let mut adapter_headers = headers.clone();
-    adapter_headers.insert(
-        "idempotency-key",
-        body.idempotency_key
-            .parse()
-            .map_err(|_| fail(StatusCode::BAD_REQUEST, "invalid idempotency key"))?,
-    );
-    let response = adapter(
-        &state,
-        company,
-        Method::DELETE,
-        &format!("/prepostagens/{}", body.prepostagem_id),
-        &adapter_headers,
-        Vec::new(),
-    )
-    .await?;
-    let (status, provider) = response_json(response).await?;
-    if !status.is_success() {
-        if status.is_client_error() {
-            clear_reservation(&state, company, "correios.cancel", &body.idempotency_key).await?;
+    let provider = match native::cancel_prepostagem(&state, company, &body.prepostagem_id).await {
+        Ok(value) => value,
+        Err(error) => {
+            let status = error.status();
+            if status.is_client_error() {
+                clear_reservation(&state, company, "correios.cancel", &body.idempotency_key).await?;
+            }
+            return Err(error);
         }
-        return Ok((status, Json(provider)).into_response());
-    }
+    };
     let result = json!({"prepostagem_id":body.prepostagem_id,"request_accepted":true,"resultado_cancelamento":provider.get("resultadoCancelamento")});
     finish_write(
         &state,
