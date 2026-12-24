@@ -8,30 +8,22 @@ import { useTheme } from "next-themes";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
+  Check,
   ChevronsUpDown,
-  FlaskConical,
   LogOut,
   Moon,
-  Search,
   Settings,
   Sun,
   User,
 } from "lucide-react";
 
-import { useMediaQuery } from "@/hooks/use-media-query";
 import { useUserContext } from "@/context/UserContext";
-import { useCommandPalette } from "@/providers/CommandPaletteProvider";
 import {
   announceCompanyChanged,
   COMPANY_SWITCH_TOAST_ID,
 } from "@/lib/company-events";
-import {
-  SANDBOX_SCENARIOS,
-  useSandbox,
-  type SandboxScenario,
-} from "@/providers/SandboxProvider";
+import { useSandbox } from "@/providers/SandboxProvider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { TagBadge } from "@/components/ui/tag-badge";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,10 +32,6 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -72,9 +60,6 @@ export function UserAccountMenu({
   onNavigate,
 }: UserAccountMenuProps) {
   const [open, setOpen] = useState(false);
-  const [scenarioExpanded, setScenarioExpanded] = useState(false);
-  const isMobile = useMediaQuery("(max-width: 767px)");
-  const inlineScenario = variant === "mobile-footer" || insideSheet || isMobile;
   const { resolvedTheme, setTheme } = useTheme();
   const {
     currentUser,
@@ -84,8 +69,7 @@ export function UserAccountMenu({
     handleCompanySwitch,
   } = useUserContext();
   const queryClient = useQueryClient();
-  const { open: openCommandPalette } = useCommandPalette();
-  const { isSandbox, scenario, setScenario, currentScenarioMeta } = useSandbox();
+  const { isSandbox, currentScenarioMeta } = useSandbox();
 
   const userName = currentUser?.name || "Usuário";
   const userEmail = currentUser?.email || "Conta corporativa";
@@ -137,14 +121,6 @@ export function UserAccountMenu({
   const handleToggleTheme = () => {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
     setOpen(false);
-  };
-
-  const handleOpenSearch = () => {
-    setOpen(false);
-    onNavigate?.();
-    window.setTimeout(() => {
-      openCommandPalette();
-    }, 60);
   };
 
   const handleNavigate = () => {
@@ -326,224 +302,148 @@ export function UserAccountMenu({
         sideOffset={8}
         collisionPadding={12}
         usePortal={!insideSheet}
-        className="w-60 max-h-[calc(100dvh-6rem)] overflow-y-auto shadow-xl"
+        className="w-[min(17.5rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-x-hidden overflow-y-auto rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-0 text-[var(--aurora-ink)] shadow-[0_12px_32px_-12px_rgba(24,20,40,0.18),0_2px_8px_rgba(24,20,40,0.06)] dark:shadow-[0_16px_36px_-12px_rgba(0,0,0,0.55),0_2px_8px_rgba(0,0,0,0.3)]"
       >
-        <DropdownMenuLabel className="font-normal px-2.5 py-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <Avatar className="size-8 shrink-0 border border-black/[0.08] dark:border-white/[0.12]">
+        <DropdownMenuLabel className="p-0 font-normal">
+          <div className="flex min-w-0 items-center gap-3 px-3.5 pb-3 pt-3.5">
+            <Avatar className="size-10 shrink-0 border border-[var(--aurora-line)]">
               <AvatarImage src={currentUser?.avatar} className="object-cover" />
-              <AvatarFallback className="text-[11px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-950 dark:text-zinc-50">
+              <AvatarFallback className="bg-[var(--aurora-tint)] text-[13px] font-semibold text-[var(--aurora-deep)]">
                 {userInitial}
               </AvatarFallback>
             </Avatar>
-            <div className="min-w-0 flex-1 space-y-0.5">
-              <p className="text-[13px] font-medium leading-none text-zinc-950 dark:text-zinc-50 truncate">
+            <div className="min-w-0 flex-1 space-y-1">
+              <p className="truncate text-[13.5px] font-semibold leading-none tracking-[-0.01em] text-[var(--aurora-ink)]">
                 {userName}
               </p>
-              <p className="text-[11px] leading-none text-zinc-500 dark:text-zinc-400 truncate">
+              <p className="truncate text-[11.5px] leading-none text-[var(--aurora-muted)]">
                 {userEmail}
               </p>
             </div>
           </div>
         </DropdownMenuLabel>
 
-        <DropdownMenuSeparator />
+        <DropdownMenuSeparator className="mx-0 my-0 h-px bg-[var(--aurora-line)]" />
 
         {showCompanySwitcher && (
           <>
-            <DropdownMenuLabel className="px-2.5 pt-1 pb-1 text-[11px] font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
-              Empresa ativa
-            </DropdownMenuLabel>
+            <div className="px-3.5 pb-1.5 pt-3">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.12em] text-[var(--aurora-soft)]">
+                Empresa ativa
+              </span>
+            </div>
             <DropdownMenuRadioGroup
               value={activeCompany?.slug ?? ""}
               onValueChange={handleCompanyChange}
+              className="space-y-0.5 px-1.5 pb-2"
             >
               {companies.map((company) => {
                 const name = company.trading_name || company.name || company.slug;
+                const isActive = company.slug === activeCompany?.slug;
                 return (
                   <DropdownMenuRadioItem
                     key={company.slug}
                     value={company.slug}
-                    className="text-[13px]"
+                    className={cn(
+                      "group relative flex cursor-pointer items-center gap-2.5 rounded-[10px] py-2 pl-2.5 pr-2.5 text-[13px] font-medium outline-hidden select-none transition-colors duration-150 focus:text-[var(--aurora-ink)] [&>span:first-child]:hidden max-md:min-h-11",
+                      isActive
+                        ? "bg-[var(--aurora-tint)] text-[var(--aurora-deep)] focus:bg-[var(--aurora-tint)] focus:text-[var(--aurora-deep)]"
+                        : "text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]",
+                    )}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Image
-                        src={getCompanyLogo(company.slug || company.name)}
-                        width={16}
-                        height={16}
-                        alt=""
-                        className="size-4 shrink-0 rounded-full ring-1 ring-black/[0.06] dark:ring-white/[0.12]"
-                      />
-                      <span className="truncate">{name}</span>
+                    <Image
+                      src={getCompanyLogo(company.slug || company.name)}
+                      width={20}
+                      height={20}
+                      alt=""
+                      className="size-5 shrink-0 rounded-full object-cover ring-1 ring-black/[0.06] dark:ring-white/[0.12]"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-left">{name}</span>
+                    <span
+                      className="flex size-4 shrink-0 items-center justify-center"
+                      aria-hidden="true"
+                    >
+                      {isActive && (
+                        <Check
+                          className="size-3.5 text-[var(--aurora-deep)]"
+                          strokeWidth={2.25}
+                        />
+                      )}
                     </span>
                   </DropdownMenuRadioItem>
                 );
               })}
             </DropdownMenuRadioGroup>
-            <DropdownMenuSeparator />
+            <DropdownMenuSeparator className="mx-0 my-0 h-px bg-[var(--aurora-line)]" />
           </>
         )}
 
-        <DropdownMenuItem asChild onSelect={handleNavigate}>
-          <Link href="/configuracoes?tab=perfil">
-            <User className="size-4" />
-            <span>Meu Perfil</span>
-          </Link>
-        </DropdownMenuItem>
-
-        <DropdownMenuItem asChild onSelect={handleNavigate}>
-          <Link href="/configuracoes?tab=geral">
-            <Settings className="size-4" />
-            <span>Configurações</span>
-          </Link>
-        </DropdownMenuItem>
-
-        <DropdownMenuSeparator />
-
-        <DropdownMenuItem onSelect={handleToggleTheme}>
-          <Moon className="size-4 dark:hidden" />
-          <Sun className="hidden size-4 dark:block" />
-          <span className="flex-1">
-            <span className="dark:hidden">Modo escuro</span>
-            <span className="hidden dark:inline">Modo claro</span>
-          </span>
-        </DropdownMenuItem>
-
-        {inlineScenario ? (
-          <>
-            <DropdownMenuItem onSelect={(event) => { event.preventDefault(); setScenarioExpanded((value) => !value); }} aria-expanded={scenarioExpanded}>
-              <FlaskConical
-                className={cn(
-                  "size-4",
-                  isSandbox
-                    ? "text-emerald-600 dark:text-emerald-400"
-                    : undefined,
-                )}
-              />
-              <span className="flex-1">Modo Teste</span>
-              {isSandbox && (
-                <TagBadge color={currentScenarioMeta.dotColor || "#10b981"}>
-                  <span
-                    className="size-1.5 rounded-full shrink-0"
-                    style={{ backgroundColor: currentScenarioMeta.dotColor || "#10b981" }}
-                  />
-                  {currentScenarioMeta.badge || "Ativo"}
-                </TagBadge>
-              )}
-              <ChevronsUpDown className="size-3.5 text-zinc-400 dark:text-zinc-500 shrink-0" />
-            </DropdownMenuItem>
-            {scenarioExpanded && (
-              <div className="pl-3">
-            <DropdownMenuRadioGroup
-              value={scenario}
-              onValueChange={(value) => {
-                setScenario(value as SandboxScenario);
-                if (value === "off") {
-                  setOpen(false);
-                }
-              }}
-            >
-              {SANDBOX_SCENARIOS.map((sc) => (
-                <DropdownMenuRadioItem
-                  key={sc.id}
-                  value={sc.id}
-                  className="text-[12px]"
-                >
-                  <div className="flex items-center justify-between gap-2 w-full min-w-0">
-                    <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">
-                      {sc.shortLabel}
-                    </span>
-                    <span
-                      className="size-2 rounded-full shrink-0"
-                      style={{ backgroundColor: sc.dotColor || "#71717a" }}
-                      aria-hidden="true"
-                    />
-                  </div>
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-              </div>
-            )}
-          </>
-        ) : (
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <FlaskConical
-              className={cn(
-                "size-4",
-                isSandbox
-                  ? "text-emerald-600 dark:text-emerald-400"
-                  : undefined,
-              )}
-            />
-            <span className="flex-1">Modo Teste</span>
-            {isSandbox && (
-              <TagBadge color={currentScenarioMeta.dotColor || "#10b981"}>
-                <span
-                  className="size-1.5 rounded-full shrink-0"
-                  style={{ backgroundColor: currentScenarioMeta.dotColor || "#10b981" }}
-                />
-                {currentScenarioMeta.badge || "Ativo"}
-              </TagBadge>
-            )}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent
-            collisionPadding={12}
-            className="w-64 shadow-xl"
+        <div className="space-y-0.5 p-1.5">
+          <DropdownMenuItem
+            asChild
+            onSelect={handleNavigate}
+            className="group flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium text-[var(--aurora-ink)] outline-hidden select-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)] max-md:min-h-11"
           >
-            <DropdownMenuLabel>
-              Cenário de simulação
-            </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuRadioGroup
-              value={scenario}
-              onValueChange={(value) => {
-                setScenario(value as SandboxScenario);
-                if (value === "off") {
-                  setOpen(false);
-                }
-              }}
-            >
-              {SANDBOX_SCENARIOS.map((sc) => (
-                <DropdownMenuRadioItem
-                  key={sc.id}
-                  value={sc.id}
-                  className="text-[12px]"
-                >
-                  <div className="flex items-center justify-between gap-2 w-full min-w-0">
-                    <span className="truncate font-medium text-zinc-900 dark:text-zinc-100">
-                      {sc.shortLabel}
-                    </span>
-                    <span
-                      className="size-2 rounded-full shrink-0"
-                      style={{ backgroundColor: sc.dotColor || "#71717a" }}
-                      aria-hidden="true"
-                    />
-                  </div>
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
-        )}
+            <Link href="/configuracoes?tab=perfil">
+              <User
+                className="size-4 shrink-0 text-[var(--aurora-muted)] transition-colors group-hover:text-[var(--aurora-deep)]"
+                strokeWidth={1.75}
+              />
+              <span>Meu Perfil</span>
+            </Link>
+          </DropdownMenuItem>
 
-        <DropdownMenuItem
-          onSelect={(e) => {
-            e.preventDefault();
-            handleOpenSearch();
-          }}
-        >
-          <Search className="size-4" />
-          <span className="flex-1">Busca rápida</span>
-          {!inlineScenario && <DropdownMenuShortcut>⌘K</DropdownMenuShortcut>}
-        </DropdownMenuItem>
+          <DropdownMenuItem
+            asChild
+            onSelect={handleNavigate}
+            className="group flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium text-[var(--aurora-ink)] outline-hidden select-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)] max-md:min-h-11"
+          >
+            <Link href="/configuracoes?tab=geral">
+              <Settings
+                className="size-4 shrink-0 text-[var(--aurora-muted)] transition-colors group-hover:text-[var(--aurora-deep)]"
+                strokeWidth={1.75}
+              />
+              <span>Configurações</span>
+            </Link>
+          </DropdownMenuItem>
+        </div>
 
-        <DropdownMenuSeparator />
+        <DropdownMenuSeparator className="mx-0 my-0 h-px bg-[var(--aurora-line)]" />
 
-        <DropdownMenuItem onSelect={handleLogout}>
-          <LogOut className="size-4" />
-          <span>Sair</span>
-        </DropdownMenuItem>
+        <div className="space-y-0.5 p-1.5">
+          <DropdownMenuItem
+            onSelect={handleToggleTheme}
+            className="group flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium text-[var(--aurora-ink)] outline-hidden select-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)] max-md:min-h-11"
+          >
+            <Moon
+              className="size-4 shrink-0 text-[var(--aurora-muted)] transition-colors group-hover:text-[var(--aurora-deep)] dark:hidden"
+              strokeWidth={1.75}
+            />
+            <Sun
+              className="hidden size-4 shrink-0 text-[var(--aurora-muted)] transition-colors group-hover:text-[var(--aurora-deep)] dark:block"
+              strokeWidth={1.75}
+            />
+            <span className="flex-1">
+              <span className="dark:hidden">Modo escuro</span>
+              <span className="hidden dark:inline">Modo claro</span>
+            </span>
+          </DropdownMenuItem>
+        </div>
+
+        <DropdownMenuSeparator className="mx-0 my-0 h-px bg-[var(--aurora-line)]" />
+
+        <div className="p-1.5">
+          <DropdownMenuItem
+            onSelect={handleLogout}
+            className="group flex cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 py-2 text-[13px] font-medium text-[var(--aurora-ink)] outline-hidden select-none transition-colors duration-150 hover:bg-rose-500/[0.08] focus:bg-rose-500/[0.08] hover:text-rose-600 focus:text-rose-600 dark:hover:bg-rose-500/[0.14] dark:focus:bg-rose-500/[0.14] dark:hover:text-rose-300 dark:focus:text-rose-300 max-md:min-h-11"
+          >
+            <LogOut
+              className="size-4 shrink-0 text-[var(--aurora-muted)] transition-colors group-hover:text-rose-600 dark:group-hover:text-rose-300"
+              strokeWidth={1.75}
+            />
+            <span>Sair</span>
+          </DropdownMenuItem>
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );

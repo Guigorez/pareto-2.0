@@ -1,6 +1,6 @@
 [package]
 name = "pareto-app"
-version = "0.1.5"
+version = "0.1.9"
 description = "Native Windows desktop shell for Pareto Aurora"
 authors = ["Pareto"]
 edition = "2021"

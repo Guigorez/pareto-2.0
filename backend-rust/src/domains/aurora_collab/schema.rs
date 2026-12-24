@@ -21,7 +21,7 @@ use std::{
 use sqlx::PgPool;
 
 /// Default channel set created for a company on first access.
-pub(super) const DEFAULT_CHANNELS: [(&str, &str, &str, &str); 6] = [
+pub(super) const DEFAULT_CHANNELS: [(&str, &str, &str, &str); 5] = [
     (
         "geral",
         "Geral",
@@ -51,12 +51,6 @@ pub(super) const DEFAULT_CHANNELS: [(&str, &str, &str, &str); 6] = [
         "Financeiro",
         "financeiro",
         "DRE, boletos, conciliaÃ§Ã£o e repasses.",
-    ),
-    (
-        "sop",
-        "SOP",
-        "sop",
-        "Procedimentos e padrÃµes operacionais da empresa.",
     ),
 ];
 
@@ -266,11 +260,10 @@ const SEED_DEFAULT_CHANNELS_SQL: &str = "INSERT INTO aurora_channels \
     ($1, $6, $7, $8, $9), \
     ($1, $10, $11, $12, $13), \
     ($1, $14, $15, $16, $17), \
-    ($1, $18, $19, $20, $21), \
-    ($1, $22, $23, $24, $25) \
+    ($1, $18, $19, $20, $21) \
     ON CONFLICT (company_id, slug) DO NOTHING";
 
-/// Seed the six default channels for one company. The first successful seed is
+/// Seed the five default channels for one company. The first successful seed is
 /// remembered per company so later reads skip the statement entirely.
 pub(super) async fn seed_default_channels(
     pool: &PgPool,
@@ -302,8 +295,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn default_channels_cover_the_six_expected_sectors() {
-        assert_eq!(DEFAULT_CHANNELS.len(), 6);
+    fn default_channels_cover_the_five_expected_sectors() {
+        assert_eq!(DEFAULT_CHANNELS.len(), 5);
         let slugs = DEFAULT_CHANNELS
             .iter()
             .map(|(slug, _, _, _)| *slug)
@@ -315,8 +308,7 @@ mod tests {
                 "comercial",
                 "importacoes",
                 "operacoes",
-                "financeiro",
-                "sop"
+                "financeiro"
             ]
         );
     }
