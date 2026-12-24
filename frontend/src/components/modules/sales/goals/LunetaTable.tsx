@@ -4,7 +4,8 @@ import { Input } from "@/components/ui/input"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import React, { useState, useRef, useEffect, useCallback, useMemo } from "react"
 import { useRouter } from "next/navigation"
-import { CircleMinus, ChevronDown, ChevronUp, Tag, X, Plus, Search, Check, Package } from "lucide-react"
+import { CircleMinus, ChevronDown, Tag, X, Plus, Search, Check, Package } from "lucide-react"
+import { AnimatePresence, motion, useReducedMotion, type Transition } from "framer-motion"
 import { ProductThumbnail } from "@/components/ui/product-thumbnail"
 import { useFinancialConfigs, useMarketplaceConfigs } from "@/hooks/use-app-config"
 import {
@@ -170,6 +171,11 @@ function formatPeriodRange(start?: string, end?: string): string | null {
 
 const formatPct1 = (value: number) => `${value.toFixed(1).replace('.', ',')}%`
 
+const LUNETA_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
+const LUNETA_COLLAPSE_TRANSITION: Transition = { duration: 0.32, ease: LUNETA_EASE }
+const LUNETA_CHEVRON_TRANSITION: Transition = { duration: 0.24, ease: LUNETA_EASE }
+const LUNETA_REDUCED_EXIT = { height: 0, opacity: 0, transition: { duration: 0 } }
+
 export function getMarginToneClass(marginPct: number, targetMargin: number, finalMinMargin: number): string {
     if (marginPct <= 0 || marginPct < 5) return styles.subMarketLoss
     const healthyTarget = targetMargin > 0 ? targetMargin : 15
@@ -316,6 +322,7 @@ function ProductTagEditor({
 
 const ProductCompactRow = React.memo(function ProductCompactRow({ product, productIndex, isExpanded, onToggleRow, onRemove, onVolumeChange, totalRealVol, onTagUpdate, allTags }: ProductCompactRowProps) {
     const [deleteOpen, setDeleteOpen] = useState(false)
+    const shouldReduceMotion = useReducedMotion()
     const targetVolume = product.targetVolume
     const completionPct = targetVolume > 0 ? Math.round((totalRealVol / targetVolume) * 100) : 0
     const isComplete = targetVolume > 0 && totalRealVol >= targetVolume
@@ -336,7 +343,14 @@ const ProductCompactRow = React.memo(function ProductCompactRow({ product, produ
                     aria-expanded={isExpanded}
                     aria-label={isExpanded ? `Recolher semanas de ${product.name}` : `Expandir semanas de ${product.name}`}
                 >
-                    {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                    <motion.span
+                        className={styles.chevron}
+                        animate={{ rotate: isExpanded ? 180 : 0 }}
+                        transition={shouldReduceMotion ? { duration: 0 } : LUNETA_CHEVRON_TRANSITION}
+                        aria-hidden="true"
+                    >
+                        <ChevronDown className="w-3.5 h-3.5" />
+                    </motion.span>
                 </BareButton>
                 <BareButton
                     type="button"
@@ -702,6 +716,7 @@ export function LunetaTable({
     }
     const [mobileDeleteIdx, setMobileDeleteIdx] = useState<number | null>(null)
     const router = useRouter()
+    const shouldReduceMotion = useReducedMotion()
     const configs = useFinancialConfigs()
     const { marketplaceConfigs } = useMarketplaceConfigs()
 
@@ -977,10 +992,18 @@ export function LunetaTable({
                                     allTags={allTags}
                                 />
                                 
-                                {isExpanded && (
-                                    <TableRow className={styles.detailRow}>
+                                <AnimatePresence initial={false}>
+                                    {isExpanded && (
+                                    <TableRow key={`detail-${product.sku}`} className={styles.detailRow}>
                                         <TableCell colSpan={6} className={cn(styles.detailCell, "p-0")}>
-                                            <div className={cn(styles.expandedPanel, "pt-0 animate-in slide-in-from-top-2 duration-300")}>
+                                            <motion.div
+                                                className={styles.collapse}
+                                                initial={shouldReduceMotion ? false : { height: 0, opacity: 0, y: -6 }}
+                                                animate={{ height: "auto", opacity: 1, y: 0 }}
+                                                exit={shouldReduceMotion ? LUNETA_REDUCED_EXIT : { height: 0, opacity: 0, y: -6 }}
+                                                transition={shouldReduceMotion ? { duration: 0 } : LUNETA_COLLAPSE_TRANSITION}
+                                            >
+                                            <div className={styles.expandedPanel}>
                                                 <div className={styles.expandedBody}>
                                                 <div className={styles.expandedTotals}>
                                                     <div className={styles.expandedMetrics}>
@@ -1100,11 +1123,14 @@ export function LunetaTable({
                                                             const pPerf = progress?.periodByNumber.get(period.number)
 
                                                             return (
-                                                                <TableRow 
-                                                                    key={period.number} 
+                                                                <motion.tr
+                                                                    key={period.number}
                                                                     className={cn(
                                                                         isCurrent && styles.subRowCurrent
                                                                     )}
+                                                                    initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+                                                                    animate={{ opacity: 1, y: 0 }}
+                                                                    transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.28, delay: 0.06 + Math.min(wi, 8) * 0.028, ease: LUNETA_EASE }}
                                                                 >
                                                                     <TableCell className={cn(styles.subTd, "w-[168px] min-w-[168px] whitespace-nowrap")}>
                                                                         <div className={styles.weekIdentifier}>
@@ -1231,16 +1257,18 @@ export function LunetaTable({
                                                                             </TableCell>
                                                                         )
                                                                     })}
-                                                                </TableRow>
+                                                                </motion.tr>
                                                             )
                                                         })}
                                                     </TableBody>
                                                 </Table>
                                                 </div>
                                             </div>
+                                            </motion.div>
                                         </TableCell>
                                     </TableRow>
-                                )}
+                                    )}
+                                </AnimatePresence>
                             </React.Fragment>
                         )
                     })}
@@ -1371,11 +1399,27 @@ export function LunetaTable({
                                         className="flex w-full items-center justify-between rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 py-2 text-xs font-medium text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)] transition-colors cursor-pointer"
                                     >
                                         <span>Ver períodos semanais ({periods.length})</span>
-                                        {isExpanded ? <ChevronUp className="size-3.5 text-[var(--aurora-muted)]" /> : <ChevronDown className="size-3.5 text-[var(--aurora-muted)]" />}
+                                        <motion.span
+                                            className={styles.chevron}
+                                            animate={{ rotate: isExpanded ? 180 : 0 }}
+                                            transition={shouldReduceMotion ? { duration: 0 } : LUNETA_CHEVRON_TRANSITION}
+                                            aria-hidden="true"
+                                        >
+                                            <ChevronDown className="size-3.5 text-[var(--aurora-muted)]" />
+                                        </motion.span>
                                     </BareButton>
 
                                     {/* Weekly Periods Accordion */}
+                                    <AnimatePresence initial={false}>
                                     {isExpanded && (
+                                        <motion.div
+                                            key="mobile-weekly-periods"
+                                            className={styles.collapse}
+                                            initial={shouldReduceMotion ? false : { height: 0, opacity: 0, y: -6 }}
+                                            animate={{ height: "auto", opacity: 1, y: 0 }}
+                                            exit={shouldReduceMotion ? LUNETA_REDUCED_EXIT : { height: 0, opacity: 0, y: -6 }}
+                                            transition={shouldReduceMotion ? { duration: 0 } : LUNETA_COLLAPSE_TRANSITION}
+                                        >
                                         <div className="space-y-2.5 pt-1">
                                             {periods.map((period, wi) => {
                                                 const isCurrent = period.number === currentPeriodNumber
@@ -1400,8 +1444,11 @@ export function LunetaTable({
                                                 const pPerf = progress?.periodByNumber.get(period.number)
 
                                                 return (
-                                                    <div
+                                                    <motion.div
                                                         key={period.number}
+                                                        initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+                                                        animate={{ opacity: 1, y: 0 }}
+                                                        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.26, delay: 0.05 + Math.min(wi, 8) * 0.03, ease: LUNETA_EASE }}
                                                         className={cn(
                                                             "rounded-lg p-3 space-y-3",
                                                             styles.mobilePeriod,
@@ -1543,11 +1590,13 @@ export function LunetaTable({
                                                                 )
                                                             })}
                                                         </div>
-                                                    </div>
+                                                    </motion.div>
                                                 )
                                             })}
                                         </div>
+                                        </motion.div>
                                     )}
+                                    </AnimatePresence>
                                 </div>
                             )
                         })

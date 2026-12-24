@@ -46,7 +46,14 @@ import {
   type LucideIcon,
 } from "lucide-react"
 import { toast } from "sonner"
+import {
+  AnimatePresence,
+  motion,
+  useReducedMotion,
+  type Transition,
+} from "framer-motion"
 
+import { AURORA_EASE } from "@/components/aurora/AuroraMotion"
 import { cn } from "@/lib/utils"
 
 import { AuroraTaskDetailDialog, type AuroraTaskDetailLink } from "./AuroraTaskDetailDialog"
@@ -555,6 +562,10 @@ export function AuroraTasksWorkspace({
   const { tasks, people, channels, actions, viewer } = useAuroraWorkspace()
   const peopleMap = useAuroraPeopleMap(people)
   const taskById = useMemo(() => new Map(tasks.map((task) => [task.id, task])), [tasks])
+  const reducedMotion = useReducedMotion()
+  const collapseTransition: Transition = reducedMotion
+    ? { duration: 0 }
+    : { duration: 0.32, ease: AURORA_EASE }
 
   const [view, setView] = useState<AuroraTaskView>("board")
   const [search, setSearch] = useState("")
@@ -1509,17 +1520,14 @@ export function AuroraTasksWorkspace({
                       />
                       <span>{meta.label}</span>
                       <span className={styles.laneCount}>{columnTasks.length}</span>
-                      {isFolded ? (
-                        <ChevronRight
-                          className={cn(styles.laneChevron, "size-3.5")}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <ChevronDown
-                          className={cn(styles.laneChevron, "size-3.5")}
-                          aria-hidden="true"
-                        />
-                      )}
+                      <ChevronDown
+                        className={cn(
+                          styles.laneChevron,
+                          isFolded && styles.laneChevronFolded,
+                          "size-3.5",
+                        )}
+                        aria-hidden="true"
+                      />
                     </button>
                     {!isFolded ? (
                       <button
@@ -1534,154 +1542,177 @@ export function AuroraTasksWorkspace({
                     ) : null}
                   </div>
 
-                  {!isFolded ? (
-                    <>
-                      <div
-                        className={styles.laneCards}
-                        role="region"
-                        aria-label={`Tarefas em ${meta.label}`}
-                        tabIndex={0}
-                        data-lane-cards
+                  <AnimatePresence initial={false}>
+                    {!isFolded ? (
+                      <motion.div
+                        key="lane-body"
+                        className={styles.laneCollapse}
+                        initial={
+                          reducedMotion
+                            ? { opacity: 0 }
+                            : { gridTemplateRows: "0fr", opacity: 0 }
+                        }
+                        animate={
+                          reducedMotion
+                            ? { opacity: 1 }
+                            : { gridTemplateRows: "1fr", opacity: 1 }
+                        }
+                        exit={
+                          reducedMotion
+                            ? { opacity: 0 }
+                            : { gridTemplateRows: "0fr", opacity: 0 }
+                        }
+                        transition={collapseTransition}
                       >
-                        {columnTasks.map((task, cardIndex) => {
-                          const assignee = task.assigneeId
-                            ? peopleMap.get(task.assigneeId)
-                            : undefined
-                          const taskArea = areaByTask.get(task.id) ?? "work"
-                          const areaMeta = AREA_META[taskArea]
-                          const AreaIcon = areaMeta.icon
-                          const cover = areaMeta.cover
-                          const dueText = formatCardDate(task)
-                          const checklist = taskChecklistProgress(task)
-                          const messageSource = taskHasMessageSource(task)
-                          const done = task.status === "done"
-                          const menuOpen = openMenuTaskId === task.id
-                          const highlighted = task.id === initialTaskId
+                        <div className={styles.laneCollapseInner}>
+                          <div
+                            className={styles.laneCards}
+                            role="region"
+                            aria-label={`Tarefas em ${meta.label}`}
+                            tabIndex={0}
+                            data-lane-cards
+                          >
+                            {columnTasks.map((task, cardIndex) => {
+                              const assignee = task.assigneeId
+                                ? peopleMap.get(task.assigneeId)
+                                : undefined
+                              const taskArea = areaByTask.get(task.id) ?? "work"
+                              const areaMeta = AREA_META[taskArea]
+                              const AreaIcon = areaMeta.icon
+                              const cover = areaMeta.cover
+                              const dueText = formatCardDate(task)
+                              const checklist = taskChecklistProgress(task)
+                              const messageSource = taskHasMessageSource(task)
+                              const done = task.status === "done"
+                              const menuOpen = openMenuTaskId === task.id
+                              const highlighted = task.id === initialTaskId
 
-                          return (
-                            <article
-                              key={task.id}
-                              style={{ animationDelay: `${Math.min(cardIndex * 18, 144)}ms` }}
-                              data-task-id={task.id}
-                              onPointerDownCapture={() => {
-                                suppressCardClickRef.current = false
-                              }}
-                              onClickCapture={(event) => {
-                                if (!suppressCardClickRef.current) return
-                                suppressCardClickRef.current = false
-                                if (suppressClickTimerRef.current !== null) {
-                                  window.clearTimeout(suppressClickTimerRef.current)
-                                  suppressClickTimerRef.current = null
-                                }
-                                event.preventDefault()
-                                event.stopPropagation()
-                              }}
-                              className={cn(
-                                styles.card,
-                                done && styles.cardDone,
-                                dragTaskId === task.id && styles.cardDragging,
-                                highlighted && styles.cardHighlighted,
-                              )}
-                            >
-                              <button
-                                type="button"
-                                className={styles.cardMain}
-                                data-card-main
-                                onPointerDown={(event) => beginCardDrag(event, task)}
-                                onClick={() => openDetail(task.id)}
-                                aria-label={`Abrir tarefa: ${task.title}`}
-                              >
-                                {cover ? (
-                                  <span
-                                    className={cn(
-                                      styles.cardCoverWrap,
-                                      styles.coverBlock,
-                                    )}
+                              return (
+                                <article
+                                  key={task.id}
+                                  style={{ animationDelay: `${Math.min(cardIndex * 18, 144)}ms` }}
+                                  data-task-id={task.id}
+                                  onPointerDownCapture={() => {
+                                    suppressCardClickRef.current = false
+                                  }}
+                                  onClickCapture={(event) => {
+                                    if (!suppressCardClickRef.current) return
+                                    suppressCardClickRef.current = false
+                                    if (suppressClickTimerRef.current !== null) {
+                                      window.clearTimeout(suppressClickTimerRef.current)
+                                      suppressClickTimerRef.current = null
+                                    }
+                                    event.preventDefault()
+                                    event.stopPropagation()
+                                  }}
+                                  className={cn(
+                                    styles.card,
+                                    done && styles.cardDone,
+                                    dragTaskId === task.id && styles.cardDragging,
+                                    highlighted && styles.cardHighlighted,
+                                  )}
+                                >
+                                  <button
+                                    type="button"
+                                    className={styles.cardMain}
+                                    data-card-main
+                                    onPointerDown={(event) => beginCardDrag(event, task)}
+                                    onClick={() => openDetail(task.id)}
+                                    aria-label={`Abrir tarefa: ${task.title}`}
                                   >
-                                    <TaskCoverIllustration variant={cover} />
-                                  </span>
-                                ) : null}
-                                <span className={styles.cardBody}>
-                                  <span className={styles.cardAreaRow}>
-                                    <AreaIcon
-                                      className="size-3.5 shrink-0"
-                                      style={{ color: areaMeta.color }}
-                                      aria-hidden="true"
-                                    />
-                                    <span className="truncate">{areaMeta.label}</span>
-                                  </span>
-                                  <span className={styles.cardTitle}>{task.title}</span>
-                                  <span className={styles.cardFooter}>
-                                    <Clock3
-                                      className="size-[13px] shrink-0"
-                                      aria-hidden="true"
-                                    />
-                                    <span>{dueText}</span>
-                                    {checklist ? (
-                                      <span className={styles.cardMeta}>
-                                        <ListChecks
-                                          className="size-[15px] shrink-0"
+                                    {cover ? (
+                                      <span
+                                        className={cn(
+                                          styles.cardCoverWrap,
+                                          styles.coverBlock,
+                                        )}
+                                      >
+                                        <TaskCoverIllustration variant={cover} />
+                                      </span>
+                                    ) : null}
+                                    <span className={styles.cardBody}>
+                                      <span className={styles.cardAreaRow}>
+                                        <AreaIcon
+                                          className="size-3.5 shrink-0"
+                                          style={{ color: areaMeta.color }}
                                           aria-hidden="true"
                                         />
-                                        <span aria-label={`${checklist.done} de ${checklist.total} etapas concluídas`}>
-                                          {checklist.done}/{checklist.total}
-                                        </span>
+                                        <span className="truncate">{areaMeta.label}</span>
                                       </span>
-                                    ) : messageSource ? (
-                                      <MessageSquare
-                                        className="size-3.5 shrink-0"
-                                        aria-hidden="true"
-                                      />
-                                    ) : null}
-                                    <span className={styles.push} />
-                                    <PersonAvatar person={assignee} />
-                                  </span>
-                                </span>
-                              </button>
-                              <button
-                                type="button"
-                                className={cn(
-                                  styles.cardMoreBtn,
-                                  cover && styles.cardMoreBtnWithCover,
-                                )}
-                                onClick={() =>
-                                  setOpenMenuTaskId((prev) =>
-                                    prev === task.id ? null : task.id,
-                                  )
-                                }
-                                aria-label={`Ações da tarefa ${task.title}`}
-                                aria-haspopup="menu"
-                                aria-expanded={menuOpen}
-                                data-task-menu-trigger
-                              >
-                                <Ellipsis className="size-4" aria-hidden="true" />
-                              </button>
-                              {menuOpen ? (
-                                <TaskMenu
-                                  task={task}
-                                  hasCover={Boolean(cover)}
-                                  originLink={resolveOriginLink(task)}
-                                  onEdit={() => openEditTask(task)}
-                                  onFocus={() => startFocus(task)}
-                                  onMove={(next) => moveTask(task.id, next)}
-                                  onDelete={() => removeTask(task)}
-                                  onClose={() => setOpenMenuTaskId(null)}
-                                />
-                              ) : null}
-                            </article>
-                          )
-                        })}
-                      </div>
-                      <button
-                        type="button"
-                        className={styles.addCardBtn}
-                        onClick={() => openCreateComposer(status)}
-                      >
-                        <Plus className="size-3.5" aria-hidden="true" />
-                        Adicionar
-                      </button>
-                    </>
-                  ) : null}
+                                      <span className={styles.cardTitle}>{task.title}</span>
+                                      <span className={styles.cardFooter}>
+                                        <Clock3
+                                          className="size-[13px] shrink-0"
+                                          aria-hidden="true"
+                                        />
+                                        <span>{dueText}</span>
+                                        {checklist ? (
+                                          <span className={styles.cardMeta}>
+                                            <ListChecks
+                                              className="size-[15px] shrink-0"
+                                              aria-hidden="true"
+                                            />
+                                            <span aria-label={`${checklist.done} de ${checklist.total} etapas concluídas`}>
+                                              {checklist.done}/{checklist.total}
+                                            </span>
+                                          </span>
+                                        ) : messageSource ? (
+                                          <MessageSquare
+                                            className="size-3.5 shrink-0"
+                                            aria-hidden="true"
+                                          />
+                                        ) : null}
+                                        <span className={styles.push} />
+                                        <PersonAvatar person={assignee} />
+                                      </span>
+                                    </span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={cn(
+                                      styles.cardMoreBtn,
+                                      cover && styles.cardMoreBtnWithCover,
+                                    )}
+                                    onClick={() =>
+                                      setOpenMenuTaskId((prev) =>
+                                        prev === task.id ? null : task.id,
+                                      )
+                                    }
+                                    aria-label={`Ações da tarefa ${task.title}`}
+                                    aria-haspopup="menu"
+                                    aria-expanded={menuOpen}
+                                    data-task-menu-trigger
+                                  >
+                                    <Ellipsis className="size-4" aria-hidden="true" />
+                                  </button>
+                                  {menuOpen ? (
+                                    <TaskMenu
+                                      task={task}
+                                      hasCover={Boolean(cover)}
+                                      originLink={resolveOriginLink(task)}
+                                      onEdit={() => openEditTask(task)}
+                                      onFocus={() => startFocus(task)}
+                                      onMove={(next) => moveTask(task.id, next)}
+                                      onDelete={() => removeTask(task)}
+                                      onClose={() => setOpenMenuTaskId(null)}
+                                    />
+                                  ) : null}
+                                </article>
+                              )
+                            })}
+                          </div>
+                          <button
+                            type="button"
+                            className={styles.addCardBtn}
+                            onClick={() => openCreateComposer(status)}
+                          >
+                            <Plus className="size-3.5" aria-hidden="true" />
+                            Adicionar
+                          </button>
+                        </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
                 </section>
               )
             })}
@@ -1833,6 +1864,7 @@ export function AuroraTasksWorkspace({
               (task) => task.status === status,
             )
             if (groupTasks.length === 0 && status === "waiting") return null
+            const groupFolded = folded.has(status)
 
             return (
               <section
@@ -1842,8 +1874,27 @@ export function AuroraTasksWorkspace({
               >
                 <div className={styles.sectionHead}>
                   <h2 className={styles.sectionTitle}>
-                    {meta.label}
-                    <span className={styles.listCount}>{groupTasks.length}</span>
+                    <button
+                      type="button"
+                      className={styles.sectionToggle}
+                      onClick={() => toggleFold(status)}
+                      aria-expanded={!groupFolded}
+                      aria-label={
+                        groupFolded
+                          ? `Expandir ${meta.label}`
+                          : `Recolher ${meta.label}`
+                      }
+                    >
+                      <span>{meta.label}</span>
+                      <span className={styles.listCount}>{groupTasks.length}</span>
+                      <ChevronDown
+                        className={cn(
+                          styles.sectionChevron,
+                          groupFolded && styles.sectionChevronFolded,
+                        )}
+                        aria-hidden="true"
+                      />
+                    </button>
                   </h2>
                   <span className={styles.push} />
                   <button
@@ -1855,67 +1906,94 @@ export function AuroraTasksWorkspace({
                     Adicionar
                   </button>
                 </div>
-                {groupTasks.map((task, itemIndex) => {
-                  const assignee = task.assigneeId
-                    ? peopleMap.get(task.assigneeId)
-                    : undefined
-                  const taskArea = areaByTask.get(task.id) ?? "work"
-                  const dueText = formatCardDate(task)
-                  const done = task.status === "done"
-                  const highlighted = task.id === initialTaskId
-
-                  return (
-                    <div
-                      key={task.id}
-                      style={{ animationDelay: `${Math.min(itemIndex * 18, 144)}ms` }}
-                      data-task-id={task.id}
-                      className={cn(
-                        styles.listRow,
-                        highlighted && styles.cardHighlighted,
-                      )}
+                <AnimatePresence initial={false}>
+                  {!groupFolded ? (
+                    <motion.div
+                      key="group-body"
+                      className={styles.groupCollapse}
+                      initial={
+                        reducedMotion
+                          ? { opacity: 0 }
+                          : { gridTemplateRows: "0fr", opacity: 0 }
+                      }
+                      animate={
+                        reducedMotion
+                          ? { opacity: 1 }
+                          : { gridTemplateRows: "1fr", opacity: 1 }
+                      }
+                      exit={
+                        reducedMotion
+                          ? { opacity: 0 }
+                          : { gridTemplateRows: "0fr", opacity: 0 }
+                      }
+                      transition={collapseTransition}
                     >
-                      <button
-                        type="button"
-                        className={cn(
-                          styles.listCheck,
-                          done && styles.listCheckDone,
-                        )}
-                        onClick={(event) => {
-                          event.stopPropagation()
-                          moveTask(task.id, done ? "todo" : "done")
-                        }}
-                        aria-label={
-                          done ? `Reabrir ${task.title}` : `Concluir ${task.title}`
-                        }
-                        aria-pressed={done}
-                      >
-                        {done ? (
-                          <Check className="size-[13px]" aria-hidden="true" />
-                        ) : null}
-                      </button>
-                      <button
-                        type="button"
-                        className={cn(
-                          styles.listTitleBtn,
-                          done && styles.listTitleDone,
-                        )}
-                        onClick={() => openDetail(task.id)}
-                      >
-                        {task.title}
-                      </button>
-                      <span className={styles.listAreaCell}>
-                        <AreaInline areaKey={taskArea} />
-                      </span>
-                      <time
-                        className={styles.listDate}
-                        dateTime={task.dueDate ?? undefined}
-                      >
-                        {dueText}
-                      </time>
-                      <PersonAvatar person={assignee} size="md" />
-                    </div>
-                  )
-                })}
+                      <div className={styles.groupCollapseInner}>
+                        {groupTasks.map((task, itemIndex) => {
+                          const assignee = task.assigneeId
+                            ? peopleMap.get(task.assigneeId)
+                            : undefined
+                          const taskArea = areaByTask.get(task.id) ?? "work"
+                          const dueText = formatCardDate(task)
+                          const done = task.status === "done"
+                          const highlighted = task.id === initialTaskId
+
+                          return (
+                            <div
+                              key={task.id}
+                              style={{ animationDelay: `${Math.min(itemIndex * 18, 144)}ms` }}
+                              data-task-id={task.id}
+                              className={cn(
+                                styles.listRow,
+                                highlighted && styles.cardHighlighted,
+                              )}
+                            >
+                              <button
+                                type="button"
+                                className={cn(
+                                  styles.listCheck,
+                                  done && styles.listCheckDone,
+                                )}
+                                onClick={(event) => {
+                                  event.stopPropagation()
+                                  moveTask(task.id, done ? "todo" : "done")
+                                }}
+                                aria-label={
+                                  done ? `Reabrir ${task.title}` : `Concluir ${task.title}`
+                                }
+                                aria-pressed={done}
+                              >
+                                {done ? (
+                                  <Check className="size-[13px]" aria-hidden="true" />
+                                ) : null}
+                              </button>
+                              <button
+                                type="button"
+                                className={cn(
+                                  styles.listTitleBtn,
+                                  done && styles.listTitleDone,
+                                )}
+                                onClick={() => openDetail(task.id)}
+                              >
+                                {task.title}
+                              </button>
+                              <span className={styles.listAreaCell}>
+                                <AreaInline areaKey={taskArea} />
+                              </span>
+                              <time
+                                className={styles.listDate}
+                                dateTime={task.dueDate ?? undefined}
+                              >
+                                {dueText}
+                              </time>
+                              <PersonAvatar person={assignee} size="md" />
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
               </section>
             )
           })

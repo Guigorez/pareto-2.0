@@ -298,6 +298,7 @@
   display: grid;
   gap: clamp(10px, 1.4cqw, 20px);
   align-items: stretch;
+  transition: grid-template-columns 320ms var(--tasks-ease);
   animation: tasksStageIn 380ms var(--tasks-ease) backwards;
 }
 
@@ -442,7 +443,28 @@
 .laneChevron {
   color: var(--aurora-soft, #8a8696);
   flex: none;
-  transition: color var(--tasks-dur-fast) var(--tasks-ease);
+  transform-origin: center;
+  transition:
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 320ms var(--tasks-ease);
+}
+
+.laneChevronFolded {
+  transform: rotate(-90deg);
+}
+
+.laneCollapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.laneCollapseInner {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .laneCount {
@@ -1076,6 +1098,60 @@
   color: var(--aurora-ink, #24212e);
 }
 
+.sectionToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  cursor: pointer;
+  transition:
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
+}
+
+.sectionToggle:hover {
+  color: var(--aurora-deep, #6842c2);
+}
+
+.sectionToggle:hover .sectionChevron {
+  color: var(--aurora-deep, #6842c2);
+}
+
+.sectionToggle:active {
+  transform: scale(0.985);
+  transition-duration: 80ms;
+}
+
+.sectionChevron {
+  flex: none;
+  color: var(--aurora-soft, #8a8696);
+  transform-origin: center;
+  transition:
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 320ms var(--tasks-ease);
+}
+
+.sectionChevronFolded {
+  transform: rotate(-90deg);
+}
+
+.groupCollapse {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.groupCollapseInner {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .listCount {
   display: inline-grid;
   place-items: center;
@@ -1671,6 +1747,14 @@
     overflow: visible;
   }
 
+  .laneCollapse {
+    display: block;
+  }
+
+  .laneCollapseInner {
+    overflow: visible;
+  }
+
   .card {
     margin-bottom: 0;
     border-radius: 14px;
@@ -2166,6 +2250,7 @@
   .rowChevron:active,
   .addTaskBtn:hover,
   .addTaskBtn:active,
+  .sectionToggle:active,
   .listCheck:hover,
   .listCheck:active,
   .listTitleBtn:active,

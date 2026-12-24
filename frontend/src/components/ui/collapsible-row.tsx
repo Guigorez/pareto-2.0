@@ -5,6 +5,11 @@ import * as React from "react"
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion"
 import { cn } from "@/lib/utils"
 
+/** Curva orgânica do GoalDial: arranque rápido e assentamento suave. */
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
+const DEFAULT_DURATION = 0.32
+const OFFSET_Y = -4
+
 export interface CollapsibleRowProps {
   isExpanded: boolean
   colSpan: number
@@ -22,10 +27,15 @@ export function CollapsibleRow({
   className,
   tdClassName,
   contentClassName,
-  duration = 0.22,
+  duration = DEFAULT_DURATION,
 }: CollapsibleRowProps) {
   const shouldReduceMotion = useReducedMotion()
   const [isMounted, setIsMounted] = React.useState(isExpanded)
+  const [hasMounted, setHasMounted] = React.useState(false)
+
+  React.useEffect(() => {
+    setHasMounted(true)
+  }, [])
 
   React.useEffect(() => {
     if (isExpanded) {
@@ -37,19 +47,27 @@ export function CollapsibleRow({
     return null
   }
 
+  // Na primeira pintura (linha já expandida ao carregar) não animamos;
+  // aberturas seguintes partem de height 0 para não "estalar".
+  const skipInitialAnimation = shouldReduceMotion || !hasMounted
+
   return (
-    <TableRow className={cn("border-0 p-0 m-0", className)}>
-      <TableCell colSpan={colSpan} className="p-0 border-0 m-0">
-        <AnimatePresence
-          initial={false}
-          onExitComplete={() => setIsMounted(false)}
-        >
+    <TableRow
+      className={cn("m-0 border-0 p-0", className)}
+      style={{ margin: 0, padding: 0, border: 0 }}
+    >
+      <TableCell
+        colSpan={colSpan}
+        className="m-0 border-0 p-0"
+        style={{ margin: 0, padding: 0, border: 0 }}
+      >
+        <AnimatePresence onExitComplete={() => setIsMounted(false)}>
           {isExpanded && (
             <motion.div
               initial={
-                shouldReduceMotion
+                skipInitialAnimation
                   ? false
-                  : { height: 0, opacity: 0, y: -6 }
+                  : { height: 0, opacity: 0, y: OFFSET_Y }
               }
               animate={{
                 height: "auto",
@@ -58,26 +76,33 @@ export function CollapsibleRow({
                 transition: shouldReduceMotion
                   ? { duration: 0 }
                   : {
-                      height: { duration, ease: [0.22, 1, 0.36, 1] },
-                      opacity: { duration: duration * 0.8, delay: 0.04, ease: "easeOut" },
-                      y: { duration: duration * 0.9, ease: [0.22, 1, 0.36, 1] },
+                      height: { duration, ease: EASE },
+                      opacity: {
+                        duration: duration * 0.75,
+                        delay: duration * 0.1,
+                        ease: "easeOut",
+                      },
+                      y: { duration: duration * 0.9, ease: EASE },
                     },
               }}
               exit={
                 shouldReduceMotion
-                  ? { opacity: 0, height: 0, transition: { duration: 0 } }
+                  ? { opacity: 0, height: 0, y: 0, transition: { duration: 0 } }
                   : {
                       height: 0,
                       opacity: 0,
-                      y: -4,
+                      y: OFFSET_Y,
                       transition: {
-                        height: { duration: duration * 0.8, ease: [0.22, 1, 0.36, 1] },
-                        opacity: { duration: duration * 0.55, ease: "easeIn" },
-                        y: { duration: duration * 0.55, ease: "easeIn" },
+                        height: { duration: duration * 0.85, ease: EASE },
+                        opacity: {
+                          duration: duration * 0.55,
+                          ease: "easeIn",
+                        },
+                        y: { duration: duration * 0.6, ease: "easeIn" },
                       },
                     }
               }
-              className="overflow-hidden origin-top will-change-[height,opacity,transform]"
+              className="origin-top overflow-hidden will-change-[height,opacity,transform]"
             >
               <div className={cn("w-full", tdClassName, contentClassName)}>
                 {children}

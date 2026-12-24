@@ -3,9 +3,10 @@ import { BareButton } from "@/components/ui/button"
 
 import { TableCell, TableRow } from "@/components/ui/table"
 import React, { useState, Fragment, useMemo } from "react"
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion"
 import { ProductChannelStats } from "@/types/dashboard"
 import Link from "next/link"
-import { ChevronDown, ChevronUp, ExternalLink } from "lucide-react"
+import { ChevronDown, ExternalLink } from "lucide-react"
 import { cn, formatNumber } from "@/lib/utils"
 import { useMarketplaceConfigs, useFinancialConfigs } from "@/hooks/use-app-config"
 import {
@@ -15,7 +16,6 @@ import {
     type MarketplaceConfig,
 } from "@/lib/marketplace-rules"
 import { useProductChannelStats } from "@/hooks/use-sales"
-import { CollapsibleRow } from "@/components/ui/collapsible-row"
 import { Spinner } from "@/components/ui/spinner"
 import styles from "@/features/sales-dashboard/sales-dashboard.module.css"
 import motionStyles from "./SalesEditorial.module.css"
@@ -67,6 +67,10 @@ const pct2Formatter = new Intl.NumberFormat('pt-BR', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
 })
+
+/** Curva e duração compartilhadas pela abertura/fechamento do painel do canal. */
+const PANEL_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
+const PANEL_TRANSITION = { duration: 0.32, ease: PANEL_EASE }
 
 /** Percentual no padrão brasileiro: "59,3%" / "8,52%". */
 function formatPct(value: number, digits = 1) {
@@ -185,6 +189,7 @@ function ChannelV1({
     rowIndex = 0,
 }: ChannelV1Props) {
     const [showDRE, setShowDRE] = useState(false)
+    const shouldReduceMotion = useReducedMotion()
     const rawName = normalizeMarketplaceKey(channel.channel)
     const mkpConfig = marketplaceConfigs[rawName] || {}
 
@@ -246,7 +251,12 @@ function ChannelV1({
         const profitTone = profit >= 0 ? styles.channelCardPositive : styles.channelCardNegative
         return (
             <article
-                className={cn(styles.channelCard, motionStyles.channelRowEnter)}
+                className={cn(
+                    styles.channelCard,
+                    motionStyles.channelRowEnter,
+                    motionStyles.channelCardSurface,
+                    showDRE && motionStyles.channelCardSurfaceActive
+                )}
                 style={{ "--channel-index": rowIndex } as React.CSSProperties}
             >
                 <div className={styles.channelCardHead}>
@@ -309,11 +319,35 @@ function ChannelV1({
                     className={styles.channelCardDreToggle}
                 >
                     <span>{showDRE ? "Ocultar DRE detalhado" : "Ver DRE detalhado deste canal"}</span>
-                    {showDRE ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
+                    <ChevronDown
+                        className={cn(
+                            "size-3.5",
+                            motionStyles.chevron,
+                            showDRE && motionStyles.chevronExpanded
+                        )}
+                        aria-hidden="true"
+                    />
                 </BareButton>
 
-                {showDRE && (
-                    <div className={cn(styles.channelCardDre, motionStyles.cardDreEnter)}>
+                <AnimatePresence initial={false}>
+                    {showDRE && (
+                        <motion.div
+                            key="channel-card-dre"
+                            className={motionStyles.collapseMotion}
+                            initial={shouldReduceMotion ? false : { height: 0, opacity: 0, y: -6 }}
+                            animate={{
+                                height: "auto",
+                                opacity: 1,
+                                y: 0,
+                                transition: shouldReduceMotion ? { duration: 0 } : PANEL_TRANSITION,
+                            }}
+                            exit={
+                                shouldReduceMotion
+                                    ? { height: 0, opacity: 0, y: -6, transition: { duration: 0 } }
+                                    : { height: 0, opacity: 0, y: -6, transition: PANEL_TRANSITION }
+                            }
+                        >
+                            <div className={styles.channelCardDre}>
                         <div className={styles.channelCardDreHead}>
                             <span>+ Receita Bruta</span>
                             <span>R$ {formatCurrencyRaw(channel.total_revenue)}</span>
@@ -368,8 +402,10 @@ function ChannelV1({
                                 {formatPct(realMarginPct)} (R$ {formatCurrencyRaw(profit)})
                             </span>
                         </div>
-                    </div>
-                )}
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
 
                 <div className={styles.channelCardFoot}>
                     <Link href="/marketing" className={styles.channelCardLink}>
@@ -386,7 +422,12 @@ function ChannelV1({
             <TableRow
                 onClick={toggleExpand}
                 aria-expanded={isExpanded}
-                className={cn(styles.channelRow, motionStyles.channelRowEnter)}
+                className={cn(
+                    styles.channelRow,
+                    motionStyles.channelRowEnter,
+                    motionStyles.channelRowHighlight,
+                    isExpanded && motionStyles.channelRowHighlightActive
+                )}
                 style={{ "--channel-index": rowIndex } as React.CSSProperties}
             >
                 {/* Canal */}
@@ -403,7 +444,14 @@ function ChannelV1({
                             className={styles.channelToggle}
                             title={isExpanded ? "Recolher detalhes" : "Expandir detalhes"}
                         >
-                            {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                            <ChevronDown
+                                className={cn(
+                                    "w-3.5 h-3.5",
+                                    motionStyles.chevron,
+                                    isExpanded && motionStyles.chevronExpanded
+                                )}
+                                aria-hidden="true"
+                            />
                         </BareButton>
                         <span className={cn(
                             "inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border",
@@ -457,11 +505,25 @@ function ChannelV1({
             </TableRow>
 
             {/* Painel do canal — DRE por grupos de custo, composição e resultado. */}
-            <CollapsibleRow
-                isExpanded={isExpanded}
-                colSpan={colSpan}
-                className={styles.breakdownRow}
-            >
+            <AnimatePresence initial={false}>
+                {isExpanded && (
+                    <tr key="channel-panel" className={styles.breakdownRow}>
+                        <TableCell colSpan={colSpan} className="p-0">
+                            <motion.div
+                                className={motionStyles.collapseMotion}
+                                initial={shouldReduceMotion ? false : { height: 0, opacity: 0, y: -6 }}
+                                animate={{
+                                    height: "auto",
+                                    opacity: 1,
+                                    y: 0,
+                                    transition: shouldReduceMotion ? { duration: 0 } : PANEL_TRANSITION,
+                                }}
+                                exit={
+                                    shouldReduceMotion
+                                        ? { height: 0, opacity: 0, y: -6, transition: { duration: 0 } }
+                                        : { height: 0, opacity: 0, y: -6, transition: PANEL_TRANSITION }
+                                }
+                            >
                 <div className={styles.channelPanel}>
                     <div className={styles.channelGrid}>
                         <div className={cn(styles.channelLedger, motionStyles.panelLedgerEnter)}>
@@ -626,7 +688,11 @@ function ChannelV1({
                         </span>
                     </div>
                 </div>
-            </CollapsibleRow>
+                            </motion.div>
+                        </TableCell>
+                    </tr>
+                )}
+            </AnimatePresence>
         </Fragment>
     )
 }

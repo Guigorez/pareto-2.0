@@ -55,6 +55,8 @@ import {
 } from "./central-ads.types";
 import styles from "./central-ads.module.css";
 
+const SOFT_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 export interface AdsCampaignsSectionProps {
   compact: boolean;
   campaigns: ConsolidatedAdCampaign[];
@@ -1880,13 +1882,24 @@ export function AdsCampaignsSection({
                   className={styles.campaignRow}
                   role="row"
                   data-record={group.key}
+                  data-expanded={isExpanded || undefined}
                   aria-expanded={isExpanded}
                   initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  animate={{
+                    opacity: 1,
+                    y: 0,
+                    boxShadow: isExpanded
+                      ? "inset 3px 0 0 0 var(--aurora-purple, #7753d9), inset 0 0 0 999px rgba(119, 83, 217, 0.045)"
+                      : "inset 3px 0 0 0 rgba(119, 83, 217, 0), inset 0 0 0 999px rgba(119, 83, 217, 0)",
+                  }}
                   transition={
                     reducedMotion
                       ? { duration: 0 }
-                      : { duration: 0.34, ease: AURORA_EASE, delay: groupDelay }
+                      : {
+                          opacity: { duration: 0.34, ease: AURORA_EASE, delay: groupDelay },
+                          y: { duration: 0.34, ease: AURORA_EASE, delay: groupDelay },
+                          boxShadow: { duration: 0.3, ease: SOFT_EASE },
+                        }
                   }
                   onClick={(event) => {
                     if ((event.target as HTMLElement).closest("button")) return;
@@ -1997,18 +2010,44 @@ export function AdsCampaignsSection({
                       transition={
                         reducedMotion
                           ? { duration: 0 }
-                          : { duration: 0.24, ease: AURORA_EASE }
+                          : { duration: 0.3, ease: SOFT_EASE }
                       }
                     >
                       <ChevronRight className="size-4" aria-hidden="true" />
                     </motion.span>
                   </motion.button>
                 </motion.div>
-                {isExpanded
-                  ? group.rows.map((campaign, rowIndex) =>
-                      renderCampaignRow(campaign, true, rowIndex),
-                    )
-                  : null}
+                <AnimatePresence initial={false}>
+                  {isExpanded ? (
+                    <motion.div
+                      key={`${group.key}-rows`}
+                      role="rowgroup"
+                      initial={
+                        reducedMotion
+                          ? { opacity: 0 }
+                          : { height: 0, opacity: 0, y: -4 }
+                      }
+                      animate={{ height: "auto", opacity: 1, y: 0 }}
+                      exit={
+                        reducedMotion
+                          ? { opacity: 0 }
+                          : { height: 0, opacity: 0, y: -4 }
+                      }
+                      transition={
+                        reducedMotion
+                          ? { duration: 0 }
+                          : { duration: 0.3, ease: SOFT_EASE }
+                      }
+                      style={{ overflow: "hidden" }}
+                    >
+                      <div style={{ paddingTop: 2, paddingBottom: 6 }}>
+                        {group.rows.map((campaign, rowIndex) =>
+                          renderCampaignRow(campaign, true, rowIndex),
+                        )}
+                      </div>
+                    </motion.div>
+                  ) : null}
+                </AnimatePresence>
               </Fragment>
             );
           })}

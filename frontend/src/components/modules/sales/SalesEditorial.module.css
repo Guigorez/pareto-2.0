@@ -384,7 +384,48 @@
    Aplicado via ProductChannelBreakdown sobre o CSS do sales-dashboard.
    --------------------------------------------------------------------------- */
 
+.collapseMotion {
+  overflow: hidden;
+  transform-origin: top;
+  will-change: height, opacity, transform;
+}
+
+.chevron {
+  flex: none;
+  transform-origin: center;
+}
+
+.chevronExpanded {
+  transform: rotate(180deg);
+}
+
+.channelRowHighlight > td:first-child {
+  box-shadow: inset 2px 0 0 0 transparent;
+}
+
+.channelRowHighlightActive > td:first-child {
+  box-shadow: inset 2px 0 0 0 var(--sales-accent, var(--aurora-purple, #7753d9));
+}
+
+.channelCardSurfaceActive {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--sales-accent, #7753d9) 30%, transparent),
+    0 12px 28px -22px color-mix(in srgb, var(--sales-accent, #7753d9) 72%, transparent);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .chevron {
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .channelRowHighlight > td:first-child {
+    transition: box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .channelCardSurface {
+    transition: box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .channelRowEnter {
     animation: channelRowEnter 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
     animation-delay: calc(var(--channel-index, 0) * 55ms);
@@ -400,10 +441,6 @@
 
   .panelResultEnter {
     animation: panelResultIn 460ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
-  }
-
-  .cardDreEnter {
-    animation: cardDreIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .distRowEnter {
@@ -451,17 +488,6 @@
   }
 }
 
-@keyframes cardDreIn {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes distRowIn {
   from {
     opacity: 0;
@@ -490,10 +516,15 @@
   .panelLedgerEnter,
   .panelAsideEnter,
   .panelResultEnter,
-  .cardDreEnter,
   .distRowEnter,
   .distFillEnter {
     animation: none;
+  }
+
+  .chevron,
+  .channelRowHighlight > td:first-child,
+  .channelCardSurface {
+    transition: none;
   }
 }
 

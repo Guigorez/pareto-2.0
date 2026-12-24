@@ -6,7 +6,8 @@ import { memo, Fragment, useEffect, useMemo, useState, type ReactNode } from 're
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import Link from 'next/link'
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronUp, Clock3, Package, X, Search, SlidersHorizontal, Calculator, Target } from 'lucide-react'
+import { AnimatePresence, motion, useReducedMotion, type Transition } from 'framer-motion'
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Clock3, Package, X, Search, SlidersHorizontal, Calculator, Target } from 'lucide-react'
 
 import { useSyncStatus } from '@/hooks/use-sales'
 import { formatCurrencyWithCents, formatNumber, cn } from '@/lib/utils'
@@ -21,6 +22,13 @@ import styles from '@/features/sales-dashboard/sales-dashboard.module.css'
 import { calculateAveragePricePerItem } from '@/lib/sales-metrics'
 
 type ProductSortKey = 'product_name' | 'total_revenue' | 'average_ticket' | 'items' | 'acos' | 'tacos' | 'margin_percent'
+
+const EXPAND_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
+const EXPAND_TRANSITION: Transition = { duration: 0.32, ease: EXPAND_EASE }
+const REDUCED_TRANSITION: Transition = { duration: 0 }
+const EXPANDED_ROW_ACCENT = 'inset 2px 0 0 color-mix(in srgb, var(--sales-accent) 55%, transparent)'
+/** Mesmas larguras das colunas do cabeçalho editorial, para alinhar a tabela aninhada do detalhe. */
+const PRODUCT_TABLE_COLUMN_WIDTHS = ['34%', '15%', '14%', '8%', '8%', '8%', '9.5%', '32px'] as const
 
 function getFirstImageUrl(imageUrl?: string | null) {
     const firstImageUrl = imageUrl?.split(',')[0]?.trim()
@@ -144,6 +152,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
     }
 
     const [expandedSku, setExpandedSku] = useState<string | null>(null)
+    const shouldReduceMotion = useReducedMotion() ?? false
     const [sortConfig, setSortConfig] = useState<{ key: ProductSortKey; direction: 'asc' | 'desc' }>({
         key: 'total_revenue',
         direction: 'desc',
@@ -332,7 +341,10 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                             className="group animate-slide-up active:bg-[var(--sales-subtle)] motion-reduce:animate-none"
                                             style={staggerRowStyle(index)}
                                         >
-                                            <TableCell>
+                                            <TableCell
+                                                className="transition-shadow duration-300 ease-out motion-reduce:transition-none"
+                                                style={isExpanded ? { boxShadow: EXPANDED_ROW_ACCENT } : undefined}
+                                            >
                                                 <div className="flex min-w-0 items-center gap-2.5">
                                                     <ProductThumbnail
                                                         src={imageUrl}
@@ -383,7 +395,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                 <div className="flex items-center justify-end">
                                                     <ChevronRight
                                                         className={cn(
-                                                            'size-[15px] text-[var(--sales-muted)] transition-[transform,color] duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-[var(--sales-ink)]',
+                                                            'size-[15px] text-[var(--sales-muted)] transition-[transform,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 group-hover:text-[var(--sales-ink)] motion-reduce:transition-none',
                                                             isExpanded && 'rotate-90',
                                                         )}
                                                         aria-hidden="true"
@@ -391,16 +403,42 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                 </div>
                                             </TableCell>
                                         </TableRow>
-                                        {isExpanded && (
-                                            <ProductChannelBreakdown
-                                                sku={product.product_sku || ''}
-                                                productName={product.product_name}
-                                                startDate={startDate}
-                                                endDate={endDate}
-                                                selectedChannels={selectedChannels}
-                                                colSpan={8}
-                                            />
-                                        )}
+                                        <TableRow className="hover:bg-transparent">
+                                            <TableCell colSpan={8} className="p-0">
+                                                <AnimatePresence initial={false}>
+                                                    {isExpanded && (
+                                                        <motion.div
+                                                            key={`product-breakdown-${product.product_sku || index}`}
+                                                            initial={shouldReduceMotion ? false : { height: 0, opacity: 0, y: -6 }}
+                                                            animate={{ height: 'auto', opacity: 1, y: 0 }}
+                                                            exit={shouldReduceMotion ? { height: 0, opacity: 0, y: 0 } : { height: 0, opacity: 0, y: -6 }}
+                                                            transition={shouldReduceMotion ? REDUCED_TRANSITION : EXPAND_TRANSITION}
+                                                            className="overflow-hidden will-change-[height,opacity,transform]"
+                                                        >
+                                                            <div className="p-0">
+                                                                <table className={styles.productsEditorialTable} style={{ minWidth: 0 }}>
+                                                                    <colgroup>
+                                                                        {PRODUCT_TABLE_COLUMN_WIDTHS.map((width, columnIndex) => (
+                                                                            <col key={`${width}-${columnIndex}`} style={{ width }} />
+                                                                        ))}
+                                                                    </colgroup>
+                                                                    <TableBody>
+                                                                        <ProductChannelBreakdown
+                                                                            sku={product.product_sku || ''}
+                                                                            productName={product.product_name}
+                                                                            startDate={startDate}
+                                                                            endDate={endDate}
+                                                                            selectedChannels={selectedChannels}
+                                                                            colSpan={8}
+                                                                        />
+                                                                    </TableBody>
+                                                                </table>
+                                                            </div>
+                                                        </motion.div>
+                                                    )}
+                                                </AnimatePresence>
+                                            </TableCell>
+                                        </TableRow>
                                     </Fragment>
                                 )
                             })
@@ -427,8 +465,14 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                         return (
                             <article
                                 key={`${rowAnimationEpoch}:${product.product_sku || index}`}
-                                className={cn(styles.mobileProductRow, 'animate-slide-up motion-reduce:animate-none')}
-                                style={staggerRowStyle(index)}
+                                className={cn(
+                                    styles.mobileProductRow,
+                                    'animate-slide-up transition-shadow duration-300 ease-out motion-reduce:animate-none motion-reduce:transition-none',
+                                )}
+                                style={{
+                                    ...staggerRowStyle(index),
+                                    ...(isExpanded ? { boxShadow: EXPANDED_ROW_ACCENT } : undefined),
+                                }}
                             >
                                 <BareButton
                                     type="button"
@@ -512,22 +556,39 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                         className={cn(styles.mobileProductToggle, 'transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100')}
                                     >
                                         <span>{isExpanded ? 'Ocultar canais' : 'Ver canais'}</span>
-                                        {isExpanded ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
+                                        <ChevronDown
+                                            className={cn(
+                                                'size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                                                isExpanded && 'rotate-180',
+                                            )}
+                                            aria-hidden="true"
+                                        />
                                     </BareButton>
                                 </div>
 
-                                {isExpanded && (
-                                    <div className={cn(styles.mobileProductBreakdown, 'animate-slide-up motion-reduce:animate-none')}>
-                                        <ProductChannelBreakdown
-                                            sku={product.product_sku || ''}
-                                            productName={product.product_name}
-                                            startDate={startDate}
-                                            endDate={endDate}
-                                            renderMode="cards"
-                                            selectedChannels={selectedChannels}
-                                        />
-                                    </div>
-                                )}
+                                <AnimatePresence initial={false}>
+                                    {isExpanded && (
+                                        <motion.div
+                                            key={`mobile-breakdown-${product.product_sku || index}`}
+                                            initial={shouldReduceMotion ? false : { height: 0, opacity: 0, y: -6 }}
+                                            animate={{ height: 'auto', opacity: 1, y: 0 }}
+                                            exit={shouldReduceMotion ? { height: 0, opacity: 0, y: 0 } : { height: 0, opacity: 0, y: -6 }}
+                                            transition={shouldReduceMotion ? REDUCED_TRANSITION : EXPAND_TRANSITION}
+                                            className="overflow-hidden will-change-[height,opacity,transform]"
+                                        >
+                                            <div className={styles.mobileProductBreakdown} style={{ marginTop: 0, paddingTop: 10 }}>
+                                                <ProductChannelBreakdown
+                                                    sku={product.product_sku || ''}
+                                                    productName={product.product_name}
+                                                    startDate={startDate}
+                                                    endDate={endDate}
+                                                    renderMode="cards"
+                                                    selectedChannels={selectedChannels}
+                                                />
+                                            </div>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
                             </article>
                         )
                     })
