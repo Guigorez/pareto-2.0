@@ -82,6 +82,7 @@ struct CommissionRule {
 struct ChannelConfig {
     commission_pct: Decimal,
     freight_pct: Decimal,
+    erp_subsidy_pct: Decimal,
     rules: Option<Vec<CommissionRule>>,
 }
 
@@ -105,6 +106,11 @@ impl ChannelConfig {
                     .and_then(|value| value.parse::<Decimal>().ok())
             })
             .unwrap_or(Decimal::from(8));
+        let erp_subsidy_pct = config_values
+            .get(&format!("marketplace_{channel}_erp_subsidy"))
+            .and_then(|value| value.trim().parse::<Decimal>().ok())
+            .unwrap_or(Decimal::ZERO)
+            .max(Decimal::ZERO);
         let rules = config_values
             .get(&format!("marketplace_{channel}_commission_rules"))
             .and_then(|raw_rules| serde_json::from_str::<Value>(raw_rules).ok())
@@ -118,8 +124,8 @@ impl ChannelConfig {
                             percent: value_decimal(rule.get("percent")).unwrap_or(Decimal::ZERO),
                             fixed_fee: value_decimal(rule.get("fixedFee")).unwrap_or(Decimal::ZERO),
                             erp_subsidy_percent: value_decimal(rule.get("erpSubsidyPercent"))
-                                .unwrap_or(Decimal::ZERO)
-                                .max(Decimal::ZERO),
+                                .map(|value| value.max(Decimal::ZERO))
+                                .unwrap_or(erp_subsidy_pct),
                             pix_subsidy_percent: value_decimal(rule.get("pixSubsidyPercent")),
                         })
                         .collect()
@@ -128,6 +134,7 @@ impl ChannelConfig {
         Self {
             commission_pct,
             freight_pct,
+            erp_subsidy_pct,
             rules,
         }
     }
@@ -343,7 +350,7 @@ async fn build_preview(state: &AppState, company_id: i64, upload_id: i64) -> Api
             };
             let mut effective_commission_pct = channel_config.commission_pct;
             let mut fixed_fee = Decimal::ZERO;
-            let mut subsidy_pct = Decimal::ZERO;
+            let mut subsidy_pct = channel_config.erp_subsidy_pct;
             if let Some(rule) = channel_config.rule_for(unit_price) {
                 effective_commission_pct = rule.percent;
                 fixed_fee = rule.fixed_fee;
@@ -586,4 +593,46 @@ async fn confirm(
         "sales_cancelled":cancelled,
         "errors":errors,
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn config(entries: &[(&str, &str)]) -> HashMap<String, String> {
+        entries
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn rule_without_erp_subsidy_falls_back_to_channel_config() {
+        let configs = config(&[
+            ("marketplace_SHOPEE_erp_subsidy", "12.5"),
+            (
+                "marketplace_SHOPEE_commission_rules",
+                r#"[{"minPrice":0,"maxPrice":500,"percent":10}]"#,
+            ),
+        ]);
+        let channel = ChannelConfig::load(&configs, "SHOPEE");
+        let rule = channel.rule_for(Decimal::from(100)).unwrap();
+        assert_eq!(rule.erp_subsidy_percent, Decimal::new(125, 1));
+        assert_eq!(channel.erp_subsidy_pct, Decimal::new(125, 1));
+    }
+
+    #[test]
+    fn rule_with_erp_subsidy_overrides_channel_config() {
+        let configs = config(&[
+            ("marketplace_SHOPEE_erp_subsidy", "12.5"),
+            (
+                "marketplace_SHOPEE_commission_rules",
+                r#"[{"minPrice":0,"maxPrice":500,"percent":10,"erpSubsidyPercent":5}]"#,
+            ),
+        ]);
+        let channel = ChannelConfig::load(&configs, "SHOPEE");
+        let rule = channel.rule_for(Decimal::from(100)).unwrap();
+        assert_eq!(rule.erp_subsidy_percent, Decimal::from(5));
+        assert_eq!(channel.erp_subsidy_pct, Decimal::new(125, 1));
+    }
 }

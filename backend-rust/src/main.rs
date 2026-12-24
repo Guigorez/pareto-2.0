@@ -1150,8 +1150,10 @@ fn freight_rule_amount(
 }
 fn sales_config_channel(raw: &str) -> String {
     let clean = raw
+        .trim()
         .to_uppercase()
         .replace(" ANIMO SHOP", "")
+        .replace(" ANIMO FILIAL", "")
         .trim()
         .to_owned();
     if clean.starts_with("MERCADO") || clean.starts_with("ML") {
@@ -1164,6 +1166,13 @@ fn sales_config_channel(raw: &str) -> String {
         "AMAZON".into()
     } else if clean.starts_with("MAGALU") || clean.starts_with("MAGAZINE") {
         "MAGALU".into()
+    } else if clean.starts_with("SITE")
+        || matches!(
+            clean.as_str(),
+            "LOJA" | "TRAY" | "NOVO ON" | "NOVOON"
+        )
+    {
+        "SITE".into()
     } else {
         clean
     }
@@ -2531,6 +2540,34 @@ async fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sales_config_channel_maps_site_and_marketplace_variants() {
+        for raw in [
+            "SITE",
+            "site novo on",
+            "SITE NOVOON",
+            " SITE NOVO ON ",
+            "TRAY",
+            "LOJA",
+            "NOVO ON",
+            "NOVOON",
+            "Site Animo Shop",
+        ] {
+            assert_eq!(sales_config_channel(raw), "SITE", "raw={raw}");
+        }
+        assert_eq!(sales_config_channel("SHOPEE"), "SHOPEE");
+        assert_eq!(sales_config_channel("Shopee Animo Shop"), "SHOPEE");
+        assert_eq!(sales_config_channel("MERCADO LIVRE"), "ML");
+        assert_eq!(sales_config_channel("MERCADO LIVRE ANIMO SHOP"), "ML");
+        assert_eq!(sales_config_channel("ML ADS"), "ML");
+        assert_eq!(sales_config_channel("AMAZON"), "AMAZON");
+        assert_eq!(sales_config_channel("MAGALU"), "MAGALU");
+        assert_eq!(sales_config_channel("MAGAZINE"), "MAGALU");
+        assert_eq!(sales_config_channel("TIKTOK"), "TIKTOK");
+        assert_eq!(sales_config_channel("TIK TOK"), "TIKTOK");
+        assert_eq!(sales_config_channel("TIKTOK NOVOON"), "TIKTOK");
+        assert_eq!(sales_config_channel("OUTRO CANAL"), "OUTRO CANAL");
+    }
     #[test]
     fn normalizes_asyncpg_and_ssl_database_url_parameters() {
         assert_eq!(

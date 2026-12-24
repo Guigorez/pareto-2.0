@@ -174,9 +174,12 @@ async fn upload(
 ) -> ApiResult<Json<Value>> {
     let company_id = company(&headers, &state).await?;
     require_capability(&headers, &state, company_id, "finance.marketplace_manage").await?;
-    if !matches!(marketplace.as_str(), "shopee" | "mercado_livre" | "auto") {
+    if !matches!(
+        marketplace.as_str(),
+        "shopee" | "mercado_livre" | "tiktok" | "auto"
+    ) {
         return Err(FinanceError::BadRequest(
-            "Formatos Rust disponíveis: CSV ou XLSX da Shopee ou do Mercado Livre (ou auto)."
+            "Formatos Rust disponíveis: CSV ou XLSX da Shopee, Mercado Livre ou TikTok (ou auto)."
                 .into(),
         ));
     }
@@ -188,7 +191,7 @@ async fn upload(
         .to_ascii_lowercase();
     if ext != "csv" && ext != "xlsx" {
         return Err(FinanceError::BadRequest(format!(
-            "Formato não interpretado no Rust: '.{ext}'. Use CSV ou XLSX da Shopee ou do Mercado Livre."
+            "Formato não interpretado no Rust: '.{ext}'. Use CSV ou XLSX da Shopee, Mercado Livre ou TikTok."
         )));
     }
 
@@ -524,6 +527,20 @@ fn trim_in_place(value: &mut String) {
 
 fn parse_marketplace_xlsx(bytes: &[u8], requested: &str) -> ApiResult<(String, Vec<RawRecord>)> {
     let mut rows = read_xlsx_rows(bytes)?;
+    let tiktok_header = find_tiktok_header_row(&rows);
+    if requested == "tiktok" || (requested == "auto" && tiktok_header.is_some()) {
+        let header_row = tiktok_header.ok_or_else(|| {
+            FinanceError::BadRequest(
+                "Cabeçalho não corresponde ao formato TikTok interpretado nas primeiras 20 linhas."
+                    .into(),
+            )
+        })?;
+        normalize_tiktok_excel_dates(&mut rows, header_row);
+        return Ok((
+            "tiktok".to_owned(),
+            parse_tiktok_rows(&rows, header_row)?,
+        ));
+    }
     if requested == "shopee"
         || (requested == "auto" && rows.first().is_some_and(|row| is_shopee_header(row)))
     {
@@ -534,6 +551,16 @@ fn parse_marketplace_xlsx(bytes: &[u8], requested: &str) -> ApiResult<(String, V
     }
     normalize_ml_excel_dates(&mut rows);
     Ok(("mercado_livre".to_owned(), parse_mercado_livre_rows(rows)?))
+}
+
+fn normalize_tiktok_excel_dates(rows: &mut [Vec<String>], header_row: usize) {
+    let Some(column) = rows
+        .get(header_row)
+        .and_then(|row| header_index(&normalized_headers(row), &["Data de pagamento do pedido"]))
+    else {
+        return;
+    };
+    normalize_excel_dates(&mut rows[header_row + 1..], column);
 }
 
 fn normalize_ml_excel_dates(rows: &mut [Vec<String>]) {
@@ -885,30 +912,59 @@ struct RawRecord {
     buyer_shipping: Option<String>,
     shipping_discount: Option<String>,
     shipping_estimate: Option<String>,
+    shipping_real: Option<String>,
     commission: Option<String>,
     service_fee: Option<String>,
+    devolucao_facil: Option<String>,
     quantity: Option<String>,
     date: Option<String>,
     cancellation: Option<String>,
+    tiktok_revenue: Option<String>,
+    tiktok_platform_fee: Option<String>,
+    tiktok_creator_fee: Option<String>,
+    tiktok_ads_creator_fee: Option<String>,
+    tiktok_item_fee: Option<String>,
+    tiktok_sfp_fee: Option<String>,
+    tiktok_shipping_cost: Option<String>,
+    tiktok_shipping_covered: Option<String>,
+    tiktok_customer_shipping: Option<String>,
+    tiktok_customer_shipping_refunded: Option<String>,
+    tiktok_return_shipping: Option<String>,
 }
 
 fn parse_marketplace_csv(bytes: &[u8], requested: &str) -> ApiResult<(String, Vec<RawRecord>)> {
     let text = decode_csv(bytes)?;
-    let first = text
-        .lines()
-        .find(|line| !line.trim().is_empty())
-        .unwrap_or("");
-    let delimiter = [',', ';', '\t']
+    let mut scores = [(',', 0usize), (';', 0), ('\t', 0)];
+    for line in text.lines().filter(|line| !line.trim().is_empty()).take(20) {
+        for (delimiter, score) in &mut scores {
+            *score += line.matches(*delimiter).count();
+        }
+    }
+    let delimiter = scores
         .into_iter()
-        .max_by_key(|delimiter| first.matches(*delimiter).count())
+        .max_by_key(|(_, count)| *count)
+        .filter(|(_, count)| *count > 0)
+        .map(|(delimiter, _)| delimiter)
         .unwrap_or(',');
     let rows = csv_rows(&text, delimiter)?;
+    if let Some((header_row, _)) = rows
+        .iter()
+        .take(20)
+        .enumerate()
+        .find_map(|(index, row)| is_tiktok_header(&normalized_headers(row)).then_some((index, row)))
+    {
+        if requested != "auto" && requested != "tiktok" {
+            return Err(FinanceError::BadRequest(format!(
+                "Cabeçalho CSV não corresponde ao marketplace '{requested}'."
+            )));
+        }
+        let parsed = parse_tiktok_rows(&rows, header_row)?;
+        return Ok(("tiktok".to_owned(), parsed));
+    }
     let headers = rows
         .first()
-        .ok_or_else(|| FinanceError::BadRequest("CSV sem cabeçalho.".into()))?
-        .iter()
-        .map(|v| v.trim().trim_start_matches('\u{feff}').to_owned())
-        .collect::<Vec<_>>();
+        .map(|row| normalized_headers(row))
+        .ok_or_else(|| FinanceError::BadRequest("CSV sem cabeçalho.".into()))?;
     let detected = if is_shopee_header(&headers) {
         "shopee"
     } else if has_any(
@@ -924,7 +980,7 @@ fn parse_marketplace_csv(bytes: &[u8], requested: &str) -> ApiResult<(String, Ve
         "mercado_livre"
     } else {
         return Err(FinanceError::BadRequest(
-            "Cabeçalho CSV não corresponde a Shopee ou Mercado Livre.".into(),
+            "Cabeçalho CSV não corresponde a Shopee, Mercado Livre ou TikTok.".into(),
         ));
     };
     if requested != "auto" && requested != detected {
@@ -938,6 +994,12 @@ fn parse_marketplace_csv(bytes: &[u8], requested: &str) -> ApiResult<(String, Ve
         _ => unreachable!(),
     };
     Ok((detected.to_owned(), parsed))
+}
+
+fn normalized_headers(row: &[String]) -> Vec<String> {
+    row.iter()
+        .map(|v| v.trim().trim_start_matches('\u{feff}').to_owned())
+        .collect()
 }
 
 fn is_shopee_header(headers: &[String]) -> bool {
@@ -959,6 +1021,96 @@ fn shopee_date_column(headers: &[String]) -> Option<usize> {
             .iter()
             .position(|value| value.trim().eq_ignore_ascii_case(name))
     })
+}
+
+fn is_tiktok_header(headers: &[String]) -> bool {
+    has_any(headers, &["ID do pedido"])
+        && has_any(headers, &["Receita do pedido"])
+        && (has_any(headers, &["Tarifa de comissão da plataforma"])
+            || has_any(headers, &["Taxa de serviço do SFP"]))
+}
+
+fn find_tiktok_header_row(rows: &[Vec<String>]) -> Option<usize> {
+    rows.iter()
+        .take(20)
+        .position(|row| is_tiktok_header(&normalized_headers(row)))
+}
+
+fn parse_tiktok_rows(rows: &[Vec<String>], header_row: usize) -> ApiResult<Vec<RawRecord>> {
+    let headers = rows
+        .get(header_row)
+        .map(|row| normalized_headers(row))
+        .ok_or_else(|| FinanceError::BadRequest("Planilha sem cabeçalho.".into()))?;
+    if !is_tiktok_header(&headers) {
+        return Err(FinanceError::BadRequest(
+            "Cabeçalho não corresponde ao formato TikTok interpretado.".into(),
+        ));
+    }
+    let order_id_idx = header_index(&headers, &["ID do pedido"]);
+    let status_idx = header_index(&headers, &["Status do pedido"]);
+    let date_idx = header_index(&headers, &["Data de pagamento do pedido"]);
+    let product_idx = header_index(&headers, &["Nome do produto"]);
+    let sku_idx = header_index(&headers, &["SKU do vendedor"]);
+    let quantity_idx = header_index(&headers, &["Quantidade"]);
+    let revenue_idx = header_index(&headers, &["Receita do pedido"]);
+    let platform_fee_idx = header_index(&headers, &["Tarifa de comissão da plataforma"]);
+    let creator_fee_idx = header_index(&headers, &["Comissão paga aos criadores"]);
+    let ads_creator_fee_idx =
+        header_index(&headers, &["Comissão de Anúncios da loja paga aos criadores"]);
+    let item_fee_idx = header_index(&headers, &["Taxa por item vendido"]);
+    let sfp_fee_idx = header_index(&headers, &["Taxa de serviço do SFP"]);
+    let shipping_cost_idx = header_index(&headers, &["Custo do frete"]);
+    let shipping_covered_idx =
+        header_index(&headers, &["Custo de frete coberto pelo TikTok Shop"]);
+    let customer_shipping_idx = header_index(&headers, &["Taxa de envio do cliente"]);
+    let customer_shipping_refunded_idx =
+        header_index(&headers, &["Taxa de envio do cliente reembolsada"]);
+    let return_shipping_idx = header_index(&headers, &["Custo de frete para devoluções"]);
+    let mut records = Vec::new();
+    for values in rows.iter().skip(header_row + 1) {
+        if values.iter().all(|v| v.trim().is_empty()) {
+            continue;
+        }
+        let get = |index: Option<usize>| cell_value(values, index);
+        let status = get(status_idx);
+        let revenue = get(revenue_idx);
+        if cancelled(status.as_deref()) || number(revenue.as_deref()) <= Decimal::ZERO {
+            continue;
+        }
+        records.push(RawRecord {
+            marketplace: "tiktok".to_owned(),
+            order_id: get(order_id_idx),
+            product: get(product_idx),
+            sku: get(sku_idx),
+            status,
+            refund: None,
+            total_global: None,
+            subtotal: None,
+            total: None,
+            buyer_shipping: None,
+            shipping_discount: None,
+            shipping_estimate: None,
+            shipping_real: None,
+            commission: None,
+            service_fee: None,
+            devolucao_facil: None,
+            quantity: get(quantity_idx),
+            date: get(date_idx),
+            cancellation: None,
+            tiktok_revenue: revenue,
+            tiktok_platform_fee: get(platform_fee_idx),
+            tiktok_creator_fee: get(creator_fee_idx),
+            tiktok_ads_creator_fee: get(ads_creator_fee_idx),
+            tiktok_item_fee: get(item_fee_idx),
+            tiktok_sfp_fee: get(sfp_fee_idx),
+            tiktok_shipping_cost: get(shipping_cost_idx),
+            tiktok_shipping_covered: get(shipping_covered_idx),
+            tiktok_customer_shipping: get(customer_shipping_idx),
+            tiktok_customer_shipping_refunded: get(customer_shipping_refunded_idx),
+            tiktok_return_shipping: get(return_shipping_idx),
+        });
+    }
+    Ok(records)
 }
 
 fn parse_shopee_rows(rows: &[Vec<String>]) -> ApiResult<Vec<RawRecord>> {
@@ -996,8 +1148,12 @@ fn parse_shopee_rows(rows: &[Vec<String>]) -> ApiResult<Vec<RawRecord>> {
     let subtotal_idx = header_index(&headers, &["Subtotal do produto"]);
     let total_idx = header_index(&headers, &["Valor Total"]);
     let buyer_shipping_idx = header_index(&headers, &["Taxa de envio pagas pelo comprador"]);
-    let shipping_discount_idx = header_index(&headers, &["Desconto de Frete Aproximado"]);
+    let shipping_discount_idx = header_index(
+        &headers,
+        &["Desconto de Frete Aproximado", "Desconto de Frete"],
+    );
     let shipping_estimate_idx = header_index(&headers, &["Valor estimado do frete"]);
+    let shipping_real_idx = header_index(&headers, &["Frete Real"]);
     let commission_idx = header_index(
         &headers,
         &["Taxa de comissão líquida", "Taxa de comissÃ£o lÃ­quida"],
@@ -1005,6 +1161,14 @@ fn parse_shopee_rows(rows: &[Vec<String>]) -> ApiResult<Vec<RawRecord>> {
     let service_fee_idx = header_index(
         &headers,
         &["Taxa de serviço líquida", "Taxa de serviÃ§o lÃ­quida"],
+    );
+    let devolucao_facil_idx = header_index(
+        &headers,
+        &[
+            "Devolução Fácil Shopee",
+            "Devolucao Facil Shopee",
+            "DevoluÃ§Ã£o FÃ¡cil Shopee",
+        ],
     );
     let quantity_idx = header_index(&headers, &["Número de produtos pedidos", "Quantity"]);
     let date_idx = shopee_date_column(&headers);
@@ -1027,13 +1191,29 @@ fn parse_shopee_rows(rows: &[Vec<String>]) -> ApiResult<Vec<RawRecord>> {
             buyer_shipping: get(buyer_shipping_idx),
             shipping_discount: get(shipping_discount_idx),
             shipping_estimate: get(shipping_estimate_idx),
+            shipping_real: get(shipping_real_idx),
             commission: get(commission_idx),
             service_fee: get(service_fee_idx),
+            devolucao_facil: get(devolucao_facil_idx),
             quantity: get(quantity_idx),
             date: get(date_idx),
             cancellation: None,
+            tiktok_revenue: None,
+            tiktok_platform_fee: None,
+            tiktok_creator_fee: None,
+            tiktok_ads_creator_fee: None,
+            tiktok_item_fee: None,
+            tiktok_sfp_fee: None,
+            tiktok_shipping_cost: None,
+            tiktok_shipping_covered: None,
+            tiktok_customer_shipping: None,
+            tiktok_customer_shipping_refunded: None,
+            tiktok_return_shipping: None,
         };
-        if cancelled(raw.status.as_deref()) || refunded(raw.refund.as_deref()) {
+        if cancelled(raw.status.as_deref())
+            || refunded(raw.refund.as_deref())
+            || unpaid(raw.status.as_deref())
+        {
             continue;
         }
         records.push(raw);
@@ -1118,11 +1298,24 @@ fn parse_mercado_livre_rows(rows: Vec<Vec<String>>) -> ApiResult<Vec<RawRecord>>
             buyer_shipping: None,
             shipping_discount: shipping_revenue,
             shipping_estimate: shipping_fee,
+            shipping_real: None,
             commission: fee,
             service_fee: None,
+            devolucao_facil: None,
             quantity: get(quantity_idx).or_else(|| Some("1".to_owned())),
             date: get(date_idx),
             cancellation,
+            tiktok_revenue: None,
+            tiktok_platform_fee: None,
+            tiktok_creator_fee: None,
+            tiktok_ads_creator_fee: None,
+            tiktok_item_fee: None,
+            tiktok_sfp_fee: None,
+            tiktok_shipping_cost: None,
+            tiktok_shipping_covered: None,
+            tiktok_customer_shipping: None,
+            tiktok_customer_shipping_refunded: None,
+            tiktok_return_shipping: None,
         });
     }
     Ok(records)
@@ -1131,6 +1324,7 @@ fn parse_mercado_livre_rows(rows: Vec<Vec<String>>) -> ApiResult<Vec<RawRecord>>
 fn marketplace_label(marketplace: &str) -> &'static str {
     match marketplace {
         "mercado_livre" => "Mercado Livre",
+        "tiktok" => "TikTok",
         _ => "Shopee",
     }
 }
@@ -1180,15 +1374,19 @@ fn csv_rows(text: &str, delimiter: char) -> ApiResult<Vec<Vec<String>>> {
 }
 
 fn has_any(headers: &[String], names: &[&str]) -> bool {
-    headers
-        .iter()
-        .any(|header| names.iter().any(|n| header.eq_ignore_ascii_case(n)))
+    headers.iter().any(|header| {
+        names
+            .iter()
+            .any(|n| header.trim().to_lowercase() == n.trim().to_lowercase())
+    })
 }
 
 fn header_index(headers: &[String], aliases: &[&str]) -> Option<usize> {
-    headers
-        .iter()
-        .position(|header| aliases.iter().any(|n| header.eq_ignore_ascii_case(n)))
+    headers.iter().position(|header| {
+        aliases
+            .iter()
+            .any(|n| header.trim().to_lowercase() == n.trim().to_lowercase())
+    })
 }
 
 fn cell_value(values: &[String], index: Option<usize>) -> Option<String> {
@@ -1203,6 +1401,13 @@ fn cell_value(values: &[String], index: Option<usize>) -> Option<String> {
 fn cancelled(value: Option<&str>) -> bool {
     let value = value.unwrap_or_default().to_lowercase();
     ["cancel", "devolv", "reembols", "refund", "return"]
+        .iter()
+        .any(|p| value.contains(p))
+}
+
+fn unpaid(value: Option<&str>) -> bool {
+    let value = value.unwrap_or_default().trim().to_lowercase();
+    ["não pago", "nao pago", "unpaid"]
         .iter()
         .any(|p| value.contains(p))
 }
@@ -1237,8 +1442,24 @@ fn is_animo_company(company_slug: &str) -> bool {
 
 fn make_record(raw: RawRecord, company_name: &str, is_animo: bool) -> Record {
     let is_ml = raw.marketplace == "mercado_livre";
+    let is_tiktok = raw.marketplace == "tiktok";
     let shipping_paid = number(raw.buyer_shipping.as_deref());
-    let (freight, commissions, revenue, net) = if is_ml {
+    let (freight, commissions, revenue, net) = if is_tiktok {
+        let revenue = number(raw.tiktok_revenue.as_deref());
+        let commissions = number(raw.tiktok_platform_fee.as_deref()).abs()
+            + number(raw.tiktok_creator_fee.as_deref()).abs()
+            + number(raw.tiktok_ads_creator_fee.as_deref()).abs()
+            + number(raw.tiktok_item_fee.as_deref()).abs();
+        let freight_liquido = number(raw.tiktok_customer_shipping.as_deref())
+            + number(raw.tiktok_shipping_covered.as_deref())
+            + number(raw.tiktok_shipping_cost.as_deref())
+            + number(raw.tiktok_customer_shipping_refunded.as_deref())
+            + number(raw.tiktok_return_shipping.as_deref());
+        let freight = number(raw.tiktok_sfp_fee.as_deref()).abs()
+            + (-freight_liquido).max(Decimal::ZERO);
+        let net = revenue - commissions - freight;
+        (freight, commissions, revenue, net)
+    } else if is_ml {
         let freight = (number(raw.shipping_discount.as_deref())
             + number(raw.shipping_estimate.as_deref()))
         .abs();
@@ -1247,10 +1468,23 @@ fn make_record(raw: RawRecord, company_name: &str, is_animo: bool) -> Record {
         let net = revenue - commissions - freight - number(raw.cancellation.as_deref()).abs();
         (freight, commissions, revenue, net)
     } else {
-        let freight = shipping_paid + number(raw.shipping_discount.as_deref())
-            - number(raw.shipping_estimate.as_deref());
-        let commissions =
-            (number(raw.commission.as_deref()) + number(raw.service_fee.as_deref())).abs();
+        let shipping_estimate = number(raw.shipping_estimate.as_deref());
+        let base_freight =
+            shipping_paid + number(raw.shipping_discount.as_deref()) - shipping_estimate;
+        let freight = match raw.shipping_real.as_deref() {
+            Some(value) => {
+                let real = number(Some(value));
+                if real > shipping_estimate {
+                    base_freight + (real - shipping_estimate)
+                } else {
+                    base_freight
+                }
+            }
+            None => base_freight,
+        };
+        let commissions = (number(raw.commission.as_deref()) + number(raw.service_fee.as_deref()))
+            .abs()
+            + number(raw.devolucao_facil.as_deref()).abs();
         let revenue = if raw.total_global.is_some() {
             (number(raw.total_global.as_deref()) - shipping_paid).max(Decimal::ZERO)
         } else if raw.subtotal.is_some() {
@@ -1302,6 +1536,8 @@ fn parse_date(raw: &str) -> Option<NaiveDate> {
     for fmt in [
         "%Y-%m-%d",
         "%Y-%m-%d %H:%M:%S",
+        "%Y%m%d",
+        "%Y%m%d %H:%M:%S",
         "%d/%m/%Y",
         "%d/%m/%Y %H:%M:%S",
         "%m/%d/%Y",
@@ -1378,5 +1614,135 @@ mod tests {
         let parsed = csv_rows("pedido;produto\n1;\"Mixer; 2L\"\n", ';').unwrap();
         assert_eq!(parsed[1][1], "Mixer; 2L");
         assert_eq!(decode_csv(&[b'a', b';', 0xe7]).unwrap(), "a;ç");
+    }
+
+    #[test]
+    fn shopee_accepts_desconto_de_frete_without_aproximado_and_shipping_real() {
+        let csv = r#"ID do pedido,Nome do Produto,Número de referência SKU,Status do pedido,Taxa de envio pagas pelo comprador,Desconto de Frete,Valor estimado do frete,Frete Real,Taxa de comissão líquida,Taxa de serviço líquida,Número de produtos pedidos,Hora do pagamento do pedido
+A1,Produto 1,SKU-1,Concluído,"R$ 10,00","R$ 2,00","R$ 12,00","R$ 12,00","-R$ 1,00","-R$ 0,50",1,2026-06-12 10:15:00
+A2,Produto 2,SKU-2,Concluído,"R$ 10,00","R$ 2,00","R$ 12,00","R$ 15,00","-R$ 1,00","-R$ 0,50",1,2026-06-12 10:15:00
+"#;
+        let (_, raw) = parse_marketplace_csv(csv.as_bytes(), "shopee").unwrap();
+        assert_eq!(raw.len(), 2);
+        let rows = raw
+            .into_iter()
+            .map(|r| make_record(r, "Novoon", false))
+            .collect::<Vec<_>>();
+        assert_eq!(rows[0].frete, Decimal::new(0, 2));
+        assert_eq!(rows[1].frete, Decimal::new(300, 2));
+    }
+
+    #[test]
+    fn shopee_discards_unpaid_statuses() {
+        let csv = r#"ID do pedido,Nome do Produto,Status do pedido,Taxa de envio pagas pelo comprador,Desconto de Frete Aproximado,Valor estimado do frete,Taxa de comissão líquida,Taxa de serviço líquida
+U1,Produto 1,Não pago,"R$ 0,00","R$ 0,00","R$ 0,00","-R$ 1,00","-R$ 0,50"
+U2,Produto 2,Unpaid,"R$ 0,00","R$ 0,00","R$ 0,00","-R$ 1,00","-R$ 0,50"
+U3,Produto 3,Nao pago,"R$ 0,00","R$ 0,00","R$ 0,00","-R$ 1,00","-R$ 0,50"
+OK1,Produto 4,Concluído,"R$ 0,00","R$ 0,00","R$ 0,00","-R$ 1,00","-R$ 0,50"
+"#;
+        let (_, raw) = parse_marketplace_csv(csv.as_bytes(), "shopee").unwrap();
+        assert_eq!(raw.len(), 1);
+        assert_eq!(raw[0].order_id.as_deref(), Some("OK1"));
+    }
+
+    #[test]
+    fn shopee_includes_devolucao_facil_fee_in_commissions_and_net_profit() {
+        let csv = r#"ID do pedido,Nome do Produto,Status do pedido,Total global,Taxa de envio pagas pelo comprador,Desconto de Frete,Valor estimado do frete,Taxa de comissão líquida,Taxa de serviço líquida,Devolução Fácil Shopee
+D1,Produto 1,Concluído,"R$ 100,00","R$ 0,00","R$ 0,00","R$ 0,00","-R$ 8,50","-R$ 6,00","R$ 0,49"
+"#;
+        let (_, raw) = parse_marketplace_csv(csv.as_bytes(), "shopee").unwrap();
+        assert_eq!(raw.len(), 1);
+        let row = make_record(raw.into_iter().next().unwrap(), "Novoon", false);
+        assert_eq!(row.comissoes, Decimal::new(1499, 2));
+        assert_eq!(row.lucro_liquido, Decimal::new(8501, 2));
+    }
+
+    #[test]
+    fn shopee_accepts_mojibake_devolucao_facil_header() {
+        let csv = r#"ID do pedido,Nome do Produto,Status do pedido,Total global,Taxa de envio pagas pelo comprador,Desconto de Frete,Valor estimado do frete,Taxa de comissão líquida,Taxa de serviço líquida,DevoluÃ§Ã£o FÃ¡cil Shopee
+D2,Produto 2,Concluído,"R$ 100,00","R$ 0,00","R$ 0,00","R$ 0,00","-R$ 8,50","-R$ 6,00","R$ 0,49"
+"#;
+        let (_, raw) = parse_marketplace_csv(csv.as_bytes(), "shopee").unwrap();
+        assert_eq!(raw.len(), 1);
+        let row = make_record(raw.into_iter().next().unwrap(), "Novoon", false);
+        assert_eq!(row.comissoes, Decimal::new(1499, 2));
+    }
+
+    const TIKTOK_HEADER: &str = "ID do pedido;Status do pedido;Data de pagamento do pedido;Nome do produto;SKU do vendedor;Quantidade;Receita do pedido;Tarifa de comissão da plataforma;Comissão paga aos criadores;Comissão de Anúncios da loja paga aos criadores;Taxa por item vendido;Taxa de serviço do SFP;Custo do frete;Custo de frete coberto pelo TikTok Shop;Taxa de envio do cliente;Taxa de envio do cliente reembolsada;Custo de frete para devoluções";
+
+    fn tiktok_csv() -> String {
+        format!(
+            "{TIKTOK_HEADER}\n\
+             1001;Completed;20261201;Produto A;SKU-A;2;\"R$ 100,00\";-10,00;-5,00;-2,00;-1,00;-3,00;-12,00;4,00;8,00;-2,00;0,00\n\
+             1002;Canceled;20261201;Produto B;SKU-B;1;\"R$ 100,00\";-10,00;-5,00;-2,00;-1,00;-3,00;-12,00;4,00;8,00;-2,00;0,00\n\
+             1003;Completed;20261201;Produto C;SKU-C;1;0,00;-10,00;-5,00;-2,00;-1,00;-3,00;-12,00;4,00;8,00;-2,00;0,00\n\
+             1004;Completed;20261201;Produto D;SKU-D;1;-5,00;-10,00;-5,00;-2,00;-1,00;-3,00;-12,00;4,00;8,00;-2,00;0,00\n\
+             1005;Return/Refund;20261201;Produto E;SKU-E;1;50,00;-5,00;-2,00;-1,00;-1,00;-1,00;-3,00;1,00;2,00;-1,00;0,00\n"
+        )
+    }
+
+    #[test]
+    fn detects_tiktok_and_auto_csv_headers_and_parses_metrics() {
+        let csv = tiktok_csv();
+        let (detected, raw) = parse_marketplace_csv(csv.as_bytes(), "tiktok").unwrap();
+        assert_eq!(detected, "tiktok");
+        assert_eq!(raw.len(), 1);
+        let (auto, auto_raw) = parse_marketplace_csv(csv.as_bytes(), "auto").unwrap();
+        assert_eq!(auto, "tiktok");
+        assert_eq!(auto_raw.len(), 1);
+        let row = make_record(raw.into_iter().next().unwrap(), "Novoon", false);
+        assert_eq!(row.marketplace, "tiktok");
+        assert_eq!(row.order_id.as_deref(), Some("1001"));
+        assert_eq!(row.product_name.as_deref(), Some("Produto A"));
+        assert_eq!(row.sku.as_deref(), Some("SKU-A"));
+        assert_eq!(row.count, 2);
+        assert_eq!(row.faturamento, Decimal::new(10000, 2));
+        assert_eq!(row.comissoes, Decimal::new(1800, 2));
+        assert_eq!(row.frete, Decimal::new(500, 2));
+        assert_eq!(row.lucro_liquido, Decimal::new(7700, 2));
+        assert_eq!(row.day, Some(1));
+        assert_eq!(row.month.as_deref(), Some("Dezembro"));
+        assert_eq!(row.year, Some(2026));
+    }
+
+    #[test]
+    fn tiktok_header_is_found_after_leading_rows_for_xlsx() {
+        let header = TIKTOK_HEADER
+            .split(';')
+            .map(str::to_owned)
+            .collect::<Vec<_>>();
+        let mut rows = vec![vec!["Relatório".to_owned()]; 5];
+        rows.push(header);
+        rows.push(
+            "1001;Completed;20261201;Produto A;SKU-A;1;100,00;-10,00;-5,00;-2,00;-1,00;-3,00;-12,00;4,00;8,00;-2,00;0,00"
+                .split(';')
+                .map(str::to_owned)
+                .collect(),
+        );
+        let header_row = find_tiktok_header_row(&rows).unwrap();
+        assert_eq!(header_row, 5);
+        let raw = parse_tiktok_rows(&rows, header_row).unwrap();
+        assert_eq!(raw.len(), 1);
+        let row = make_record(raw.into_iter().next().unwrap(), "Novoon", false);
+        assert_eq!(row.faturamento, Decimal::new(10000, 2));
+        assert_eq!(row.comissoes, Decimal::new(1800, 2));
+        assert_eq!(row.frete, Decimal::new(500, 2));
+        assert_eq!(row.lucro_liquido, Decimal::new(7700, 2));
+    }
+
+    #[test]
+    fn parses_compacted_tiktok_dates() {
+        assert_eq!(
+            parse_date("20261201"),
+            NaiveDate::from_ymd_opt(2026, 12, 1)
+        );
+    }
+
+    #[test]
+    fn tiktok_discards_cancelled_and_non_positive_revenue_rows() {
+        let csv = tiktok_csv();
+        let (_, raw) = parse_marketplace_csv(csv.as_bytes(), "tiktok").unwrap();
+        assert_eq!(raw.len(), 1);
+        assert_eq!(raw[0].order_id.as_deref(), Some("1001"));
     }
 }

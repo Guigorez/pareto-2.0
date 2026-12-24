@@ -163,16 +163,32 @@ export function QuickMarginBreakdownDialog({
               </div>
 
               <div className={styles.ledgerRow}>
-                <span>
-                  Comissão (
-                  {formatPct1(
-                    simulation.resolvedComm.effectiveRatePercent ||
-                      simulation.resolvedComm.commissionPercent
+                <span>Comissão ({formatPct1(simulation.resolvedComm.commissionPercent)})</span>
+                <b>
+                  -{' '}
+                  {formatCurrency(
+                    simulation.activePrice *
+                      (simulation.resolvedComm.commissionPercent / 100) *
+                      simulation.volume
                   )}
-                  )
-                </span>
-                <b>- {formatCurrency(simulation.commissionCost)}</b>
+                </b>
               </div>
+
+              {simulation.resolvedComm.fixedFee > 0 && (
+                <div className={styles.ledgerRow}>
+                  <span>Taxa fixa ({formatCurrency(simulation.resolvedComm.fixedFee)}/un.)</span>
+                  <b>- {formatCurrency(simulation.resolvedComm.fixedFee * simulation.volume)}</b>
+                </div>
+              )}
+
+              {simulation.resolvedComm.pixSubsidyPercent > 0 && (
+                <div className={styles.ledgerRow}>
+                  <span>Afiliados ({formatPct1(simulation.resolvedComm.pixSubsidyPercent)})</span>
+                  <b>
+                    - {formatCurrency(simulation.resolvedComm.pixSubsidyAmount * simulation.volume)}
+                  </b>
+                </div>
+              )}
 
               <div className={styles.ledgerRow}>
                 <span>Impostos ({formatPct1(simulation.channelConfig.effectiveTaxPercent)})</span>
