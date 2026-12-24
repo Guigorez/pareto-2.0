@@ -76,8 +76,19 @@ interface FactoriesExplorerProps {
 const formatUnits = (value: number) =>
     new Intl.NumberFormat("pt-BR").format(Math.max(0, Math.round(value)))
 
+const EASE_CURVE = "cubic-bezier(0.22, 1, 0.36, 1)"
+
 const cardActionClass =
-    "inline-flex size-7 max-md:size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[var(--aurora-soft)] transition-colors hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
+    "inline-flex size-7 max-md:size-9 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[var(--aurora-soft)] motion-safe:transition-[background-color,color,translate,scale] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-px motion-safe:active:scale-90 motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:active:scale-100 hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
+
+const cardMotionClass =
+    "motion-safe:animate-slide-up motion-reduce:animate-none motion-safe:transition-[translate,box-shadow,border-color,background-color,color]! motion-safe:duration-300! motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]! motion-safe:hover:-translate-y-0.5 motion-safe:hover:shadow-[0_16px_32px_-24px_rgba(33,30,48,0.45)] motion-reduce:transition-none! motion-reduce:hover:translate-y-0"
+
+const rowMotionClass =
+    "animate-in fade-in slide-in-from-bottom-1 duration-300 fill-mode-backwards motion-reduce:animate-none motion-safe:transition-[background-color,translate,color]! motion-safe:duration-200! motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]! motion-safe:hover:-translate-y-px motion-reduce:transition-none!"
+
+const searchMotionClass =
+    "motion-safe:transition-[border-color,box-shadow,background-color]! motion-safe:duration-200! motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]! motion-reduce:transition-none!"
 
 export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesExplorerProps>(
     function FactoriesExplorer({ initialTab = "products", hideHeader = false, currency = "brl" }, ref) {
@@ -233,7 +244,17 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                         {isLoadingSummaries ? (
                             <div className={styles.factoryTiles}>
                                 {[1, 2, 3, 4].map((i) => (
-                                    <div key={i} className={cn(styles.factoryTile, "pointer-events-none")}>
+                                    <div
+                                        key={i}
+                                        className={cn(
+                                            styles.factoryTile,
+                                            "pointer-events-none animate-in fade-in duration-300 fill-mode-backwards motion-reduce:animate-none",
+                                        )}
+                                        style={{
+                                            animationDelay: `${(i - 1) * 45}ms`,
+                                            animationTimingFunction: EASE_CURVE,
+                                        }}
+                                    >
                                         <div className={cn(styles.factoryTileHead, "min-w-0 flex-1")}>
                                             <Skeleton className="size-[46px] shrink-0 rounded-[13px]" />
                                             <div className="w-full min-w-0 space-y-2">
@@ -250,12 +271,19 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                             </div>
                         ) : (
                             <div className={styles.factoryTiles}>
-                                {factorySummaries.map((summary) => {
+                                {factorySummaries.map((summary, index) => {
                                     const { factory } = summary
                                     const portLabel = summary.port || "Porto não informado"
                                     const copied = copiedId === `factory-${factory.id}`
                                     return (
-                                        <article key={factory.id} className={styles.factoryTile}>
+                                        <article
+                                            key={factory.id}
+                                            className={cn(styles.factoryTile, "group", cardMotionClass)}
+                                            style={{
+                                                animationDelay: `${Math.min(index, 8) * 45}ms`,
+                                                animationTimingFunction: EASE_CURVE,
+                                            }}
+                                        >
                                             <div className={cn(styles.factoryTileHead, "min-w-0 flex-1")}>
                                                 <span className={styles.factoryGlyph}>
                                                     <Factory className="size-6" aria-hidden="true" />
@@ -275,7 +303,10 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                                                 title="Editar fábrica"
                                                 aria-label={`Editar fábrica ${factory.name}`}
                                             >
-                                                <ArrowUpRight className="size-4" aria-hidden="true" />
+                                                <ArrowUpRight
+                                                    className="size-4 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transform-none"
+                                                    aria-hidden="true"
+                                                />
                                             </button>
 
                                             <div className={styles.factoryVolume}>
@@ -335,7 +366,12 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                                 })}
 
                                 {factories.length === 0 && (
-                                    <div className={cn(styles.emptyBlock, "col-span-full")}>
+                                    <div
+                                        className={cn(
+                                            styles.emptyBlock,
+                                            "col-span-full animate-in fade-in duration-300 motion-reduce:animate-none",
+                                        )}
+                                    >
                                         <Factory className="size-7" aria-hidden="true" />
                                         <b>Nenhuma fábrica encontrada</b>
                                         <p>Comece cadastrando sua primeira fábrica de produtos.</p>
@@ -348,7 +384,13 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                             </div>
                         )}
 
-                        <div className={styles.panelHead}>
+                        <div
+                            className={cn(
+                                styles.panelHead,
+                                "animate-in fade-in duration-300 fill-mode-backwards motion-reduce:animate-none",
+                            )}
+                            style={{ animationTimingFunction: EASE_CURVE }}
+                        >
                             <h2 className={styles.panelTitle}>Compras por fábrica</h2>
                             <label className={styles.searchBox}>
                                 <Search className="size-3.5" aria-hidden="true" />
@@ -358,6 +400,7 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                                     onChange={(e) => setFactorySearch(e.target.value)}
                                     placeholder="Buscar fábrica"
                                     aria-label="Buscar fábrica"
+                                    className={searchMotionClass}
                                 />
                             </label>
                         </div>
@@ -382,14 +425,18 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                                     </div>
                                 ))
                             ) : filteredFactorySummaries.length > 0 ? (
-                                filteredFactorySummaries.map((summary) => {
+                                filteredFactorySummaries.map((summary, index) => {
                                     const { factory } = summary
                                     return (
                                         <button
                                             key={factory.id}
                                             type="button"
                                             onClick={() => handleEditFactory(factory)}
-                                            className={cn(styles.hubRow, styles.factoryTableGrid)}
+                                            className={cn(styles.hubRow, styles.factoryTableGrid, rowMotionClass)}
+                                            style={{
+                                                animationDelay: `${Math.min(index, 8) * 28}ms`,
+                                                animationTimingFunction: EASE_CURVE,
+                                            }}
                                             aria-label={`Editar fábrica ${factory.name}`}
                                         >
                                             <b>{factory.name}</b>
@@ -405,7 +452,12 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                                     )
                                 })
                             ) : (
-                                <div className={cn(styles.emptyBlock, "min-h-0 py-8")}>
+                                <div
+                                    className={cn(
+                                        styles.emptyBlock,
+                                        "min-h-0 py-8 animate-in fade-in duration-300 motion-reduce:animate-none",
+                                    )}
+                                >
                                     <b>
                                         {factorySearch
                                             ? "Nenhuma fábrica encontrada"
@@ -424,7 +476,10 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
 
                 {activeTab === "molds" && (
                     <div className="space-y-4">
-                        <div className="card-surface-elevated flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] p-3.5 sm:px-4">
+                        <div
+                            className="card-surface-elevated flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] p-3.5 sm:px-4 animate-in fade-in slide-in-from-bottom-1 duration-300 fill-mode-backwards motion-reduce:animate-none"
+                            style={{ animationTimingFunction: EASE_CURVE }}
+                        >
                             <div className="flex items-center gap-2.5 flex-wrap flex-1">
                                 <div className="relative w-full min-w-0 max-w-sm sm:min-w-[240px]">
                                     <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 dark:text-zinc-500" />
@@ -432,13 +487,13 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                                         placeholder="Buscar fornecedor, shipper, porto..." 
                                         value={search}
                                         onChange={(e) => setSearch(e.target.value)}
-                                        className="h-8 pl-8 pr-7 text-xs font-medium"
+                                        className={cn("h-8 pl-8 pr-7 text-xs font-medium", searchMotionClass)}
                                     />
                                     {search && (
                                         <BareButton 
                                             type="button"
                                             onClick={() => setSearch("")} 
-                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 cursor-pointer"
+                                            className="absolute right-2 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 cursor-pointer motion-safe:transition-[color,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:scale-110 motion-safe:active:scale-90 motion-reduce:transform-none motion-reduce:transition-none"
                                             aria-label="Limpar busca"
                                         >
                                             <X className="w-3.5 h-3.5" />
@@ -446,7 +501,13 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                                     )}
                                 </div>
 
-                                <Badge variant="zinc" size="xs" className="font-mono">
+                                <Badge
+                                    key={moldFactories.length}
+                                    variant="zinc"
+                                    size="xs"
+                                    className="font-mono animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none"
+                                    style={{ animationTimingFunction: EASE_CURVE }}
+                                >
                                     {`${moldFactories.length} ferramentarias`}
                                 </Badge>
                             </div>
@@ -463,8 +524,15 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
 
                         {isLoadingMolds ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {[1, 2, 3].map(i => (
-                                    <div key={i} className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] p-5 space-y-3">
+                                {[1, 2, 3].map((i) => (
+                                    <div
+                                        key={i}
+                                        className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] p-5 space-y-3 animate-in fade-in duration-300 fill-mode-backwards motion-reduce:animate-none"
+                                        style={{
+                                            animationDelay: `${(i - 1) * 45}ms`,
+                                            animationTimingFunction: EASE_CURVE,
+                                        }}
+                                    >
                                         <Skeleton className="h-4 w-2/3" />
                                         <Skeleton className="h-3 w-1/2" />
                                         <Skeleton className="h-24 w-full" />
@@ -473,16 +541,23 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                             </div>
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                                {moldFactories.map((mold) => (
+                                {moldFactories.map((mold, index) => (
                                     <div 
                                         key={mold.id} 
-                                        className="card-surface-elevated rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] p-5 hover:border-zinc-300 dark:hover:border-zinc-700 transition-colors flex flex-col justify-between group"
+                                        className={cn(
+                                            "card-surface-elevated rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] p-5 hover:border-zinc-300 dark:hover:border-zinc-700 flex flex-col justify-between group",
+                                            cardMotionClass,
+                                        )}
+                                        style={{
+                                            animationDelay: `${Math.min(index, 8) * 40}ms`,
+                                            animationTimingFunction: EASE_CURVE,
+                                        }}
                                     >
                                         <div>
                                             {/* Card Top Title & Port Badge */}
                                             <div className="flex items-start justify-between gap-3 mb-4">
                                                 <div className="flex items-start gap-3 min-w-0">
-                                                    <div className="w-12 h-10 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900 flex items-center justify-center p-1 overflow-hidden shrink-0">
+                                                    <div className="w-12 h-10 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900 flex items-center justify-center p-1 overflow-hidden shrink-0 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-[1.03] motion-reduce:transform-none">
                                                         {mold.logo_url ? (
                                                             <img 
                                                                 src={mold.logo_url} 
@@ -655,7 +730,7 @@ export const FactoriesExplorer = forwardRef<FactoriesExplorerHandle, FactoriesEx
                                 ))}
 
                                 {moldFactories.length === 0 && (
-                                    <div className="col-span-full rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316]">
+                                    <div className="col-span-full rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-800/80 dark:bg-[#131316] animate-in fade-in duration-300 fill-mode-backwards motion-reduce:animate-none" style={{ animationTimingFunction: EASE_CURVE }}>
                                         <EmptyState
                                             icon={<Wrench />}
                                             title="Nenhum molde encontrado"

@@ -127,7 +127,7 @@ export default function MainLayoutWrapper({
         <div
           data-focus-active={focusActive ? "true" : "false"}
           className={cn(
-            "pareto-focus-shell flex w-full max-w-[100vw] transition-[background-color] duration-300",
+            "pareto-focus-shell flex w-full max-w-[100vw] transition-[background-color] duration-300 ease-[var(--aurora-ease)] motion-reduce:transition-none",
             desktopShell
               ? "h-full min-h-0 flex-col gap-0 bg-transparent p-0"
               : "min-h-dvh bg-[#272336] dark:bg-[#191725] p-0 md:py-2 md:pr-2 md:pl-0 md:gap-2",
@@ -137,7 +137,7 @@ export default function MainLayoutWrapper({
           {!desktopShell && showSidebar && (
             <div
               className={cn(
-                "hidden md:block shrink-0 transition-all duration-300 pointer-events-none",
+                "hidden md:block shrink-0 transition-[width] duration-200 motion-reduce:transition-none pointer-events-none",
                 sidebarSpacerWidth
               )}
             />
@@ -148,7 +148,7 @@ export default function MainLayoutWrapper({
           <div
             data-slot="application-panel"
             className={cn(
-              "flex-1 flex flex-col transition-[background-color,width] duration-200 min-w-0 relative",
+              "flex-1 flex flex-col transition-[background-color,border-color,box-shadow] duration-300 ease-[var(--aurora-ease)] motion-reduce:transition-none min-w-0 relative",
               desktopShell
                 ? "h-full min-h-0 overflow-hidden border-0 rounded-none bg-transparent"
                 : "min-h-dvh md:min-h-[calc(100dvh-1rem)] bg-white dark:bg-[#09090b] rounded-none md:rounded-xl border-0 md:border md:border-sidebar-border pb-[var(--mobile-nav-height)] md:pb-0",
@@ -190,7 +190,7 @@ export default function MainLayoutWrapper({
             )}
 
             <main className="app-main-content flex-1 overflow-x-clip">
-              <div className="mx-auto transition-all duration-300 w-full min-w-full">
+              <div className="mx-auto w-full min-w-full">
                 {children}
               </div>
             </main>

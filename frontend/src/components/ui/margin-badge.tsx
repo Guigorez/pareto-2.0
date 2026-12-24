@@ -27,7 +27,7 @@ export function MarginBadge({ value, decimals = 1, suffix = "%", children, class
     <TagBadge
       data-slot="margin-badge"
       color={getMarginColor(value)}
-      className={cn("font-mono tabular-nums", className)}
+      className={cn("font-mono tabular-nums hover:bg-card/90", className)}
       {...props}
     >
       {children ?? `${value.toFixed(decimals)}${suffix}`}

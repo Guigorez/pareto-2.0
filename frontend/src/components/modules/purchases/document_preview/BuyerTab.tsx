@@ -16,7 +16,7 @@ export interface BuyerTabProps {
 
 export function BuyerTab({ docType, buyerData, setBuyerData }: BuyerTabProps) {
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 motion-safe:animate-enter-smooth">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Empresa Compradora (Buyer / Consignee)
@@ -24,10 +24,10 @@ export function BuyerTab({ docType, buyerData, setBuyerData }: BuyerTabProps) {
                 <BareButton
                     type="button"
                     onClick={() => setBuyerData(docType === 'mold' ? { ...BUYER_PRESETS[1] } : { ...BUYER_PRESETS[0] })}
-                    className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                    className="group text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97]"
                     title="Restaurar valores padrão"
                 >
-                    <RotateCcw className="w-3 h-3" />
+                    <RotateCcw className="w-3 h-3 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-rotate-45" />
                     Restaurar padrão
                 </BareButton>
             </div>
@@ -40,10 +40,10 @@ export function BuyerTab({ docType, buyerData, setBuyerData }: BuyerTabProps) {
                         type="button"
                         onClick={() => setBuyerData({ ...p })}
                         className={cn(
-                            "p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between",
+                            "p-2.5 rounded-lg border text-left cursor-pointer flex flex-col justify-between motion-safe:transition-[background-color,border-color,color,box-shadow,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]",
                             buyerData.tax_id === p.tax_id
-                                ? "border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 text-blue-950 dark:text-blue-100 ring-1 ring-blue-500"
-                                : "border-border bg-card hover:bg-muted text-muted-foreground"
+                                ? "border-blue-500 bg-blue-50/50 dark:bg-blue-950/30 text-blue-950 dark:text-blue-100 ring-1 ring-blue-500 shadow-xs"
+                                : "border-border bg-card hover:bg-muted hover:border-foreground/20 text-muted-foreground"
                         )}
                     >
                         <div className="font-bold text-[11px] truncate">{p.label}</div>

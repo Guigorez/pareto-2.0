@@ -4,7 +4,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
 
-const spinnerVariants = cva("animate-spin shrink-0", {
+const spinnerVariants = cva("animate-spin shrink-0 motion-reduce:animate-none", {
   variants: {
     size: {
       xs: "size-3",         // 12px - tags, micro badges, botões xs
@@ -46,6 +46,7 @@ function Spinner({
   variant = "default",
   color,
   label = "Carregando...",
+  style,
   ...props
 }: SpinnerProps) {
   const resolvedVariant = color || variant || "default"
@@ -57,6 +58,11 @@ function Spinner({
         data-variant={resolvedVariant}
         className={cn(spinnerVariants({ size, variant: resolvedVariant }), className)}
         aria-hidden="true"
+        style={{
+          animationDuration: "0.85s",
+          animationTimingFunction: "cubic-bezier(0.55, 0.05, 0.35, 0.95)",
+          ...style,
+        }}
         {...props}
       />
       <span className="sr-only">{label}</span>

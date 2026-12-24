@@ -22,9 +22,17 @@ export function startDesktopConnection(): () => void {
   let retryTimer: number | undefined;
   let disposed = false;
 
+  function syncRootStatus(next: ConnectionStatus | undefined) {
+    const root = document.documentElement;
+    if (!root?.dataset) return;
+    if (next) root.dataset.connectionStatus = next;
+    else delete root.dataset.connectionStatus;
+  }
+
   function setStatus(next: ConnectionStatus) {
     if (status === next) return;
     status = next;
+    syncRootStatus(next);
     window.dispatchEvent(
       new CustomEvent("pareto:connection-status", { detail: { status: next } }),
     );
@@ -107,6 +115,7 @@ export function startDesktopConnection(): () => void {
     document.removeEventListener("visibilitychange", onVisibilityChange);
     window.clearTimeout(retryTimer);
     inFlight?.abort();
+    syncRootStatus(undefined);
     if (status === "offline") toast.dismiss(notice);
   };
 }

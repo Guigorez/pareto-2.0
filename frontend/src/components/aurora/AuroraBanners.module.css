@@ -1,4 +1,5 @@
 .frame {
+  --aurora-banner-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   width: 100%;
   min-height: 180px;
@@ -26,11 +27,12 @@
   width: 100%;
   height: 100%;
   min-height: inherit;
+  transform-origin: 50% 100%;
 }
 
 .daylight,
 .starlight {
-  transition: opacity 620ms var(--aurora-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+  transition: opacity 720ms var(--aurora-banner-ease);
 }
 
 .starlight {
@@ -51,20 +53,220 @@
 .hills,
 .ripples,
 .pines {
-  transition: opacity 620ms var(--aurora-ease, cubic-bezier(0.22, 0.61, 0.36, 1));
+  transition: opacity 720ms var(--aurora-banner-ease);
 }
 
 :global(.dark) .wisps {
   opacity: 0.3;
 }
 
+.wisps,
+.hills,
+.ripples,
+.pines,
+.starfield,
+.sunGlow,
+.moon,
+.birds,
+.ship,
+.cableCar {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pines {
+  transform-origin: 50% 100%;
+}
+
+@keyframes frameEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.994);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sceneEnter {
+  from {
+    opacity: 0;
+    transform: scale(1.018);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes cloudDrift {
+  from {
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    transform: translate3d(16px, -2px, 0);
+  }
+}
+
+@keyframes hillsParallax {
+  from {
+    transform: translate3d(-7px, 0, 0);
+  }
+  to {
+    transform: translate3d(7px, 0, 0);
+  }
+}
+
+@keyframes rippleShimmer {
+  from {
+    transform: translate3d(-8px, 0, 0);
+  }
+  to {
+    transform: translate3d(8px, 0, 0);
+  }
+}
+
+@keyframes starTwinkle {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sunBreath {
+  from {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  to {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes moonFloat {
+  from {
+    transform: translate3d(0, -3px, 0);
+  }
+  to {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+
+@keyframes birdsGlide {
+  from {
+    transform: translate3d(-5px, 2px, 0);
+  }
+  to {
+    transform: translate3d(8px, -5px, 0);
+  }
+}
+
+@keyframes shipBob {
+  from {
+    transform: translate3d(0, -2.5px, 0) rotate(-0.6deg);
+  }
+  to {
+    transform: translate3d(0, 3px, 0) rotate(0.6deg);
+  }
+}
+
+@keyframes cableSway {
+  from {
+    transform: translate3d(-2px, 1.5px, 0) rotate(-1.2deg);
+  }
+  to {
+    transform: translate3d(2px, -1.5px, 0) rotate(1.2deg);
+  }
+}
+
+@keyframes pinesSway {
+  from {
+    transform: rotate(-0.7deg);
+  }
+  to {
+    transform: rotate(0.7deg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame {
+    animation: frameEnter 720ms var(--aurora-banner-ease) both;
+  }
+
+  .scene {
+    animation: sceneEnter 900ms var(--aurora-banner-ease) backwards;
+    transition: transform 900ms var(--aurora-banner-ease);
+  }
+
+  .frame:hover .scene {
+    transform: scale(1.012);
+  }
+
+  .wisps {
+    animation: cloudDrift 22s ease-in-out infinite alternate;
+  }
+
+  .hills {
+    animation: hillsParallax 28s ease-in-out infinite alternate;
+  }
+
+  .ripples {
+    animation: rippleShimmer 9s ease-in-out infinite alternate;
+  }
+
+  .starfield {
+    animation: starTwinkle 6s ease-in-out infinite alternate;
+  }
+
+  .sunGlow {
+    animation: sunBreath 8s ease-in-out infinite alternate;
+  }
+
+  .moon {
+    animation: moonFloat 10s ease-in-out infinite alternate;
+  }
+
+  .birds {
+    animation: birdsGlide 11s ease-in-out infinite alternate;
+  }
+
+  .ship {
+    animation: shipBob 7s ease-in-out infinite alternate;
+  }
+
+  .cableCar {
+    animation: cableSway 6s ease-in-out infinite alternate;
+  }
+
+  .pines {
+    animation: pinesSway 10s ease-in-out infinite alternate;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .frame,
+  .scene,
   .daylight,
   .starlight,
   .wisps,
   .hills,
   .ripples,
-  .pines {
+  .pines,
+  .starfield,
+  .sunGlow,
+  .moon,
+  .birds,
+  .ship,
+  .cableCar {
+    animation: none;
     transition: none;
+  }
+
+  .frame:hover .scene {
+    transform: none;
   }
 }

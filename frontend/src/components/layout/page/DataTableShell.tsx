@@ -88,7 +88,11 @@ export function DataTableShell({
             )}
 
             {/* Overflow Table Container */}
-            <div className="w-full overflow-x-auto">
+            <div
+                key={isLoading ? 'loading' : isEmpty ? 'empty' : 'data'}
+                className="w-full overflow-x-auto animate-in fade-in duration-300 fill-mode-backwards motion-reduce:animate-none"
+                style={{ animationTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
+            >
                 {isLoading ? (
                     <div className="p-4 space-y-3">
                         <div className="flex items-center gap-4 py-2 border-b border-zinc-200/80 dark:border-zinc-800/80">

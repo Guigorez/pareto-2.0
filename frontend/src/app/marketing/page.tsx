@@ -5,6 +5,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { AnimatePresence, motion, useReducedMotion, type MotionProps } from "framer-motion";
 import { format } from "date-fns";
 import { DateRange as DayPickerDateRange } from "react-day-picker";
 import {
@@ -103,6 +104,7 @@ import {
   type AdsEditDayTarget,
 } from "@/components/modules/marketing/aurora/AdsEditDayDialog";
 import styles from "@/components/modules/marketing/aurora/central-ads.module.css";
+import { AURORA_EASE } from "@/components/aurora/AuroraMotion";
 import { useAuroraViewportScale } from "@/features/operacoes/aurora/use-aurora-viewport-scale";
 
 function parseAdsSection(secao: string | null): AdsSection {
@@ -220,6 +222,7 @@ export default function MarketingPage() {
 
 function MarketingPageContent() {
   const router = useRouter();
+  const reducedMotion = useReducedMotion();
   const searchParams = useSearchParams();
   const activeSection = parseAdsSection(searchParams.get("secao"));
   const setActiveSection = useCallback(
@@ -874,6 +877,30 @@ function MarketingPageContent() {
   // Mobile must render at 1:1 CSS pixels — the desktop fit() zoom would shrink
   // filters, KPIs and touch targets on phones in the 601–767px range.
   const effectiveAuroraZoom = isMobileViewport ? 1 : auroraScale.zoom;
+  const contentKey = selectedCampaign ? "detail" : activeSection;
+
+  const enterMotion = (delay = 0): MotionProps => ({
+    initial: reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 },
+    animate: { opacity: 1, y: 0 },
+    transition: reducedMotion ? { duration: 0 } : { duration: 0.32, ease: AURORA_EASE, delay },
+  });
+
+  const kpiMotion = (index: number): MotionProps => ({
+    ...enterMotion(0.04 + index * 0.045),
+    whileHover: reducedMotion
+      ? undefined
+      : { y: -2, transition: { duration: 0.18, ease: AURORA_EASE } },
+    whileTap: reducedMotion
+      ? undefined
+      : { scale: 0.985, transition: { duration: 0.14, ease: AURORA_EASE } },
+  });
+
+  const pressMotion: MotionProps = reducedMotion
+    ? {}
+    : {
+        whileHover: { y: -1, transition: { duration: 0.18, ease: AURORA_EASE } },
+        whileTap: { scale: 0.96, transition: { duration: 0.14, ease: AURORA_EASE } },
+      };
 
   return (
     <div
@@ -884,15 +911,30 @@ function MarketingPageContent() {
       style={effectiveAuroraZoom !== 1 ? { zoom: effectiveAuroraZoom } : undefined}
     >
       <header className={styles.coast}>
-        <div className={styles.coastVista} aria-hidden="true">
+        <motion.div
+          className={styles.coastVista}
+          aria-hidden="true"
+          initial={{ opacity: 0, scale: reducedMotion ? 1 : 1.03 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.76, ease: AURORA_EASE }}
+        >
           <div style={{ backgroundImage: "url(/aurora/paisagens/marketing-claro.svg)" }} />
           <div style={{ backgroundImage: "url(/aurora/paisagens/marketing-escuro.svg)" }} />
-        </div>
+        </motion.div>
         <div className={styles.coastScrim} aria-hidden="true" />
 
         <div className={styles.coastCopy}>
           <div className={styles.coastTitle}>
-            <h1>{sectionTitle}</h1>
+            <motion.h1
+              key={sectionTitle}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                reducedMotion ? { duration: 0 } : { duration: 0.32, ease: AURORA_EASE }
+              }
+            >
+              {sectionTitle}
+            </motion.h1>
             <span className={styles.coastDivider} aria-hidden="true" />
             <Link
               href="/tarefas?tab=colaboracao&canal=marketing"
@@ -906,23 +948,25 @@ function MarketingPageContent() {
 
           <div className={styles.coastTools}>
             {selectedCampaign ? (
-              <button
+              <motion.button
+                {...pressMotion}
                 type="button"
                 className={styles.coastButton}
                 onClick={closeCampaignDetail}
               >
                 <ArrowLeft className="size-[15px]" aria-hidden="true" />
                 <span>Campanhas</span>
-              </button>
+              </motion.button>
             ) : activeSection !== "overview" ? (
-              <button
+              <motion.button
+                {...pressMotion}
                 type="button"
                 className={styles.coastButton}
                 onClick={() => setActiveSection("overview")}
               >
                 <ArrowLeft className="size-[15px]" aria-hidden="true" />
                 <span>Central de Ads</span>
-              </button>
+              </motion.button>
             ) : null}
 
             {!selectedCampaign && activeSection !== "calendar" && (
@@ -981,7 +1025,7 @@ function MarketingPageContent() {
                     <div className="flex flex-col gap-0.5">
                       <button
                         type="button"
-                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:bg-muted"
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-muted active:scale-[0.98] motion-reduce:transform-none"
                         onClick={() => {
                           setSelectedChannel("ALL");
                           setChannelMenuOpen(false);
@@ -997,7 +1041,7 @@ function MarketingPageContent() {
                         <button
                           key={meta.id}
                           type="button"
-                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:bg-muted"
+                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-muted active:scale-[0.98] motion-reduce:transform-none"
                           onClick={() => {
                             setSelectedChannel(meta.id);
                             setChannelMenuOpen(false);
@@ -1026,7 +1070,8 @@ function MarketingPageContent() {
 
             {activeSection === "overview" && (
               <>
-                <button
+                <motion.button
+                  {...pressMotion}
                   type="button"
                   className={cn(
                     styles.coastButton,
@@ -1038,9 +1083,10 @@ function MarketingPageContent() {
                 >
                   <ArrowLeftRight className="size-[15px]" aria-hidden="true" />
                   <span>Comparar</span>
-                </button>
+                </motion.button>
 
-                <button
+                <motion.button
+                  {...pressMotion}
                   type="button"
                   className={cn(styles.coastButton, styles.coastDemoButton)}
                   onClick={openWorkbench}
@@ -1048,12 +1094,13 @@ function MarketingPageContent() {
                 >
                   <Maximize2 className="size-[15px]" aria-hidden="true" />
                   <span>Conferir</span>
-                </button>
+                </motion.button>
               </>
             )}
 
             {!selectedCampaign && activeSection === "calendar" && (
-              <button
+              <motion.button
+                {...pressMotion}
                 type="button"
                 className={styles.coastButton}
                 onClick={() =>
@@ -1062,13 +1109,29 @@ function MarketingPageContent() {
               >
                 <Plus className="size-[15px]" aria-hidden="true" />
                 <span>Novo plano</span>
-              </button>
+              </motion.button>
             )}
           </div>
         </div>
       </header>
 
       <div className={styles.adBody}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={contentKey}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={
+              reducedMotion
+                ? { opacity: 0 }
+                : {
+                    opacity: 0,
+                    y: -6,
+                    transition: { duration: 0.16, ease: AURORA_EASE },
+                  }
+            }
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.32, ease: AURORA_EASE }}
+          >
         {selectedCampaign ? (
           <AdsCampaignDetailView
             campaign={selectedCampaign}
@@ -1087,7 +1150,8 @@ function MarketingPageContent() {
         {activeSection === "overview" && (
           <>
             <div className={styles.adKpis}>
-              <button
+              <motion.button
+                {...kpiMotion(0)}
                 type="button"
                 className={styles.adKpi}
                 onClick={() => setKpiInfoOpen(true)}
@@ -1104,9 +1168,10 @@ function MarketingPageContent() {
                       )
                     : renderShare(stats.adsRevenue, stats.salesRevenue, "das vendas")}
                 </small>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                {...kpiMotion(1)}
                 type="button"
                 className={styles.adKpi}
                 onClick={() => setKpiInfoOpen(true)}
@@ -1121,9 +1186,10 @@ function MarketingPageContent() {
                       )
                     : renderShare(stats.orders, stats.salesOrders, "dos pedidos")}
                 </small>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                {...kpiMotion(2)}
                 type="button"
                 className={styles.adKpi}
                 onClick={() => setKpiInfoOpen(true)}
@@ -1136,9 +1202,15 @@ function MarketingPageContent() {
                   {stats.hasPlan ? (
                     <>
                       <span className={styles.budgetMini} aria-hidden="true">
-                        <i
+                        <motion.i
                           className={styles.budgetMiniFill}
-                          style={{ width: `${budgetPct}%` }}
+                          initial={{ width: reducedMotion ? `${budgetPct}%` : "0%" }}
+                          animate={{ width: `${budgetPct}%` }}
+                          transition={
+                            reducedMotion
+                              ? { duration: 0 }
+                              : { duration: 0.52, ease: AURORA_EASE }
+                          }
                         />
                       </span>
                       <span>de {fmtMoney(stats.budget)}</span>
@@ -1147,9 +1219,10 @@ function MarketingPageContent() {
                     <span>Sem verba planejada</span>
                   ) : null}
                 </small>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                {...kpiMotion(3)}
                 type="button"
                 className={styles.adKpi}
                 onClick={() => setKpiInfoOpen(true)}
@@ -1164,9 +1237,10 @@ function MarketingPageContent() {
                       )
                     : <span>Retorno por real</span>}
                 </small>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                {...kpiMotion(4)}
                 type="button"
                 className={styles.adKpi}
                 onClick={() => setKpiInfoOpen(true)}
@@ -1181,9 +1255,10 @@ function MarketingPageContent() {
                       )
                     : <span>Sobre Ads</span>}
                 </small>
-              </button>
+              </motion.button>
 
-              <button
+              <motion.button
+                {...kpiMotion(5)}
                 type="button"
                 className={styles.adKpi}
                 onClick={() => setKpiInfoOpen(true)}
@@ -1198,10 +1273,13 @@ function MarketingPageContent() {
                       )
                     : <span>Sobre o total</span>}
                 </small>
-              </button>
+              </motion.button>
             </div>
 
-            <div className={styles.adInsights}>
+            <motion.div
+              className={styles.adInsights}
+              {...enterMotion(0.12)}
+            >
               <AdsJourneyPanel
                 campaigns={channelCampaigns}
                 allChannelCampaigns={allCampaigns}
@@ -1218,7 +1296,7 @@ function MarketingPageContent() {
                 onPlanForEvent={handlePlanForEvent}
                 auroraZoom={effectiveAuroraZoom}
               />
-            </div>
+            </motion.div>
           </>
         )}
 
@@ -1249,6 +1327,8 @@ function MarketingPageContent() {
         )}
           </>
         )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
       <AdsNewPlanDialog

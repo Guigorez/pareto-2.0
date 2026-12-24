@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useMemo } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
@@ -79,7 +79,12 @@ function renderSettingsTab(tabId: string) {
 
 function CompanySettingsGate({ pending }: { pending: boolean }) {
   return (
-    <div className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-8 text-center">
+    <div
+      className={cn(
+        'flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-8 text-center',
+        styles.gateCard
+      )}
+    >
       {pending ? (
         <>
           <Spinner size="lg" variant="muted" />
@@ -104,6 +109,71 @@ function CompanySettingsGate({ pending }: { pending: boolean }) {
         </>
       )}
     </div>
+  )
+}
+
+function PlanTabIndicator({
+  tabsRef,
+  activeTabId,
+}: {
+  tabsRef: RefObject<HTMLDivElement | null>
+  activeTabId: string
+}) {
+  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null)
+  const [ready, setReady] = useState(false)
+  const firstMeasureRef = useRef(true)
+
+  useEffect(() => {
+    const tabsElement = tabsRef.current
+    const activeElement = tabsElement?.querySelector<HTMLElement>(
+      '[role="tab"][aria-selected="true"]'
+    )
+    if (!tabsElement || !activeElement) return
+
+    let frame = 0
+    const measure = () => {
+      const left = activeElement.offsetLeft
+      const width = activeElement.offsetWidth
+      setIndicator((previous) =>
+        previous && previous.left === left && previous.width === width
+          ? previous
+          : { left, width }
+      )
+    }
+
+    frame = window.requestAnimationFrame(() => {
+      measure()
+      if (firstMeasureRef.current) {
+        frame = window.requestAnimationFrame(() => {
+          firstMeasureRef.current = false
+          setReady(true)
+        })
+      }
+    })
+
+    let observer: ResizeObserver | undefined
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(measure)
+      observer.observe(tabsElement)
+      observer.observe(activeElement)
+    }
+
+    return () => {
+      if (frame) window.cancelAnimationFrame(frame)
+      observer?.disconnect()
+    }
+  }, [activeTabId, tabsRef])
+
+  return (
+    <span
+      aria-hidden="true"
+      className={styles.planTabIndicator}
+      data-ready={ready ? 'true' : 'false'}
+      style={{
+        transform: `translate3d(${indicator?.left ?? 0}px, 0, 0)`,
+        width: `${indicator?.width ?? 0}px`,
+      }}
+    />
   )
 }
 
@@ -154,6 +224,9 @@ function SettingsContent() {
   const geralTab = allItems.find((item) => item.id === 'geral')
   const peopleTab = allItems.find((item) => PEOPLE_TAB_IDS.includes(item.id))
   const activePeopleTab = PEOPLE_TAB_IDS.includes(activeTabId)
+
+  const tabsRef = useRef<HTMLDivElement | null>(null)
+  const tabBarVisible = !isPerfilTab && !isPeopleTab && tabBarItems.length > 0
 
   type BannerTool = {
     key: string
@@ -263,8 +336,9 @@ function SettingsContent() {
 
       <div className={styles.body}>
         {/* ── Abas editoriais com indicador inferior (Meu perfil e Pessoas e acessos são páginas isoladas) ── */}
-        {!isPerfilTab && !isPeopleTab && tabBarItems.length > 0 && (
+        {tabBarVisible && (
           <div
+            ref={tabsRef}
             className={styles.planTabs}
             role="tablist"
             aria-label="Seções de configurações"
@@ -286,30 +360,38 @@ function SettingsContent() {
                 </Link>
               )
             })}
+            <PlanTabIndicator tabsRef={tabsRef} activeTabId={activeTabId} />
           </div>
         )}
 
-        <main className={cn(styles.content, 'animate-page-enter min-w-0')}>
-          {!isPerfilTab && !isRestricted && activeDefinition && (
-            <p className={styles.scopeLine}>
-              {activeDefinition.scope === 'person' ? (
-                <>
-                  <User className="shrink-0" aria-hidden="true" />
-                  Aplicado apenas à sua conta.
-                </>
-              ) : (
-                <>
-                  <Building2 className="shrink-0" aria-hidden="true" />
-                  Aplicado a toda a empresa {workspaceLabel}.
-                </>
-              )}
-            </p>
-          )}
-          {isRestricted ? (
-            <CompanySettingsGate pending={accessPending} />
-          ) : (
-            renderSettingsTab(activeTabId)
-          )}
+        <main className={cn(styles.content, 'min-w-0')}>
+          <div
+            key={`${activeTabId}:${
+              isRestricted ? (accessPending ? 'pending' : 'restricted') : 'panel'
+            }`}
+            className={styles.tabPanel}
+          >
+            {!isPerfilTab && !isRestricted && activeDefinition && (
+              <p className={styles.scopeLine}>
+                {activeDefinition.scope === 'person' ? (
+                  <>
+                    <User className="shrink-0" aria-hidden="true" />
+                    Aplicado apenas à sua conta.
+                  </>
+                ) : (
+                  <>
+                    <Building2 className="shrink-0" aria-hidden="true" />
+                    Aplicado a toda a empresa {workspaceLabel}.
+                  </>
+                )}
+              </p>
+            )}
+            {isRestricted ? (
+              <CompanySettingsGate pending={accessPending} />
+            ) : (
+              renderSettingsTab(activeTabId)
+            )}
+          </div>
         </main>
       </div>
     </div>

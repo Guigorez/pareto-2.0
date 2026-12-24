@@ -119,7 +119,7 @@ export function ShippingCalculatorModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80">
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto p-6 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0">
         <DialogHeader className="space-y-2 pb-2 border-b border-zinc-200/80 dark:border-zinc-800/80">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
@@ -186,7 +186,7 @@ export function ShippingCalculatorModal({
                   variant="default"
                   size="sm"
                   disabled={isPending || destCep.replace(/\D/g, "").length !== 8}
-                  className="h-9 px-4 text-xs font-semibold gap-1.5"
+                  className="h-9 px-4 text-xs font-semibold gap-1.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transition-none"
                 >
                   {isPending ? (
                     <>
@@ -289,7 +289,7 @@ export function ShippingCalculatorModal({
               </div>
 
               {includeInsurance && (
-                <div className="pt-1 flex items-center gap-2 animate-in fade-in-50 duration-200">
+                <div className="pt-1 flex items-center gap-2 animate-enter-smooth motion-reduce:animate-none">
                   <span className="text-xs font-bold text-muted-foreground font-mono">R$</span>
                   <Input
                     type="number"
@@ -308,7 +308,7 @@ export function ShippingCalculatorModal({
 
         {/* Mensagem de Erro */}
         {error && (
-          <div className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl flex items-center gap-2 text-xs text-rose-600 dark:text-rose-400">
+          <div role="alert" className="p-3 bg-rose-500/10 border border-rose-500/20 rounded-xl flex items-center gap-2 text-xs text-rose-600 dark:text-rose-400 animate-enter-smooth motion-reduce:animate-none">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{error.message || "Erro ao calcular frete. Verifique o CEP informado."}</span>
           </div>
@@ -316,9 +316,12 @@ export function ShippingCalculatorModal({
 
         {/* Resultados da Cotação */}
         {quoteResult && (
-          <div className="space-y-4 pt-2 animate-in fade-in-50 duration-300">
+          <div
+            key={`${quoteResult.destination_cep}-${quoteResult.billed_weight_kg}-${quoteResult.options.map((o) => o.service_code).join("-")}`}
+            className="space-y-4 pt-2 animate-enter-smooth motion-reduce:animate-none"
+          >
             {/* Resumo de Rota e Cubagem */}
-            <div className="card-surface-elevated p-3 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl space-y-2 text-xs">
+            <div className="card-surface-elevated p-3 bg-zinc-50/70 dark:bg-[#18181b] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl space-y-2 text-xs transition-[border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200/60 dark:border-zinc-800/60 pb-2">
                 <div className="flex items-center gap-1.5 font-semibold text-foreground">
                   <MapPin className="w-3.5 h-3.5 text-indigo-500" />
@@ -354,11 +357,15 @@ export function ShippingCalculatorModal({
 
             {/* Lista de Opções: PAC e SEDEX */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {quoteResult.options.map((option) => (
+              {quoteResult.options.map((option, index) => (
                 <div
                   key={option.service_code}
+                  style={{ animationDelay: `${120 + index * 70}ms` }}
                   className={cn(
-                    "p-4 rounded-xl border flex flex-col justify-between space-y-3 transition-colors",
+                    "p-4 rounded-xl border flex flex-col justify-between space-y-3",
+                    "animate-enter-smooth motion-reduce:animate-none",
+                    "transition-[border-color,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                    "hover:shadow-[0_14px_30px_-22px_rgba(0,0,0,0.45)] dark:hover:shadow-[0_14px_30px_-20px_rgba(0,0,0,0.75)]",
                     option.service_code === "SEDEX"
                       ? "bg-amber-500/5 border-amber-500/25 hover:border-amber-500/50"
                       : "bg-emerald-500/5 border-emerald-500/25 hover:border-emerald-500/50"
@@ -407,10 +414,10 @@ export function ShippingCalculatorModal({
                         onSelectFreight(option, quoteResult)
                         onOpenChange(false)
                       }}
-                      className="w-full h-8 text-xs font-medium gap-1.5"
+                      className="group w-full h-8 text-xs font-medium gap-1.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transition-none"
                     >
                       <span>Aplicar este Frete</span>
-                      <ArrowRight className="w-3 h-3" />
+                      <ArrowRight className="w-3 h-3 transition-transform duration-200 ease-out motion-safe:group-hover:translate-x-0.5 motion-reduce:transform-none" />
                     </Button>
                   )}
                 </div>

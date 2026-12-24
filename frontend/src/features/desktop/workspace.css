@@ -23,6 +23,12 @@
   --aurora-bar-muted: #aaa4ba;
   /* Set inline by the workspace to mirror the rail width. */
   --desktop-sidebar-width: 0px;
+  /* Shared motion language: one decelerating curve for every shell surface. */
+  --aurora-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --aurora-fast: 140ms;
+  --aurora-mid: 240ms;
+  --aurora-slow: 360ms;
+  --aurora-press: 0.96;
 
   position: fixed;
   z-index: 10;
@@ -100,6 +106,9 @@
   border-radius: 6px;
   background: transparent;
   cursor: pointer;
+  transition:
+    background-color var(--aurora-fast) var(--aurora-ease),
+    transform var(--aurora-fast) var(--aurora-ease);
 }
 
 /* The full signature yields width before the rail controls ever clip. */
@@ -111,6 +120,10 @@
 
 .pareto-aurora-brand-name:hover {
   background: rgb(255 255 255 / 5%);
+}
+
+.pareto-aurora-brand-name:active {
+  transform: scale(var(--aurora-press));
 }
 
 .pareto-aurora-brand-actions {
@@ -139,9 +152,10 @@
   color: var(--aurora-bar-muted);
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
+    background-color var(--aurora-fast) var(--aurora-ease),
+    color var(--aurora-fast) var(--aurora-ease),
+    opacity var(--aurora-fast) var(--aurora-ease),
+    transform var(--aurora-fast) var(--aurora-ease);
 }
 
 .pareto-aurora-nav-button svg {
@@ -153,6 +167,10 @@
 .pareto-aurora-brand .pareto-aurora-nav-button:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
+}
+
+.pareto-aurora-brand .pareto-aurora-nav-button:active:not(:disabled) {
+  transform: scale(0.88);
 }
 
 .pareto-aurora-brand .pareto-aurora-nav-button:disabled {
@@ -206,6 +224,7 @@
 
 .pareto-aurora-tabs .pareto-pane-tab-list {
   gap: 3px;
+  transition: opacity var(--aurora-mid) var(--aurora-ease);
 }
 
 .pareto-aurora-tabs .pareto-pane-tab-list[data-focused="false"] {
@@ -221,9 +240,11 @@
   background: transparent;
   color: #c0bbcf;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
+    background-color var(--aurora-mid) var(--aurora-ease),
+    color var(--aurora-fast) var(--aurora-ease),
+    opacity var(--aurora-fast) var(--aurora-ease),
+    box-shadow var(--aurora-mid) var(--aurora-ease);
+  animation: pareto-tab-in var(--aurora-slow) var(--aurora-ease) backwards;
 }
 
 /* A lone tab without a close button has no trailing control to balance. */
@@ -239,7 +260,11 @@
   border: 0 !important;
   background: #ffffff20;
   color: #fff;
-  box-shadow: inset 0 0 0 1px #ffffff08;
+  box-shadow: inset 0 0 0 1px #ffffff08, 0 4px 14px -10px rgb(0 0 0 / 80%);
+}
+
+.pareto-aurora-tabs .pareto-pane-tab:has([aria-current="page"]) .pareto-pane-tab-select {
+  animation: pareto-tab-activate 280ms var(--aurora-ease) backwards;
 }
 
 /* Four or more tabs tighten the strip like the approved prototype. */
@@ -264,6 +289,13 @@
   font-size: 13px;
   font-weight: 500;
   color: inherit;
+  transition:
+    transform var(--aurora-fast) var(--aurora-ease),
+    opacity var(--aurora-fast) var(--aurora-ease);
+}
+
+.pareto-aurora-tabs .pareto-pane-tab-select:active {
+  transform: scale(0.97);
 }
 
 .pareto-aurora-tabs .pareto-pane-tab-icon {
@@ -271,6 +303,13 @@
   width: 15px;
   height: 15px;
   stroke-width: 1.75;
+  transition:
+    color var(--aurora-mid) var(--aurora-ease),
+    transform var(--aurora-mid) var(--aurora-ease);
+}
+
+.pareto-aurora-tabs .pareto-pane-tab:hover .pareto-pane-tab-icon {
+  transform: scale(1.06);
 }
 
 .pareto-aurora-tabs .pareto-pane-tab:has([aria-current="page"]) .pareto-pane-tab-icon {
@@ -290,6 +329,14 @@
   margin: 0;
   border-radius: 4px;
   color: #a29cae;
+  transition:
+    background-color var(--aurora-fast) var(--aurora-ease),
+    color var(--aurora-fast) var(--aurora-ease),
+    transform var(--aurora-fast) var(--aurora-ease);
+}
+
+.pareto-aurora-tabs .pareto-pane-tab-close:active {
+  transform: scale(0.86);
 }
 
 .pareto-aurora-tabs .pareto-pane-tab:has([aria-current="page"]) .pareto-pane-tab-close {
@@ -319,18 +366,28 @@
   color: var(--aurora-bar-muted);
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color var(--aurora-fast) var(--aurora-ease),
+    color var(--aurora-fast) var(--aurora-ease),
+    transform var(--aurora-fast) var(--aurora-ease);
 }
 
 .pareto-aurora-tab-add svg {
   width: 17px;
   height: 17px;
+  transition: transform var(--aurora-mid) var(--aurora-ease);
 }
 
 .pareto-aurora-tab-add:hover {
   background: rgb(255 255 255 / 5%);
   color: #fff;
+}
+
+.pareto-aurora-tab-add:hover svg {
+  transform: scale(1.12);
+}
+
+.pareto-aurora-tab-add:active {
+  transform: scale(0.9);
 }
 
 .pareto-aurora-drag {
@@ -351,19 +408,29 @@
   color: var(--aurora-bar-muted);
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color var(--aurora-fast) var(--aurora-ease),
+    color var(--aurora-fast) var(--aurora-ease),
+    transform var(--aurora-fast) var(--aurora-ease);
 }
 
 .pareto-aurora-tool svg {
   width: 17px;
   height: 17px;
+  transition: transform var(--aurora-mid) var(--aurora-ease);
 }
 
 .pareto-aurora-tool:hover,
 .pareto-aurora-tool[aria-pressed="true"] {
   background: rgb(255 255 255 / 5%);
   color: #fff;
+}
+
+.pareto-aurora-tool:hover svg {
+  transform: scale(1.08);
+}
+
+.pareto-aurora-tool:active {
+  transform: scale(0.9);
 }
 
 .pareto-aurora-tool[aria-pressed="true"] {
@@ -386,12 +453,23 @@
   font-size: 12.5px;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease;
+    background-color var(--aurora-fast) var(--aurora-ease),
+    border-color var(--aurora-fast) var(--aurora-ease),
+    transform var(--aurora-fast) var(--aurora-ease),
+    box-shadow var(--aurora-mid) var(--aurora-ease);
 }
 
 .pareto-aurora-search:hover {
   background: rgb(255 255 255 / 7.5%);
+  border-color: rgb(255 255 255 / 16%);
+}
+
+.pareto-aurora-search:active {
+  transform: scale(0.985);
+}
+
+.pareto-aurora-search:focus-visible {
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 18%);
 }
 
 .pareto-aurora-search-icon {
@@ -456,7 +534,8 @@
   width: var(--desktop-sidebar-width, 0px);
   overflow: hidden;
   color: var(--aurora-bar-text);
-  transition: width 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition: width var(--aurora-mid) var(--aurora-ease);
+  animation: pareto-fade-in var(--aurora-slow) var(--aurora-ease) backwards;
 }
 
 .pareto-desktop-rail .aurora-nav-row {
@@ -508,7 +587,10 @@
   background: var(--aurora-canvas, #fff);
   box-shadow: 0 24px 60px -32px rgb(9 6 20 / 65%);
   container-type: inline-size;
-  transition: left 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  transition:
+    left var(--aurora-mid) var(--aurora-ease),
+    box-shadow var(--aurora-slow) var(--aurora-ease);
+  animation: pareto-pages-in 420ms var(--aurora-ease) backwards;
 }
 
 .pareto-desktop-pane {
@@ -519,8 +601,14 @@
   container-type: inline-size;
   background: var(--aurora-canvas, #fff);
   transition:
-    left 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    right 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    left var(--aurora-mid) var(--aurora-ease),
+    right var(--aurora-mid) var(--aurora-ease);
+}
+
+/* Re-showing a hidden tab replays the entrance so the content area never
+   snaps in: hidden -> displayed restarts CSS animations in every engine. */
+.pareto-desktop-pane:not([hidden]) {
+  animation: pareto-pane-in var(--aurora-mid) var(--aurora-ease) backwards;
 }
 
 /* Manual dragging must feel 1:1 — no easing while the pointer owns the divider. */
@@ -544,18 +632,31 @@
   border-radius: 999px;
   opacity: 0.55;
   background: color-mix(in srgb, var(--aurora-accent) 28%, transparent);
+  transform-origin: center;
   transition:
-    left 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 140ms ease,
-    background-color 140ms ease,
-    box-shadow 140ms ease;
+    left var(--aurora-mid) var(--aurora-ease),
+    opacity var(--aurora-fast) var(--aurora-ease),
+    background-color var(--aurora-fast) var(--aurora-ease),
+    box-shadow var(--aurora-mid) var(--aurora-ease),
+    transform var(--aurora-mid) var(--aurora-ease);
 }
 
 .pareto-desktop-workspace[data-resizing="true"] .pareto-desktop-divider {
   transition:
-    opacity 140ms ease,
-    background-color 140ms ease,
-    box-shadow 140ms ease;
+    opacity var(--aurora-fast) var(--aurora-ease),
+    background-color var(--aurora-fast) var(--aurora-ease),
+    box-shadow var(--aurora-mid) var(--aurora-ease),
+    transform var(--aurora-fast) var(--aurora-ease);
+}
+
+.pareto-desktop-divider:hover,
+.pareto-desktop-divider:focus-visible {
+  transform: scaleX(1.35);
+}
+
+.pareto-desktop-divider:active,
+.pareto-desktop-divider[data-active] {
+  transform: scaleX(1.5);
 }
 
 .pareto-desktop-divider:hover,
@@ -605,6 +706,7 @@
   position: fixed;
   z-index: 100;
   inset: 0;
+  animation: pareto-fade-in var(--aurora-fast) var(--aurora-ease) backwards;
 }
 
 .pareto-desktop-menu {
@@ -617,6 +719,8 @@
   background: var(--background, #fff);
   color: var(--foreground, #18181b);
   box-shadow: 0 8px 28px rgb(0 0 0 / 18%);
+  transform-origin: top left;
+  animation: pareto-menu-in 190ms var(--aurora-ease) backwards;
 }
 
 .pareto-desktop-menu button {
@@ -630,13 +734,19 @@
   text-align: left;
   font-size: 12px;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition:
+    background-color 120ms var(--aurora-ease),
+    transform 120ms var(--aurora-ease);
 }
 
 .pareto-desktop-menu button:hover,
 .pareto-desktop-menu button:focus-visible {
   background: color-mix(in srgb, currentColor 8%, transparent);
   outline: none;
+}
+
+.pareto-desktop-menu button:active {
+  transform: scale(0.985);
 }
 
 /* The caption buttons sit on the dark bar (and on the entrance lock screen),
@@ -649,6 +759,14 @@
   width: 42px;
   height: var(--aurora-bar, 50px);
   color: #ded9e7;
+  transition:
+    background-color var(--aurora-fast) var(--aurora-ease),
+    color var(--aurora-fast) var(--aurora-ease),
+    transform var(--aurora-fast) var(--aurora-ease);
+}
+
+.pareto-desktop-workspace .pareto-window-controls button:active {
+  transform: scale(0.92);
 }
 
 .pareto-window-bar[data-tone="dark"] .pareto-window-controls button,
@@ -696,6 +814,85 @@
   display: flex;
   justify-content: flex-end;
   background: transparent;
+  animation: pareto-fade-in var(--aurora-slow, 360ms) var(--aurora-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+.pareto-login-caption .pareto-window-controls button {
+  transition:
+    background-color var(--aurora-fast, 140ms) var(--aurora-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color var(--aurora-fast, 140ms) var(--aurora-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--aurora-fast, 140ms) var(--aurora-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.pareto-login-caption .pareto-window-controls button:active {
+  transform: scale(0.92);
+}
+
+/* Login keeps its own full-screen page outside the workspace frame; this
+   wrapper only adds the entrance fade and never changes its layout. */
+.pareto-login-stage {
+  min-height: 100vh;
+  animation: pareto-stage-in 360ms var(--aurora-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+/* -------------------------------- keyframes ------------------------------- */
+@keyframes pareto-tab-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pareto-tab-activate {
+  from {
+    opacity: 0.6;
+    transform: translateY(1px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pareto-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pareto-pages-in {
+  from {
+    opacity: 0;
+    box-shadow: 0 12px 34px -34px rgb(9 6 20 / 45%);
+  }
+  to {
+    opacity: 1;
+    box-shadow: 0 24px 60px -32px rgb(9 6 20 / 65%);
+  }
+}
+
+@keyframes pareto-pane-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes pareto-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes pareto-stage-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (max-width: 47.99rem) {
@@ -717,10 +914,15 @@
 @media (prefers-reduced-motion: reduce) {
   .pareto-desktop-workspace *,
   .pareto-desktop-workspace *::before,
-  .pareto-desktop-workspace *::after {
+  .pareto-desktop-workspace *::after,
+  .pareto-login-stage,
+  .pareto-login-caption,
+  .pareto-login-caption * {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
   }
 }

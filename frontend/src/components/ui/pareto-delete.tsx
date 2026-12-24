@@ -2,7 +2,7 @@
 import { Input } from "@/components/ui/input"
 
 import { useState } from 'react'
-import { AlertTriangle, Trash2, Loader2 } from 'lucide-react'
+import { AlertTriangle, Trash2, Loader2, CheckCircle2 } from 'lucide-react'
 import { BareButton, Button } from "@/components/ui/button"
 import {
     AlertDialog,
@@ -85,7 +85,7 @@ export function ParetoDelete({
                         <BareButton 
                             onClick={handleConfirm}
                             disabled={isLoading}
-                            className="text-left px-3 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-md transition-colors font-medium flex items-center cursor-pointer"
+                            className="text-left px-3 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-md transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none font-medium flex items-center cursor-pointer"
                         >
                             {isLoading ? <Loader2 className="w-3 h-3 mr-2 animate-spin" /> : null}
                             Excluir {itemName}
@@ -93,7 +93,7 @@ export function ParetoDelete({
                         <BareButton 
                             onClick={handleCancel}
                             disabled={isLoading}
-                            className="text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground rounded-md transition-colors cursor-pointer"
+                            className="text-left px-3 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground rounded-md transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none cursor-pointer"
                         >
                             Cancelar
                         </BareButton>
@@ -108,11 +108,11 @@ export function ParetoDelete({
             <AlertDialog open={open} onOpenChange={handleOpenChange}>
                 {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
                 <AlertDialogContent className="bg-transparent border-none shadow-none max-w-sm p-0">
-                    <div className="bg-card text-card-foreground border border-destructive/30 rounded-xl p-6 w-full relative overflow-hidden shadow-2xl">
-                        <div className="absolute top-0 right-0 w-32 h-32 bg-destructive/5 rounded-full blur-[40px] pointer-events-none" />
+                    <div className="bg-card text-card-foreground border border-destructive/30 rounded-xl p-6 w-full relative overflow-hidden shadow-2xl motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-95 motion-safe:slide-in-from-bottom-1 motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-destructive/5 rounded-full blur-[40px] pointer-events-none motion-safe:animate-pulse-soft motion-reduce:animate-none" />
                         
                         <AlertDialogTitle className="text-base font-semibold text-destructive mb-2 flex items-center gap-2">
-                            <AlertTriangle className="w-4 h-4" /> 
+                            <AlertTriangle className="w-4 h-4 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-50 motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:animate-none" /> 
                             {title}
                         </AlertDialogTitle>
                         
@@ -130,8 +130,20 @@ export function ParetoDelete({
                                     value={inputValue}
                                     onChange={(e) => setInputValue(e.target.value)}
                                     placeholder={verificationText} 
-                                    className="w-full bg-background border border-input rounded-lg px-3 py-2 text-sm font-mono text-foreground focus:outline-none focus:border-destructive/50 transition-colors placeholder:text-muted-foreground/50" 
+                                    aria-invalid={inputValue.length > 0 && !canConfirm}
+                                    className={cn(
+                                        "w-full bg-background border border-input rounded-lg px-3 py-2 text-sm font-mono text-foreground focus:outline-none transition-[border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] placeholder:text-muted-foreground/50 motion-reduce:transition-none",
+                                        canConfirm
+                                            ? "border-emerald-500/60 bg-emerald-500/[0.04] focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/15"
+                                            : "focus:border-destructive/50"
+                                    )} 
                                 />
+                                {canConfirm && (
+                                    <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
+                                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                                        Texto confirmado
+                                    </p>
+                                )}
                             </div>
                         )}
 
@@ -142,9 +154,9 @@ export function ParetoDelete({
                             <Button 
                                 onClick={handleConfirm} 
                                 disabled={!canConfirm || isLoading}
-                                className="h-9 bg-destructive/10 text-destructive hover:bg-destructive/20 border border-destructive/25 disabled:opacity-50"
+                                className="h-9 bg-destructive/10 text-destructive hover:bg-destructive/20 border border-destructive/25 transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100"
                             >
-                                {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                                {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin motion-reduce:animate-none" /> : null}
                                 Excluir
                             </Button>
                         </div>
@@ -176,9 +188,9 @@ export function ParetoDelete({
                     <Button 
                         onClick={handleConfirm} 
                         disabled={isLoading}
-                        className="bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 border border-rose-500/25"
+                        className="bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 border border-rose-500/25 transition-[background-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.96] motion-reduce:transition-none motion-reduce:active:scale-100"
                     >
-                        {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
+                        {isLoading ? <Loader2 className="w-4 h-4 mr-2 animate-spin motion-reduce:animate-none" /> : null}
                         Excluir
                     </Button>
                 </div>

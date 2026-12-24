@@ -30,13 +30,13 @@ const sectionTitleClass =
 const fieldLabelClass = 'text-[12.5px] font-medium text-[var(--aurora-muted)]'
 
 const fieldControlClass =
-  'h-[38px] w-full min-w-0 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[13px] font-normal text-[var(--aurora-ink)] outline-none transition-[border-color,box-shadow] placeholder:text-[var(--aurora-soft)] focus:border-[var(--aurora-purple)] focus:shadow-[0_0_0_3px_var(--aurora-tint)] focus:outline-none disabled:cursor-not-allowed disabled:bg-[var(--aurora-hover)] disabled:text-[var(--aurora-muted)]'
+  'h-[38px] w-full min-w-0 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[13px] font-normal text-[var(--aurora-ink)] outline-none transition-[border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] placeholder:text-[var(--aurora-soft)] focus:border-[var(--aurora-purple)] focus:shadow-[0_0_0_3px_var(--aurora-tint)] focus:outline-none disabled:cursor-not-allowed disabled:bg-[var(--aurora-hover)] disabled:text-[var(--aurora-muted)] motion-reduce:transition-none'
 
 const plainButtonClass =
-  'inline-flex h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-[13px] text-[13px] font-medium text-[var(--aurora-ink)] shadow-[0_1px_2px_#211e3010] transition-colors outline-none hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45'
+  'inline-flex h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-[13px] text-[13px] font-medium text-[var(--aurora-ink)] shadow-[0_1px_2px_#211e3010] transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-deep)] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none'
 
 const primaryButtonClass =
-  'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-[9px] bg-[var(--aurora-purple)] px-3.5 text-[13px] font-medium text-[var(--aurora-canvas)] transition-colors outline-none hover:bg-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45'
+  'group/primary inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-[9px] bg-[var(--aurora-purple)] px-3.5 text-[13px] font-medium text-[var(--aurora-canvas)] transition-[background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] outline-none hover:bg-[var(--aurora-deep)] hover:shadow-[0_6px_16px_-8px_#9c7cd5aa] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45 motion-reduce:transition-none'
 
 // Paleta "Ameixa" da base do protótipo (`orgColors[0]`), usada no cartão.
 const CARD_STYLE = {
@@ -315,7 +315,7 @@ export function ProfileSettings() {
   const isDark = mounted ? resolvedTheme === 'dark' : false
   const isSaving = saving || savingPreferences
   const themeButtonBase =
-    'cursor-pointer rounded-md px-2.5 py-[5px] text-[12px] leading-[1.35] whitespace-nowrap outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]'
+    'cursor-pointer rounded-md px-2.5 py-[5px] text-[12px] leading-[1.35] whitespace-nowrap outline-none transition-[background-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] motion-reduce:transition-none'
   const themeButtonIdle = 'font-medium text-[var(--aurora-muted)] hover:text-[var(--aurora-deep)]'
   const themeButtonChosen =
     'bg-[var(--aurora-canvas)] font-semibold text-[var(--aurora-ink)] shadow-[0_1px_4px_#21143519,0_0_0_1px_#2d224408]'
@@ -324,7 +324,7 @@ export function ProfileSettings() {
     <div className={cn('font-sans text-[13px] text-[var(--aurora-ink)]', mobile.root)}>
       {/* ── Dados pessoais + Meu cartão ── */}
       <div className="grid grid-cols-1 gap-7 pb-2 pt-1 md:grid-cols-2 lg:gap-10">
-        <section className="min-w-0">
+        <section className="min-w-0 motion-safe:animate-slide-up">
           <div className="mb-[18px] flex min-h-[30px] items-center gap-3">
             <h2 className={sectionTitleClass}>Dados pessoais</h2>
           </div>
@@ -364,7 +364,7 @@ export function ProfileSettings() {
                 <label htmlFor="profile_language" className={fieldLabelClass}>
                   Idioma
                 </label>
-                <div className="relative">
+                <div className="group relative">
                   <select
                     id="profile_language"
                     value={language}
@@ -378,7 +378,7 @@ export function ProfileSettings() {
                   <svg
                     viewBox="0 0 20 20"
                     aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--aurora-muted)]"
+                    className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--aurora-muted)] transition-[transform,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:rotate-180 group-focus-within:text-[var(--aurora-purple)] motion-reduce:transition-none"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="1.6"
@@ -394,7 +394,7 @@ export function ProfileSettings() {
                 <label htmlFor="profile_currency" className={fieldLabelClass}>
                   Moeda
                 </label>
-                <div className="relative">
+                <div className="group relative">
                   <select
                     id="profile_currency"
                     value={currency}
@@ -408,7 +408,7 @@ export function ProfileSettings() {
                   <svg
                     viewBox="0 0 20 20"
                     aria-hidden="true"
-                    className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--aurora-muted)]"
+                    className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--aurora-muted)] transition-[transform,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:rotate-180 group-focus-within:text-[var(--aurora-purple)] motion-reduce:transition-none"
                     fill="none"
                     stroke="currentColor"
                     strokeWidth="1.6"
@@ -425,7 +425,7 @@ export function ProfileSettings() {
               <label htmlFor="profile_timezone" className={fieldLabelClass}>
                 Fuso horário
               </label>
-              <div className="relative">
+              <div className="group relative">
                 <select
                   id="profile_timezone"
                   value={timezone}
@@ -442,7 +442,7 @@ export function ProfileSettings() {
                 <svg
                   viewBox="0 0 20 20"
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--aurora-muted)]"
+                  className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--aurora-muted)] transition-[transform,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:rotate-180 group-focus-within:text-[var(--aurora-purple)] motion-reduce:transition-none"
                   fill="none"
                   stroke="currentColor"
                   strokeWidth="1.6"
@@ -465,7 +465,10 @@ export function ProfileSettings() {
                 ) : (
                   <>
                     Salvar alterações
-                    <ArrowRight className="h-[15px] w-[15px]" aria-hidden="true" />
+                    <ArrowRight
+                      className="h-[15px] w-[15px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/primary:translate-x-0.5 motion-reduce:transition-none"
+                      aria-hidden="true"
+                    />
                   </>
                 )}
               </button>
@@ -473,20 +476,20 @@ export function ProfileSettings() {
           </form>
         </section>
 
-        <section className="min-w-0">
+        <section className="min-w-0 motion-safe:animate-slide-up [animation-delay:70ms]">
           <div className="mb-[18px] flex min-h-[30px] items-center gap-3">
             <h2 className={sectionTitleClass}>Meu cartão</h2>
           </div>
 
           <div
             className={cn(
-              'relative isolate flex aspect-[480/260] max-h-[310px] min-h-[216px] w-full flex-col justify-between overflow-hidden rounded-2xl p-5 text-white shadow-[0_9px_17px_-12px_#392b4c55] sm:p-6',
+              'group/card relative isolate flex aspect-[480/260] max-h-[310px] min-h-[216px] w-full flex-col justify-between overflow-hidden rounded-2xl p-5 text-white shadow-[0_9px_17px_-12px_#392b4c55] transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 hover:shadow-[0_16px_30px_-18px_#392b4c88] motion-reduce:transition-none motion-reduce:hover:translate-y-0',
               mobile.brandCard
             )}
             style={CARD_STYLE}
           >
             <svg
-              className="pointer-events-none absolute inset-0 z-0 h-full w-full"
+              className="pointer-events-none absolute inset-0 z-0 h-full w-full origin-center transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/card:scale-[1.025] motion-reduce:transition-none"
               viewBox="0 0 480 260"
               preserveAspectRatio="none"
               aria-hidden="true"
@@ -540,21 +543,21 @@ export function ProfileSettings() {
                 onClick={() => avatarInputRef.current?.click()}
                 aria-label="Alterar foto de perfil"
                 title="Alterar foto de perfil"
-                className="group relative h-[52px] w-[52px] shrink-0 cursor-pointer overflow-hidden rounded-full bg-white/25 shadow-[0_0_0_3px_#fff] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                className="group relative h-[52px] w-[52px] shrink-0 cursor-pointer overflow-hidden rounded-full bg-white/25 shadow-[0_0_0_3px_#fff] outline-none transition-[box-shadow,scale] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:scale-[1.04] hover:shadow-[0_0_0_3px_#fff,0_8px_18px_-8px_#2b163b88] focus-visible:scale-[1.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-95 motion-reduce:transition-none"
               >
                 {avatarPreview ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={avatarPreview}
                     alt="Foto de perfil"
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-cover transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 motion-reduce:transition-none"
                   />
                 ) : (
                   <span className="grid h-full w-full place-items-center text-[15px] font-semibold text-white">
                     {initials}
                   </span>
                 )}
-                <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none">
                   <Camera className="h-4 w-4" aria-hidden="true" />
                 </span>
               </button>
@@ -576,16 +579,18 @@ export function ProfileSettings() {
             className="mb-3 mt-[18px] text-center text-[13px] tabular-nums text-[var(--aurora-muted)]"
             aria-live="polite"
           >
-            {sampleLocaleText}
+            <span key={sampleLocaleText} className="inline-block motion-safe:animate-enter-smooth">
+              {sampleLocaleText}
+            </span>
           </p>
 
-          <div className={cn('flex flex-wrap items-center justify-center gap-2', mobile.photoRow)}>
+          <div className={cn('flex flex-wrap items-center justify-center gap-2 motion-safe:animate-enter-smooth [animation-delay:120ms]', mobile.photoRow)}>
             <button
               type="button"
               onClick={() => avatarInputRef.current?.click()}
-              className={`${plainButtonClass} h-8 px-2.5 text-xs`}
+              className={`group ${plainButtonClass} h-8 px-2.5 text-xs`}
             >
-              <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+              <Camera className="h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-6 group-hover:scale-110 motion-reduce:transition-none" aria-hidden="true" />
               Alterar foto
             </button>
             <span className="text-[11px] text-[var(--aurora-soft)]">
@@ -603,11 +608,11 @@ export function ProfileSettings() {
       </div>
 
       {/* ── Aparência do Aurora ── */}
-      <div className={cn('mt-8 flex flex-wrap items-center gap-3 border-y border-[var(--aurora-line)] py-5', mobile.themeRow)}>
+      <div className={cn('mt-8 flex flex-wrap items-center gap-3 border-y border-[var(--aurora-line)] py-5 motion-safe:animate-enter-smooth [animation-delay:160ms]', mobile.themeRow)}>
         {isDark ? (
-          <Moon className="h-[21px] w-[21px] shrink-0 text-[var(--aurora-deep)]" strokeWidth={1.75} aria-hidden="true" />
+          <Moon className="h-[21px] w-[21px] shrink-0 text-[var(--aurora-deep)] motion-safe:animate-pop-in" strokeWidth={1.75} aria-hidden="true" />
         ) : (
-          <Sun className="h-[21px] w-[21px] shrink-0 text-[var(--aurora-deep)]" strokeWidth={1.75} aria-hidden="true" />
+          <Sun className="h-[21px] w-[21px] shrink-0 text-[var(--aurora-deep)] motion-safe:animate-pop-in" strokeWidth={1.75} aria-hidden="true" />
         )}
         <div className="grid min-w-0 gap-0.5 text-left">
           <b className="text-[14px] font-semibold text-[var(--aurora-ink)]">Aparência do Aurora</b>
@@ -640,7 +645,7 @@ export function ProfileSettings() {
         </div>
       </div>
 
-      <p className="mt-4 flex items-start gap-2 text-[12.5px] leading-relaxed text-[var(--aurora-muted)]">
+      <p className="mt-4 flex items-start gap-2 text-[12.5px] leading-relaxed text-[var(--aurora-muted)] motion-safe:animate-enter-smooth [animation-delay:220ms]">
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <span>
           Idioma, moeda e fuso alteram o exemplo sob o cartão. A prévia não realiza conversão
@@ -656,7 +661,7 @@ export function ProfileSettings() {
               Ajustar foto de perfil
             </DialogTitle>
           </DialogHeader>
-          <div className="relative mt-2 h-64 w-full overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-neutral)]">
+          <div className="relative mt-2 h-64 w-full overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-neutral)] motion-safe:animate-enter-smooth">
             {imageToCrop && (
               <Cropper
                 image={imageToCrop}
@@ -671,7 +676,7 @@ export function ProfileSettings() {
               />
             )}
           </div>
-          <div className="space-y-1.5 px-1 pt-3">
+          <div className="space-y-1.5 px-1 pt-3 motion-safe:animate-enter-smooth [animation-delay:80ms]">
             <div className="flex items-center justify-between text-xs font-medium text-[var(--aurora-muted)]">
               <span>Zoom</span>
               <span className="font-mono tabular-nums">{zoom.toFixed(1)}x</span>

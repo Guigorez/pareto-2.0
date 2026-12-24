@@ -32,6 +32,7 @@
     var(--aurora-hover, #f6f5fa)
   );
   --conference-clear: var(--aurora-green, #118366);
+  --conference-ease: cubic-bezier(0.22, 1, 0.36, 1);
 
   display: flex;
   flex-direction: column;
@@ -93,6 +94,7 @@
   flex: none;
   padding: 20px 24px 16px;
   border-bottom: 1px solid var(--aurora-line, #eae8ee);
+  animation: conferenceRise 420ms var(--conference-ease) both;
 }
 
 .headerTop {
@@ -124,8 +126,9 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color 200ms var(--conference-ease),
+    color 200ms var(--conference-ease),
+    transform 200ms var(--conference-ease);
 }
 
 .restoreBanner svg {
@@ -150,19 +153,25 @@
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
+    background-color 200ms var(--conference-ease),
+    border-color 200ms var(--conference-ease),
+    color 200ms var(--conference-ease),
+    transform 200ms var(--conference-ease);
 }
 
 .iconButton svg {
   width: 16px;
   height: 16px;
+  transition: transform 260ms var(--conference-ease);
 }
 
 .iconButton:hover {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-ink, #24212e);
+}
+
+.iconButton:hover svg {
+  transform: rotate(90deg);
 }
 
 .restoreBanner:focus-visible,
@@ -219,6 +228,10 @@
   color: var(--conference-warn);
 }
 
+.statusPending svg {
+  animation: conferencePulse 2.4s ease-in-out infinite;
+}
+
 .statusClear {
   color: var(--conference-clear);
 }
@@ -256,6 +269,7 @@
     var(--aurora-panel, #fcfbfd) 78%,
     var(--aurora-canvas, #ffffff)
   );
+  animation: conferenceRise 420ms var(--conference-ease) 50ms both;
 }
 
 .toolbarLeft {
@@ -282,9 +296,10 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
+    background-color 200ms var(--conference-ease),
+    border-color 200ms var(--conference-ease),
+    color 200ms var(--conference-ease),
+    transform 200ms var(--conference-ease);
 }
 
 .filterButton svg {
@@ -323,6 +338,10 @@
   font-weight: 600;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  transition:
+    background-color 200ms var(--conference-ease),
+    color 200ms var(--conference-ease),
+    transform 200ms var(--conference-ease);
 }
 
 .visibleCount {
@@ -368,6 +387,7 @@
   min-height: 0;
   flex: 1 1 auto;
   background: var(--aurora-canvas, #ffffff);
+  animation: conferenceFade 360ms var(--conference-ease) 60ms both;
 }
 
 .tableWrap {
@@ -375,6 +395,7 @@
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
+  animation: conferenceFade 320ms var(--conference-ease) both;
 }
 
 .table {
@@ -420,6 +441,9 @@
     color-mix(in srgb, var(--aurora-line, #eae8ee) 76%, transparent);
   color: var(--aurora-ink, #24212e);
   vertical-align: middle;
+  transition:
+    background-color 220ms var(--conference-ease),
+    box-shadow 220ms var(--conference-ease);
 }
 
 .table tbody tr:last-child td {
@@ -431,8 +455,19 @@
 }
 
 .row {
-  transition: background-color 120ms ease;
+  transition:
+    background-color 200ms var(--conference-ease),
+    color 200ms var(--conference-ease);
+  animation: conferenceRowIn 320ms var(--conference-ease) both;
 }
+
+.row:nth-child(1) { animation-delay: 30ms; }
+.row:nth-child(2) { animation-delay: 55ms; }
+.row:nth-child(3) { animation-delay: 80ms; }
+.row:nth-child(4) { animation-delay: 105ms; }
+.row:nth-child(5) { animation-delay: 130ms; }
+.row:nth-child(6) { animation-delay: 155ms; }
+.row:nth-child(n + 7) { animation-delay: 180ms; }
 
 .row:hover {
   background: var(--aurora-hover, #f6f5fa);
@@ -471,12 +506,17 @@
   border: 1.5px solid var(--aurora-soft, #8a8696);
   border-radius: 99px;
   background: transparent;
+  transition:
+    background-color 220ms var(--conference-ease),
+    border-color 220ms var(--conference-ease),
+    box-shadow 220ms var(--conference-ease);
 }
 
 .row[data-pending] .pendingDot {
   border-color: var(--conference-warn);
   background: var(--conference-warn);
   box-shadow: 0 0 0 3px color-mix(in srgb, #d88a22 13%, transparent);
+  animation: conferenceDot 2.6s ease-in-out infinite;
 }
 
 .productText {
@@ -584,9 +624,11 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    transform 120ms ease;
+    background-color 200ms var(--conference-ease),
+    border-color 200ms var(--conference-ease),
+    color 200ms var(--conference-ease),
+    box-shadow 200ms var(--conference-ease),
+    transform 200ms var(--conference-ease);
 }
 
 .importButton svg {
@@ -597,10 +639,13 @@
 .importButton:hover {
   border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 55%, transparent);
   background: var(--aurora-tint, #f0ebff);
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--aurora-purple, #7753d9) 16%, transparent);
+  transform: translateY(-1px);
 }
 
 .importButton:active {
-  transform: translateY(0.5px);
+  transform: scale(0.95);
+  transition-duration: 90ms;
 }
 
 .done {
@@ -630,6 +675,7 @@
   padding: 38px 24px 42px;
   text-align: center;
   color: var(--aurora-muted, #736f7e);
+  animation: conferenceRise 380ms var(--conference-ease) both;
 }
 
 .emptyIcon {
@@ -675,6 +721,7 @@
     var(--aurora-panel, #fcfbfd) 78%,
     var(--aurora-canvas, #ffffff)
   );
+  animation: conferenceRise 420ms var(--conference-ease) 90ms both;
 }
 
 .note {
@@ -710,13 +757,75 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
+    background-color 200ms var(--conference-ease),
+    border-color 200ms var(--conference-ease),
+    color 200ms var(--conference-ease),
+    box-shadow 200ms var(--conference-ease),
+    transform 200ms var(--conference-ease);
 }
 
 .closeButton:hover {
   background: var(--aurora-hover, #f6f5fa);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--aurora-ink, #24212e) 9%, transparent);
+  transform: translateY(-1px);
+}
+
+.closeButton:active {
+  transform: scale(0.96);
+  transition-duration: 90ms;
+}
+
+@keyframes conferenceRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes conferenceFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes conferenceRowIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes conferencePulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.68;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes conferenceDot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px color-mix(in srgb, #d88a22 13%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, #d88a22 5%, transparent);
+  }
 }
 
 @media (max-width: 640px) {
@@ -779,13 +888,44 @@
   }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .restoreBanner:active,
+  .iconButton:active,
+  .filterButton:active {
+    transform: scale(0.95);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .restoreBanner,
   .iconButton,
+  .iconButton svg,
   .filterButton,
+  .filterCount,
   .importButton,
   .closeButton,
-  .row {
+  .row,
+  .table td,
+  .pendingDot,
+  .statusPending svg,
+  .header,
+  .toolbar,
+  .body,
+  .tableWrap,
+  .empty,
+  .footer {
+    animation: none;
     transition: none;
+  }
+
+  .restoreBanner:active,
+  .iconButton:active,
+  .filterButton:active,
+  .importButton:hover,
+  .importButton:active,
+  .closeButton:hover,
+  .closeButton:active,
+  .iconButton:hover svg {
+    transform: none;
   }
 }

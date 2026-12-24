@@ -1,20 +1,26 @@
 .frame {
   --curtain-dock-width: var(--curtain-sidebar-width);
+  --curtain-ease: cubic-bezier(0.22, 1, 0.36, 1);
   min-height: 100dvh;
 }
 
 .curtain {
+  --curtain-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: fixed;
   inset: 0;
   z-index: 80;
   overflow: hidden;
-  background: linear-gradient(180deg, #272336 0%, #211e30 100%);
+  background:
+    radial-gradient(52% 44% at 50% 44%, rgba(148, 130, 214, 0.24) 0%, rgba(148, 130, 214, 0) 72%),
+    linear-gradient(180deg, #272336 0%, #211e30 100%);
   color: #fcfbfd;
   clip-path: inset(0);
 }
 
 :global(.dark) .curtain {
-  background: linear-gradient(180deg, #191725 0%, #191623 100%);
+  background:
+    radial-gradient(52% 44% at 50% 44%, rgba(126, 109, 190, 0.18) 0%, rgba(126, 109, 190, 0) 72%),
+    linear-gradient(180deg, #191725 0%, #191623 100%);
 }
 
 .brand {
@@ -27,10 +33,15 @@
   width: max-content;
   transform: translate(-50%, -50%);
   transform-origin: top left;
+  animation: brand-in 620ms var(--curtain-ease) both;
 }
 
 .mark {
   flex-shrink: 0;
+  transform-origin: center;
+  animation:
+    mark-in 580ms var(--curtain-ease) both,
+    mark-breathe 3.2s ease-in-out 580ms infinite;
 }
 
 .wordmark {
@@ -38,6 +49,7 @@
   font-weight: 650;
   line-height: 44px;
   letter-spacing: -0.035em;
+  animation: wordmark-in 520ms var(--curtain-ease) 90ms both;
 }
 
 .status {
@@ -50,22 +62,144 @@
   font-size: 12px;
   line-height: 20px;
   text-align: center;
+  animation: status-in 520ms var(--curtain-ease) 160ms both;
+}
+
+.progress {
+  position: absolute;
+  top: calc(50% + 76px);
+  left: 50%;
+  width: clamp(96px, 18vw, 144px);
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(252, 251, 253, 0.12);
+  transform: translateX(-50%);
+}
+
+.progressBar {
+  display: block;
+  width: 42%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    rgba(252, 251, 253, 0) 0%,
+    rgba(233, 228, 255, 0.95) 50%,
+    rgba(252, 251, 253, 0) 100%
+  );
+  animation: progress-sweep 1.5s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
 .curtain[data-ready="true"] {
-  animation: curtain-open 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  pointer-events: none;
+  will-change: clip-path, opacity;
+  animation: curtain-open 680ms var(--curtain-ease) both;
 }
 
 .curtain[data-ready="true"] .brand {
-  animation: brand-dock 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+  animation: brand-dock 680ms var(--curtain-ease) both;
 }
 
 .curtain[data-ready="true"] .wordmark {
-  animation: wordmark-out 260ms ease-out both;
+  animation: wordmark-out 260ms var(--curtain-ease) both;
 }
 
 .curtain[data-ready="true"] .status {
-  animation: status-out 120ms ease-out both;
+  animation: status-out 220ms var(--curtain-ease) both;
+}
+
+.curtain[data-ready="true"] .progress {
+  animation: progress-out 300ms var(--curtain-ease) both;
+}
+
+.curtain[data-ready="true"] .progressBar {
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, rgba(196, 181, 253, 0.55) 0%, #fcfbfd 100%);
+  animation: progress-complete 360ms var(--curtain-ease) both;
+}
+
+@keyframes brand-in {
+  from {
+    transform: translate3d(-50%, calc(-50% + 14px), 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(-50%, -50%, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes mark-in {
+  from {
+    transform: scale(0.86);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes mark-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@keyframes wordmark-in {
+  from {
+    transform: translate3d(0, 6px, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes status-in {
+  from {
+    transform: translate3d(0, 6px, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+@keyframes progress-sweep {
+  0% {
+    transform: translate3d(-110%, 0, 0);
+  }
+  100% {
+    transform: translate3d(340%, 0, 0);
+  }
+}
+
+@keyframes progress-complete {
+  from {
+    transform: scaleX(0.36);
+    opacity: 0.85;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes progress-out {
+  to {
+    transform: translateX(-50%) scaleX(0.92);
+    opacity: 0;
+  }
 }
 
 @keyframes curtain-open {
@@ -73,7 +207,7 @@
     clip-path: inset(0);
     opacity: 1;
   }
-  86% {
+  76% {
     clip-path: inset(0 calc(100% - var(--curtain-dock-width)) 0 0);
     opacity: 1;
   }
@@ -85,35 +219,57 @@
 
 @keyframes brand-dock {
   0% {
-    transform: translate(-50%, -50%);
+    transform: translate3d(-50%, -50%, 0) scale(1);
     opacity: 1;
   }
-  70% {
-    transform: translate(calc(-50vw + 16px), calc(-50dvh + var(--curtain-brand-top))) scale(var(--curtain-brand-scale));
+  68%,
+  82% {
+    transform: translate3d(calc(-50vw + 16px), calc(-50dvh + var(--curtain-brand-top)), 0)
+      scale(var(--curtain-brand-scale));
     opacity: 1;
   }
   100% {
-    transform: translate(calc(-50vw + 16px), calc(-50dvh + var(--curtain-brand-top))) scale(var(--curtain-brand-scale));
+    transform: translate3d(calc(-50vw + 16px), calc(-50dvh + var(--curtain-brand-top)), 0)
+      scale(var(--curtain-brand-scale));
+    opacity: 0;
+  }
+}
+
+@keyframes brand-release {
+  from {
+    transform: translate3d(-50%, -50%, 0);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(-50%, calc(-50% - 8px), 0);
     opacity: 0;
   }
 }
 
 @keyframes wordmark-out {
-  to { opacity: 0; }
+  to {
+    transform: translate3d(-8px, 0, 0);
+    opacity: 0;
+  }
 }
 
 @keyframes status-out {
-  to { opacity: 0; }
+  to {
+    transform: translate3d(0, -4px, 0);
+    opacity: 0;
+  }
 }
 
 @keyframes curtain-fade {
-  to { opacity: 0; }
+  to {
+    opacity: 0;
+  }
 }
 
 @media (width < 48rem) {
   .wordmark { font-size: clamp(25px, 7.5vw, 32px); }
   .status { color: #c7c0d5; }
-  .curtain[data-ready="true"] { animation: curtain-fade 200ms ease-out both; }
+  .curtain[data-ready="true"] { animation: curtain-fade 320ms var(--curtain-ease) both; }
 
   .frame {
     /* Mobile navigation is a drawer; leave no rail over the page. */
@@ -121,17 +277,28 @@
   }
 
   .curtain[data-ready="true"] .brand {
-    animation-name: curtain-fade;
-    animation-duration: 180ms;
+    animation: brand-release 320ms var(--curtain-ease) both;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .curtain .brand,
+  .curtain .mark,
+  .curtain .wordmark,
+  .curtain .status {
+    animation: none;
+  }
+
+  .progress {
+    display: none;
+  }
+
   .curtain[data-ready="true"] {
     animation: curtain-fade 140ms ease-out both;
   }
 
   .curtain[data-ready="true"] .brand,
+  .curtain[data-ready="true"] .mark,
   .curtain[data-ready="true"] .wordmark,
   .curtain[data-ready="true"] .status {
     animation: none;

@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input"
 import { BareButton } from "@/components/ui/button"
 
 import * as React from "react"
+import { AnimatePresence, motion, useReducedMotion, type Transition } from "framer-motion"
 import { Search, X } from "lucide-react"
 import { cva, type VariantProps } from "class-variance-authority"
 
@@ -10,7 +11,7 @@ import { cn } from "@/lib/utils"
 import { Spinner } from "@/components/ui/spinner"
 
 const searchInputVariants = cva(
-  "w-full min-w-0 rounded-lg border border-border bg-card text-foreground transition-colors outline-none placeholder:text-muted-foreground/70 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
+  "w-full min-w-0 rounded-lg border border-border hover:border-ring/35 aria-invalid:hover:border-destructive bg-card text-foreground transition-[border-color,background-color,color,box-shadow,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none outline-none placeholder:text-muted-foreground/70 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive",
   {
     variants: {
       sizeVariant: {
@@ -82,12 +83,26 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
     const iconClass = iconSizeMap[resolvedSize] || iconSizeMap.default
     const leftOffset = iconLeftOffsetMap[resolvedSize] || iconLeftOffsetMap.default
     const rightOffset = actionRightOffsetMap[resolvedSize] || actionRightOffsetMap.default
+    const shouldReduceMotion = useReducedMotion()
+    const actionTransition: Transition = shouldReduceMotion
+      ? { duration: 0 }
+      : { duration: 0.18, ease: [0.22, 1, 0.36, 1] }
+    const actionMotionProps = shouldReduceMotion
+      ? { initial: false, animate: { opacity: 1, scale: 1 }, exit: { opacity: 0 } }
+      : {
+          initial: { opacity: 0, scale: 0.8 },
+          animate: { opacity: 1, scale: 1 },
+          exit: { opacity: 0, scale: 0.8 },
+        }
 
     return (
-      <div data-slot="search-input-wrapper" className={cn("relative flex items-center w-full min-w-0", wrapperClassName)}>
+      <div
+        data-slot="search-input-wrapper"
+        className={cn("group/search relative flex items-center w-full min-w-0", wrapperClassName)}
+      >
         <span
           className={cn(
-            "absolute pointer-events-none text-muted-foreground flex items-center justify-center",
+            "absolute pointer-events-none text-muted-foreground flex items-center justify-center transition-[color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within/search:text-foreground group-focus-within/search:scale-105 motion-reduce:transition-none motion-reduce:scale-100",
             leftOffset
           )}
           aria-hidden="true"
@@ -110,23 +125,47 @@ const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
         />
 
         <div className={cn("absolute flex items-center gap-1", rightOffset)}>
-          {isLoading ? (
-            <Spinner size={resolvedSize === "xs" ? "xs" : "sm"} color="muted" />
-          ) : hasValue && onClear ? (
-            <BareButton
-              type="button"
-              onClick={onClear}
-              disabled={disabled}
-              aria-label="Limpar busca"
-              className="text-muted-foreground hover:text-foreground cursor-pointer rounded-sm p-0.5 transition-colors"
-            >
-              <X className={iconClass} />
-            </BareButton>
-          ) : shortcut ? (
-            <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-medium text-muted-foreground bg-muted/60 border border-border/80 rounded select-none pointer-events-none">
-              {shortcut}
-            </kbd>
-          ) : null}
+          <AnimatePresence initial={false} mode="popLayout">
+            {isLoading ? (
+              <motion.span
+                key="loading"
+                {...actionMotionProps}
+                transition={actionTransition}
+                className="inline-flex items-center justify-center will-change-transform"
+              >
+                <Spinner size={resolvedSize === "xs" ? "xs" : "sm"} color="muted" />
+              </motion.span>
+            ) : hasValue && onClear ? (
+              <motion.span
+                key="clear"
+                {...actionMotionProps}
+                transition={actionTransition}
+                whileTap={shouldReduceMotion || disabled ? undefined : { scale: 0.86 }}
+                className="inline-flex items-center justify-center will-change-transform"
+              >
+                <BareButton
+                  type="button"
+                  onClick={onClear}
+                  disabled={disabled}
+                  aria-label="Limpar busca"
+                  className="text-muted-foreground hover:text-foreground hover:bg-muted/70 cursor-pointer rounded-sm p-0.5 transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:transition-none"
+                >
+                  <X className={iconClass} aria-hidden="true" />
+                </BareButton>
+              </motion.span>
+            ) : shortcut ? (
+              <motion.span
+                key="shortcut"
+                {...actionMotionProps}
+                transition={actionTransition}
+                className="inline-flex items-center will-change-transform"
+              >
+                <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono font-medium text-muted-foreground bg-muted/60 border border-border/80 rounded select-none pointer-events-none">
+                  {shortcut}
+                </kbd>
+              </motion.span>
+            ) : null}
+          </AnimatePresence>
         </div>
       </div>
     )

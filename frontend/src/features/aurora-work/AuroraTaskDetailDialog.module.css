@@ -1,9 +1,63 @@
 /* Pareto Aurora — modal `Tarefa` fiel ao protótipo (`taskDialog`, `addStep`). */
 
 .panel {
+  --task-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --task-dur-fast: 140ms;
+  --task-dur: 220ms;
+  --task-dur-slow: 360ms;
+
   padding: 22px;
   color: var(--aurora-ink, #24212e);
   font-size: 13px;
+  animation: taskPanelIn var(--task-dur-slow) var(--task-ease) both;
+}
+
+@keyframes taskPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes taskItemIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes taskCheckPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes taskNoteIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .header {
@@ -35,9 +89,10 @@
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
+    background-color var(--task-dur-fast) var(--task-ease),
+    color var(--task-dur-fast) var(--task-ease),
+    opacity var(--task-dur-fast) var(--task-ease),
+    transform var(--task-dur-fast) var(--task-ease);
 }
 
 .close:hover {
@@ -47,6 +102,7 @@
 
 .close:active {
   opacity: 0.83;
+  transform: scale(0.92);
 }
 
 .push {
@@ -108,24 +164,27 @@
   box-shadow:
     0 12px 32px #1d103526,
     0 2px 6px #1d103512;
-  animation: statusMenuIn 120ms ease-out;
+  transform-origin: top right;
+  animation: statusMenuIn var(--task-dur) var(--task-ease) both;
 }
 
 @keyframes statusMenuIn {
   from {
     opacity: 0;
-    transform: translateY(-3px);
+    transform: translateY(-4px) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: translateY(0) scale(1);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .statusMenu {
-    animation: none;
-  }
+.statusChevron {
+  transition: transform var(--task-dur) var(--task-ease);
+}
+
+.statusTrigger[aria-expanded="true"] .statusChevron {
+  transform: rotate(180deg);
 }
 
 .statusOption {
@@ -145,9 +204,10 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
+    background-color var(--task-dur-fast) var(--task-ease),
+    color var(--task-dur-fast) var(--task-ease),
+    opacity var(--task-dur-fast) var(--task-ease),
+    transform var(--task-dur-fast) var(--task-ease);
 }
 
 .statusOption:hover {
@@ -157,6 +217,7 @@
 
 .statusOption:active {
   opacity: 0.83;
+  transform: scale(0.98);
 }
 
 .statusOption[aria-checked="true"] {
@@ -260,9 +321,10 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    color 140ms ease,
-    background-color 140ms ease,
-    opacity 140ms ease;
+    color var(--task-dur-fast) var(--task-ease),
+    background-color var(--task-dur-fast) var(--task-ease),
+    opacity var(--task-dur-fast) var(--task-ease),
+    transform var(--task-dur-fast) var(--task-ease);
 }
 
 .editJob:hover {
@@ -271,6 +333,7 @@
 
 .editJob:active {
   opacity: 0.83;
+  transform: scale(0.96);
 }
 
 .editJob svg {
@@ -285,6 +348,7 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  animation: taskNoteIn var(--task-dur) var(--task-ease) both;
 }
 
 /* Cabeçalho das etapas (.job-meta). */
@@ -317,7 +381,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--aurora-purple, #7753d9);
-  transition: width 180ms ease;
+  transition: width var(--task-dur-slow) var(--task-ease);
 }
 
 /* Lista de etapas (.steps + .task-title). */
@@ -344,8 +408,38 @@
   text-align: left;
   cursor: pointer;
   transition:
-    color 140ms ease,
-    opacity 140ms ease;
+    color var(--task-dur-fast) var(--task-ease),
+    opacity var(--task-dur-fast) var(--task-ease),
+    transform var(--task-dur-fast) var(--task-ease);
+  animation: taskItemIn var(--task-dur) var(--task-ease) backwards;
+}
+
+.step:nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.step:nth-child(2) {
+  animation-delay: 88ms;
+}
+
+.step:nth-child(3) {
+  animation-delay: 116ms;
+}
+
+.step:nth-child(4) {
+  animation-delay: 144ms;
+}
+
+.step:nth-child(5) {
+  animation-delay: 172ms;
+}
+
+.step:nth-child(6) {
+  animation-delay: 200ms;
+}
+
+.step:nth-child(n + 7) {
+  animation-delay: 228ms;
 }
 
 .step:hover {
@@ -354,6 +448,7 @@
 
 .step:active {
   opacity: 0.83;
+  transform: scale(0.99);
 }
 
 .stepText {
@@ -381,13 +476,23 @@
   border-radius: 50%;
   color: #ffffff;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease;
+    background-color var(--task-dur) var(--task-ease),
+    border-color var(--task-dur) var(--task-ease),
+    transform var(--task-dur) var(--task-ease);
+}
+
+.check svg {
+  animation: taskCheckPop 260ms var(--task-ease) both;
 }
 
 .step:hover .check {
   border-color: var(--aurora-deep, #6842c2);
   background: var(--aurora-tint, #f0ebff);
+  transform: scale(1.06);
+}
+
+.step:active .check {
+  transform: scale(0.88);
 }
 
 .stepDone .check,
@@ -415,9 +520,10 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
+    background-color var(--task-dur-fast) var(--task-ease),
+    color var(--task-dur-fast) var(--task-ease),
+    opacity var(--task-dur-fast) var(--task-ease),
+    transform var(--task-dur-fast) var(--task-ease);
 }
 
 .addStep:hover {
@@ -427,6 +533,7 @@
 
 .addStep:active {
   opacity: 0.83;
+  transform: scale(0.97);
 }
 
 /* Links de destino (.job-links + .job-dest). */
@@ -457,10 +564,11 @@
   text-decoration: none;
   cursor: pointer;
   transition:
-    box-shadow 140ms ease,
-    background-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
+    box-shadow var(--task-dur-fast) var(--task-ease),
+    background-color var(--task-dur-fast) var(--task-ease),
+    color var(--task-dur-fast) var(--task-ease),
+    opacity var(--task-dur-fast) var(--task-ease),
+    transform var(--task-dur-fast) var(--task-ease);
 }
 
 .jobDest:hover {
@@ -469,6 +577,7 @@
 
 .jobDest:active {
   opacity: 0.83;
+  transform: scale(0.97);
 }
 
 .jobDest svg {
@@ -510,11 +619,12 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease,
-    opacity 140ms ease;
+    background-color var(--task-dur-fast) var(--task-ease),
+    border-color var(--task-dur-fast) var(--task-ease),
+    color var(--task-dur-fast) var(--task-ease),
+    box-shadow var(--task-dur-fast) var(--task-ease),
+    opacity var(--task-dur-fast) var(--task-ease),
+    transform var(--task-dur-fast) var(--task-ease);
 }
 
 .plain {
@@ -541,6 +651,7 @@
 .plain:active,
 .primary:active {
   opacity: 0.83;
+  transform: scale(0.97);
 }
 
 .plain svg,
@@ -613,6 +724,9 @@
   line-height: 1.45;
   resize: vertical;
   outline: none;
+  transition:
+    border-color var(--task-dur-fast) var(--task-ease),
+    box-shadow var(--task-dur-fast) var(--task-ease);
 }
 
 .stepTextarea::placeholder {
@@ -623,6 +737,7 @@
 .stepTextarea:focus-visible {
   border-color: var(--aurora-line, #eae8ee);
   outline: 1px solid var(--aurora-purple, #7753d9);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aurora-purple, #7753d9) 16%, transparent);
 }
 
 /* Dark mode */
@@ -908,5 +1023,25 @@
 
   .primary {
     padding: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .panel *,
+  .panel *::before,
+  .panel *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  .panel button:active,
+  .panel button:hover,
+  .step:hover .check,
+  .step:active .check {
+    transform: none !important;
   }
 }

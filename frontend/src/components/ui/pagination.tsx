@@ -58,7 +58,7 @@ function PaginationLink({
       data-slot="pagination-link"
       data-active={isActive}
       className={cn(
-        "size-8 sm:size-[26px] text-xs rounded-md flex items-center justify-center transition-colors cursor-pointer disabled:opacity-30 disabled:pointer-events-none select-none",
+        "size-8 sm:size-[26px] text-xs rounded-md flex items-center justify-center transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer disabled:opacity-30 disabled:pointer-events-none select-none",
         isActive
           ? "border border-border bg-white dark:bg-card text-foreground font-semibold shadow-xs"
           : "text-muted-foreground hover:text-foreground font-normal hover:bg-muted/40",
@@ -83,12 +83,12 @@ function PaginationPrevious({
       aria-label="Página anterior"
       size={showLabel ? "sm" : "icon"}
       className={cn(
-        "size-8 sm:size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer shadow-xs",
+        "group size-8 sm:size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer shadow-xs",
         className
       )}
       {...props}
     >
-      <ChevronLeft className="size-3" />
+      <ChevronLeft className="size-3 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none" />
       {showLabel && <span>{label}</span>}
     </PaginationLink>
   )
@@ -108,13 +108,13 @@ function PaginationNext({
       aria-label="Próxima página"
       size={showLabel ? "sm" : "icon"}
       className={cn(
-        "size-8 sm:size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground transition-colors cursor-pointer shadow-xs",
+        "group size-8 sm:size-[26px] rounded-md border border-border bg-white dark:bg-card hover:bg-muted/40 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center text-muted-foreground hover:text-foreground transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.94] motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer shadow-xs",
         className
       )}
       {...props}
     >
       {showLabel && <span>{label}</span>}
-      <ChevronRight className="size-3" />
+      <ChevronRight className="size-3 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none" />
     </PaginationLink>
   )
 }
@@ -248,7 +248,7 @@ export function DataTablePagination({
             >
               <SelectTrigger
                 size="sm"
-                className="h-8 sm:h-[26px] min-h-0 w-auto justify-start gap-1 px-2 py-0 text-xs font-medium rounded-md border-border bg-white dark:bg-card text-foreground hover:bg-muted/30 transition-colors shadow-xs [&_svg]:size-3"
+                className="h-8 sm:h-[26px] min-h-0 w-auto justify-start gap-1 px-2 py-0 text-xs font-medium rounded-md border-border bg-white dark:bg-card text-foreground hover:bg-muted/30 transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 shadow-xs [&_svg]:size-3"
                 aria-label={rowsPerPageLabel}
               >
                 <SelectValue />

@@ -34,6 +34,10 @@ const fmt = (v: number) => {
 const INPUT_CLASS =
     'border-[#eae8ee] bg-white focus-visible:border-[#7753d9] focus-visible:ring-[#7753d9]/20 dark:border-[#2a2736] dark:bg-[#131316]';
 
+const TACTILE_TRANSITION = {
+    transition: 'transform 180ms cubic-bezier(0.22,1,0.36,1), background-color 180ms cubic-bezier(0.22,1,0.36,1), color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1), box-shadow 180ms cubic-bezier(0.22,1,0.36,1), opacity 180ms cubic-bezier(0.22,1,0.36,1)',
+} as const;
+
 function CostInput({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
     const [local, setLocal] = useState(fmt(value));
     const [isFocused, setIsFocused] = useState(false);
@@ -84,7 +88,7 @@ function CostInput({ label, value, onChange }: { label: string; value: number; o
                     onChange={handleChange}
                     onFocus={() => setIsFocused(true)}
                     onBlur={handleBlur}
-                    className={cn('w-28 h-8 text-right font-mono tabular-nums text-xs', INPUT_CLASS)}
+                    className={cn('w-28 h-8 text-right font-mono tabular-nums text-xs transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none', INPUT_CLASS)}
                 />
             </div>
         </div>
@@ -108,6 +112,7 @@ export function OperationPrecoDefinitivo({
     const [extrasOpen, setExtrasOpen] = useState<boolean | null>(null);
     const [fieldsOpened, setFieldsOpened] = useState(false);
     const inmetroNameId = useId();
+    const extrasPanelId = useId();
 
     useEffect(() => {
         loadData();
@@ -207,7 +212,7 @@ export function OperationPrecoDefinitivo({
 
     if (loading) {
         return (
-            <div className="mx-auto w-full max-w-[1480px] space-y-5 pt-4 animate-in fade-in">
+            <div className="mx-auto w-full max-w-[1480px] space-y-5 pt-4 animate-in fade-in duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
                 <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
                     <div className="space-y-4">
                         <Skeleton className="h-8 w-52 rounded-lg" />
@@ -237,10 +242,10 @@ export function OperationPrecoDefinitivo({
     const isSaving = saving || Boolean(savingDefinitive);
 
     return (
-        <div className="mx-auto w-full max-w-[1480px] animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div className="mx-auto w-full max-w-[1480px] animate-in fade-in slide-in-from-bottom-2 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
             <div className={styles.closingLayout}>
                 {/* Coluna esquerda: custos do fechamento */}
-                <section className="min-w-0">
+                <section className="min-w-0 motion-safe:animate-enter-smooth motion-reduce:animate-none">
                     <div className={styles.sectionTop}>
                         <div className="flex min-w-0 items-center gap-2.5">
                             <h3 className={styles.sectionHeading}>Custos do fechamento</h3>
@@ -252,9 +257,10 @@ export function OperationPrecoDefinitivo({
                             <button
                                 type="button"
                                 onClick={handleAddCost}
-                                className={styles.ghostAction}
+                                style={TACTILE_TRANSITION}
+                                className={cn(styles.ghostAction, 'group motion-safe:active:scale-[0.97]')}
                             >
-                                <Plus className="size-3.5" aria-hidden="true" />
+                                <Plus className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:rotate-90 motion-reduce:transform-none" aria-hidden="true" />
                                 <span>Adicionar</span>
                             </button>
                             {onSaveDefinitive ? (
@@ -262,7 +268,8 @@ export function OperationPrecoDefinitivo({
                                     type="button"
                                     onClick={onSaveDefinitive}
                                     disabled={isSaving}
-                                    className={styles.primaryBtn}
+                                    style={TACTILE_TRANSITION}
+                                    className={cn(styles.primaryBtn, 'motion-safe:active:scale-[0.97]')}
                                 >
                                     {isSaving ? (
                                         <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -276,7 +283,7 @@ export function OperationPrecoDefinitivo({
                     </div>
 
                     {!showWorkspace ? (
-                        <div className={styles.closingEmpty}>
+                        <div className={cn(styles.closingEmpty, 'motion-safe:animate-enter-smooth motion-reduce:animate-none')}>
                             <ClosingEmptyIllustration />
                             <b>Como deseja começar?</b>
                             <p>Adicione custos individualmente ou importe o extrato em PDF do despachante.</p>
@@ -284,9 +291,10 @@ export function OperationPrecoDefinitivo({
                                 <button
                                     type="button"
                                     onClick={handleAddCost}
-                                    className={styles.primaryBtn}
+                                    style={TACTILE_TRANSITION}
+                                    className={cn(styles.primaryBtn, 'group motion-safe:active:scale-[0.97]')}
                                 >
-                                    <Plus className="size-3.5" aria-hidden="true" />
+                                    <Plus className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:rotate-90 motion-reduce:transform-none" aria-hidden="true" />
                                     <span>Adicionar custo</span>
                                 </button>
                                 <PdfUploader onExtractionSuccess={handleExtractionSuccess} />
@@ -295,7 +303,7 @@ export function OperationPrecoDefinitivo({
                     ) : (
                         <div className={styles.closingList}>
                             {dynamicEntries.map(([key, value], idx) => (
-                                <div key={idx} className={styles.closingRow}>
+                                <div key={idx} className={cn(styles.closingRow, 'group motion-safe:animate-enter-smooth motion-reduce:animate-none')}>
                                     <Input
                                         value={key}
                                         aria-label="Nome do custo"
@@ -310,7 +318,7 @@ export function OperationPrecoDefinitivo({
                                             });
                                         }}
                                         placeholder="Nome do Custo"
-                                        className="!border-transparent !bg-transparent !px-1 !text-left !shadow-none focus-visible:!border-[#7753d9]"
+                                        className="!border-transparent !bg-transparent !px-1 !text-left !shadow-none transition-[border-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:!border-[#7753d9] motion-reduce:transition-none"
                                     />
                                     <div className="relative w-full">
                                         <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] font-mono text-zinc-400 dark:text-zinc-500">
@@ -331,7 +339,7 @@ export function OperationPrecoDefinitivo({
                                                 });
                                             }}
                                             onFocus={(e) => e.target.select()}
-                                            className="!pl-8 font-mono text-xs tabular-nums"
+                                            className="!pl-8 font-mono text-xs tabular-nums transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                                             step="0.01"
                                             placeholder="0,00"
                                         />
@@ -339,7 +347,7 @@ export function OperationPrecoDefinitivo({
                                     <button
                                         type="button"
                                         aria-label={`Remover ${key}`}
-                                        className="hover:!text-rose-600 dark:hover:!text-rose-400"
+                                        className="transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:!text-rose-600 motion-safe:active:scale-90 motion-reduce:transform-none dark:hover:!text-rose-400"
                                         onClick={() => {
                                             setData(prev => {
                                                 if (!prev) return prev;
@@ -357,16 +365,17 @@ export function OperationPrecoDefinitivo({
                     )}
 
                     {/* Bloco expansível dos campos reais: INMETRO, Taxas e Produtos */}
-                    <div className="overflow-hidden rounded-2xl border border-[#eae8ee] bg-white dark:border-[#2a2736] dark:bg-[#131316]">
+                    <div className="overflow-hidden rounded-2xl border border-[#eae8ee] bg-white dark:border-[#2a2736] dark:bg-[#131316] transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                         <button
                             type="button"
                             onClick={() => setExtrasOpen(!extrasExpanded)}
                             aria-expanded={extrasExpanded}
-                            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-zinc-50/80 dark:hover:bg-white/[0.03]"
+                            aria-controls={extrasPanelId}
+                            className="group flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/80 motion-safe:active:scale-[0.997] motion-reduce:transform-none dark:hover:bg-white/[0.03]"
                         >
                             <span className="flex min-w-0 items-center gap-2">
                                 <ChevronDown
-                                    className={cn('size-4 shrink-0 text-zinc-400 transition-transform', extrasExpanded && 'rotate-180')}
+                                    className={cn('size-4 shrink-0 text-zinc-400 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:text-zinc-600 motion-reduce:transition-none dark:group-hover:text-zinc-300', extrasExpanded && 'rotate-180')}
                                     aria-hidden="true"
                                 />
                                 <span className="truncate text-xs font-semibold text-zinc-800 dark:text-zinc-200">
@@ -378,54 +387,64 @@ export function OperationPrecoDefinitivo({
                             </span>
                         </button>
 
-                        {extrasExpanded ? (
-                            <div className="grid gap-4 border-t border-[#eae8ee] p-4 dark:border-[#2a2736] md:grid-cols-3">
-                                <div className="min-w-0 space-y-1">
-                                    <div className="flex items-center justify-between gap-2 pb-1">
-                                        <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">INMETRO</h4>
-                                        <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-                                            R$ {fmt(inmetroTotal)}
-                                        </span>
+                        <div
+                            id={extrasPanelId}
+                            aria-hidden={!extrasExpanded}
+                            inert={!extrasExpanded}
+                            className={cn(
+                                'grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                                extrasExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+                            )}
+                        >
+                            <div className="min-h-0 overflow-hidden">
+                                <div className="grid gap-4 border-t border-[#eae8ee] p-4 dark:border-[#2a2736] md:grid-cols-3">
+                                    <div className="min-w-0 space-y-1">
+                                        <div className="flex items-center justify-between gap-2 pb-1">
+                                            <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">INMETRO</h4>
+                                            <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                                R$ {fmt(inmetroTotal)}
+                                            </span>
+                                        </div>
+                                        <div className="flex items-center justify-between gap-4 py-1.5">
+                                            <Label htmlFor={inmetroNameId} className="whitespace-nowrap text-xs font-medium text-zinc-600 dark:text-zinc-400">
+                                                Entidade
+                                            </Label>
+                                            <Input
+                                                id={inmetroNameId}
+                                                type="text"
+                                                value={data.inmetro_name || ''}
+                                                onChange={(e) => update('inmetro_name', e.target.value)}
+                                                placeholder="Nome..."
+                                                className={cn('h-8 w-28 text-xs transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none', INPUT_CLASS)}
+                                            />
+                                        </div>
+                                        <CostInput label="Valor" value={data.inmetro_value || 0} onChange={(v) => update('inmetro_value', v)} />
                                     </div>
-                                    <div className="flex items-center justify-between gap-4 py-1.5">
-                                        <Label htmlFor={inmetroNameId} className="whitespace-nowrap text-xs font-medium text-zinc-600 dark:text-zinc-400">
-                                            Entidade
-                                        </Label>
-                                        <Input
-                                            id={inmetroNameId}
-                                            type="text"
-                                            value={data.inmetro_name || ''}
-                                            onChange={(e) => update('inmetro_name', e.target.value)}
-                                            placeholder="Nome..."
-                                            className={cn('h-8 w-28 text-xs', INPUT_CLASS)}
-                                        />
-                                    </div>
-                                    <CostInput label="Valor" value={data.inmetro_value || 0} onChange={(v) => update('inmetro_value', v)} />
-                                </div>
 
-                                <div className="min-w-0 space-y-1">
-                                    <div className="flex items-center justify-between gap-2 pb-1">
-                                        <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Taxas</h4>
-                                        <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-                                            R$ {fmt(taxasTotal)}
-                                        </span>
+                                    <div className="min-w-0 space-y-1">
+                                        <div className="flex items-center justify-between gap-2 pb-1">
+                                            <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Taxas</h4>
+                                            <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                                R$ {fmt(taxasTotal)}
+                                            </span>
+                                        </div>
+                                        <CostInput label="Recebimento Lisa" value={data.recebimento_lisa || 0} onChange={(v) => update('recebimento_lisa', v)} />
+                                        <CostInput label="Inspeção QIMA" value={data.inspecao_qima || 0} onChange={(v) => update('inspecao_qima', v)} />
                                     </div>
-                                    <CostInput label="Recebimento Lisa" value={data.recebimento_lisa || 0} onChange={(v) => update('recebimento_lisa', v)} />
-                                    <CostInput label="Inspeção QIMA" value={data.inspecao_qima || 0} onChange={(v) => update('inspecao_qima', v)} />
-                                </div>
 
-                                <div className="min-w-0 space-y-1">
-                                    <div className="flex items-center justify-between gap-2 pb-1">
-                                        <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Produtos (DI/impostos)</h4>
-                                        <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
-                                            R$ {fmt(produtosTotal)}
-                                        </span>
+                                    <div className="min-w-0 space-y-1">
+                                        <div className="flex items-center justify-between gap-2 pb-1">
+                                            <h4 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">Produtos (DI/impostos)</h4>
+                                            <span className="font-mono text-[11px] tabular-nums text-zinc-500 dark:text-zinc-400">
+                                                R$ {fmt(produtosTotal)}
+                                            </span>
+                                        </div>
+                                        <CostInput label="PI" value={data.produtos_pi || 0} onChange={(v) => update('produtos_pi', v)} />
+                                        <CostInput label="Mold" value={data.produtos_mold || 0} onChange={(v) => update('produtos_mold', v)} />
                                     </div>
-                                    <CostInput label="PI" value={data.produtos_pi || 0} onChange={(v) => update('produtos_pi', v)} />
-                                    <CostInput label="Mold" value={data.produtos_mold || 0} onChange={(v) => update('produtos_mold', v)} />
                                 </div>
                             </div>
-                        ) : null}
+                        </div>
                     </div>
 
                     <div>
@@ -435,20 +454,22 @@ export function OperationPrecoDefinitivo({
                                     <button
                                         type="button"
                                         onClick={onOpenPremissas}
-                                        className={styles.inlineLink}
+                                        style={TACTILE_TRANSITION}
+                                        className={cn(styles.inlineLink, 'group motion-safe:active:scale-[0.97]')}
                                     >
                                         <span>Revisar premissas</span>
-                                        <span aria-hidden="true">↗</span>
+                                        <span aria-hidden="true" className="inline-block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5 motion-reduce:transform-none">↗</span>
                                     </button>
                                 ) : null}
                                 {onOpenFinanceiro ? (
                                     <button
                                         type="button"
                                         onClick={onOpenFinanceiro}
-                                        className={styles.inlineLink}
+                                        style={TACTILE_TRANSITION}
+                                        className={cn(styles.inlineLink, 'group motion-safe:active:scale-[0.97]')}
                                     >
                                         <span>Conferir parcelas</span>
-                                        <span aria-hidden="true">↗</span>
+                                        <span aria-hidden="true" className="inline-block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5 motion-reduce:transform-none">↗</span>
                                     </button>
                                 ) : null}
                             </div>
@@ -461,7 +482,7 @@ export function OperationPrecoDefinitivo({
                 </section>
 
                 {/* Coluna direita: recibo de fechamento */}
-                <aside className="min-w-0">
+                <aside className="min-w-0 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: '90ms' }}>
                     <ClosingReceiptCard
                         containerLabel={containerLabel || 'Operação'}
                         forecastBrl={forecastBrl ?? 0}

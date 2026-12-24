@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  Fragment, Suspense, useCallback, useEffect, useMemo, useReducer, useRef, useState,
+  Fragment, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState,
   type CSSProperties, type Dispatch, type MouseEvent, type RefObject,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -42,6 +42,35 @@ type Send = Dispatch<WorkspaceAction>;
 type Menu = { x: number; y: number; items: { label: string; action: WorkspaceAction }[] };
 type OpenMenu = (event: MouseEvent, items: Menu["items"]) => void;
 
+const EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
+const INDICATOR_TRANSITION =
+  `transform 300ms ${EASE}, width 300ms ${EASE}, height 300ms ${EASE}, opacity 180ms ${EASE}`;
+
+function prefersReducedMotion() {
+  return typeof window !== "undefined"
+    && typeof window.matchMedia === "function"
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(prefersReducedMotion);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(query.matches);
+    update();
+    if (typeof query.addEventListener === "function") {
+      query.addEventListener("change", update);
+      return () => query.removeEventListener("change", update);
+    }
+    query.addListener(update);
+    return () => query.removeListener(update);
+  }, []);
+  return reduced;
+}
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
 function PageLoading() {
   return <div className="grid min-h-40 place-items-center"><Spinner label="Carregando página…" /></div>;
 }
@@ -58,6 +87,12 @@ function TabStrip({ tabs, active, pane, canClose, split, focused, send, openMenu
 }) {
   const dragType = "application/x-pareto-tab";
   const list = useRef<HTMLDivElement>(null);
+  const indicator = useRef<HTMLDivElement>(null);
+  const placed = useRef(false);
+  const tabNodes = useRef(new Map<number, HTMLDivElement>());
+  const tabAnimations = useRef(new Map<number, Animation>());
+  const positions = useRef<Map<number, number> | null>(null);
+  const reduced = usePrefersReducedMotion();
 
   // Keep the focused tab reachable even when the strip overflows or the split
   // shrinks: scroll only the strip, never the page, so the module keeps its
@@ -70,8 +105,15 @@ function TabStrip({ tabs, active, pane, canClose, split, focused, send, openMenu
       if (!current) return;
       const start = current.offsetLeft;
       const end = start + current.offsetWidth;
-      if (start < strip.scrollLeft) strip.scrollLeft = Math.max(0, start - 6);
-      else if (end > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = end - strip.clientWidth + 6;
+      const scroll = (left: number) => {
+        if (typeof strip.scrollTo === "function" && !prefersReducedMotion()) {
+          strip.scrollTo({ left, behavior: "smooth" });
+        } else {
+          strip.scrollLeft = left;
+        }
+      };
+      if (start < strip.scrollLeft) scroll(Math.max(0, start - 6));
+      else if (end > strip.scrollLeft + strip.clientWidth) scroll(end - strip.clientWidth + 6);
     };
     reveal();
     if (typeof ResizeObserver === "undefined") return;
@@ -79,6 +121,99 @@ function TabStrip({ tabs, active, pane, canClose, split, focused, send, openMenu
     observer.observe(strip);
     return () => observer.disconnect();
   }, [active]);
+
+  const measureIndicator = useCallback((snap = false) => {
+    const strip = list.current;
+    const pill = indicator.current;
+    if (!strip || !pill) return;
+    const current = strip.querySelector<HTMLElement>('[aria-current="page"]')
+      ?.closest<HTMLElement>(".pareto-pane-tab");
+    if (!current) {
+      pill.style.opacity = "0";
+      return;
+    }
+    const instant = snap || reduced || !placed.current;
+    if (instant) pill.style.transition = "none";
+    pill.style.width = `${current.offsetWidth}px`;
+    pill.style.height = `${current.offsetHeight}px`;
+    pill.style.transform = `translate3d(${current.offsetLeft}px, ${current.offsetTop}px, 0)`;
+    pill.style.opacity = "1";
+    if (instant) {
+      // Commit the snapped geometry before the next switch animates from it.
+      void pill.offsetWidth;
+      pill.style.transition = reduced ? "none" : INDICATOR_TRANSITION;
+    }
+    placed.current = true;
+  }, [reduced]);
+
+  // The active pill follows the current tab without re-rendering the strip.
+  useIsomorphicLayoutEffect(() => {
+    measureIndicator(false);
+  });
+
+  useEffect(() => {
+    const strip = list.current;
+    if (!strip) return;
+    let observer: ResizeObserver | undefined;
+    if (typeof ResizeObserver !== "undefined") {
+      observer = new ResizeObserver(() => measureIndicator(false));
+      observer.observe(strip);
+      strip.querySelectorAll<HTMLElement>(".pareto-pane-tab")
+        .forEach(node => observer?.observe(node));
+    }
+    const fonts = typeof document === "undefined" ? undefined : document.fonts;
+    let cancelled = false;
+    if (fonts) {
+      void fonts.ready.then(() => { if (!cancelled) measureIndicator(false); }).catch(() => undefined);
+    }
+    return () => {
+      cancelled = true;
+      observer?.disconnect();
+    };
+  }, [tabs.length, measureIndicator]);
+
+  // Opening, closing and reordering share one FLIP pass over the tab row.
+  useIsomorphicLayoutEffect(() => {
+    const next = new Map<number, number>();
+    for (const tab of tabs) {
+      const node = tabNodes.current.get(tab.id);
+      if (!node) continue;
+      const left = node.offsetLeft;
+      next.set(tab.id, left);
+      const previous = positions.current;
+      if (!previous || reduced || typeof node.animate !== "function") {
+        tabAnimations.current.get(tab.id)?.cancel();
+        tabAnimations.current.delete(tab.id);
+        continue;
+      }
+      if (!previous.has(tab.id)) {
+        // Newly mounted tabs get their entrance from the shared CSS timeline.
+        continue;
+      }
+      const before = previous.get(tab.id);
+      if (before !== undefined && Math.abs(before - left) > 0.5) {
+        tabAnimations.current.get(tab.id)?.cancel();
+        const animation = node.animate(
+          [
+            { transform: `translate3d(${before - left}px, 0, 0)` },
+            { transform: "translate3d(0, 0, 0)" },
+          ],
+          { duration: 260, easing: EASE },
+        );
+        tabAnimations.current.set(tab.id, animation);
+        animation.onfinish = () => {
+          if (tabAnimations.current.get(tab.id) === animation) tabAnimations.current.delete(tab.id);
+        };
+      }
+    }
+    for (const [id, animation] of tabAnimations.current) {
+      if (!next.has(id)) {
+        animation.cancel();
+        tabAnimations.current.delete(id);
+      }
+    }
+    positions.current = next;
+  });
 
   function drop(event: React.DragEvent, before?: number) {
     if (!event.dataTransfer.types.includes(dragType)) return;
@@ -88,17 +223,79 @@ function TabStrip({ tabs, active, pane, canClose, split, focused, send, openMenu
     if (id) send({ type: "move", id, pane, before });
   }
 
+  function closeTab(event: MouseEvent<HTMLButtonElement>, tab: Tab) {
+    const strip = list.current;
+    const node = event.currentTarget.closest<HTMLElement>(".pareto-pane-tab");
+    if (strip && node && !prefersReducedMotion() && typeof node.animate === "function") {
+      const width = node.offsetWidth;
+      const active = Boolean(node.querySelector('[aria-current="page"]'));
+      const ghost = node.cloneNode(true) as HTMLElement;
+      const computed = window.getComputedStyle(node);
+      ghost.className = "";
+      for (const property of [
+        "display", "boxSizing", "alignItems", "gap", "padding", "borderRadius", "overflow",
+        "maxWidth", "backgroundColor", "color", "boxShadow", "fontSize", "fontWeight",
+        "letterSpacing", "height",
+      ] as const) {
+        ghost.style[property] = computed[property];
+      }
+      if (active) {
+        ghost.style.backgroundColor = "#ffffff20";
+        ghost.style.boxShadow = "inset 0 0 0 1px #ffffff08, 0 4px 14px -10px rgb(0 0 0 / 80%)";
+        const icon = ghost.querySelector<HTMLElement>(".pareto-pane-tab-icon");
+        if (icon) icon.style.color = "#d3c1ff";
+      }
+      for (const button of ghost.querySelectorAll("button")) {
+        button.tabIndex = -1;
+        button.disabled = true;
+        button.removeAttribute("aria-current");
+      }
+      ghost.setAttribute("aria-hidden", "true");
+      ghost.removeAttribute("draggable");
+      ghost.style.position = "absolute";
+      ghost.style.left = `${node.offsetLeft}px`;
+      ghost.style.top = `${node.offsetTop}px`;
+      ghost.style.width = `${width}px`;
+      ghost.style.height = `${node.offsetHeight}px`;
+      ghost.style.margin = "0";
+      ghost.style.pointerEvents = "none";
+      ghost.style.zIndex = "2";
+      ghost.style.transformOrigin = "left center";
+      ghost.style.transition = "none";
+      strip.appendChild(ghost);
+      const animation = ghost.animate(
+        [
+          { width: `${width}px`, opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+          { width: "0px", opacity: 0, transform: "translate3d(-6px, 0, 0) scale(0.9)" },
+        ],
+        { duration: 200, easing: EASE, fill: "forwards" },
+      );
+      animation.onfinish = () => ghost.remove();
+      animation.oncancel = () => ghost.remove();
+    }
+    send({ type: "close", id: tab.id });
+  }
+
   return (
     <div ref={list} className="pareto-pane-tab-list" role="group" aria-label="Abas do painel"
       data-focused={focused ? "true" : "false"}
+      style={{ position: "relative" }}
       onDragOver={event => { if (event.dataTransfer.types.includes(dragType)) event.preventDefault(); }}
       onDrop={event => drop(event)}>
       {tabs.map((tab, index) => {
         const url = new URL(tabHref(tab), window.location.href);
         const title = desktopTabTitle(url);
         const Icon = desktopTabIcon(url);
+        const current = active === tab.id;
         return (
-          <div key={tab.id} className="pareto-pane-tab" data-tab-id={tab.id} draggable
+          <div key={tab.id} ref={node => {
+            if (node) tabNodes.current.set(tab.id, node);
+            else tabNodes.current.delete(tab.id);
+          }} className="pareto-pane-tab" data-tab-id={tab.id} draggable
+            style={{
+              zIndex: 1,
+              ...(current ? { background: "transparent", boxShadow: "none" } : null),
+            }}
             onDragStart={event => {
               event.dataTransfer.setData(dragType, String(tab.id));
               event.dataTransfer.effectAllowed = "move";
@@ -126,20 +323,29 @@ function TabStrip({ tabs, active, pane, canClose, split, focused, send, openMenu
               ...(canClose ? [{ label: "Fechar aba", action: { type: "close" as const, id: tab.id } }] : []),
             ])}>
             <button type="button" className="pareto-pane-tab-select" title={title}
-              aria-current={active === tab.id ? "page" : undefined}
+              aria-current={current ? "page" : undefined}
               onClick={() => send({ type: "select", id: tab.id })}>
               <Icon className="pareto-pane-tab-icon" aria-hidden="true" />
               <span className="pareto-pane-tab-name">{title}</span>
             </button>
             {canClose && (
               <button type="button" title="Fechar aba" aria-label={`Fechar aba: ${title}`}
-                className="pareto-pane-tab-close" onClick={() => send({ type: "close", id: tab.id })}>
+                className="pareto-pane-tab-close" onClick={event => closeTab(event, tab)}>
                 <X aria-hidden="true" />
               </button>
             )}
           </div>
         );
       })}
+      <div ref={indicator} aria-hidden="true"
+        style={{
+          position: "absolute", top: 0, left: 0, zIndex: 0, width: 0, height: 0,
+          borderRadius: 8, background: "#ffffff20",
+          boxShadow: "inset 0 0 0 1px #ffffff08, 0 4px 14px -10px rgb(0 0 0 / 80%)",
+          opacity: 0, pointerEvents: "none", transform: "translate3d(0, 0, 0)",
+          willChange: "transform, width, opacity",
+          transition: reduced ? "none" : INDICATOR_TRANSITION,
+        }} />
     </div>
   );
 }
@@ -330,6 +536,49 @@ function TabView({ tab, visible, commandPalette, send, openMenu, left, right }: 
     [url],
   );
   const permitted = desktopRouteAllowed(permission, hasPermission);
+  const reduced = usePrefersReducedMotion();
+  const paneAnimation = useRef<Animation | null>(null);
+  const wasVisible = useRef(false);
+  const lastRoute = useRef({ href, index: tab.index });
+
+  // Switching tabs reveals the pane with a short rise; navigating inside it
+  // slides in from the direction the history moved.
+  useIsomorphicLayoutEffect(() => {
+    const el = section.current;
+    const previous = lastRoute.current;
+    const becameVisible = visible && !wasVisible.current;
+    const routeChanged = href !== previous.href;
+    const forward = tab.index >= previous.index;
+    wasVisible.current = visible;
+    lastRoute.current = { href, index: tab.index };
+    if (!el) return;
+    if (!visible) {
+      paneAnimation.current?.cancel();
+      paneAnimation.current = null;
+      return;
+    }
+    if (!becameVisible && !routeChanged) return;
+    paneAnimation.current?.cancel();
+    paneAnimation.current = null;
+    if (reduced || typeof el.animate !== "function") return;
+    const routed = routeChanged && !becameVisible;
+    // The CSS timeline fades a re-shown pane; this layer adds direction and
+    // lift, and owns the whole fade when only the route inside changed.
+    const frames = routed
+      ? [
+          { opacity: 0, transform: `translate3d(${forward ? 10 : -10}px, 2px, 0) scale(0.998)` },
+          { opacity: 1, transform: "translate3d(0, 0, 0) scale(1)" },
+        ]
+      : [
+          { transform: "translate3d(0, 5px, 0) scale(0.996)" },
+          { transform: "translate3d(0, 0, 0) scale(1)" },
+        ];
+    const animation = el.animate(frames, { duration: routed ? 240 : 280, easing: EASE });
+    paneAnimation.current = animation;
+    animation.onfinish = () => {
+      if (paneAnimation.current === animation) paneAnimation.current = null;
+    };
+  }, [visible, href, tab.index, reduced]);
 
   const getLink = (event: MouseEvent) => resolvedLink(event, href);
 

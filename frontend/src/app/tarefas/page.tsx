@@ -1,17 +1,21 @@
 "use client"
 
-import { Suspense } from "react"
+import { Suspense, type ReactNode } from "react"
 import dynamic from "next/dynamic"
 import { useRouter, useSearchParams } from "next/navigation"
+import { AnimatePresence, useReducedMotion } from "framer-motion"
 
 import type { AuroraTask } from "@/features/aurora-work/types"
+import { AURORA_EASE, AuroraPageTransition } from "@/components/aurora/AuroraMotion"
 
 import { buildTarefasHref, readTarefasParams, type TarefasTab } from "./tarefas-url"
 
 function TabLoading() {
   return (
     <div className="mx-auto flex h-[420px] w-full max-w-[1400px] items-center justify-center px-6 py-8 text-xs text-muted-foreground">
-      Carregando…
+      <span className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+        Carregando…
+      </span>
     </div>
   )
 }
@@ -40,6 +44,7 @@ const CollaborationHub = dynamic(
 function TarefasContent() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const reducedMotion = useReducedMotion()
   const { tab, canal, mensagem, taskId } = readTarefasParams(searchParams)
 
   function replaceUrl(next: {
@@ -71,38 +76,53 @@ function TarefasContent() {
     })
   }
 
+  let content: ReactNode
+
   if (tab === "tarefas") {
-    return (
+    content = (
       <AuroraTasksWorkspace
         initialTaskId={taskId}
         originHref={taskOriginHref}
         onOpenChannel={openChannel}
       />
     )
-  }
-
-  if (tab === "entrada") {
-    return <AuroraInbox onOpenChannel={openChannel} />
+  } else if (tab === "entrada") {
+    content = <AuroraInbox onOpenChannel={openChannel} />
+  } else {
+    content = (
+      <div className="@container h-full min-h-0 w-full" data-aurora-full-bleed="true">
+        <CollaborationHub
+          initialChannelSlug={canal ?? "geral"}
+          initialMessageId={mensagem}
+          onChannelChange={(channelSlug) =>
+            replaceUrl({ tab, canal: channelSlug, mensagem: null, taskId })
+          }
+          onThreadChange={(messageId, channelSlug) =>
+            replaceUrl({
+              tab,
+              canal: channelSlug ?? canal ?? "geral",
+              mensagem: messageId,
+              taskId,
+            })
+          }
+        />
+      </div>
+    )
   }
 
   return (
-    <div className="@container h-full min-h-0 w-full" data-aurora-full-bleed="true">
-      <CollaborationHub
-        initialChannelSlug={canal ?? "geral"}
-        initialMessageId={mensagem}
-        onChannelChange={(channelSlug) =>
-          replaceUrl({ tab, canal: channelSlug, mensagem: null, taskId })
-        }
-        onThreadChange={(messageId, channelSlug) =>
-          replaceUrl({
-            tab,
-            canal: channelSlug ?? canal ?? "geral",
-            mensagem: messageId,
-            taskId,
-          })
-        }
-      />
-    </div>
+    <AnimatePresence mode="wait" initial={false}>
+      <AuroraPageTransition
+        key={tab}
+        className="min-h-0 w-full"
+        transition={{
+          duration: reducedMotion ? 0 : 0.2,
+          ease: AURORA_EASE,
+        }}
+      >
+        {content}
+      </AuroraPageTransition>
+    </AnimatePresence>
   )
 }
 
@@ -111,7 +131,9 @@ export default function TarefasPage() {
     <Suspense
       fallback={
         <div className="mx-auto w-full max-w-[1400px] px-6 py-8 text-xs text-muted-foreground">
-          Abrindo tarefas…
+          <span className="motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+            Abrindo tarefas…
+          </span>
         </div>
       }
     >

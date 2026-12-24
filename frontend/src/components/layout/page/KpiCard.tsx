@@ -191,10 +191,12 @@ export function KpiCard({
             <div
                 data-slot="kpi-card"
                 className={cn(
-                    "min-w-0 flex flex-col justify-between space-y-2",
+                    "min-w-0 flex flex-col justify-between space-y-2 rounded-lg",
+                    "animate-in fade-in duration-500 fill-mode-backwards motion-reduce:animate-none",
                     density === "compact" ? "p-3 sm:p-4" : "p-3.5 sm:p-5",
                     className
                 )}
+                style={{ animationTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
             >
                 <div className="flex items-center justify-between gap-1 shrink-0">
                     <Skeleton className="h-3.5 w-24 rounded" />
@@ -213,12 +215,17 @@ export function KpiCard({
             data-slot="kpi-card"
             onClick={onClick}
             className={cn(
-                "min-w-0 flex flex-col justify-between relative transition-colors duration-200",
+                "min-w-0 flex flex-col justify-between relative rounded-lg will-change-transform",
+                "animate-in fade-in slide-in-from-bottom-1 duration-500 fill-mode-backwards motion-reduce:animate-none",
+                "transition-[transform,box-shadow,background-color,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                "hover:-translate-y-0.5 hover:shadow-[0_8px_20px_-12px_rgba(0,0,0,0.18)] dark:hover:shadow-[0_8px_20px_-12px_rgba(0,0,0,0.6)]",
+                "motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:shadow-none",
                 density === "compact" ? "p-3 sm:p-4" : "p-3.5 sm:p-5",
                 isUpdating && "opacity-80",
-                onClick && "cursor-pointer hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30 rounded-lg active:scale-[0.99] transition-all duration-150 select-none",
+                onClick && "cursor-pointer hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30 active:scale-[0.99] select-none",
                 className
             )}
+            style={{ animationTimingFunction: 'cubic-bezier(0.22, 1, 0.36, 1)' }}
         >
             {isUpdating && (
                 <div className="absolute top-0 inset-x-0 h-0.5 bg-primary/10 overflow-hidden pointer-events-none z-10">

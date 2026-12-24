@@ -291,14 +291,17 @@ function PersonAvatar({
 const officePillClass =
   'inline-flex max-w-full items-center gap-1 rounded-md bg-[var(--aurora-neutral)] px-2 py-1 text-[11px] font-medium leading-tight text-[var(--aurora-ink)]'
 
+const PARETO_EASE_CLASS = 'ease-[cubic-bezier(0.22,1,0.36,1)]'
+const tactilePressClass = `transition-[background-color,color,border-color,box-shadow,transform,opacity] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.97]`
+
 const auroraCardClass =
   'rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs'
 
 const auroraOutlineButtonClass =
-  'h-8 gap-1.5 border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)]'
+  `h-8 gap-1.5 border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)] ${tactilePressClass}`
 
 const auroraPrimaryButtonClass =
-  'h-8 gap-1.5 bg-[var(--aurora-purple)] text-white hover:bg-[var(--aurora-deep)] dark:text-[#221b35]'
+  `h-8 gap-1.5 bg-[var(--aurora-purple)] text-white hover:bg-[var(--aurora-deep)] dark:text-[#221b35] ${tactilePressClass}`
 
 function toIsoOrUndefined(value: string) {
   if (!value) return undefined
@@ -493,7 +496,7 @@ function ResponsibilityPresetPicker({
   if (!availablePresets.length) return null
 
   return (
-    <div className="space-y-3 rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-tint)] p-4">
+    <div className="space-y-3 rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-tint)] p-4 motion-safe:animate-enter-smooth">
       <div className="flex items-start gap-2">
         <SlidersHorizontal className="mt-0.5 size-4 shrink-0 text-[var(--aurora-purple)]" />
         <div>
@@ -512,7 +515,7 @@ function ResponsibilityPresetPicker({
                   type="button"
                   size="sm"
                   variant={selectedPresetId === preset.id ? 'default' : 'outline'}
-                  className={cn('h-auto min-h-8 whitespace-normal px-2.5 py-1.5 text-left text-[11px]', mobile.presetButton)}
+                  className={cn(`h-auto min-h-8 whitespace-normal px-2.5 py-1.5 text-left text-[11px] ${tactilePressClass}`, mobile.presetButton)}
                   title={preset.description}
                   onClick={() => onSelect(preset, preset.capabilityIds)}
                 >
@@ -631,7 +634,7 @@ function CapabilitySelector({
         {Object.entries(grouped).map(([group, items]) => {
           const groupSelectedCount = items.filter(isRowChecked).length
           return (
-            <div key={group} className="overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)]">
+            <div key={group} className="overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] motion-safe:animate-enter-smooth">
               <div className="flex items-center justify-between gap-3 border-b border-[var(--aurora-line)] bg-[var(--aurora-panel)] px-3 py-2.5">
                 <p className="text-xs font-semibold">{capabilityResourceLabels[group] || group}</p>
                 <Badge variant="outline" className="text-[10px] font-mono tabular-nums">{groupSelectedCount}/{items.length}</Badge>
@@ -645,9 +648,9 @@ function CapabilitySelector({
                     {items.map((row) => {
                       const checked = isRowChecked(row)
                       return (
-                        <TableRow key={row.id} className={cn('transition-colors', checked && 'bg-[var(--aurora-tint)]')}>
+                        <TableRow key={row.id} className={cn(`transition-colors duration-200 ${PARETO_EASE_CLASS}`, checked && 'bg-[var(--aurora-tint)]')}>
                           <TableCell className="px-3 py-3 align-top">
-                            {row.fixed ? <span className="inline-flex size-5 items-center justify-center rounded-md bg-[var(--aurora-purple)] text-white dark:text-[#221b35]" aria-label="Sempre ativo"><CheckCircle2 className="size-3.5" /></span> : <Checkbox id={row.id} checked={checked} onCheckedChange={(value) => {
+                            {row.fixed ? <span className="inline-flex size-5 items-center justify-center rounded-md bg-[var(--aurora-purple)] text-white dark:text-[#221b35]" aria-label="Sempre ativo"><CheckCircle2 className="size-3.5 motion-safe:animate-pop-in" /></span> : <Checkbox id={row.id} checked={checked} onCheckedChange={(value) => {
                               const next = value === true
                                 ? [...new Set([...selected, ...row.capabilityIds])]
                                 : selected.filter((id) => !row.capabilityIds.includes(id))
@@ -656,7 +659,7 @@ function CapabilitySelector({
                           </TableCell>
                           <TableCell className="px-3 py-3 align-top"><label htmlFor={row.fixed ? undefined : row.id} className={cn('block', !row.fixed && 'cursor-pointer')}><span className="flex items-center gap-1.5 font-medium text-[var(--aurora-ink)]">{row.title}{row.is_sensitive && <LockKeyhole className="size-3 shrink-0 text-amber-600 dark:text-amber-400" />}</span>{row.detail && <span className={cn('mt-1 block text-[10px]', row.fixed ? 'text-[var(--aurora-muted)]' : 'font-mono text-[var(--aurora-muted)]')}>{row.detail}</span>}</label></TableCell>
                           <TableCell className="px-3 py-3 align-top"><Badge variant="outline" className="font-normal">{row.actionLabel}</Badge></TableCell>
-                          <TableCell className="px-3 py-3 text-right align-top"><span className={cn('text-[11px] font-medium', checked ? 'text-[var(--aurora-purple)]' : 'text-[var(--aurora-muted)]')}>{row.fixed ? 'Sempre ativo' : checked ? 'Incluída' : 'Disponível'}</span></TableCell>
+                          <TableCell className="px-3 py-3 text-right align-top"><span className={cn(`text-[11px] font-medium transition-colors duration-200 ${PARETO_EASE_CLASS}`, checked ? 'text-[var(--aurora-purple)]' : 'text-[var(--aurora-muted)]')}>{row.fixed ? 'Sempre ativo' : checked ? 'Incluída' : 'Disponível'}</span></TableCell>
                         </TableRow>
                       )
                     })}
@@ -679,8 +682,8 @@ function CapabilitySelector({
 function FormActions({ onCancel, pending }: { onCancel: () => void; pending: boolean }) {
   return (
     <div className={cn('flex justify-end gap-2 border-t border-[var(--aurora-line)] pt-4', mobile.formActionsRow)}>
-      <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={pending}>Cancelar</Button>
-      <Button type="submit" size="sm" disabled={pending} className="gap-1.5">
+      <Button type="button" variant="ghost" size="sm" onClick={onCancel} disabled={pending} className={tactilePressClass}>Cancelar</Button>
+      <Button type="submit" size="sm" disabled={pending} className={`gap-1.5 ${tactilePressClass}`}>
         {pending ? <Spinner size="sm" variant="current" /> : <CheckCircle2 className="size-3.5" />}
         Salvar
       </Button>
@@ -1574,7 +1577,7 @@ export function OrganizationAccessSettings() {
                   aria-controls={`organization-tab-${tab.id}`}
                   onClick={() => setActiveTab(tab.id)}
                   className={cn(
-                    'relative inline-flex h-[54px] flex-none cursor-pointer items-center gap-2 whitespace-nowrap px-0.5 text-[13.5px] font-medium tracking-[-0.01em] transition-colors focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[var(--aurora-purple)]',
+                    `relative inline-flex h-[54px] flex-none cursor-pointer items-center gap-2 whitespace-nowrap px-0.5 text-[13.5px] font-medium tracking-[-0.01em] transition-[color,transform] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.97] focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[var(--aurora-purple)]`,
                     active
                       ? 'font-semibold text-[var(--aurora-deep)]'
                       : 'text-[var(--aurora-muted)] hover:text-[var(--aurora-deep)]',
@@ -1586,7 +1589,7 @@ export function OrganizationAccessSettings() {
                   {active && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-x-0 -bottom-px h-0.5 rounded-[3px] bg-[var(--aurora-purple)]"
+                      className="absolute inset-x-0 -bottom-px h-0.5 origin-left rounded-[3px] bg-[var(--aurora-purple)] motion-safe:animate-tab-indicator"
                     />
                   )}
                 </button>
@@ -1605,7 +1608,7 @@ export function OrganizationAccessSettings() {
         </div>
 
       {guidedSetupOpen && (
-        <Card className="overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs">
+        <Card className="overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs motion-safe:animate-slide-up">
           <CardHeader className="border-b border-[var(--aurora-line)] bg-[var(--aurora-tint)]">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -1620,8 +1623,8 @@ export function OrganizationAccessSettings() {
                 const active = guidedStep === index
                 const complete = guidedStep > index
                 return (
-                  <div key={step.label} className={cn('flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[11px]', active && 'border-[var(--aurora-line)] bg-[var(--aurora-tint)] text-[var(--aurora-purple)] font-medium', complete && 'border-[var(--aurora-line)] bg-[var(--aurora-mint)] text-[var(--aurora-green)]', !active && !complete && 'border-[var(--aurora-line)] text-[var(--aurora-muted)]')}>
-                    {complete ? <CheckCircle2 className="size-3.5 shrink-0" /> : <Icon className="size-3.5 shrink-0" />}
+                  <div key={step.label} className={cn(`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-[11px] transition-[background-color,border-color,color,transform] duration-300 ${PARETO_EASE_CLASS}`, active && 'scale-[1.01] border-[var(--aurora-line)] bg-[var(--aurora-tint)] text-[var(--aurora-purple)] font-medium', complete && 'border-[var(--aurora-line)] bg-[var(--aurora-mint)] text-[var(--aurora-green)]', !active && !complete && 'border-[var(--aurora-line)] text-[var(--aurora-muted)]')}>
+                    {complete ? <CheckCircle2 className="size-3.5 shrink-0 motion-safe:animate-pop-in" /> : <Icon className="size-3.5 shrink-0" />}
                     <span className="truncate">{step.label}</span>
                   </div>
                 )
@@ -1630,7 +1633,7 @@ export function OrganizationAccessSettings() {
           </CardHeader>
           <CardContent className="space-y-5 p-4 sm:p-6">
             {guidedStep === 0 && (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 motion-safe:animate-enter-smooth">
                 <div className="space-y-2">
                   <Label htmlFor="guided-member">Pessoa</Label>
                   <Select
@@ -1693,14 +1696,14 @@ export function OrganizationAccessSettings() {
             )}
 
             {guidedStep === 1 && (
-              <div className="space-y-4">
+              <div className="space-y-4 motion-safe:animate-enter-smooth">
                 <div><p className="text-sm font-semibold">Quais atividades essa pessoa executa?</p><p className="mt-1 text-xs text-[var(--aurora-muted)]">Selecione uma ou mais responsabilidades. Elas serão atribuídas como permanentes; coberturas temporárias continuam na aba “Coberturas”.</p></div>
-                {responsibilities.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{responsibilities.filter((item) => item.is_active).map((item) => <label key={item.id} className="flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--aurora-line)] p-3 text-xs transition-colors hover:bg-[var(--aurora-hover)]"><Checkbox checked={guidedDraft.responsibilityIds.includes(item.id)} onCheckedChange={(value) => setGuidedDraft((draft) => ({ ...draft, responsibilityIds: value === true ? [...new Set([...draft.responsibilityIds, item.id])] : draft.responsibilityIds.filter((id) => id !== item.id) }))} /><span><span className="block font-medium">{item.name}</span><span className="mt-1 block text-[11px] text-[var(--aurora-muted)]">{item.description || 'Sem descrição'}</span></span></label>)}</div> : <p className="rounded-lg border border-dashed border-[var(--aurora-line)] p-3 text-xs text-[var(--aurora-muted)]">Nenhuma responsabilidade foi criada no catálogo. Você pode pular esta etapa e criar uma na aba “Responsabilidades”.</p>}
+                {responsibilities.length > 0 ? <div className="grid gap-2 sm:grid-cols-2">{responsibilities.filter((item) => item.is_active).map((item) => <label key={item.id} className={cn(`flex cursor-pointer items-start gap-2 rounded-lg border border-[var(--aurora-line)] p-3 text-xs transition-[background-color,border-color,transform] duration-200 ${PARETO_EASE_CLASS} hover:bg-[var(--aurora-hover)] active:scale-[0.995]`, guidedDraft.responsibilityIds.includes(item.id) && 'bg-[var(--aurora-tint)]')}><Checkbox checked={guidedDraft.responsibilityIds.includes(item.id)} onCheckedChange={(value) => setGuidedDraft((draft) => ({ ...draft, responsibilityIds: value === true ? [...new Set([...draft.responsibilityIds, item.id])] : draft.responsibilityIds.filter((id) => id !== item.id) }))} /><span><span className="block font-medium">{item.name}</span><span className="mt-1 block text-[11px] text-[var(--aurora-muted)]">{item.description || 'Sem descrição'}</span></span></label>)}</div> : <p className="rounded-lg border border-dashed border-[var(--aurora-line)] p-3 text-xs text-[var(--aurora-muted)]">Nenhuma responsabilidade foi criada no catálogo. Você pode pular esta etapa e criar uma na aba “Responsabilidades”.</p>}
               </div>
             )}
 
             {guidedStep === 2 && (
-              <div className="space-y-4">
+              <div className="space-y-4 motion-safe:animate-enter-smooth">
                 <div><p className="text-sm font-semibold">Confira antes de aplicar</p><p className="mt-1 text-xs text-[var(--aurora-muted)]">Nada será alterado até você clicar em “Aplicar configuração”.</p></div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-3 text-xs"><p className="font-semibold">Pessoa</p><p className="mt-1 text-[var(--aurora-muted)]">{guidedMember?.full_name || guidedMember?.email || '—'}</p><p className="mt-2 font-semibold">Equipe</p><p className="mt-1 text-[var(--aurora-muted)]">{guidedTeam ? `${guidedTeam.name} · ${authorityLevelLabels[guidedDraft.teamAuthority]}` : 'Nenhuma alteração'}</p></div>
@@ -1712,14 +1715,14 @@ export function OrganizationAccessSettings() {
             )}
 
             <div className={cn('flex items-center justify-between border-t border-[var(--aurora-line)] pt-4', mobile.guidedFooter)}>
-              <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => setGuidedStep((step) => Math.max(step - 1, 0))} disabled={guidedStep === 0 || guidedPending}><ArrowLeft className="size-3.5" /> Voltar</Button>
-              {guidedStep === guidedSteps.length - 1 ? <Button type="button" size="sm" className="gap-1.5" onClick={handleGuidedApply} disabled={guidedPending || !guidedDraft.memberId}>{guidedPending ? <Spinner size="sm" variant="current" /> : <CheckCircle2 className="size-3.5" />} Aplicar configuração</Button> : <Button type="button" size="sm" className="gap-1.5" onClick={handleGuidedNext} disabled={guidedPending}>{guidedStep === 0 && !guidedDraft.memberId ? 'Selecione uma pessoa' : 'Continuar'} <ArrowRight className="size-3.5" /></Button>}
+              <Button type="button" variant="ghost" size="sm" className={`gap-1.5 ${tactilePressClass}`} onClick={() => setGuidedStep((step) => Math.max(step - 1, 0))} disabled={guidedStep === 0 || guidedPending}><ArrowLeft className="size-3.5" /> Voltar</Button>
+              {guidedStep === guidedSteps.length - 1 ? <Button type="button" size="sm" className={`gap-1.5 ${tactilePressClass}`} onClick={handleGuidedApply} disabled={guidedPending || !guidedDraft.memberId}>{guidedPending ? <Spinner size="sm" variant="current" className="motion-safe:animate-pop-in" /> : <CheckCircle2 className="size-3.5" />} Aplicar configuração</Button> : <Button type="button" size="sm" className={`gap-1.5 ${tactilePressClass}`} onClick={handleGuidedNext} disabled={guidedPending}>{guidedStep === 0 && !guidedDraft.memberId ? 'Selecione uma pessoa' : 'Continuar'} <ArrowRight className="size-3.5" /></Button>}
             </div>
           </CardContent>
         </Card>
       )}
 
-        <TabsContent value="people" id="organization-tab-people" className="space-y-5">
+        <TabsContent value="people" id="organization-tab-people" className="space-y-5 motion-safe:animate-enter-smooth">
           <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -1776,7 +1779,7 @@ export function OrganizationAccessSettings() {
                       aria-selected={active}
                       onClick={() => setPeopleLayout(option.id)}
                       className={cn(
-                        'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--aurora-purple)_40%,transparent)]',
+                        `inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-[background-color,color,box-shadow,transform] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.95] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--aurora-purple)_40%,transparent)]`,
                         active
                           ? 'bg-[var(--aurora-canvas)] text-[var(--aurora-ink)] shadow-xs'
                           : 'text-[var(--aurora-muted)] hover:text-[var(--aurora-ink)]',
@@ -1825,7 +1828,7 @@ export function OrganizationAccessSettings() {
 
               <aside className={cn('min-w-0 rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-4 shadow-xs lg:p-5', mobile.memberAside)}>
                 {activeMember ? (
-                  <div className="space-y-4">
+                  <div key={activeMember.id} className="space-y-4 motion-safe:animate-enter-smooth">
                     <div className="flex min-w-0 items-center gap-3.5">
                       <PersonAvatar
                         name={activeMember.full_name}
@@ -1948,16 +1951,16 @@ export function OrganizationAccessSettings() {
                       <button
                         type="button"
                         onClick={() => openGuidedSetup(activeMember.id)}
-                        className={cn('inline-flex items-center gap-1 rounded text-[11px] font-medium text-[var(--aurora-purple)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--aurora-purple)_40%,transparent)]', mobile.asideLink)}
+                        className={cn('inline-flex items-center gap-1 rounded text-[11px] font-medium text-[var(--aurora-purple)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:underline active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--aurora-purple)_40%,transparent)]', mobile.asideLink)}
                       >
                         <SlidersHorizontal className="size-3" /> Configuração guiada
                       </button>
                       <button
                         type="button"
                         onClick={() => focusMemberDetails(activeMember.id)}
-                        className={cn('inline-flex items-center gap-1 rounded text-[11px] text-[var(--aurora-muted)] hover:text-[var(--aurora-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--aurora-purple)_40%,transparent)]', mobile.asideLink)}
+                        className={cn('group/aside inline-flex items-center gap-1 rounded text-[11px] text-[var(--aurora-muted)] transition-[color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[var(--aurora-ink)] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--aurora-purple)_40%,transparent)]', mobile.asideLink)}
                       >
-                        Ver no diretório <ArrowRight className="size-3" />
+                        Ver no diretório <ArrowRight className="size-3 transition-transform duration-300 group-hover/aside:translate-x-0.5" />
                       </button>
                     </div>
                   </div>
@@ -1978,9 +1981,9 @@ export function OrganizationAccessSettings() {
                 </div>
                 <Link
                   href="/tarefas?tab=calendario"
-                  className={cn('inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[var(--aurora-deep)] transition-colors hover:bg-[var(--aurora-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]', mobile.touchLink)}
+                  className={cn(`group/cal inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-[var(--aurora-deep)] transition-[background-color,color,transform] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.97] hover:bg-[var(--aurora-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]`, mobile.touchLink)}
                 >
-                  <CalendarDays className="size-3.5" /> Calendário <ArrowUpRight className="size-3.5" />
+                  <CalendarDays className="size-3.5" /> Calendário <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover/cal:translate-x-0.5 group-hover/cal:-translate-y-0.5" />
                 </Link>
               </div>
 
@@ -1997,7 +2000,7 @@ export function OrganizationAccessSettings() {
                 </div>
               ) : (
                 <div className="mt-2 divide-y divide-[var(--aurora-line)]">
-                  {todayTasks.map((task) => {
+                  {todayTasks.map((task, index) => {
                     const owner = task.assignees?.[0]
                     const ownerMember = (owner ? memberById.get(owner.id) : undefined)
                       || (task.owner_id ? memberById.get(task.owner_id) : undefined)
@@ -2008,14 +2011,15 @@ export function OrganizationAccessSettings() {
                     return (
                       <div
                         key={task.id}
-                        className={cn('grid min-h-[54px] grid-cols-1 items-center gap-x-3 gap-y-1.5 py-2.5 sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)_auto]', mobile.agendaRow)}
+                        style={{ animationDelay: `${index * 50}ms` }}
+                        className={cn('grid min-h-[54px] grid-cols-1 items-center gap-x-3 gap-y-1.5 py-2.5 motion-safe:animate-enter-smooth sm:grid-cols-[minmax(0,150px)_minmax(0,1fr)_auto]', mobile.agendaRow)}
                       >
                         <div className="min-w-0">
                           {ownerMember ? (
                             <button
                               type="button"
                               onClick={() => jumpToPerson(ownerMember.id)}
-                              className="flex min-w-0 items-center gap-2 rounded text-left text-[13px] font-medium text-[var(--aurora-ink)] transition-colors hover:text-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
+                              className={cn(`flex min-w-0 items-center gap-2 rounded text-left text-[13px] font-medium text-[var(--aurora-ink)] transition-colors duration-200 ${PARETO_EASE_CLASS} hover:text-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]`)}
                               title={`Ver ${ownerMember.full_name || ownerMember.email} no escritório`}
                             >
                               <PersonAvatar
@@ -2035,7 +2039,7 @@ export function OrganizationAccessSettings() {
                         </div>
                         <Link
                           href="/tarefas?tab=calendario"
-                          className="flex min-w-0 items-center gap-2.5 rounded text-[13px] text-[var(--aurora-ink)] transition-colors hover:text-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
+                          className={cn(`group/agenda flex min-w-0 items-center gap-2.5 rounded text-[13px] text-[var(--aurora-ink)] transition-colors duration-200 ${PARETO_EASE_CLASS} hover:text-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]`)}
                         >
                           <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium tabular-nums text-[var(--aurora-deep)]">
                             {done ? <CheckCircle2 className="size-4 text-[var(--aurora-green)]" /> : <Clock3 className="size-4" />}
@@ -2077,7 +2081,7 @@ export function OrganizationAccessSettings() {
                     </div>
                   ) : (
                     <div className="divide-y divide-[var(--aurora-line)]">
-                      {filteredMembers.map((member) => {
+                      {filteredMembers.map((member, index) => {
                         const selected = selectedMemberId === member.id
                         const memberTeams = overviewIndex.activeTeamMembershipsByUser.get(member.id) ?? []
                         const memberFunctions = overviewIndex.activeFunctionAssignmentsByUser.get(member.id) ?? []
@@ -2091,8 +2095,9 @@ export function OrganizationAccessSettings() {
                           <div
                             key={member.id}
                             id={`member-row-${member.id}`}
+                            style={{ animationDelay: `${Math.min(index, 8) * 40}ms` }}
                             className={cn(
-                              'flex scroll-mt-6 flex-col gap-3 px-4 py-3.5 transition-colors sm:flex-row sm:items-center sm:gap-4',
+                              `flex scroll-mt-6 flex-col gap-3 px-4 py-3.5 motion-safe:animate-enter-smooth transition-[background-color] duration-200 ${PARETO_EASE_CLASS} sm:flex-row sm:items-center sm:gap-4`,
                               selected ? 'bg-[var(--aurora-tint)]' : 'hover:bg-[var(--aurora-hover)]',
                               mobile.memberRow,
                             )}
@@ -2171,7 +2176,7 @@ export function OrganizationAccessSettings() {
                               size="sm"
                               variant={selected ? 'default' : 'outline'}
                               className={cn(
-                                'h-8 shrink-0 gap-1.5 text-xs font-medium',
+                                `h-8 shrink-0 gap-1.5 text-xs font-medium ${tactilePressClass}`,
                                 selected
                                   ? 'bg-[var(--aurora-purple)] text-white hover:bg-[var(--aurora-deep)] dark:text-[#221b35]'
                                   : auroraOutlineButtonClass,
@@ -2188,7 +2193,7 @@ export function OrganizationAccessSettings() {
                 </CardContent>
               </Card>
 
-              <Card className="rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)] shadow-xs">
+              <Card className="rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)] shadow-xs motion-safe:animate-slide-up [animation-delay:80ms]">
                 <CardHeader className="pb-3">
                   <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
                     <div>
@@ -2213,7 +2218,7 @@ export function OrganizationAccessSettings() {
                 </CardHeader>
                 <CardContent className="space-y-2">
                   {missingStandardTeams.length > 0 && (
-                    <div className="mb-3 flex flex-col justify-between gap-3 rounded-lg border border-dashed border-[var(--aurora-line)] bg-[var(--aurora-tint)] p-3 sm:flex-row sm:items-center">
+                    <div className="mb-3 flex flex-col justify-between gap-3 rounded-lg border border-dashed border-[var(--aurora-line)] bg-[var(--aurora-tint)] p-3 sm:flex-row sm:items-center motion-safe:animate-enter-smooth">
                       <div>
                         <p className="text-xs font-semibold text-[var(--aurora-ink)]">Equipes padrão ainda não cadastradas</p>
                         <p className="mt-1 text-[11px] text-[var(--aurora-muted)]">
@@ -2242,7 +2247,7 @@ export function OrganizationAccessSettings() {
                     return (
                       <div
                         key={row.recommendation.id}
-                        className="flex flex-col gap-2 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-3 text-xs sm:flex-row sm:items-center sm:justify-between"
+                        className={cn(`flex flex-col gap-2 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-3 text-xs transition-[border-color,box-shadow,background-color] duration-200 ${PARETO_EASE_CLASS} hover:border-[color-mix(in_srgb,var(--aurora-purple)_35%,var(--aurora-line))] hover:bg-[var(--aurora-panel)] sm:flex-row sm:items-center sm:justify-between`)}
                       >
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
@@ -2277,7 +2282,7 @@ export function OrganizationAccessSettings() {
               </Card>
 
               {selectedMember && (
-                <Card id="member-access-map" className={cn('scroll-mt-6 overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs', mobile.scrollAnchor)}>
+                <Card id="member-access-map" className={cn('scroll-mt-6 overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs motion-safe:animate-slide-up', mobile.scrollAnchor)}>
                   <CardHeader className="border-b border-[var(--aurora-line)] bg-[var(--aurora-panel)]">
                     <div className="flex min-w-0 items-start justify-between gap-4">
                       <div className="flex min-w-0 items-center gap-3">
@@ -2373,7 +2378,7 @@ export function OrganizationAccessSettings() {
                           className={cn('text-xs', auroraPrimaryButtonClass, mobile.actionButton, mobile.fullWidth)}
                           disabled={assignUserTeam.isPending || !teamAssignmentDraft.team_id}
                         >
-                          <Plus className="size-3.5" /> Vincular
+                          {assignUserTeam.isPending ? <Spinner size="sm" variant="current" /> : <Plus className="size-3.5" />} Vincular
                         </Button>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -2382,7 +2387,7 @@ export function OrganizationAccessSettings() {
                             {teamById.get(membership.team_id)?.name || `Equipe #${membership.team_id}`} · {membership.authority_level ? authorityLevelLabels[membership.authority_level] : 'Execução'}
                             <BareButton
                               type="button"
-                              className="rounded-full text-[var(--aurora-muted)] transition-colors hover:text-rose-600 dark:hover:text-rose-400"
+                              className={cn(`rounded-full text-[var(--aurora-muted)] transition-[color,transform] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.9] hover:text-rose-600 dark:hover:text-rose-400`)}
                               onClick={() => handleRemoveUserTeam(membership.team_id)}
                               disabled={removeUserTeam.isPending}
                               aria-label="Remover vínculo de equipe"
@@ -2448,7 +2453,7 @@ export function OrganizationAccessSettings() {
                           className={cn('text-xs', auroraPrimaryButtonClass, mobile.actionButton, mobile.fullWidth)}
                           disabled={assignUserFunction.isPending || !functionAssignmentDraft.function_id}
                         >
-                          <Plus className="size-3.5" /> Vincular
+                          {assignUserFunction.isPending ? <Spinner size="sm" variant="current" /> : <Plus className="size-3.5" />} Vincular
                         </Button>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -2544,7 +2549,7 @@ export function OrganizationAccessSettings() {
                         className={cn('w-full text-xs', auroraPrimaryButtonClass, mobile.actionButton)}
                         disabled={assignResponsibility.isPending || !responsibilityAssignmentDraft.responsibility_id}
                       >
-                        <Plus className="size-3.5" /> Atribuir responsabilidade
+                        {assignResponsibility.isPending ? <Spinner size="sm" variant="current" /> : <Plus className="size-3.5" />} Atribuir responsabilidade
                       </Button>
                     </form>
 
@@ -2588,7 +2593,7 @@ export function OrganizationAccessSettings() {
                               {selectedMemberAccessQuery.data.grants.map((grant, index) => (
                                 <div
                                   key={`${grant.capability}-${grant.source_type}-${grant.source_id || index}`}
-                                  className="flex items-start gap-2 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-2.5 text-[11px]"
+                                  className="flex items-start gap-2 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-2.5 text-[11px] motion-safe:animate-enter-smooth transition-colors duration-200 hover:bg-[var(--aurora-panel)]"
                                 >
                                   <Eye className="mt-0.5 size-3.5 shrink-0 text-[var(--aurora-muted)]" />
                                   <span>
@@ -2609,7 +2614,7 @@ export function OrganizationAccessSettings() {
           )}
         </TabsContent>
         {/* ── Aba Equipes ── */}
-        <TabsContent value="teams" id="organization-tab-teams" className="space-y-5">
+        <TabsContent value="teams" id="organization-tab-teams" className="space-y-5 motion-safe:animate-enter-smooth">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)]">
             <section className="min-w-0">
               <div className="flex items-center gap-2">
@@ -2624,7 +2629,7 @@ export function OrganizationAccessSettings() {
                     setNewTeamDesc('')
                     setNewTeamOpen(true)
                   }}
-                  className={cn('ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[var(--aurora-deep)] transition-colors hover:bg-[var(--aurora-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]', mobile.actionButton)}
+                  className={cn(`ml-auto inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-xs font-medium text-[var(--aurora-deep)] transition-[background-color,transform] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.97] hover:bg-[var(--aurora-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]`, mobile.actionButton)}
                 >
                   <Plus className="size-3.5" /> Nova equipe
                 </button>
@@ -2640,7 +2645,7 @@ export function OrganizationAccessSettings() {
                       aria-pressed={selected}
                       onClick={() => setSelectedTeamKey(option.key)}
                       className={cn(
-                        'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]',
+                        `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[13.5px] transition-[background-color,color,transform] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]`,
                         selected
                           ? 'bg-[var(--aurora-tint)] text-[var(--aurora-deep)]'
                           : 'text-[var(--aurora-muted)] hover:bg-[var(--aurora-hover)]',
@@ -2671,7 +2676,7 @@ export function OrganizationAccessSettings() {
                           aria-pressed={selected}
                           onClick={() => setSelectedTeamKey(option.key)}
                           className={cn(
-                            'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]',
+                            `flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2.5 text-left text-[13.5px] transition-[background-color,color,transform] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.985] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]`,
                             selected
                               ? 'bg-[var(--aurora-tint)] text-[var(--aurora-deep)]'
                               : 'text-[var(--aurora-muted)] hover:bg-[var(--aurora-hover)]',
@@ -2707,7 +2712,7 @@ export function OrganizationAccessSettings() {
                     </h2>
                     <Link
                       href="/tarefas?tab=colaboracao"
-                      className={cn('inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-xs font-medium text-[var(--aurora-ink)] transition-colors hover:bg-[var(--aurora-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]', mobile.actionButton)}
+                      className={cn(`inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-xs font-medium text-[var(--aurora-ink)] transition-[background-color,color,transform] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.97] hover:bg-[var(--aurora-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]`, mobile.actionButton)}
                     >
                       <Hash className="size-3.5" /> Abrir canal
                     </Link>
@@ -2722,26 +2727,26 @@ export function OrganizationAccessSettings() {
                   >
                     <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 size-full" aria-hidden="true">
                       <ellipse cx="50" cy="50" rx="36" ry="37" fill="none" stroke="currentColor" opacity="0.4" strokeWidth="0.28" strokeDasharray="1.2 1.25" />
-                      {orbitPositions.map(({ member, x, y }) => (
+                      {orbitPositions.map(({ member, x, y }, index) => (
                         <line key={member.id} x1="50" y1="50" x2={x} y2={y} stroke="currentColor" opacity="0.35" strokeWidth="0.35" />
                       ))}
                     </svg>
-                    <span className="absolute left-1/2 top-1/2 grid max-w-[43%] -translate-x-1/2 -translate-y-1/2 place-items-center gap-1 rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-4 py-3 text-center text-sm font-semibold text-[var(--aurora-deep)] shadow-[0_4px_16px_#623a9614]">
+                    <span key={selectedTeam.key} className="absolute left-1/2 top-1/2 grid max-w-[43%] -translate-x-1/2 -translate-y-1/2 place-items-center gap-1 rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-4 py-3 text-center text-sm font-semibold text-[var(--aurora-deep)] shadow-[0_4px_16px_#623a9614] motion-safe:animate-pop-in">
                       {selectedTeam.kind === 'channel'
                         ? <Hash className="size-5" aria-hidden="true" />
                         : <Users className="size-5" aria-hidden="true" />}
                       <strong className="break-words font-semibold">{selectedTeam.name}</strong>
                     </span>
-                    {orbitPositions.map(({ member, x, y }) => (
+                    {orbitPositions.map(({ member, x, y }, index) => (
                       <button
                         key={member.id}
                         type="button"
                         onClick={() => jumpToPerson(member.id)}
                         title={member.full_name || member.email}
-                        className="absolute grid -translate-x-1/2 -translate-y-[46%] place-items-center gap-1 rounded-lg text-xs text-[var(--aurora-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
-                        style={{ left: `${x}%`, top: `${y}%` }}
+                        className={cn(`absolute grid -translate-x-1/2 -translate-y-[46%] place-items-center gap-1 rounded-lg text-xs text-[var(--aurora-ink)] transition-transform duration-300 ${PARETO_EASE_CLASS} hover:scale-[1.08] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]`)}
+                        style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${index * 55}ms` }}
                       >
-                        <span className="rounded-full shadow-[0_0_0_3px_var(--aurora-canvas),0_3px_9px_#51395a35] transition-shadow hover:shadow-[0_0_0_3px_var(--aurora-purple)]">
+                        <span className={cn(`rounded-full shadow-[0_0_0_3px_var(--aurora-canvas),0_3px_9px_#51395a35] transition-shadow duration-300 ${PARETO_EASE_CLASS} hover:shadow-[0_0_0_3px_var(--aurora-purple)] motion-safe:animate-pop-in`)}>
                           <PersonAvatar
                             name={member.full_name}
                             email={member.email}
@@ -2812,17 +2817,17 @@ export function OrganizationAccessSettings() {
           </p>
         </TabsContent>
 
-        <TabsContent value="functions" className="space-y-4">
+        <TabsContent value="functions" className="space-y-4 motion-safe:animate-enter-smooth">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold tracking-tight text-[var(--aurora-ink)]">Funções profissionais</h2>
               <p className="text-xs text-[var(--aurora-muted)]">Contexto organizacional; função não concede acesso sozinha.</p>
             </div>
-            <Button size="sm" className="gap-1.5" onClick={() => setFunctionFormOpen((open) => !open)}><Plus className="size-3.5" /> Nova função</Button>
+            <Button size="sm" className={`gap-1.5 ${tactilePressClass}`} onClick={() => setFunctionFormOpen((open) => !open)}><Plus className="size-3.5" /> Nova função</Button>
           </div>
 
           {functionFormOpen && (
-            <Card className="rounded-xl border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs">
+            <Card className="rounded-xl border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs motion-safe:animate-slide-up">
               <CardHeader><CardTitle className="text-sm">Criar função</CardTitle><CardDescription>Informe como essa atuação é conhecida na empresa. O identificador técnico é gerado automaticamente.</CardDescription></CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateFunction} className="space-y-4">
@@ -2834,14 +2839,18 @@ export function OrganizationAccessSettings() {
           )}
 
           <div className="grid gap-3 md:grid-cols-2">
-            {functions.map((item) => {
+            {functions.map((item, index) => {
               const assignedUserIds = overviewIndex.activeFunctionUserIdsByFunctionId.get(item.id) ?? new Set<string>()
               const assignedMembers = Array.from(assignedUserIds)
                 .map((id) => memberById.get(id))
                 .filter((member): member is Member => Boolean(member))
 
               return (
-                <Card key={item.id} className={cn('rounded-xl border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs', !item.is_active && 'opacity-60')}>
+                <Card
+                  key={item.id}
+                  style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+                  className={cn(`rounded-xl border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs motion-safe:animate-slide-up transition-shadow duration-300 ${PARETO_EASE_CLASS} hover:shadow-sm`, !item.is_active && 'opacity-60')}
+                >
                   <CardContent className="p-4 space-y-2.5">
                     <div className="flex items-center justify-between gap-3">
                       <p className="font-semibold text-[var(--aurora-ink)]">{item.name}</p>
@@ -2870,7 +2879,7 @@ export function OrganizationAccessSettings() {
           </div>
         </TabsContent>
 
-        <TabsContent value="responsibilities" id="organization-tab-responsibilities" className="space-y-5">
+        <TabsContent value="responsibilities" id="organization-tab-responsibilities" className="space-y-5 motion-safe:animate-enter-smooth">
           <div className={cn('grid grid-cols-2 gap-y-5 border-b border-[var(--aurora-line)] pb-5 sm:grid-cols-4', mobile.kpiGrid)}>
             {[
               { label: 'Pessoas', value: members.length },
@@ -2880,8 +2889,9 @@ export function OrganizationAccessSettings() {
             ].map((metric, index) => (
               <div
                 key={metric.label}
+                style={{ animationDelay: `${index * 55}ms` }}
                 className={cn(
-                  'min-w-0 px-4',
+                  `min-w-0 px-4 motion-safe:animate-enter-smooth`,
                   index === 0 && 'pl-0',
                   index > 0 && 'border-l border-[var(--aurora-line)]',
                   mobile.kpiCard,
@@ -2936,7 +2946,7 @@ export function OrganizationAccessSettings() {
           </div>
 
           {responsibilityFormOpen && (
-            <Card className="rounded-xl border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs">
+            <Card className="rounded-xl border-[var(--aurora-line)] bg-[var(--aurora-canvas)] shadow-xs motion-safe:animate-slide-up">
               <CardHeader><CardTitle className="text-sm">Criar responsabilidade</CardTitle><CardDescription>Defina a atividade e associe somente as capacidades necessárias para executá-la. O identificador técnico é gerado automaticamente.</CardDescription></CardHeader>
               <CardContent>
                 <form onSubmit={handleCreateResponsibility} className="space-y-5">
@@ -2993,7 +3003,7 @@ export function OrganizationAccessSettings() {
               <div className="p-8 text-center text-xs text-[var(--aurora-muted)]">Nenhuma responsabilidade encontrada para esta busca.</div>
             ) : (
               <div className="divide-y divide-[var(--aurora-line)]">
-                {filteredResponsibilities.map((item) => {
+                {filteredResponsibilities.map((item, index) => {
                   const assignedUserIds = overviewIndex.activeResponsibilityUserIdsByResponsibilityId.get(item.id) ?? new Set<string>()
                   const assignedMembers = Array.from(assignedUserIds)
                     .map((id) => memberById.get(id))
@@ -3002,13 +3012,14 @@ export function OrganizationAccessSettings() {
                     <button
                       key={item.id}
                       type="button"
+                      style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
                       onClick={() => {
                         setManagedResponsibilityId(item.id)
                         setResponsibilityAssignUserId('')
                         setResponsibilityAssignReason('')
                       }}
                       className={cn(
-                        'grid w-full grid-cols-1 items-center gap-2 px-4 py-3 text-left text-[13px] transition-colors hover:bg-[var(--aurora-hover)] focus-visible:bg-[var(--aurora-hover)] focus-visible:outline-none sm:grid-cols-[1.55fr_1.15fr_0.35fr_0.6fr_16px] sm:gap-3',
+                        `group/catalog grid w-full grid-cols-1 items-center gap-2 px-4 py-3 text-left text-[13px] transition-[background-color,transform] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.995] hover:bg-[var(--aurora-hover)] focus-visible:bg-[var(--aurora-hover)] focus-visible:outline-none motion-safe:animate-enter-smooth sm:grid-cols-[1.55fr_1.15fr_0.35fr_0.6fr_16px] sm:gap-3`,
                         !item.is_active && 'opacity-60',
                         mobile.catalogRow,
                       )}
@@ -3029,7 +3040,7 @@ export function OrganizationAccessSettings() {
                           <span className="text-xs text-[var(--aurora-muted)]">—</span>
                         )}
                       </span>
-                      <ArrowRight className="hidden size-4 text-[var(--aurora-muted)] sm:block" aria-hidden="true" />
+                      <ArrowRight className={cn(`hidden size-4 text-[var(--aurora-muted)] transition-[transform,color] duration-300 ${PARETO_EASE_CLASS} group-hover/catalog:translate-x-0.5 group-hover/catalog:text-[var(--aurora-deep)] sm:block`)} aria-hidden="true" />
                     </button>
                   )
                 })}
@@ -3038,7 +3049,7 @@ export function OrganizationAccessSettings() {
           </div>
         </TabsContent>
 
-        <TabsContent value="coverage" id="organization-tab-coverage" className="space-y-5">
+        <TabsContent value="coverage" id="organization-tab-coverage" className="space-y-5 motion-safe:animate-enter-smooth">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.07fr)]">
             <section className="min-w-0">
               <h2 className="text-lg font-semibold tracking-[-0.03em] text-[var(--aurora-ink)]">Cobertura temporária</h2>
@@ -3143,7 +3154,7 @@ export function OrganizationAccessSettings() {
                   <Button
                     type="submit"
                     size="sm"
-                    className={cn('h-9 px-3.5 text-xs', auroraPrimaryButtonClass)}
+                    className={cn('group/btn h-9 px-3.5 text-xs', auroraPrimaryButtonClass)}
                     disabled={
                       createCoverage.isPending
                       || !coverageDraft.absent_user_id
@@ -3155,7 +3166,7 @@ export function OrganizationAccessSettings() {
                   >
                     {createCoverage.isPending
                       ? <Spinner size="sm" variant="current" />
-                      : <CalendarSync className="size-3.5" />}
+                      : <CalendarSync className={cn(`size-3.5 transition-transform duration-300 ${PARETO_EASE_CLASS} group-hover/btn:rotate-12`)} />}
                     Criar cobertura
                   </Button>
                 </div>
@@ -3174,7 +3185,7 @@ export function OrganizationAccessSettings() {
                   <span className="grid min-w-0 flex-1 justify-items-center gap-3 text-center text-[13px] font-medium text-[var(--aurora-ink)]">
                     {coverageAbsentMember ? (
                       <>
-                        <span className="rounded-full shadow-[0_0_0_4px_var(--aurora-canvas),0_5px_12px_#37234936]">
+                        <span key={`${coverageAbsentMember.id}-avatar`} className="rounded-full shadow-[0_0_0_4px_var(--aurora-canvas),0_5px_12px_#37234936] motion-safe:animate-pop-in">
                           <PersonAvatar
                             name={coverageAbsentMember.full_name}
                             email={coverageAbsentMember.email}
@@ -3183,7 +3194,9 @@ export function OrganizationAccessSettings() {
                             size="lg"
                           />
                         </span>
-                        <span className="max-w-full truncate">{firstNameOf(coverageAbsentMember.full_name || coverageAbsentMember.email)}</span>
+                        <span key={`${coverageAbsentMember.id}-name`} className="max-w-full truncate motion-safe:animate-enter-smooth">
+                          {firstNameOf(coverageAbsentMember.full_name || coverageAbsentMember.email)}
+                        </span>
                       </>
                     ) : (
                       <>
@@ -3202,7 +3215,7 @@ export function OrganizationAccessSettings() {
                   <span className="grid min-w-0 flex-1 justify-items-center gap-3 text-center text-[13px] font-medium text-[var(--aurora-ink)]">
                     {coverageTargetMember ? (
                       <>
-                        <span className="rounded-full shadow-[0_0_0_4px_var(--aurora-canvas),0_5px_12px_#37234936]">
+                        <span key={`${coverageTargetMember.id}-avatar`} className="rounded-full shadow-[0_0_0_4px_var(--aurora-canvas),0_5px_12px_#37234936] motion-safe:animate-pop-in">
                           <PersonAvatar
                             name={coverageTargetMember.full_name}
                             email={coverageTargetMember.email}
@@ -3211,7 +3224,9 @@ export function OrganizationAccessSettings() {
                             size="lg"
                           />
                         </span>
-                        <span className="max-w-full truncate">{firstNameOf(coverageTargetMember.full_name || coverageTargetMember.email)}</span>
+                        <span key={`${coverageTargetMember.id}-name`} className="max-w-full truncate motion-safe:animate-enter-smooth">
+                          {firstNameOf(coverageTargetMember.full_name || coverageTargetMember.email)}
+                        </span>
                       </>
                     ) : (
                       <>
@@ -3251,7 +3266,7 @@ export function OrganizationAccessSettings() {
               </div>
             ) : (
               <div className="mt-2">
-                {coveragePlans.map((plan: CoveragePlan) => {
+                {coveragePlans.map((plan: CoveragePlan, index) => {
                   const absent = memberById.get(plan.absent_user_id)
                   const targetIds = Array.from(new Set(plan.assignments.map((assignment) => assignment.target_user_id)))
                   const targets = targetIds
@@ -3266,7 +3281,8 @@ export function OrganizationAccessSettings() {
                   return (
                     <div
                       key={plan.id}
-                      className={cn('grid items-center gap-3 border-b border-[var(--aurora-line)] py-3.5 text-xs last:border-b-0 md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)_auto]', mobile.coverageRow)}
+                      style={{ animationDelay: `${Math.min(index, 8) * 45}ms` }}
+                      className={cn(`grid items-center gap-3 border-b border-[var(--aurora-line)] py-3.5 text-xs transition-colors duration-200 ${PARETO_EASE_CLASS} last:border-b-0 motion-safe:animate-enter-smooth md:grid-cols-[minmax(0,0.95fr)_minmax(0,1.35fr)_auto]`, mobile.coverageRow)}
                     >
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <span className="flex min-w-0 items-center gap-2">
@@ -3372,7 +3388,7 @@ export function OrganizationAccessSettings() {
                     {managedTeam.members.map((member) => {
                       const membership = overviewIndex.activeTeamMembershipByTeamUserKey.get(`${managedTeam.id}:${member.id}`)
                       return (
-                        <div key={member.id} className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-xs hover:bg-[var(--aurora-hover)]">
+                        <div key={member.id} className={cn(`flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-xs transition-colors duration-200 ${PARETO_EASE_CLASS} hover:bg-[var(--aurora-hover)] motion-safe:animate-enter-smooth`)}>
                           <PersonAvatar
                             name={member.full_name}
                             email={member.email}
@@ -3505,7 +3521,7 @@ export function OrganizationAccessSettings() {
                   </div>
                   <div className="mt-2 space-y-1">
                     {managedResponsibilityAssignedMembers.map((member) => (
-                      <div key={member.id} className="flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-xs hover:bg-[var(--aurora-hover)]">
+                      <div key={member.id} className={cn(`flex items-center gap-2.5 rounded-lg px-1.5 py-1.5 text-xs transition-colors duration-200 ${PARETO_EASE_CLASS} hover:bg-[var(--aurora-hover)] motion-safe:animate-enter-smooth`)}>
                         <PersonAvatar
                           name={member.full_name}
                           email={member.email}

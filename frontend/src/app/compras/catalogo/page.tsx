@@ -21,6 +21,15 @@ type CatalogExplorerHandleCompat = Partial<
     Record<'openCreate' | 'openNewProduct', () => void>
 >
 
+const BUTTON_MOTION =
+    'group motion-safe:transition-[background-color,border-color,color,box-shadow,transform,translate,scale]! motion-safe:duration-200! motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]! motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.97]'
+
+const ICON_MOTION =
+    'shrink-0 motion-safe:transition-[transform,translate,scale,rotate] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]'
+
+const TAB_MOTION =
+    'group motion-safe:transition-[color,background-color,transform,scale]! motion-safe:duration-200! motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]! motion-safe:active:scale-[0.97]'
+
 function CatalogContent() {
     const router = useRouter()
     const searchParams = useSearchParams()
@@ -65,47 +74,79 @@ function CatalogContent() {
             data-size={auroraScale.size}
             style={auroraScale.zoom !== 1 ? { zoom: auroraScale.zoom } : undefined}
         >
-            <header className={cn(styles.coast, styles.catalogCoast)}>
-                <div className={styles.coastVista} aria-hidden="true">
+            <header className={cn(styles.coast, styles.catalogCoast, 'group')}>
+                <div
+                    className={cn(
+                        styles.coastVista,
+                        'origin-right motion-safe:transition-transform motion-safe:duration-700 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-[1.02]',
+                    )}
+                    aria-hidden="true"
+                >
                     <div style={{ backgroundImage: 'url(/aurora/paisagens/catalogo-claro.svg)' }} />
                     <div style={{ backgroundImage: 'url(/aurora/paisagens/catalogo-escuro.svg)' }} />
                 </div>
                 <div className={styles.coastScrim} aria-hidden="true" />
 
                 <div className={styles.coastCopy}>
-                    <div className={styles.coastTitle}>
+                    <div
+                        className={cn(styles.coastTitle, 'animate-slide-up')}
+                        style={{ animationDelay: '20ms' }}
+                    >
                         <h1>Catálogo</h1>
                         <span className={styles.coastDivider} aria-hidden="true" />
                         <Link
                             href="/tarefas?tab=colaboracao&canal=importacoes"
-                            className={styles.teamButton}
+                            className={cn(styles.teamButton, BUTTON_MOTION)}
                             title="Conversar em #importacoes"
                         >
-                            <MessageSquare className="size-3.5" aria-hidden="true" />
+                            <MessageSquare
+                                className={cn(ICON_MOTION, 'size-3.5 group-hover:-rotate-6')}
+                                aria-hidden="true"
+                            />
                             <span>importacoes</span>
                         </Link>
                     </div>
 
-                    <div className={styles.coastTools}>
+                    <div
+                        key={currentTab}
+                        className={cn(styles.coastTools, 'animate-enter-smooth')}
+                        style={{ animationDelay: '60ms' }}
+                    >
                         {currentTab === 'produtos' ? (
                             <>
                                 <Link
                                     href="/compras/embarques?vista=frota"
-                                    className={styles.coastButton}
+                                    className={cn(styles.coastButton, BUTTON_MOTION)}
                                 >
-                                    <Ship className="size-[15px]" aria-hidden="true" />
+                                    <Ship
+                                        className={cn(ICON_MOTION, 'size-[15px] group-hover:-translate-x-0.5')}
+                                        aria-hidden="true"
+                                    />
                                     <span>Todos os embarques</span>
                                 </Link>
-                                <Link href="/operacoes/inventario" className={styles.coastButton}>
-                                    <Warehouse className="size-[15px]" aria-hidden="true" />
+                                <Link
+                                    href="/operacoes/inventario"
+                                    className={cn(styles.coastButton, BUTTON_MOTION)}
+                                >
+                                    <Warehouse
+                                        className={cn(ICON_MOTION, 'size-[15px] group-hover:scale-110')}
+                                        aria-hidden="true"
+                                    />
                                     <span>Inventário</span>
                                 </Link>
                                 <button
                                     type="button"
                                     onClick={handleNewProduct}
-                                    className={cn(styles.coastButton, styles.coastButtonPrimary)}
+                                    className={cn(
+                                        styles.coastButton,
+                                        styles.coastButtonPrimary,
+                                        BUTTON_MOTION,
+                                    )}
                                 >
-                                    <Plus className="size-[15px]" aria-hidden="true" />
+                                    <Plus
+                                        className={cn(ICON_MOTION, 'size-[15px] group-hover:rotate-90')}
+                                        aria-hidden="true"
+                                    />
                                     <span>Novo Produto</span>
                                 </button>
                             </>
@@ -114,13 +155,26 @@ function CatalogContent() {
                                 <button
                                     type="button"
                                     onClick={handleNewNcm}
-                                    className={cn(styles.coastButton, styles.coastButtonPrimary)}
+                                    className={cn(
+                                        styles.coastButton,
+                                        styles.coastButtonPrimary,
+                                        BUTTON_MOTION,
+                                    )}
                                 >
-                                    <Plus className="size-[15px]" aria-hidden="true" />
+                                    <Plus
+                                        className={cn(ICON_MOTION, 'size-[15px] group-hover:rotate-90')}
+                                        aria-hidden="true"
+                                    />
                                     <span>Novo NCM</span>
                                 </button>
-                                <Link href="/compras/planejamento" className={styles.coastButton}>
-                                    <SlidersHorizontal className="size-[15px]" aria-hidden="true" />
+                                <Link
+                                    href="/compras/planejamento"
+                                    className={cn(styles.coastButton, BUTTON_MOTION)}
+                                >
+                                    <SlidersHorizontal
+                                        className={cn(ICON_MOTION, 'size-[15px] group-hover:-rotate-6')}
+                                        aria-hidden="true"
+                                    />
                                     <span>Premissas</span>
                                 </Link>
                             </>
@@ -130,7 +184,10 @@ function CatalogContent() {
             </header>
 
             <div className={styles.impBody}>
-                <div className={styles.inlineTabs}>
+                <div
+                    className={cn(styles.inlineTabs, 'animate-slide-up')}
+                    style={{ animationDelay: '100ms' }}
+                >
                     <div
                         className={styles.inlineTabsGroup}
                         role="tablist"
@@ -147,10 +204,21 @@ function CatalogContent() {
                                     id={`catalog-tab-${tab.id}`}
                                     aria-selected={isActive}
                                     aria-controls={`catalog-panel-${tab.id}`}
-                                    className={cn(styles.inlineTab, isActive && styles.inlineTabActive)}
+                                    className={cn(
+                                        styles.inlineTab,
+                                        TAB_MOTION,
+                                        isActive && styles.inlineTabActive,
+                                        isActive && 'motion-safe:after:animate-tab-indicator',
+                                    )}
                                     onClick={() => handleTabChange(tab.id)}
                                 >
-                                    <Icon className="size-4 shrink-0" aria-hidden="true" />
+                                    <Icon
+                                        className={cn(
+                                            ICON_MOTION,
+                                            'size-4 group-hover:scale-110 group-active:scale-95',
+                                        )}
+                                        aria-hidden="true"
+                                    />
                                     <span>{tab.label}</span>
                                 </button>
                             )
@@ -160,19 +228,21 @@ function CatalogContent() {
 
                 {currentTab === 'produtos' ? (
                     <div
+                        key="catalog-panel-produtos"
                         role="tabpanel"
                         id="catalog-panel-produtos"
                         aria-labelledby="catalog-tab-produtos"
-                        className="animate-page-enter min-w-0"
+                        className="animate-enter-smooth min-w-0"
                     >
                         <CatalogExplorer ref={explorerRef} />
                     </div>
                 ) : (
                     <div
+                        key="catalog-panel-tributos"
                         role="tabpanel"
                         id="catalog-panel-tributos"
                         aria-labelledby="catalog-tab-tributos"
-                        className="animate-page-enter min-w-0 pt-5"
+                        className="animate-enter-smooth min-w-0 pt-5"
                     >
                         <TaxesManager />
                     </div>

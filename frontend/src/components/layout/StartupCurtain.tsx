@@ -121,6 +121,9 @@ export function StartupCurtain({ ready, collapsed, children }: StartupCurtainPro
           <p className={styles.status} role="status">
             {canOpen ? `Abrindo ${product}…` : `Inicializando ${product}…`}
           </p>
+          <div className={styles.progress} aria-hidden="true">
+            <span className={styles.progressBar} />
+          </div>
         </div>
       )}
     </div>

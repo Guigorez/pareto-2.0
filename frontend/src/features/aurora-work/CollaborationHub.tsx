@@ -153,7 +153,7 @@ export function CollaborationHub({
     return (
       <div className={cn("flex h-[640px] items-center justify-center rounded-2xl border border-border bg-card", className)}>
         <div className="flex items-center gap-2 text-xs text-muted-foreground">
-          <span className="size-3 animate-spin rounded-full border-2 border-[#7753d9]/30 border-t-[#7753d9]" /> Abrindo a Aurora…
+          <span className="size-3 animate-spin rounded-full border-2 border-[#7753d9]/30 border-t-[#7753d9] motion-reduce:animate-none" /> Abrindo a Aurora…
         </div>
       </div>
     )

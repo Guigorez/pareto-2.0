@@ -639,6 +639,10 @@ export default function TaxesManager() {
                             >
                                 ← Lista de NCMs
                             </button>
+                            <div
+                                key={selectedNcm.ncm_code}
+                                className={styles.detailBody}
+                            >
                             <div className={styles.customsPass}>
                                 <StampArt />
                                 <small>
@@ -765,6 +769,7 @@ export default function TaxesManager() {
                                     <Trash2 size={14} aria-hidden="true" />
                                     Excluir NCM
                                 </button>
+                            </div>
                             </div>
                         </>
                     ) : (

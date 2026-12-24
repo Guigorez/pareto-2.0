@@ -43,7 +43,10 @@ function BreadcrumbLink({
   return (
     <Comp
       data-slot="breadcrumb-link"
-      className={cn("hover:text-foreground transition-colors", className)}
+      className={cn(
+        "inline-flex items-center gap-1 rounded-sm transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-foreground motion-safe:hover:-translate-y-px motion-safe:active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 motion-reduce:transition-none motion-reduce:transform-none",
+        className
+      )}
       {...props}
     />
   )
@@ -72,7 +75,7 @@ function BreadcrumbSeparator({
       data-slot="breadcrumb-separator"
       role="presentation"
       aria-hidden="true"
-      className={cn("[&>svg]:size-3.5", className)}
+      className={cn("[&>svg]:size-3.5 [&>svg]:transition-transform [&>svg]:duration-200 [&>svg]:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:[&>svg]:translate-x-0.5 motion-reduce:[&>svg]:transition-none motion-reduce:[&>svg]:transform-none", className)}
       {...props}
     >
       {children ?? <ChevronRight />}
@@ -89,7 +92,7 @@ function BreadcrumbEllipsis({
       data-slot="breadcrumb-ellipsis"
       role="presentation"
       aria-hidden="true"
-      className={cn("flex size-9 items-center justify-center", className)}
+      className={cn("flex size-9 items-center justify-center rounded-md transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-muted/60 hover:text-foreground motion-safe:active:scale-[0.95] motion-reduce:transition-none motion-reduce:transform-none", className)}
       {...props}
     >
       <MoreHorizontal className="size-4" />

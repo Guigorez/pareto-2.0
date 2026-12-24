@@ -133,7 +133,7 @@ export function BrandLogo({
   return (
     <div
       className={cn(
-        "inline-flex items-center justify-center shrink-0 overflow-hidden select-none",
+        "group/logo inline-flex items-center justify-center shrink-0 overflow-hidden select-none",
         roundedClasses,
         className
       )}
@@ -146,7 +146,10 @@ export function BrandLogo({
       <img
         src={resolvedSrc}
         alt={resolvedAlt}
-        className={cn("w-full h-full object-contain", imageClassName)}
+        className={cn(
+          "w-full h-full object-contain transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/logo:scale-[1.06] motion-reduce:transition-none motion-reduce:transform-none",
+          imageClassName
+        )}
         loading={priority ? "eager" : "lazy"}
       />
     </div>

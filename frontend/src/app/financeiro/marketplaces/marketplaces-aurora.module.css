@@ -7,6 +7,8 @@
   --mp-coral: #b84e61;
   --mp-warn-ink: #8a5414;
   --mp-error-ink: #9f3247;
+  --mp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mp-ease-soft: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   min-width: 0;
   width: 100%;
@@ -30,6 +32,81 @@
   --mp-error-ink: #ffb4bf;
   background: var(--aurora-canvas, #242132);
   color: var(--aurora-ink, #f1edf9);
+}
+
+/* ---------------------------------------------------------------------------
+   Movimento · entradas escalonadas e micro-interações táteis
+   --------------------------------------------------------------------------- */
+@keyframes mpRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mpFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mpPop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mpDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mpUnderline {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes mpSegmentGrow {
+  from {
+    opacity: 0;
+    transform: scaleX(0.2);
+  }
+  to {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes mpDotPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--aurora-green, #118366) 40%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--aurora-green, #118366) 0%, transparent);
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -75,7 +152,7 @@
 
 .coastVista > :last-child {
   opacity: 0;
-  transition: opacity 300ms ease;
+  transition: opacity 480ms var(--mp-ease);
 }
 
 :global(.dark) .coastVista > :last-child,
@@ -109,6 +186,16 @@
   align-items: center;
   gap: 9px;
   min-width: 0;
+  animation: mpRise 520ms var(--mp-ease) both;
+}
+
+.coastTools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  animation: mpRise 560ms var(--mp-ease) 80ms both;
 }
 
 .coastTitle h1 {
@@ -142,7 +229,9 @@
   line-height: 1.45;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--mp-ease),
+    transform 180ms var(--mp-ease);
 }
 
 .teamButton span {
@@ -155,6 +244,10 @@
   background: #80599618;
 }
 
+.teamButton:active {
+  transform: scale(0.97);
+}
+
 :global(.dark) .teamButton:hover,
 :global([data-theme="dark"]) .teamButton:hover {
   background: #ffffff14;
@@ -163,14 +256,6 @@
 .teamButton:focus-visible {
   outline: 2px solid var(--aurora-purple, #7753d9);
   outline-offset: 2px;
-}
-
-.coastTools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 9px;
-  min-width: 0;
 }
 
 .coastButton {
@@ -194,7 +279,12 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--mp-ease),
+    border-color 180ms var(--mp-ease),
+    color 180ms var(--mp-ease),
+    transform 180ms var(--mp-ease),
+    box-shadow 180ms var(--mp-ease);
 }
 
 :global(.dark) .coastButton,
@@ -206,6 +296,12 @@
 .coastButton:hover {
   background: var(--aurora-canvas, #ffffff);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -10px rgba(88, 55, 80, 0.45);
+}
+
+.coastButton:active {
+  transform: translateY(0) scale(0.97);
 }
 
 .coastButton:focus-visible {
@@ -261,13 +357,16 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition:
+    color 180ms var(--mp-ease),
+    transform 180ms var(--mp-ease);
 }
 
 .planTab svg {
   flex: none;
   width: 16px;
   height: 16px;
+  transition: transform 260ms var(--mp-ease);
 }
 
 .tabLabelShort {
@@ -276,6 +375,14 @@
 
 .planTab:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.planTab:hover svg {
+  transform: translateY(-1px) scale(1.05);
+}
+
+.planTab:active {
+  transform: scale(0.98);
 }
 
 .planTabActive,
@@ -291,6 +398,8 @@
   height: 2px;
   border-radius: 3px;
   background: var(--aurora-purple, #7753d9);
+  transform-origin: left center;
+  animation: mpUnderline 300ms var(--mp-ease) both;
 }
 
 .planTab:focus-visible {
@@ -308,6 +417,30 @@
   display: grid;
   gap: 20px;
   min-width: 0;
+}
+
+.tabPanel > * {
+  animation: mpRise 460ms var(--mp-ease) both;
+}
+
+.tabPanel > :nth-child(1) {
+  animation-delay: 20ms;
+}
+
+.tabPanel > :nth-child(2) {
+  animation-delay: 90ms;
+}
+
+.tabPanel > :nth-child(3) {
+  animation-delay: 160ms;
+}
+
+.tabPanel > :nth-child(4) {
+  animation-delay: 230ms;
+}
+
+.tabPanel > :nth-child(n + 5) {
+  animation-delay: 290ms;
 }
 
 /* ---------------------------------------------------------------------------
@@ -332,10 +465,11 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
+    background-color 180ms var(--mp-ease),
+    border-color 180ms var(--mp-ease),
+    color 180ms var(--mp-ease),
+    box-shadow 220ms var(--mp-ease),
+    transform 180ms var(--mp-ease);
 }
 
 .actionPrimary {
@@ -347,6 +481,31 @@
 .actionPrimary:hover:not(:disabled) {
   background: color-mix(in srgb, var(--aurora-purple, #7753d9) 86%, #000000);
   color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 22px -12px color-mix(in srgb, var(--aurora-purple, #7753d9) 85%, transparent);
+}
+
+.actionPrimary:active:not(:disabled),
+.actionSecondary:active:not(:disabled),
+.actionGhost:active:not(:disabled) {
+  transform: translateY(0) scale(0.975);
+}
+
+.actionPrimary svg,
+.actionSecondary svg,
+.actionGhost svg {
+  transition: transform 220ms var(--mp-ease);
+}
+
+.actionPrimary:hover:not(:disabled) svg,
+.actionSecondary:hover:not(:disabled) svg {
+  transform: translateX(1px);
+}
+
+.actionPrimary:disabled svg,
+.actionSecondary:disabled svg,
+.actionGhost:disabled svg {
+  transform: none;
 }
 
 :global(.dark) .actionPrimary,
@@ -369,6 +528,8 @@
   border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 32%, var(--aurora-line, #eae8ee));
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 16px -12px rgba(36, 33, 46, 0.28);
 }
 
 .actionGhost {
@@ -380,6 +541,7 @@
 .actionGhost:hover:not(:disabled) {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-ink, #24212e);
+  transform: translateY(-1px);
 }
 
 .actionPrimary:disabled,
@@ -447,6 +609,14 @@
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
+  transition:
+    background-color 260ms var(--mp-ease),
+    color 260ms var(--mp-ease),
+    transform 260ms var(--mp-ease);
+}
+
+.sectionHead:hover .stepBadge {
+  transform: translateY(-1px) scale(1.04);
 }
 
 .stepBadgeDone {
@@ -498,6 +668,9 @@
   border-radius: 16px;
   background: var(--aurora-panel, #fcfbfd);
   box-shadow: 0 1px 2px rgba(36, 33, 46, 0.03);
+  transition:
+    border-color 260ms var(--mp-ease),
+    box-shadow 260ms var(--mp-ease);
 }
 
 :global(.dark) .panel,
@@ -537,11 +710,18 @@
   border-right: 1px dashed var(--aurora-line, #eae8ee);
   background: color-mix(in srgb, var(--aurora-hover, #f6f5fa) 55%, var(--aurora-panel, #fcfbfd));
   cursor: pointer;
-  transition: background-color 150ms ease;
+  transition:
+    background-color 220ms var(--mp-ease),
+    box-shadow 260ms var(--mp-ease),
+    transform 260ms var(--mp-ease);
 }
 
 .dropzone:hover {
   background: var(--aurora-hover, #f6f5fa);
+}
+
+.dropzone:hover .dropIcon {
+  transform: translateY(-2px) scale(1.04);
 }
 
 .dropzone:focus-visible {
@@ -552,6 +732,12 @@
 .dropzoneActive {
   background: color-mix(in srgb, var(--aurora-purple, #7753d9) 10%, var(--aurora-panel, #fcfbfd));
   box-shadow: inset 0 0 0 1.5px var(--aurora-purple, #7753d9);
+  transform: scale(1.006);
+}
+
+.dropzoneActive .dropIcon {
+  transform: translateY(-3px) scale(1.08);
+  box-shadow: 0 10px 20px -12px color-mix(in srgb, var(--aurora-purple, #7753d9) 70%, transparent);
 }
 
 .dropzoneDisabled {
@@ -574,6 +760,9 @@
   border-radius: 14px;
   background: var(--aurora-tint, #f0ebff);
   color: var(--aurora-purple, #7753d9);
+  transition:
+    transform 320ms var(--mp-ease),
+    box-shadow 320ms var(--mp-ease);
 }
 
 .dropTitle {
@@ -633,10 +822,12 @@
   height: 7px;
   flex: none;
   border-radius: 50%;
+  transition: background-color 260ms var(--mp-ease);
 }
 
 .statusDotOnline {
   background: var(--aurora-green, #118366);
+  animation: mpDotPulse 2.4s var(--mp-ease-soft) 1;
 }
 
 .statusDotWarning {
@@ -663,6 +854,15 @@
   border: 1px solid var(--aurora-line, #eae8ee);
   border-radius: 12px;
   background: var(--aurora-canvas, #ffffff);
+  animation: mpPop 360ms var(--mp-ease) both;
+  transition:
+    border-color 220ms var(--mp-ease),
+    box-shadow 220ms var(--mp-ease);
+}
+
+.stagedBox:hover {
+  border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 28%, var(--aurora-line, #eae8ee));
+  box-shadow: 0 8px 18px -16px rgba(36, 33, 46, 0.42);
 }
 
 .stagedCopy {
@@ -712,6 +912,7 @@
   padding: 10px 12px;
   font-size: 11.5px;
   line-height: 1.5;
+  animation: mpDrop 340ms var(--mp-ease) both;
 }
 
 .noticeWarn {
@@ -757,6 +958,23 @@
   display: grid;
   gap: 4px;
   min-width: 0;
+  animation: mpPop 440ms var(--mp-ease) both;
+}
+
+.summaryMetric:nth-child(1) {
+  animation-delay: 40ms;
+}
+
+.summaryMetric:nth-child(2) {
+  animation-delay: 110ms;
+}
+
+.summaryMetric:nth-child(3) {
+  animation-delay: 180ms;
+}
+
+.summaryMetric:nth-child(4) {
+  animation-delay: 250ms;
 }
 
 .metricLabelSm {
@@ -828,6 +1046,25 @@
   border: 1px solid var(--aurora-line, #eae8ee);
   border-radius: 12px;
   background: var(--aurora-canvas, #ffffff);
+  animation: mpRise 440ms var(--mp-ease) both;
+  transition:
+    border-color 220ms var(--mp-ease),
+    box-shadow 220ms var(--mp-ease),
+    transform 220ms var(--mp-ease);
+}
+
+.statBox:nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.statBox:nth-child(2) {
+  animation-delay: 130ms;
+}
+
+.statBox:hover {
+  border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 24%, var(--aurora-line, #eae8ee));
+  box-shadow: 0 10px 20px -18px rgba(36, 33, 46, 0.45);
+  transform: translateY(-1px);
 }
 
 .statValue {
@@ -1001,11 +1238,17 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition:
+    color 180ms var(--mp-ease),
+    transform 180ms var(--mp-ease);
 }
 
 .subTab:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.subTab:active {
+  transform: scale(0.98);
 }
 
 .subTabActive,
@@ -1021,6 +1264,8 @@
   height: 2px;
   border-radius: 3px;
   background: var(--aurora-purple, #7753d9);
+  transform-origin: left center;
+  animation: mpUnderline 280ms var(--mp-ease) both;
 }
 
 .subTab:focus-visible {
@@ -1077,7 +1322,10 @@
   font: inherit;
   font-size: 12px;
   outline: none;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 200ms var(--mp-ease),
+    box-shadow 220ms var(--mp-ease),
+    background-color 200ms var(--mp-ease);
 }
 
 .searchInput::placeholder {
@@ -1123,6 +1371,7 @@
   text-align: left;
   font-size: 12px;
   white-space: nowrap;
+  animation: mpFade 380ms var(--mp-ease) both;
 }
 
 .dataTable thead th {
@@ -1150,11 +1399,17 @@
 }
 
 .dataTable tbody tr {
-  transition: background-color 120ms ease;
+  transition:
+    background-color 200ms var(--mp-ease),
+    box-shadow 200ms var(--mp-ease);
 }
 
 .dataTable tbody tr:hover {
   background: var(--aurora-hover, #f6f5fa);
+}
+
+.dataTable tbody tr.clickableRow:active {
+  box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--aurora-purple, #7753d9) 5%, transparent);
 }
 
 .dataTable thead th.num,
@@ -1370,14 +1625,18 @@
   height: 100%;
   border-radius: inherit;
   background: var(--aurora-green, #118366);
-  transition: width 300ms ease;
+  transition: width 640ms var(--mp-ease);
+  animation: mpSegmentGrow 640ms var(--mp-ease) both;
+  transform-origin: left center;
 }
 
 .meterFillCoral {
   height: 100%;
   border-radius: inherit;
   background: var(--mp-coral);
-  transition: width 300ms ease;
+  transition: width 640ms var(--mp-ease);
+  animation: mpSegmentGrow 640ms var(--mp-ease) both;
+  transform-origin: left center;
 }
 
 .insetPanel {
@@ -1388,6 +1647,15 @@
   border-radius: 12px;
   background: var(--aurora-canvas, #ffffff);
   font-size: 12px;
+  animation: mpPop 420ms var(--mp-ease) 80ms both;
+  transition:
+    border-color 220ms var(--mp-ease),
+    box-shadow 220ms var(--mp-ease);
+}
+
+.insetPanel:hover {
+  border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 22%, var(--aurora-line, #eae8ee));
+  box-shadow: 0 8px 16px -14px rgba(36, 33, 46, 0.38);
 }
 
 .insetLabel {
@@ -1434,6 +1702,37 @@
   border-radius: 10px;
   background: var(--aurora-canvas, #ffffff);
   font-size: 11.5px;
+  animation: mpPop 400ms var(--mp-ease) both;
+  transition:
+    border-color 220ms var(--mp-ease),
+    box-shadow 220ms var(--mp-ease),
+    transform 220ms var(--mp-ease);
+}
+
+.productCard:nth-child(1) {
+  animation-delay: 40ms;
+}
+
+.productCard:nth-child(2) {
+  animation-delay: 90ms;
+}
+
+.productCard:nth-child(3) {
+  animation-delay: 140ms;
+}
+
+.productCard:nth-child(4) {
+  animation-delay: 190ms;
+}
+
+.productCard:nth-child(n + 5) {
+  animation-delay: 240ms;
+}
+
+.productCard:hover {
+  border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 26%, var(--aurora-line, #eae8ee));
+  box-shadow: 0 8px 16px -14px rgba(36, 33, 46, 0.4);
+  transform: translateY(-1px);
 }
 
 .productName {
@@ -1474,6 +1773,25 @@
   padding-inline: var(--h-space);
   color: var(--aurora-muted, #736f7e);
   font-size: 13px;
+  border-radius: 10px;
+  animation: mpRise 480ms var(--mp-ease) both;
+  transition: color 220ms var(--mp-ease);
+}
+
+.metric:nth-child(1) {
+  animation-delay: 40ms;
+}
+
+.metric:nth-child(2) {
+  animation-delay: 110ms;
+}
+
+.metric:nth-child(3) {
+  animation-delay: 180ms;
+}
+
+.metric:nth-child(4) {
+  animation-delay: 250ms;
 }
 
 .metric:first-child {
@@ -1559,11 +1877,36 @@
   height: 100%;
   min-width: 3px;
   flex-shrink: 1;
-  transition: filter 140ms ease;
+  transform-origin: left center;
+  animation: mpSegmentGrow 620ms var(--mp-ease) both;
+  transition:
+    filter 220ms var(--mp-ease),
+    opacity 220ms var(--mp-ease);
+}
+
+.mixSegment:nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.mixSegment:nth-child(2) {
+  animation-delay: 130ms;
+}
+
+.mixSegment:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+.mixSegment:nth-child(4) {
+  animation-delay: 270ms;
+}
+
+.mixSegment:nth-child(n + 5) {
+  animation-delay: 340ms;
 }
 
 .mixSegment:hover {
   filter: brightness(1.08);
+  opacity: 0.92;
 }
 
 .mixEmpty {
@@ -1617,7 +1960,30 @@
 }
 
 .channelTable tbody tr {
-  transition: background-color 140ms ease;
+  animation: mpFade 420ms var(--mp-ease) both;
+  transition:
+    background-color 200ms var(--mp-ease),
+    transform 200ms var(--mp-ease);
+}
+
+.channelTable tbody tr:nth-child(1) {
+  animation-delay: 80ms;
+}
+
+.channelTable tbody tr:nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.channelTable tbody tr:nth-child(3) {
+  animation-delay: 200ms;
+}
+
+.channelTable tbody tr:nth-child(4) {
+  animation-delay: 260ms;
+}
+
+.channelTable tbody tr:nth-child(n + 5) {
+  animation-delay: 320ms;
 }
 
 .channelTable tbody tr:hover {
@@ -1647,6 +2013,11 @@
   overflow: hidden;
   border-radius: 8px;
   color: var(--aurora-deep, #6842c2);
+  transition: transform 260ms var(--mp-ease);
+}
+
+.channelTable tbody tr:hover .channelLogo {
+  transform: scale(1.06);
 }
 
 .channelLogoImg {
@@ -1666,6 +2037,14 @@
   font-weight: 520;
   line-height: 1.15;
   white-space: nowrap;
+  transition:
+    background-color 200ms var(--mp-ease),
+    color 200ms var(--mp-ease),
+    transform 200ms var(--mp-ease);
+}
+
+.channelTable tbody tr:hover .statusPill {
+  transform: translateY(-1px);
 }
 
 .statusConferido {
@@ -1687,6 +2066,14 @@
   width: 15px;
   height: 15px;
   margin-left: auto;
+  transition:
+    transform 260ms var(--mp-ease),
+    color 200ms var(--mp-ease);
+}
+
+.channelTable tbody tr:hover .rowArrow {
+  color: var(--aurora-purple, #7753d9);
+  transform: translateX(3px);
 }
 
 .matchNote {
@@ -2887,19 +3274,44 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .coastVista > :last-child,
-  .coastButton,
-  .teamButton,
-  .planTab,
-  .subTab,
-  .actionPrimary,
-  .actionSecondary,
-  .actionGhost,
+  .coastTitle,
+  .coastTools,
+  .tabPanel > *,
+  .metric,
+  .summaryMetric,
+  .statBox,
+  .stagedBox,
+  .notice,
+  .productCard,
+  .insetPanel,
   .mixSegment,
   .meterFillGreen,
   .meterFillCoral,
   .channelTable tbody tr,
-  .dataTable tbody tr {
-    transition: none;
+  .dataTable,
+  .statusDotOnline,
+  .planTabActive::after,
+  .subTabActive::after {
+    animation: none !important;
+  }
+
+  .page *,
+  .page *::before,
+  .page *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+
+  .actionPrimary:hover:not(:disabled),
+  .actionSecondary:hover:not(:disabled),
+  .actionGhost:hover:not(:disabled),
+  .coastButton:hover,
+  .dropzoneActive,
+  .statBox:hover,
+  .productCard:hover,
+  .insetPanel:hover {
+    transform: none;
   }
 }

@@ -130,6 +130,121 @@ function formatPercent(value: number): string {
   }
 }
 
+const PLANNING_STYLES = `
+  .import-plan-stack-seg,
+  .import-plan-share-fill {
+    transform-origin: left center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .import-plan-hero > * {
+      animation: import-plan-rise 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    .import-plan-hero > :nth-child(2) {
+      animation-delay: 70ms;
+    }
+    button.import-plan-line {
+      transition:
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: import-plan-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    button.import-plan-line:hover {
+      transform: translateX(2px);
+    }
+    button.import-plan-line:active {
+      transform: translateX(1px) scale(0.995);
+    }
+    button.import-plan-line .import-plan-chevron {
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-plan-line:hover .import-plan-chevron,
+    button.import-plan-line:focus-visible .import-plan-chevron {
+      transform: translateX(2px);
+    }
+    .import-plan-stack-seg {
+      animation: import-plan-bar-grow 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    button.import-plan-btn {
+      transition:
+        background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-plan-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 18px -14px rgba(33, 20, 68, 0.6);
+    }
+    button.import-plan-btn:active {
+      transform: translateY(0) scale(0.98);
+    }
+    button.import-plan-btn svg {
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-plan-btn:hover svg {
+      transform: scale(1.06);
+    }
+    .import-plan-head {
+      animation: import-plan-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) 40ms backwards;
+    }
+    button.import-plan-row {
+      transition:
+        background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: import-plan-rise 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    button.import-plan-row:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px -18px rgba(33, 20, 68, 0.55);
+    }
+    button.import-plan-row:active {
+      transform: translateY(0) scale(0.996);
+    }
+    button.import-plan-row .import-plan-chevron {
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-plan-row:hover .import-plan-chevron,
+    button.import-plan-row:focus-visible .import-plan-chevron {
+      transform: translateX(2px);
+    }
+    .import-plan-share-fill {
+      animation: import-plan-bar-grow 560ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      transition:
+        filter 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        width 360ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-plan-row:hover .import-plan-share-fill {
+      filter: saturate(1.12) brightness(1.03);
+    }
+    .import-plan-empty {
+      animation: import-plan-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+  }
+  @keyframes import-plan-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes import-plan-bar-grow {
+    from {
+      opacity: 0.35;
+      transform: scaleX(0);
+    }
+    to {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+`;
+
 function clampPercent(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.max(0, Math.min(100, value));
@@ -488,8 +603,9 @@ export function ImportPlanningOverview({
 
   return (
     <>
+      <style>{PLANNING_STYLES}</style>
       <div
-        className={styles.planHero}
+        className={cx(styles.planHero, "import-plan-hero")}
         style={{
           paddingBottom: 0,
           borderBottom: "none",
@@ -539,27 +655,31 @@ export function ImportPlanningOverview({
           <div className={styles.costStackedBar} aria-hidden="true">
             {payments
               .filter((payment) => payment.weight > 0)
-              .map((payment) => (
+              .map((payment, index) => (
                 <i
                   key={payment.key}
+                  className="import-plan-stack-seg"
                   style={{
                     flexGrow: payment.weight,
                     flexBasis: 0,
                     background: payment.color,
+                    animationDelay: `${80 + index * 60}ms`,
                   }}
                 />
               ))}
           </div>
 
           <div>
-            {payments.map((payment) => (
+            {payments.map((payment, index) => (
               <button
                 key={payment.key}
                 type="button"
                 className={cx(
                   styles.costLine,
                   "w-full cursor-pointer text-left",
+                  "import-plan-line",
                 )}
+                style={{ animationDelay: `${140 + index * 55}ms` }}
                 onClick={onOpenFinanceiro}
                 aria-label={`${payment.name} — ${formatPercent(payment.percent)} — ${formatBrl(payment.amountBrl)} — abrir financeiro`}
               >
@@ -579,7 +699,7 @@ export function ImportPlanningOverview({
                   <ChevronRight
                     size={14}
                     aria-hidden="true"
-                    className={styles.hubChevron}
+                    className={cx(styles.hubChevron, "import-plan-chevron")}
                   />
                 </span>
               </button>
@@ -589,7 +709,7 @@ export function ImportPlanningOverview({
           <div className={styles.costActions}>
             <button
               type="button"
-              className={styles.costPrimaryBtn}
+              className={cx(styles.costPrimaryBtn, "import-plan-btn")}
               onClick={onOpenPremissas}
             >
               <SlidersHorizontal size={15} aria-hidden="true" />
@@ -597,7 +717,7 @@ export function ImportPlanningOverview({
             </button>
             <button
               type="button"
-              className={styles.costSecondaryBtn}
+              className={cx(styles.costSecondaryBtn, "import-plan-btn")}
               onClick={onOpenPrecoDefinitivo}
             >
               <ReceiptText size={15} aria-hidden="true" />
@@ -616,7 +736,7 @@ export function ImportPlanningOverview({
         }}
         aria-label="Produtos da carga"
       >
-        <div className={styles.panelHead}>
+        <div className={cx(styles.panelHead, "import-plan-head")}>
           <h2 className={styles.panelTitle}>
             Produtos da carga
             <span className={styles.panelMeta}>{segments.length}</span>
@@ -649,7 +769,7 @@ export function ImportPlanningOverview({
 
         <div>
           {segments.length === 0 ? (
-            <div className={styles.emptyBlock}>
+            <div className={cx(styles.emptyBlock, "import-plan-empty")}>
               <Package size={22} aria-hidden="true" />
               <b>Nenhum produto na carga</b>
               <p>
@@ -658,7 +778,8 @@ export function ImportPlanningOverview({
               </p>
             </div>
           ) : (
-            segments.map((segment) => {
+            segments.map((segment, index) => {
+              const rowDelay = Math.min(80 + index * 36, 320);
               const photoUrl =
                 segment.photoUrl ??
                 photoBySku.get(segment.sku) ??
@@ -674,7 +795,12 @@ export function ImportPlanningOverview({
                 <Fragment key={segment.key}>
                   <button
                     type="button"
-                    className={cx(styles.hubRow, styles.voyageProdGrid)}
+                    className={cx(
+                      styles.hubRow,
+                      styles.voyageProdGrid,
+                      "import-plan-row",
+                    )}
+                    style={{ animationDelay: `${rowDelay}ms` }}
                     onClick={() => onOpenProduct(segment.sku)}
                     aria-label={`${segment.name} — ${segment.sku} — abrir produto`}
                   >
@@ -695,10 +821,14 @@ export function ImportPlanningOverview({
                     <span className={styles.shareBarWrap}>
                       <span className={styles.shareTrack}>
                         <i
-                          className={styles.shareFill}
+                          className={cx(
+                            styles.shareFill,
+                            "import-plan-share-fill",
+                          )}
                           style={{
                             ...shareStyle,
                             width: `${sharePct}%`,
+                            animationDelay: `${rowDelay + 120}ms`,
                           }}
                         />
                       </span>
@@ -708,7 +838,7 @@ export function ImportPlanningOverview({
                     <ChevronRight
                       size={15}
                       aria-hidden="true"
-                      className={styles.hubChevron}
+                      className={cx(styles.hubChevron, "import-plan-chevron")}
                     />
                   </button>
                 </Fragment>

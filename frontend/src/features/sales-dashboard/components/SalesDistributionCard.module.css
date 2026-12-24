@@ -7,6 +7,12 @@
     --map-tint: var(--aurora-tint, #f0ebff);
     --rank-hover: var(--aurora-hover, #f6f5fa);
     --graph: clamp(196px, 18.8cqw, 251px);
+    /* Movimento orgânico — mesma curva e ritmo do GoalDial. */
+    --dist-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --dist-dur-fast: 150ms;
+    --dist-dur: 240ms;
+    --dist-dur-slow: 420ms;
+    --dist-dur-value: 520ms;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -69,11 +75,20 @@
     line-height: 1.35;
     white-space: nowrap;
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color var(--dist-dur-fast) var(--dist-ease),
+        color var(--dist-dur-fast) var(--dist-ease),
+        box-shadow var(--dist-dur) var(--dist-ease),
+        transform var(--dist-dur-fast) var(--dist-ease);
 }
 
 .choiceButton:hover:not(:disabled) {
     color: var(--aurora-deep, #6842c2);
+}
+
+.choiceButton:active:not(:disabled) {
+    transform: scale(0.96);
 }
 
 .choiceButton:focus-visible {
@@ -128,7 +143,14 @@
     fill: color-mix(in srgb, var(--aurora-purple, #7753d9) var(--strength, 0%), var(--map-tint));
     stroke: var(--aurora-canvas, #fff);
     stroke-width: 1.2;
-    transition: fill 180ms ease;
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+        fill var(--dist-dur) var(--dist-ease),
+        stroke var(--dist-dur) var(--dist-ease),
+        stroke-width var(--dist-dur) var(--dist-ease),
+        transform var(--dist-dur-slow) var(--dist-ease),
+        filter var(--dist-dur-slow) var(--dist-ease);
 }
 
 .mapState[tabindex] {
@@ -143,6 +165,19 @@
 .mapState:hover,
 .mapState:focus-visible {
     fill: #ee946a;
+    stroke-width: 1.6;
+    transform: scale(1.035);
+    filter: drop-shadow(0 2px 3px rgb(238 148 106 / 0.35));
+}
+
+.mapState.mapStateSelected,
+.mapState.mapStateSelected:hover,
+.mapState.mapStateSelected:focus-visible {
+    fill: #ee946a;
+    stroke: var(--aurora-purple, #7753d9);
+    stroke-width: 1.8;
+    transform: scale(1.045);
+    filter: drop-shadow(0 3px 5px rgb(119 83 217 / 0.38));
 }
 
 /* Ranking */
@@ -161,6 +196,11 @@
     display: flex;
     margin: 0;
     padding: 0;
+}
+
+.rankRow {
+    min-width: 0;
+    width: 100%;
 }
 
 .rankingScroll {
@@ -194,7 +234,12 @@
     letter-spacing: -0.012em;
     text-align: left;
     cursor: pointer;
-    transition: background-color 140ms ease, box-shadow 140ms ease;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        background-color var(--dist-dur-fast) var(--dist-ease),
+        box-shadow var(--dist-dur) var(--dist-ease),
+        color var(--dist-dur-fast) var(--dist-ease),
+        transform var(--dist-dur-fast) var(--dist-ease);
 }
 
 .rankItem:disabled {
@@ -206,20 +251,36 @@
     outline-offset: -2px;
 }
 
-.rankItem:hover,
+.rankItem:hover:not(:disabled),
 .rankItemHovered {
     background: var(--rank-hover);
 }
 
+.rankItem:hover:not(:disabled) {
+    transform: translateX(2px);
+}
+
+.rankItem:active:not(:disabled) {
+    transform: scale(0.992);
+}
+
 .rankItemActive,
-.rankItemActive:hover {
+.rankItemActive:hover:not(:disabled) {
     background: var(--aurora-tint, #f0ebff);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aurora-purple, #7753d9) 35%, transparent);
+}
+
+.rankItemActive:hover:not(:disabled) {
+    transform: none;
 }
 
 .rankItemActive .rankName {
     color: var(--aurora-deep, #6842c2);
     font-weight: 600;
+}
+
+.rankItemActive .rankShare {
+    color: var(--aurora-deep, #6842c2);
 }
 
 .rankDot {
@@ -228,6 +289,18 @@
     height: 8px;
     border-radius: 3px;
     background: color-mix(in srgb, var(--aurora-purple, #7753d9) var(--strength, 0%), var(--map-tint));
+    transition: transform var(--dist-dur) var(--dist-ease), box-shadow var(--dist-dur) var(--dist-ease);
+}
+
+.rankItem:hover:not(:disabled) .rankDot,
+.rankItemHovered .rankDot {
+    transform: scale(1.18);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--aurora-purple, #7753d9) 14%, transparent);
+}
+
+.rankItemActive .rankDot,
+.rankItemActive:hover:not(:disabled) .rankDot {
+    transform: scale(1.12);
 }
 
 /* Marca do canal — logo 23×23 com cantos de 7px, como no protótipo. */
@@ -241,6 +314,11 @@
     overflow: hidden;
     border-radius: 7px;
     background: transparent;
+    transition: transform var(--dist-dur) var(--dist-ease), box-shadow var(--dist-dur) var(--dist-ease);
+}
+
+.rankItem:hover:not(:disabled) .channelMark {
+    transform: scale(1.06);
 }
 
 .channelMark img {
@@ -292,6 +370,7 @@
     overflow: hidden;
     border-radius: 4px;
     background: var(--aurora-neutral, #f3f2f6);
+    transition: background-color var(--dist-dur) var(--dist-ease);
 }
 
 .rankBarFill {
@@ -299,6 +378,12 @@
     height: 100%;
     border-radius: 4px;
     background: var(--aurora-purple, #7753d9);
+    transform-origin: left center;
+    transition: filter var(--dist-dur) var(--dist-ease);
+}
+
+.rankItem:hover:not(:disabled) .rankBarFill {
+    filter: brightness(1.06);
 }
 
 .rankValue {
@@ -308,6 +393,12 @@
     color: var(--aurora-muted, #736f7e);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    transition: color var(--dist-dur-fast) var(--dist-ease);
+}
+
+.rankItem:hover:not(:disabled) .rankValue,
+.rankItemActive .rankValue {
+    color: var(--aurora-ink, #24212e);
 }
 
 .rankShare {
@@ -320,6 +411,7 @@
     font-variant-numeric: tabular-nums;
     text-align: right;
     white-space: nowrap;
+    transition: color var(--dist-dur-fast) var(--dist-ease);
 }
 
 .empty {
@@ -538,4 +630,95 @@
     .cityName { grid-area: name; line-height: 1.3; overflow-wrap: anywhere; }
     .cityOrders { grid-area: orders; font-size: 12px; }
     .cityRevenue { grid-area: revenue; align-self: start; }
+}
+
+/* Entrada escalonada e preenchimento das barras — ritmo do GoalDial. */
+@media (prefers-reduced-motion: no-preference) {
+    .rankRow {
+        animation: distRowIn var(--dist-dur-slow) var(--dist-ease) backwards;
+        animation-delay: calc(var(--row-index, 0) * 60ms);
+    }
+
+    .rankBarFill {
+        animation: distBarIn var(--dist-dur-value) var(--dist-ease) backwards;
+        animation-delay: calc(var(--row-index, 0) * 60ms + 90ms);
+    }
+
+    .mapState {
+        animation: distMapStateIn var(--dist-dur-slow) var(--dist-ease) backwards;
+        animation-delay: calc(var(--state-index, 0) * 9ms);
+    }
+
+    .cityRow {
+        animation: distRowIn var(--dist-dur-slow) var(--dist-ease) backwards;
+        animation-delay: calc(var(--city-index, 0) * 45ms);
+    }
+}
+
+@keyframes distRowIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes distBarIn {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes distMapStateIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .choiceButton,
+    .mapState,
+    .rankItem,
+    .rankDot,
+    .channelMark,
+    .rankBar,
+    .rankBarFill,
+    .rankValue,
+    .rankShare {
+        transition: none;
+    }
+
+    .choiceButton:active:not(:disabled),
+    .mapState.hovered,
+    .mapState:hover,
+    .mapState:focus-visible,
+    .mapState.mapStateSelected,
+    .mapState.mapStateSelected:hover,
+    .mapState.mapStateSelected:focus-visible,
+    .rankItem:hover:not(:disabled),
+    .rankItem:active:not(:disabled),
+    .rankItemActive:hover:not(:disabled),
+    .rankItem:hover:not(:disabled) .rankDot,
+    .rankItemHovered .rankDot,
+    .rankItemActive .rankDot,
+    .rankItemActive:hover:not(:disabled) .rankDot,
+    .rankItem:hover:not(:disabled) .channelMark {
+        transform: none;
+    }
+
+    .rankRow,
+    .rankBarFill,
+    .mapState,
+    .cityRow {
+        animation: none;
+    }
 }

@@ -71,16 +71,16 @@ export function MoldSheet({
     totalMoldAmount,
 }: MoldSheetProps) {
     return (
-                                <div className="w-full max-w-[880px] bg-white text-zinc-900 shadow-xl border border-zinc-300 dark:border-zinc-700 rounded-sm p-6 sm:p-8 text-[11px] font-sans transition-all shrink-0">
+                                <div className="w-full max-w-[880px] origin-top bg-white text-zinc-900 shadow-xl border border-zinc-300 dark:border-zinc-700 rounded-sm p-6 sm:p-8 text-[11px] font-sans shrink-0 motion-safe:animate-enter-smooth motion-safe:transition-[box-shadow,transform] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-px motion-safe:hover:shadow-2xl motion-reduce:transition-none motion-reduce:transform-none">
                                     {/* Document Title */}
-                                    <div className="text-center font-bold text-[16px] tracking-wider text-zinc-950 mb-3 uppercase">
+                                    <div className="text-center font-bold text-[16px] tracking-wider text-zinc-950 mb-3 uppercase motion-safe:animate-enter-smooth [animation-delay:60ms]">
                                         PROFORMA INVOICE
                                     </div>
 
                                     {/* ── Header Section (Seller, Logo, Invoice Meta) ── */}
                                     <div className="grid grid-cols-12 border border-zinc-900 divide-x divide-zinc-900 mb-0">
                                         {/* Left: Seller Details (Cols 1-6) */}
-                                        <div className="col-span-6 p-3 bg-white text-[10px] space-y-0.5 leading-snug">
+                                        <div className="col-span-6 p-3 bg-white text-[10px] space-y-0.5 leading-snug motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/70">
                                             <div className="font-bold text-zinc-950">
                                                 Seller: {shipperName || '—'}
                                             </div>
@@ -156,7 +156,7 @@ export function MoldSheet({
                                             </div>
                                             <a
                                                 href={buyerData.email ? `mailto:${buyerData.email}` : undefined}
-                                                className="text-[#0562c1] underline font-normal leading-snug font-[Tahoma,sans-serif] block cursor-pointer"
+                                                className="text-[#0562c1] underline font-normal leading-snug font-[Tahoma,sans-serif] block cursor-pointer motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-[#044ea0]"
                                             >
                                                 Tel: {buyerData.phone ? (buyerData.phone.includes('Bruno') ? buyerData.phone.replace(/^Tel:\s*/i, '') : `Bruno Pena ${buyerData.phone.replace(/^Tel:\s*/i, '')}`) : 'Bruno Pena +55 71 9132-0839'}{buyerData.email ? `/${buyerData.email}` : ''}
                                             </a>
@@ -174,7 +174,7 @@ export function MoldSheet({
                                     {/* ── Section 3: Mold Product Table ── */}
                                     <div className="border-x border-b border-zinc-900">
                                         {/* Table Headers */}
-                                        <div className="grid grid-cols-[12%_15%_41%_8%_8%_8%_8%] bg-white text-zinc-800 font-normal text-[10px] border-b border-zinc-900 divide-x divide-zinc-900 text-center py-1">
+                                        <div className="grid grid-cols-[12%_15%_41%_8%_8%_8%_8%] bg-white text-zinc-800 font-normal text-[10px] border-b border-zinc-900 divide-x divide-zinc-900 text-center py-1 motion-safe:animate-enter-smooth [animation-delay:90ms]">
                                             <div>Product Code</div>
                                             <div>Reference Photos</div>
                                             <div>Goods Description</div>
@@ -187,7 +187,7 @@ export function MoldSheet({
                                         {/* Items */}
                                         <div className="divide-y divide-zinc-900">
                                             {moldItems.map((item, idx) => (
-                                                <div key={item.id || idx} className="grid grid-cols-[12%_15%_41%_8%_8%_8%_8%] divide-x divide-zinc-900 items-stretch min-h-[55px] text-[10px]">
+                                                <div key={item.id || idx} className="group/row grid grid-cols-[12%_15%_41%_8%_8%_8%_8%] divide-x divide-zinc-900 items-stretch min-h-[55px] text-[10px] motion-safe:animate-enter-smooth motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/80" style={{ animationDelay: `${Math.min(idx, 8) * 30 + 120}ms` }}>
                                                     <div className="flex items-center justify-center p-2 font-bold text-zinc-950 text-center">
                                                         {item.product_code || ''}
                                                     </div>
@@ -195,7 +195,7 @@ export function MoldSheet({
                                                         <img
                                                             src="/logos/mold_tool_photo.png"
                                                             alt="Mold Tool"
-                                                            className="max-h-[50px] max-w-[75px] object-contain"
+                                                            className="max-h-[50px] max-w-[75px] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/row:scale-[1.04]"
                                                             onError={e => { (e.target as HTMLElement).style.display = 'none'; }}
                                                         />
                                                     </div>
@@ -236,7 +236,7 @@ export function MoldSheet({
                                             ))}
 
                                             {/* Total This Page */}
-                                            <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px]">
+                                            <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px] motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/80">
                                                 <div className="px-3 text-left font-normal text-zinc-900 flex items-center justify-start font-[Tahoma,sans-serif]">Total This Page</div>
                                                 <div className="text-right font-mono font-bold text-zinc-950 flex items-center justify-between px-2">
                                                     <span>$</span>
@@ -245,7 +245,7 @@ export function MoldSheet({
                                             </div>
 
                                             {/* Consignment Total */}
-                                            <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px]">
+                                            <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px] motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/80">
                                                 <div className="px-3 text-left font-normal text-zinc-900 flex items-center justify-start font-[Tahoma,sans-serif]">Consignment Total</div>
                                                 <div className="text-right font-mono font-bold text-zinc-950 flex items-center justify-between px-2">
                                                     <span>$</span>

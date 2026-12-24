@@ -93,7 +93,7 @@ export function ShippingTab({
     formattedPaymentText,
 }: ShippingTabProps) {
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 origin-top motion-safe:animate-enter-smooth">
             {docType === 'mold' ? (
                 <div className="space-y-4">
                     <div className="space-y-3">
@@ -106,7 +106,7 @@ export function ShippingTab({
                                     value={invoiceNumber}
                                     onChange={e => setInvoiceNumber(e.target.value)}
                                     placeholder="AO200826/03"
-                                    className="h-8 text-xs font-mono font-bold"
+                                    className="h-8 text-xs font-mono font-bold motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -116,7 +116,7 @@ export function ShippingTab({
                                     value={buyerReference}
                                     onChange={e => setBuyerReference(e.target.value)}
                                     placeholder="Vazio ou Ref do Comprador"
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                         </div>
@@ -129,7 +129,7 @@ export function ShippingTab({
                                     type="date"
                                     value={issueDate}
                                     onChange={e => setIssueDate(e.target.value)}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -139,7 +139,7 @@ export function ShippingTab({
                                     type="date"
                                     value={dueDate}
                                     onChange={e => setDueDate(e.target.value)}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                         </div>
@@ -151,9 +151,9 @@ export function ShippingTab({
                             <BareButton
                                 type="button"
                                 onClick={() => setCustomPaymentText('')}
-                                className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                                className="group text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium motion-safe:transition-[color,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97]"
                             >
-                                <RotateCcw className="w-2.5 h-2.5" />
+                                <RotateCcw className="w-2.5 h-2.5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-rotate-45" />
                                 Restaurar texto padrão
                             </BareButton>
                         </div>
@@ -166,7 +166,7 @@ export function ShippingTab({
                                     value={installmentLabel}
                                     onChange={e => setInstallmentLabel(e.target.value)}
                                     placeholder="SECOND INSTALLMENT"
-                                    className="h-8 text-xs font-semibold"
+                                    className="h-8 text-xs font-semibold motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -178,7 +178,7 @@ export function ShippingTab({
                                     value={contractValue}
                                     onChange={e => setContractValue(e.target.value ? parseFloat(e.target.value) : '')}
                                     placeholder="144364.40"
-                                    className="h-8 text-xs font-mono font-semibold"
+                                    className="h-8 text-xs font-mono font-semibold motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                         </div>
@@ -191,7 +191,7 @@ export function ShippingTab({
                                 placeholder={defaultMoldPaymentText}
                                 value={customPaymentText}
                                 onChange={e => setCustomPaymentText(e.target.value)}
-                                className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono leading-relaxed"
+                                className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono leading-relaxed motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                             />
                         </div>
                     </div>
@@ -202,9 +202,9 @@ export function ShippingTab({
                             <BareButton
                                 type="button"
                                 onClick={() => setAdditionalInfoText('')}
-                                className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                                className="group text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium motion-safe:transition-[color,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97]"
                             >
-                                <RotateCcw className="w-2.5 h-2.5" />
+                                <RotateCcw className="w-2.5 h-2.5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-rotate-45" />
                                 Restaurar texto padrão
                             </BareButton>
                         </div>
@@ -217,7 +217,7 @@ export function ShippingTab({
                                 placeholder={defaultMoldAdditionalInfo}
                                 value={additionalInfoText}
                                 onChange={e => setAdditionalInfoText(e.target.value)}
-                                className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono leading-relaxed"
+                                className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono leading-relaxed motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                             />
                         </div>
                     </div>
@@ -234,7 +234,7 @@ export function ShippingTab({
                                     value={invoiceNumber}
                                     onChange={e => setInvoiceNumber(e.target.value)}
                                     placeholder="Vazio (preenchido pela fábrica)"
-                                    className="h-8 text-xs font-mono font-bold"
+                                    className="h-8 text-xs font-mono font-bold motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -244,7 +244,7 @@ export function ShippingTab({
                                     value={buyerReference}
                                     onChange={e => setBuyerReference(e.target.value)}
                                     placeholder="Vazio (preenchido pela fábrica)"
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                         </div>
@@ -257,7 +257,7 @@ export function ShippingTab({
                                     type="date"
                                     value={issueDate}
                                     onChange={e => setIssueDate(e.target.value)}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -267,7 +267,7 @@ export function ShippingTab({
                                     type="date"
                                     value={dueDate}
                                     onChange={e => setDueDate(e.target.value)}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                         </div>
@@ -283,7 +283,7 @@ export function ShippingTab({
                                     id="pol"
                                     value={portOfLoading}
                                     onChange={e => setPortOfLoading(e.target.value)}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -292,7 +292,7 @@ export function ShippingTab({
                                     id="pod"
                                     value={portOfDischarge}
                                     onChange={e => setPortOfDischarge(e.target.value)}
-                                    className="h-8 text-xs font-semibold"
+                                    className="h-8 text-xs font-semibold motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                         </div>
@@ -304,7 +304,7 @@ export function ShippingTab({
                                     id="dispatch_method"
                                     value={methodOfDispatch}
                                     onChange={e => setMethodOfDispatch(e.target.value)}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -313,7 +313,7 @@ export function ShippingTab({
                                     id="ship_type"
                                     value={typeOfShipment}
                                     onChange={e => setTypeOfShipment(e.target.value)}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -322,7 +322,7 @@ export function ShippingTab({
                                     id="incoterm_in"
                                     value={incoterm}
                                     onChange={e => setIncoterm(e.target.value)}
-                                    className="h-8 text-xs font-bold"
+                                    className="h-8 text-xs font-bold motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                         </div>
@@ -334,7 +334,7 @@ export function ShippingTab({
                                     id="lead_time_in"
                                     value={leadTime}
                                     onChange={e => setLeadTime(e.target.value)}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -343,7 +343,7 @@ export function ShippingTab({
                                     id="delivery_dt"
                                     value={deliveryDate}
                                     onChange={e => setDeliveryDate(e.target.value)}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                         </div>
@@ -371,7 +371,7 @@ export function ShippingTab({
                                             setPctSegundo(100 - val);
                                         }
                                     }}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                             <div className="space-y-1">
@@ -389,7 +389,7 @@ export function ShippingTab({
                                             setPctPrimeiro(100 - val);
                                         }
                                     }}
-                                    className="h-8 text-xs"
+                                    className="h-8 text-xs motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                                 />
                             </div>
                         </div>
@@ -402,7 +402,7 @@ export function ShippingTab({
                                 placeholder={formattedPaymentText}
                                 value={customPaymentText}
                                 onChange={e => setCustomPaymentText(e.target.value)}
-                                className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono"
+                                className="w-full text-xs p-2 rounded-md border border-input bg-transparent resize-none font-mono motion-safe:transition-[border-color,box-shadow,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:border-foreground/25"
                             />
                         </div>
                     </div>

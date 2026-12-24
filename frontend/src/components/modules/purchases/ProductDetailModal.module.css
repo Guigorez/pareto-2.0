@@ -1,6 +1,10 @@
 /* Memória de Cálculo Detalhada — acabamento visual Pareto Aurora. */
 
 .modal {
+  --pdm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --pdm-dur-fast: 160ms;
+  --pdm-dur: 240ms;
+  --pdm-dur-slow: 360ms;
   background: var(--aurora-canvas);
   color: var(--aurora-ink);
   border-color: var(--aurora-line);
@@ -87,6 +91,13 @@
   gap: 4px;
   padding: 14px 16px;
   background: var(--aurora-panel);
+  transition:
+    background-color var(--pdm-dur) var(--pdm-ease),
+    box-shadow var(--pdm-dur) var(--pdm-ease);
+}
+
+.kpiCell:hover {
+  background: color-mix(in srgb, var(--aurora-panel) 86%, var(--aurora-tint));
 }
 
 .kpiLabel {
@@ -138,7 +149,10 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 160ms ease, background-color 160ms ease;
+  transition:
+    color var(--pdm-dur-fast) var(--pdm-ease),
+    background-color var(--pdm-dur-fast) var(--pdm-ease),
+    transform 180ms var(--pdm-ease);
 }
 
 .tab:hover {
@@ -146,9 +160,35 @@
   color: var(--aurora-ink);
 }
 
+.tab:active {
+  transform: scale(0.97);
+}
+
 .tab:focus-visible {
   outline: 2px solid var(--aurora-purple);
   outline-offset: -2px;
+}
+
+.tab::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  bottom: -1px;
+  left: 10px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--aurora-purple);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    transform var(--pdm-dur-slow) var(--pdm-ease),
+    opacity 200ms var(--pdm-ease);
+  pointer-events: none;
+}
+
+.tab:hover::after {
+  opacity: 0.35;
+  transform: scaleX(0.78);
 }
 
 .tabActive,
@@ -158,15 +198,14 @@
   font-weight: 600;
 }
 
-.tabActive::after {
-  content: "";
-  position: absolute;
-  right: 10px;
-  bottom: -1px;
-  left: 10px;
-  height: 2px;
-  border-radius: 999px;
-  background: var(--aurora-purple);
+.tabActive::after,
+.tabActive:hover::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.tabActive:active {
+  transform: scale(0.985);
 }
 
 /* Cores de texto base (vencem as cores legadas de primitivos de tabela) */
@@ -282,12 +321,22 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 180ms var(--pdm-ease),
+    color 180ms var(--pdm-ease),
+    border-color 180ms var(--pdm-ease),
+    transform 180ms var(--pdm-ease),
+    box-shadow 220ms var(--pdm-ease);
 }
 
 .chip:hover {
   background: var(--aurora-hover);
   color: var(--aurora-ink);
+  transform: translateY(-1px);
+}
+
+.chip:active {
+  transform: translateY(0) scale(0.96);
 }
 
 .chip:focus-visible {
@@ -301,6 +350,12 @@
   background: var(--aurora-tint);
   color: var(--aurora-purple);
   font-weight: 600;
+  transform: translateY(0);
+  box-shadow: 0 1px 4px color-mix(in srgb, var(--aurora-purple) 16%, transparent);
+}
+
+.chipActive:active {
+  transform: scale(0.96);
 }
 
 /* Campo de busca */
@@ -308,6 +363,10 @@
   border-color: var(--aurora-line);
   background: var(--aurora-canvas);
   color: var(--aurora-ink);
+  transition:
+    border-color 180ms var(--pdm-ease),
+    box-shadow var(--pdm-dur) var(--pdm-ease),
+    background-color 180ms var(--pdm-ease);
 }
 
 .searchInput::placeholder {
@@ -336,7 +395,9 @@
 
 .bodyRow {
   border-bottom: 1px solid var(--aurora-line);
-  transition: background-color 140ms ease;
+  transition:
+    background-color 200ms var(--pdm-ease),
+    box-shadow 220ms var(--pdm-ease);
 }
 
 .bodyRow:hover {
@@ -367,9 +428,178 @@
   border-color: var(--aurora-line);
   background: var(--aurora-canvas);
   color: var(--aurora-ink);
+  transition:
+    background-color 180ms var(--pdm-ease),
+    border-color 180ms var(--pdm-ease),
+    color 180ms var(--pdm-ease),
+    transform 180ms var(--pdm-ease),
+    box-shadow 220ms var(--pdm-ease);
 }
 
 .footerButton:hover {
   background: var(--aurora-hover);
   color: var(--aurora-ink);
+  transform: translateY(-1px);
+}
+
+.footerButton:active {
+  transform: translateY(0) scale(0.97);
+}
+
+/* Links de benchmark e atalhos inline */
+.linkChip {
+  transition:
+    background-color 180ms var(--pdm-ease),
+    border-color 180ms var(--pdm-ease),
+    color 180ms var(--pdm-ease),
+    transform 180ms var(--pdm-ease),
+    box-shadow 220ms var(--pdm-ease);
+}
+
+.linkChip:hover {
+  border-color: color-mix(in srgb, var(--aurora-purple) 26%, var(--aurora-line));
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--aurora-purple) 12%, transparent);
+}
+
+.linkChip:active {
+  transform: translateY(0) scale(0.97);
+}
+
+.linkChip > svg {
+  transition: transform 220ms var(--pdm-ease);
+}
+
+.linkChip:hover > svg {
+  transform: translate(1px, -1px);
+}
+
+.inlineLink {
+  transition: color 180ms var(--pdm-ease);
+}
+
+.inlineLink > svg {
+  transition: transform 220ms var(--pdm-ease);
+}
+
+.inlineLink:hover > svg {
+  transform: translate(1px, -1px);
+}
+
+/* Painel de aba — entrada suave ao trocar de seção */
+.tabPanel {
+  animation: pdmPanelIn var(--pdm-dur-slow) var(--pdm-ease) backwards;
+}
+
+/* Cabeçalho e rodapé do modal */
+.header {
+  animation: pdmHeaderIn 400ms var(--pdm-ease) backwards;
+}
+
+.footer {
+  animation: pdmFooterIn 380ms var(--pdm-ease) 60ms backwards;
+}
+
+/* KPIs com leve escalonamento na abertura */
+.kpiCell {
+  animation: pdmKpiIn 460ms var(--pdm-ease) backwards;
+}
+
+.kpiCell:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.kpiCell:nth-child(3) {
+  animation-delay: 100ms;
+}
+
+.kpiCell:nth-child(4) {
+  animation-delay: 150ms;
+}
+
+@keyframes pdmPanelIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pdmHeaderIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pdmFooterIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pdmKpiIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .footer,
+  .kpiCell,
+  .tabPanel {
+    animation: none !important;
+  }
+
+  .kpiCell,
+  .kpiCell:hover,
+  .tab,
+  .tab::after,
+  .tabActive,
+  .chip,
+  .chipActive,
+  .searchInput,
+  .bodyRow,
+  .footerButton,
+  .linkChip,
+  .linkChip > svg,
+  .inlineLink,
+  .inlineLink > svg {
+    transition: none !important;
+  }
+
+  .tab:hover,
+  .tab:active,
+  .tabActive:active,
+  .chip:hover,
+  .chip:active,
+  .chipActive,
+  .chipActive:hover,
+  .chipActive:active,
+  .footerButton:hover,
+  .footerButton:active,
+  .linkChip:hover,
+  .linkChip:active,
+  .linkChip:hover > svg,
+  .inlineLink:hover > svg {
+    transform: none !important;
+  }
 }

@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { motion, useReducedMotion } from "framer-motion"
 import { toast } from "sonner"
 import type { DateRange } from "react-day-picker"
 import { ArrowUp, ArrowUpRight, ChevronDown, Command as CommandIcon, Package, Paperclip, Search, Sparkles } from "lucide-react"
@@ -61,23 +62,38 @@ import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip"
 import { useForm } from "react-hook-form"
+import { AURORA_EASE, AURORA_SPRING } from "@/components/aurora/AuroraMotion"
 
 const sections = [
   ["fundacao", "Fundação e identidade"], ["acoes", "Ações e seleção"], ["dados", "Dados e navegação"], ["campos", "Campos e edição"], ["sobreposicoes", "Sobreposições"], ["feedback", "Feedback e estados"],
 ] as const
 
 function Showcase({ title, description, children, id }: { title: string; description?: string; children: React.ReactNode; id?: string }) {
-  return <section id={id} className="scroll-mt-6 border-b border-border py-8 first:pt-0 last:border-b-0">
+  const reduced = useReducedMotion()
+  return <motion.section
+    id={id}
+    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 16 }}
+    whileInView={{ opacity: 1, y: 0 }}
+    viewport={{ once: true, amount: 0.12 }}
+    transition={reduced ? { duration: 0 } : { duration: 0.52, ease: AURORA_EASE }}
+    className="scroll-mt-6 border-b border-border py-8 first:pt-0 last:border-b-0"
+  >
     <div className="mb-4"><h2 className="text-sm font-semibold tracking-tight">{title}</h2>{description && <p className="mt-1 text-xs text-muted-foreground">{description}</p>}</div>
     <div className="flex min-w-0 flex-wrap items-center gap-3">{children}</div>
-  </section>
+  </motion.section>
 }
 
 function ShowcasePanel({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`min-w-0 rounded-lg border border-border bg-card p-4 ${className}`}>{children}</div>
+  const reduced = useReducedMotion()
+  return <motion.div
+    whileHover={reduced ? undefined : { y: -1 }}
+    transition={reduced ? { duration: 0 } : AURORA_SPRING}
+    className={`min-w-0 rounded-lg border border-border bg-card p-4 transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-foreground/15 ${className}`}
+  >{children}</motion.div>
 }
 
 export default function ComponentSandboxPage() {
+  const reduced = useReducedMotion()
   const [segmented, setSegmented] = React.useState("semana")
   const [underlineTab, setUnderlineTab] = React.useState("resumo")
   const [checked, setChecked] = React.useState(true)
@@ -102,13 +118,18 @@ export default function ComponentSandboxPage() {
     <PageHeader title="Laboratório de componentes" subtitle="Catálogo interativo dos componentes globais da aplicação. Os exemplos usam dados locais e servem para comparar estados e variantes." actions={<Badge variant="secondary">UI global</Badge>} />
     <div className="grid gap-8 xl:grid-cols-[190px_minmax(0,1fr)]">
       <aside className="hidden xl:block"><nav aria-label="Seções do catálogo" className="sticky top-6 space-y-1 border-l border-border pl-3">
-        {sections.map(([id, label]) => <a key={id} href={`#${id}`} className="block rounded px-2 py-1.5 text-xs text-muted-foreground hover:bg-muted hover:text-foreground">{label}</a>)}
+        {sections.map(([id, label]) => <a key={id} href={`#${id}`} className="block rounded px-2 py-1.5 text-xs text-muted-foreground transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:translate-x-0.5 hover:bg-muted hover:text-foreground motion-reduce:transform-none">{label}</a>)}
       </nav></aside>
       <div className="min-w-0">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3">
+        <motion.div
+          initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={reduced ? { duration: 0 } : { duration: 0.32, ease: AURORA_EASE, delay: 0.08 }}
+          className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3"
+        >
           <p className="text-xs text-muted-foreground">Experimente os controles; ações, seleção e conteúdo ficam restritos a esta página.</p>
           <Button variant="outline" size="sm" onClick={() => toast.success("Notificação de exemplo", { description: "O toast global está conectado." })}>Testar toast</Button>
-        </div>
+        </motion.div>
 
         <Showcase id="fundacao" title="Fundação e identidade" description="Estrutura visual, identidade de marca, tipografia contextual e status.">
           <ShowcasePanel className="w-full sm:w-[320px]"><Card className="border-0 shadow-none"><CardHeader className="p-0"><CardTitle>Card global</CardTitle><CardDescription>Header, descrição, ação, conteúdo e footer.</CardDescription><CardAction><Button size="icon-sm" variant="ghost" aria-label="Abrir">↗</Button></CardAction></CardHeader><CardContent className="px-0 py-4"><p className="text-sm">Conteúdo com <strong>ênfase</strong> e texto secundário.</p></CardContent><CardFooter className="border-t border-border px-0 pt-3 text-xs text-muted-foreground">Atualizado agora</CardFooter></Card></ShowcasePanel>
@@ -129,7 +150,7 @@ export default function ComponentSandboxPage() {
         </Showcase>
 
         <Showcase id="dados" title="Dados e navegação" description="Tabelas, paginação, estados expansíveis e scroll.">
-          <ShowcasePanel className="w-full overflow-hidden p-0"><Table><TableCaption>Exemplo local para validar alinhamento e densidade de tabela.</TableCaption><TableHeader><TableRow><TableHead>Produto / SKU <SortArrow /></TableHead><TableHead>Unidades</TableHead><TableHead className="text-right">Margem</TableHead></TableRow></TableHeader><TableBody><TableRow onClick={() => setExpanded(!expanded)} className="cursor-pointer"><TableCell><span className="inline-flex items-center gap-2"><ChevronDown className={`size-3 transition-transform ${expanded ? "rotate-180" : ""}`} /><ProductThumbnail size="xs" />Air Fryer 4,5L <span className="text-xs text-muted-foreground">5017</span></span></TableCell><TableCell>23 un.</TableCell><TableCell className="text-right"><MarginBadge value={18.6}/></TableCell></TableRow><CollapsibleRow isExpanded={expanded} colSpan={3}><div className="bg-muted/40 px-10 py-3 text-xs text-muted-foreground">Detalhes expandíveis da linha (estado local).</div></CollapsibleRow><TableRow><TableCell>Air Fryer 8L <span className="text-xs text-muted-foreground">5014</span></TableCell><TableCell>18 un.</TableCell><TableCell className="text-right"><MarginBadge value={24.1}/></TableCell></TableRow></TableBody></Table><div className="border-t border-border p-3"><Table><TableBody><TableSkeleton rows={1} columns={3} /></TableBody></Table><Table><TableBody><TableEmpty colSpan={3} title="Nenhum resultado" description="Estado vazio de tabela." /></TableBody></Table></div></ShowcasePanel>
+          <ShowcasePanel className="w-full overflow-hidden p-0"><Table><TableCaption>Exemplo local para validar alinhamento e densidade de tabela.</TableCaption><TableHeader><TableRow><TableHead>Produto / SKU <SortArrow /></TableHead><TableHead>Unidades</TableHead><TableHead className="text-right">Margem</TableHead></TableRow></TableHeader><TableBody><TableRow onClick={() => setExpanded(!expanded)} className="cursor-pointer"><TableCell><span className="inline-flex items-center gap-2"><ChevronDown className={`size-3 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`} /><ProductThumbnail size="xs" />Air Fryer 4,5L <span className="text-xs text-muted-foreground">5017</span></span></TableCell><TableCell>23 un.</TableCell><TableCell className="text-right"><MarginBadge value={18.6}/></TableCell></TableRow><CollapsibleRow isExpanded={expanded} colSpan={3}><div className="bg-muted/40 px-10 py-3 text-xs text-muted-foreground">Detalhes expandíveis da linha (estado local).</div></CollapsibleRow><TableRow><TableCell>Air Fryer 8L <span className="text-xs text-muted-foreground">5014</span></TableCell><TableCell>18 un.</TableCell><TableCell className="text-right"><MarginBadge value={24.1}/></TableCell></TableRow></TableBody></Table><div className="border-t border-border p-3"><Table><TableBody><TableSkeleton rows={1} columns={3} /></TableBody></Table><Table><TableBody><TableEmpty colSpan={3} title="Nenhum resultado" description="Estado vazio de tabela." /></TableBody></Table></div></ShowcasePanel>
           <ShowcasePanel className="w-full"><div className="flex flex-wrap items-center justify-between gap-4"><Pagination><PaginationContent><PaginationItem><PaginationPrevious onClick={() => setPage(Math.max(1,page-1))} /></PaginationItem><PaginationItem><PaginationLink isActive onClick={() => setPage(1)}>1</PaginationLink></PaginationItem><PaginationItem><PaginationLink onClick={() => setPage(2)}>2</PaginationLink></PaginationItem><PaginationItem><PaginationEllipsis /></PaginationItem><PaginationItem><PaginationNext onClick={() => setPage(page+1)} /></PaginationItem></PaginationContent></Pagination><span className="text-xs text-muted-foreground">Página {page}</span></div><Separator className="my-4"/><DataTablePagination currentPage={page} totalPages={8} totalItems={74} pageSize={10} onPageChange={setPage} /></ShowcasePanel>
           <ShowcasePanel className="w-full"><p className="mb-3 text-xs font-medium">ScrollArea</p><ScrollArea className="h-24 rounded-md border border-border p-3"><div className="space-y-2 text-xs">{Array.from({length:8},(_,i)=><p key={i}>Item rolável {i+1} · conteúdo de demonstração do catálogo.</p>)}</div></ScrollArea></ShowcasePanel>
           <ShowcasePanel><p className="text-xs text-muted-foreground">NumberTicker</p><p className="text-2xl font-semibold tabular-nums"><NumberTicker value={12480} duration={900}/></p><p className="mt-2 text-xs text-muted-foreground">SortArrow <SortArrow active direction="desc" /></p></ShowcasePanel>
@@ -163,7 +184,7 @@ export default function ComponentSandboxPage() {
           <ShowcasePanel><Button variant="destructive" onClick={()=>setDeleteOpen(true)}>ParetoDelete (demo)</Button><ParetoDelete open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={()=>{toast.success("Exclusão simulada; nenhum dado foi removido.")}} itemName="item de demonstração" title="Excluir exemplo?" description="A ação é simulada e não remove dados reais." severity="medium"/></ShowcasePanel>
         </Showcase>
 
-        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground"><span>Componentes compartilhados de <code className="font-mono">src/components/ui</code></span><Link href="/home" className="inline-flex items-center gap-1 hover:text-foreground">Voltar ao início <ArrowUpRight className="size-3"/></Link></footer>
+        <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4 text-xs text-muted-foreground"><span>Componentes compartilhados de <code className="font-mono">src/components/ui</code></span><Link href="/home" className="group inline-flex items-center gap-1 transition-colors duration-200 hover:text-foreground">Voltar ao início <ArrowUpRight className="size-3 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 motion-reduce:transform-none"/></Link></footer>
       </div>
     </div>
   </PageShell>

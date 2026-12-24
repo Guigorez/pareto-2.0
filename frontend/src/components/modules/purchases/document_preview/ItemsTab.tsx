@@ -47,7 +47,7 @@ export function ItemsTab({
     totalAmount,
 }: ItemsTabProps) {
     return (
-        <div className="space-y-3.5">
+        <div className="space-y-3.5 motion-safe:animate-enter-smooth">
             {docType === 'mold' ? (
                 <>
                     <div className="flex items-center justify-between">
@@ -75,7 +75,7 @@ export function ItemsTab({
                         {moldItems.map((item, idx) => (
                             <div
                                 key={item.id || idx}
-                                className="p-3.5 rounded-lg border border-border bg-card shadow-xs space-y-3 text-xs"
+                                className="p-3.5 rounded-lg border border-border bg-card shadow-xs hover:border-foreground/15 hover:shadow-sm space-y-3 text-xs motion-safe:transition-[border-color,box-shadow,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]"
                             >
                                 {/* Item Header */}
                                 <div className="flex items-center justify-between gap-3 border-b pb-2">
@@ -109,7 +109,7 @@ export function ItemsTab({
                                             <BareButton
                                                 type="button"
                                                 onClick={() => handleRemoveMoldItem(idx)}
-                                                className="p-1 text-muted-foreground hover:text-red-500 rounded transition-colors"
+                                                className="p-1 text-muted-foreground hover:text-red-500 rounded cursor-pointer motion-safe:transition-[color,transform,background-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-red-500/10 motion-safe:active:scale-90"
                                                 title="Remover este molde"
                                             >
                                                 <Trash2 className="w-3.5 h-3.5" />
@@ -190,7 +190,7 @@ export function ItemsTab({
                             variant="outline"
                             size="sm"
                             onClick={handleAddMoldItem}
-                            className="w-full gap-1.5 border-dashed h-9 text-xs"
+                            className="w-full gap-1.5 border-dashed h-9 text-xs cursor-pointer motion-safe:transition-[background-color,border-color,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99]"
                         >
                             <Plus className="w-3.5 h-3.5" />
                             Adicionar Outro Molde
@@ -220,7 +220,7 @@ export function ItemsTab({
                             return (
                                 <div
                                     key={item.id}
-                                    className="p-3.5 rounded-lg border border-border bg-card shadow-xs space-y-3 text-xs"
+                                    className="p-3.5 rounded-lg border border-border bg-card shadow-xs hover:border-foreground/15 hover:shadow-sm space-y-3 text-xs motion-safe:transition-[border-color,box-shadow,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]"
                                 >
                                     {/* Header: Photo, Name, SKU, and Totals */}
                                     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-2.5">
@@ -311,9 +311,9 @@ export function ItemsTab({
                                                             }
                                                         }));
                                                     }}
-                                                    className="text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium"
+                                                    className="group text-[10px] text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer font-medium motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97]"
                                                 >
-                                                    <RotateCcw className="w-2.5 h-2.5" />
+                                                    <RotateCcw className="w-2.5 h-2.5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-rotate-45" />
                                                     Restaurar ficha padrão
                                                 </BareButton>
                                             </div>
@@ -336,7 +336,7 @@ export function ItemsTab({
                                         </div>
 
                                         {/* Sync to Catalog Checkbox */}
-                                        <label className="flex items-center gap-2.5 text-[11px] cursor-pointer select-none bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 p-2.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors">
+                                        <label className="flex items-center gap-2.5 text-[11px] cursor-pointer select-none bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800/40 p-2.5 rounded-md hover:bg-emerald-50 dark:hover:bg-emerald-950/30 hover:border-emerald-300 dark:hover:border-emerald-700/60 motion-safe:transition-[background-color,border-color] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]">
                                             <Checkbox
                                                 checked={edit.sync_to_catalog}
                                                 onCheckedChange={checked => {

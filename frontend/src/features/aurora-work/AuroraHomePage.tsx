@@ -945,7 +945,11 @@ export function AuroraHomePage() {
           >
             {isCommercialLoading
               ? COMMERCIAL_METRICS.map(({ id, label }, index) => (
-                  <div key={id} className={styles.metric}>
+                  <div
+                    key={id}
+                    className={styles.metric}
+                    style={{ "--stagger": index } as CSSProperties}
+                  >
                     <span className={styles.metricLabel}>{label}</span>
                     <span className={styles.metricNumber}>
                       <span
@@ -968,6 +972,7 @@ export function AuroraHomePage() {
                       key={metric.id}
                       type="button"
                       className={styles.metric}
+                      style={{ "--stagger": index } as CSSProperties}
                       aria-pressed={selected}
                       title={`Exibir ${metric.label.toLowerCase()} no comparativo`}
                       onClick={() => { setSelectedMetric(index); setHoverIndex(null) }}
@@ -1098,7 +1103,11 @@ export function AuroraHomePage() {
                       className={styles.previousLine}
                     />
                   ) : null}
-                  <path d={chart.linePath} className={styles.trendLine} />
+                  <path
+                    d={chart.linePath}
+                    className={styles.trendLine}
+                    pathLength={1}
+                  />
                   {hoverPoint ? (
                     <line
                       x1={hoverPoint.x}
@@ -1300,7 +1309,7 @@ export function AuroraHomePage() {
             </p>
           ) : (
             <div className={styles.taskList}>
-              {todayOrOpenTasks.map((task) => {
+              {todayOrOpenTasks.map((task, index) => {
                 const done = task.status === "done"
                 const areaKey = areaByTask.get(task.id) ?? "work"
                 const areaMeta = TASK_AREA_META[areaKey]
@@ -1319,6 +1328,7 @@ export function AuroraHomePage() {
                       styles.taskRow,
                       done && styles.taskRowDone,
                     )}
+                    style={{ "--stagger": index } as CSSProperties}
                     data-task-id={task.id}
                   >
                     <button

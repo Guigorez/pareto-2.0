@@ -38,8 +38,47 @@ import { SegmentedControl, type SegmentedItem } from "@/components/ui/segmented-
 import { PostingActivityTabs } from "@/components/modules/finance/PostingActivityTabs";
 import { useCreatePosting, useUpdatePosting, useCategories, useDRESubcategories, buildPostingCreatePayload } from "@/hooks/use-finance";
 import { toast } from "sonner";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AURORA_EASE } from "@/components/aurora/AuroraMotion";
 import { cn } from "@/lib/utils";
 import styles from "./CreatePostingSheet.module.css";
+
+function CollapsiblePanel({
+    open,
+    reduced,
+    className,
+    children,
+}: {
+    open: boolean;
+    reduced: boolean;
+    className?: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <AnimatePresence initial={false}>
+            {open && (
+                <motion.div
+                    key="panel"
+                    initial={reduced ? false : { height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0, transition: { duration: reduced ? 0 : 0.24, ease: AURORA_EASE } }}
+                    transition={
+                        reduced
+                            ? { duration: 0 }
+                            : {
+                                  height: { duration: 0.36, ease: AURORA_EASE },
+                                  opacity: { duration: 0.24, ease: AURORA_EASE },
+                              }
+                    }
+                    style={{ overflow: "hidden" }}
+                    className={className}
+                >
+                    {children}
+                </motion.div>
+            )}
+        </AnimatePresence>
+    );
+}
 
 const currencyFormatter = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -72,6 +111,7 @@ export function CreatePostingSheet({
     editPosting,
 }: CreatePostingSheetProps) {
     const isEditMode = !!editPosting;
+    const reducedMotion = useReducedMotion() ?? false;
 
     const { mutateAsync: createPosting, isPending: isCreating } = useCreatePosting();
     const { mutateAsync: updatePosting, isPending: isUpdating } = useUpdatePosting();
@@ -473,7 +513,7 @@ export function CreatePostingSheet({
                                 size="sm"
                                 onClick={() => fileInputRef.current?.click()}
                                 disabled={isExtracting}
-                                className="gap-1.5"
+                                className={cn("gap-1.5", styles.extractButton)}
                             >
                                 {isExtracting ? (
                                     <Spinner size="xs" variant="primary" />
@@ -496,7 +536,7 @@ export function CreatePostingSheet({
                 <div className="space-y-3 pb-5">
                     
                     {/* 1. Forma de Pagamento */}
-                    <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316] transition-all">
+                    <div className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316]", styles.accordionCard)}>
                         <BareButton
                             type="button"
                             onClick={() => setOpenSection(openSection === 'payment' ? null : 'payment')}
@@ -515,11 +555,15 @@ export function CreatePostingSheet({
                                     </p>
                                 </div>
                             </div>
-                            <ChevronRight className={cn("size-4 text-muted-foreground transition-transform duration-200", openSection === 'payment' && "rotate-90")} />
+                            <ChevronRight className={cn(styles.chevron, "size-4 text-muted-foreground", openSection === 'payment' && "rotate-90")} />
                         </BareButton>
 
-                        {openSection === 'payment' && (
-                            <div className="p-4 pt-0 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-3.5 text-xs bg-zinc-50/50 dark:bg-[#18181b]">
+                        <CollapsiblePanel
+                            open={openSection === 'payment'}
+                            reduced={reducedMotion}
+                            className="border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b]"
+                        >
+                            <div className="p-4 pt-0 space-y-3.5 text-xs">
                                 {/* Segmented Control de Forma de Pagamento */}
                                 <div className="pt-3">
                                     <SegmentedControl<PaymentMethodType>
@@ -621,11 +665,11 @@ export function CreatePostingSheet({
                                     </div>
                                 )}
                             </div>
-                        )}
+                        </CollapsiblePanel>
                     </div>
 
                     {/* 2. Classificação & DRE */}
-                    <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316] transition-all">
+                    <div className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316]", styles.accordionCard)}>
                         <BareButton
                             type="button"
                             onClick={() => setOpenSection(openSection === 'categories' ? null : 'categories')}
@@ -644,11 +688,15 @@ export function CreatePostingSheet({
                                     </p>
                                 </div>
                             </div>
-                            <ChevronRight className={cn("size-4 text-muted-foreground transition-transform duration-200", openSection === 'categories' && "rotate-90")} />
+                            <ChevronRight className={cn(styles.chevron, "size-4 text-muted-foreground", openSection === 'categories' && "rotate-90")} />
                         </BareButton>
 
-                        {openSection === 'categories' && (
-                            <div className="p-4 pt-0 border-t border-zinc-200/80 dark:border-zinc-800/80 space-y-3.5 text-xs bg-zinc-50/50 dark:bg-[#18181b]">
+                        <CollapsiblePanel
+                            open={openSection === 'categories'}
+                            reduced={reducedMotion}
+                            className="border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b]"
+                        >
+                            <div className="p-4 pt-0 space-y-3.5 text-xs">
                                 <div className="grid grid-cols-2 gap-3 mt-3">
                                     <div className="space-y-1.5">
                                         <Label className="text-xs text-foreground font-medium">Categoria (Plano de Contas)</Label>
@@ -736,11 +784,11 @@ export function CreatePostingSheet({
                                     )}
                                 </div>
                             </div>
-                        )}
+                        </CollapsiblePanel>
                     </div>
 
                     {/* 3. Detalhes da Transação */}
-                    <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316] transition-all">
+                    <div className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 overflow-hidden bg-white dark:bg-[#131316]", styles.accordionCard)}>
                         <BareButton
                             type="button"
                             onClick={() => setOpenSection(openSection === 'details' ? null : 'details')}
@@ -759,11 +807,15 @@ export function CreatePostingSheet({
                                     </p>
                                 </div>
                             </div>
-                            <ChevronDown className={cn("size-4 text-muted-foreground transition-transform duration-200", openSection !== 'details' && "-rotate-90")} />
+                            <ChevronDown className={cn(styles.chevron, "size-4 text-muted-foreground", openSection !== 'details' && "-rotate-90")} />
                         </BareButton>
 
-                        {openSection === 'details' && (
-                            <div className="p-4 pt-0 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b] space-y-3.5">
+                        <CollapsiblePanel
+                            open={openSection === 'details'}
+                            reduced={reducedMotion}
+                            className="border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-[#18181b]"
+                        >
+                            <div className="p-4 pt-0 space-y-3.5">
                                 {/* Grid de Informações Básicas */}
                                 <div className="space-y-3 mt-3">
                                     {/* Linha 1: Valor */}
@@ -823,7 +875,7 @@ export function CreatePostingSheet({
 
                                 </div>
                             </div>
-                        )}
+                        </CollapsiblePanel>
                     </div>
 
                 </div>
@@ -861,21 +913,36 @@ export function CreatePostingSheet({
                                 </p>
                             </div>
                         ) : (
-                            approvals.map((item, idx) => {
-                                const isAccepted = item.status === 'accepted';
-                                return (
-                                    <div 
-                                        key={item.id}
-                                        onClick={() => handleToggle(item)}
-                                        className={cn(
-                                            "flex items-center justify-between text-xs gap-2.5 p-2 rounded-lg cursor-pointer transition-all select-none group",
-                                            isAccepted 
-                                                 ? "hover:bg-muted/40" 
-                                                : "bg-muted/20 opacity-60 hover:opacity-100 hover:bg-muted/40",
-                                            idx > 0 && "border-t border-border/30 pt-2"
-                                        )}
-                                        title={isAccepted ? "Clique para desmarcar este campo" : "Clique para aplicar este campo"}
-                                    >
+                            <AnimatePresence initial={false}>
+                                {approvals.map((item, idx) => {
+                                    const isAccepted = item.status === 'accepted';
+                                    return (
+                                        <motion.div
+                                            key={item.id}
+                                            layout={reducedMotion ? false : "position"}
+                                            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                                            animate={{ opacity: 1, y: 0 }}
+                                            exit={
+                                                reducedMotion
+                                                    ? { opacity: 0, transition: { duration: 0 } }
+                                                    : { opacity: 0, y: -6, transition: { duration: 0.18, ease: AURORA_EASE } }
+                                            }
+                                            transition={
+                                                reducedMotion
+                                                    ? { duration: 0 }
+                                                    : { duration: 0.28, ease: AURORA_EASE }
+                                            }
+                                            onClick={() => handleToggle(item)}
+                                            className={cn(
+                                                "flex items-center justify-between text-xs gap-2.5 p-2 rounded-lg cursor-pointer select-none group",
+                                                styles.approvalRow,
+                                                isAccepted
+                                                    ? "hover:bg-muted/40"
+                                                    : "bg-muted/20 opacity-60 hover:opacity-100 hover:bg-muted/40",
+                                                idx > 0 && "border-t border-border/30 pt-2"
+                                            )}
+                                            title={isAccepted ? "Clique para desmarcar este campo" : "Clique para aplicar este campo"}
+                                        >
                                         <div className="flex items-center gap-2.5 min-w-0">
                                             <div className={cn(
                                                 "size-4 rounded flex items-center justify-center shrink-0 transition-colors",
@@ -909,9 +976,10 @@ export function CreatePostingSheet({
                                                 </StatusBadge>
                                             )}
                                         </div>
-                                    </div>
-                                );
-                            })
+                                        </motion.div>
+                                    );
+                                })}
+                            </AnimatePresence>
                         )}
                     </div>
                 </div>

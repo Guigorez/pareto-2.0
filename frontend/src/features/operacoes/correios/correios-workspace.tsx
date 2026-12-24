@@ -708,6 +708,7 @@ export default function CorreiosWorkspace() {
           </div>
         ) : activeTab === "lista" ? (
           <div
+            key="correios-panel-lista"
             role="tabpanel"
             id="correios-panel-lista"
             aria-labelledby="correios-tab-lista"
@@ -719,6 +720,7 @@ export default function CorreiosWorkspace() {
           </div>
         ) : (
           <div
+            key="correios-panel-nova"
             role="tabpanel"
             id="correios-panel-nova"
             aria-labelledby="correios-tab-nova"

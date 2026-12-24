@@ -261,7 +261,10 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
         <h2 className={styles.sectionTitle}>Jornada dos anúncios</h2>
         <button
           type="button"
-          className={styles.chartAbout}
+          className={cn(
+            styles.chartAbout,
+            "motion-safe:active:scale-90 motion-reduce:transform-none",
+          )}
           onClick={() => setAboutOpen(true)}
           aria-label="Entender a amostra"
           title="Entender a amostra"
@@ -272,7 +275,11 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
         <div className={styles.choice} role="group" aria-label="Visualização da jornada">
           <button
             type="button"
-            className={cn(styles.choiceButton, mode === "funnel" && styles.chosen)}
+            className={cn(
+              styles.choiceButton,
+              mode === "funnel" && styles.chosen,
+              "motion-safe:active:scale-[0.96] motion-reduce:transform-none",
+            )}
             aria-pressed={mode === "funnel"}
             onClick={() => setMode("funnel")}
           >
@@ -280,7 +287,11 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
           </button>
           <button
             type="button"
-            className={cn(styles.choiceButton, mode === "channel" && styles.chosen)}
+            className={cn(
+              styles.choiceButton,
+              mode === "channel" && styles.chosen,
+              "motion-safe:active:scale-[0.96] motion-reduce:transform-none",
+            )}
             aria-pressed={mode === "channel"}
             onClick={() => setMode("channel")}
           >
@@ -290,12 +301,24 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
       </div>
 
       {isLoading ? (
-        <div className={styles.adBlank} role="status" aria-live="polite">
+        <div
+          className={cn(
+            styles.adBlank,
+            "motion-safe:animate-enter-smooth motion-reduce:animate-none",
+          )}
+          role="status"
+          aria-live="polite"
+        >
           <BarChart3 size={24} aria-hidden="true" />
           <b>Carregando jornada dos anúncios</b>
         </div>
       ) : !stats.hasData ? (
-        <div className={styles.adBlank}>
+        <div
+          className={cn(
+            styles.adBlank,
+            "motion-safe:animate-enter-smooth motion-reduce:animate-none",
+          )}
+        >
           <BarChart3 size={24} aria-hidden="true" />
           <b>Sem resultados neste período</b>
           {onResetPeriod && (
@@ -305,7 +328,12 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
           )}
         </div>
       ) : mode === "funnel" ? (
-        <div className={styles.adFlow}>
+        <div
+          className={cn(
+            styles.adFlow,
+            "motion-safe:animate-enter-smooth motion-reduce:animate-none",
+          )}
+        >
           <div className={styles.stageLabels}>
             {STAGES.map((stage, index) => {
               const Icon = stage.icon;
@@ -316,6 +344,7 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
                   className={cn(
                     styles.adStage,
                     STAGE_ICON_CLASSES[index],
+                    "transition-[color,translate,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-[0.97] motion-reduce:transform-none",
                     hoveredStage === index && styles.adStageHovered,
                   )}
                   onClick={() => setStageModal(index)}
@@ -330,7 +359,9 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
                     <Icon size={16} aria-hidden="true" />
                     {stage.label}
                   </span>
-                  <strong>{fmtInt(values[index])}</strong>
+                  <strong className="transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">
+                    {fmtInt(values[index])}
+                  </strong>
                 </button>
               );
             })}
@@ -394,7 +425,10 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
               <button
                 key={stage.key}
                 type="button"
-                className={styles.stageHit}
+                className={cn(
+                  styles.stageHit,
+                  "transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+                )}
                 onClick={() => setStageModal(index)}
                 onPointerEnter={() => setHovered(index)}
                 onPointerLeave={() => setHovered(null)}
@@ -424,7 +458,12 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
             ))}
           </div>
 
-          <div className={styles.adFlowFoot}>
+          <div
+            className={cn(
+              styles.adFlowFoot,
+              "[animation-delay:220ms] motion-safe:animate-enter-smooth motion-reduce:animate-none",
+            )}
+          >
             <CornerDownRight size={14} aria-hidden="true" />
             <span>De clique a pedido</span>
             <b>{values[1] > 0 ? fmtPct1((values[3] / values[1]) * 100) : "—"}</b>
@@ -433,7 +472,12 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
           </div>
         </div>
       ) : (
-        <div className={styles.adRanking}>
+        <div
+          className={cn(
+            styles.adRanking,
+            "motion-safe:animate-enter-smooth motion-reduce:animate-none",
+          )}
+        >
           {ranking.map((row) => {
             const roas = row.spend > 0 ? row.revenue / row.spend : null;
             const barWidth = Math.min(100, Math.max(0, (row.revenue / maxRankRevenue) * 100));
@@ -441,7 +485,10 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
               <button
                 key={row.channelId}
                 type="button"
-                className={styles.adRank}
+                className={cn(
+                  styles.adRank,
+                  "transition-[background-color,color,translate,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:translate-x-0.5 motion-safe:active:scale-[0.985] motion-reduce:transform-none",
+                )}
                 onClick={() => onSelectChannel(row.channelId)}
                 aria-pressed={selectedChannel === row.channelId}
                 title={`Filtrar campanhas pelo canal ${row.label}`}
@@ -449,7 +496,13 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
                 <ChannelMark channelId={row.channelId} />
                 <span title={row.label}>{row.label}</span>
                 <span className={styles.rankBar} aria-hidden="true">
-                  <span className={styles.rankBarFill} style={{ width: `${barWidth}%` }} />
+                  <span
+                    className={cn(
+                      styles.rankBarFill,
+                      "transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                    )}
+                    style={{ width: `${barWidth}%` }}
+                  />
                 </span>
                 <b>{fmtMoney(row.revenue)}</b>
                 <small>{roas != null ? `${fmtRoas(roas)} ROAS` : "— ROAS"}</small>
@@ -459,7 +512,10 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
           {selectedChannel !== "ALL" && (
             <button
               type="button"
-              className={styles.linkAction}
+              className={cn(
+                styles.linkAction,
+                "motion-safe:active:scale-[0.96] motion-reduce:transform-none",
+              )}
               onClick={() => onSelectChannel("ALL")}
             >
               Ver todos os canais
@@ -475,7 +531,8 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
         }}
       >
         <DialogContent
-          className="sm:max-w-md"
+          overlayClassName="duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+          className="sm:max-w-md duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-1 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0"
           style={auroraZoom && auroraZoom !== 1 ? { zoom: auroraZoom } : undefined}
         >
           <DialogHeader>
@@ -490,7 +547,7 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
               className={styles.adStageList}
               onKeyDown={handleStageListKeyDown}
             >
-              {stageRows.map((campaign) => {
+              {stageRows.map((campaign, index) => {
                 const { title, subtitle } = campaignCopy(campaign);
                 const stageValue = fmtInt(safeNumber(campaign[activeStage.key]));
                 return (
@@ -498,7 +555,11 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
                     key={campaign.id}
                     type="button"
                     data-stage-option
-                    className={styles.adStageOption}
+                    className={cn(
+                      styles.adStageOption,
+                      "group motion-safe:animate-enter-smooth motion-safe:active:scale-[0.985] motion-reduce:animate-none",
+                    )}
+                    style={{ animationDelay: `${Math.min(index, 8) * 26}ms` }}
                     aria-label={`${title}${subtitle ? `, ${subtitle}` : ""}: ${stageValue} ${activeStage.label}. Abrir detalhe da campanha.`}
                     onClick={() => {
                       setStageModal(null);
@@ -525,20 +586,32 @@ export const AdsJourneyPanel = memo(function AdsJourneyPanel({
                     >
                       {stageValue}
                     </b>
-                    <ChevronRight size={14} aria-hidden="true" />
+                    <ChevronRight
+                      size={14}
+                      aria-hidden="true"
+                      className="shrink-0 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 motion-reduce:transform-none"
+                    />
                   </button>
                 );
               })}
             </div>
           ) : (
-            <p className={styles.subtle}>Nenhuma campanha com dados neste estágio.</p>
+            <p
+              className={cn(
+                styles.subtle,
+                "motion-safe:animate-enter-smooth motion-reduce:animate-none",
+              )}
+            >
+              Nenhuma campanha com dados neste estágio.
+            </p>
           )}
         </DialogContent>
       </Dialog>
 
       <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
         <DialogContent
-          className="sm:max-w-md"
+          overlayClassName="duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+          className="sm:max-w-md duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-1 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0"
           style={auroraZoom && auroraZoom !== 1 ? { zoom: auroraZoom } : undefined}
         >
           <DialogHeader>
@@ -586,7 +659,8 @@ export const AdsKpiInfoDialog = memo(function AdsKpiInfoDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="sm:max-w-md"
+        overlayClassName="duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+        className="sm:max-w-md duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-1 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0"
         style={auroraZoom && auroraZoom !== 1 ? { zoom: auroraZoom } : undefined}
       >
         <DialogHeader>

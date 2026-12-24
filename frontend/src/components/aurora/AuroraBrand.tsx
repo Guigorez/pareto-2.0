@@ -79,6 +79,11 @@ const subscribeProduct = () => () => {};
 const getProduct = (): AuroraProduct => (isDesktopRuntime() ? "aurora" : "nala");
 const getServerProduct = (): AuroraProduct => "nala";
 
+const BRAND_MOTION =
+  "motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:scale-[1.015] motion-safe:active:scale-[0.985]";
+const BRAND_IMAGE_MOTION =
+  "transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
+
 /**
  * Assinatura da marca exibida no produto.
  *
@@ -119,7 +124,7 @@ export function AuroraBrand({
       aria-hidden={decorative || undefined}
       priority={false}
       draggable={false}
-      className={cn("block h-auto w-auto select-none", extraClassName)}
+      className={cn("block h-auto w-auto select-none", BRAND_IMAGE_MOTION, extraClassName)}
       style={{ height: renderedHeight, width: "auto" }}
     />
   );
@@ -127,7 +132,7 @@ export function AuroraBrand({
   if (surface !== "auto") {
     return (
       <span
-        className={cn("inline-flex shrink-0 items-center", className)}
+        className={cn("inline-flex shrink-0 items-center", BRAND_MOTION, className)}
         data-aurora-brand={resolvedProduct}
         data-aurora-variant={variant}
       >
@@ -138,7 +143,7 @@ export function AuroraBrand({
 
   return (
     <span
-      className={cn("inline-flex shrink-0 items-center", className)}
+      className={cn("inline-flex shrink-0 items-center", BRAND_MOTION, className)}
       data-aurora-brand={resolvedProduct}
       data-aurora-variant={variant}
     >

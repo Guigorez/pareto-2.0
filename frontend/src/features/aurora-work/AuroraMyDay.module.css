@@ -1,10 +1,81 @@
 /* Meu dia — layout & craft fiel ao protótipo Pareto Aurora (`trabalho/trabalho.css`) */
 
 .page {
+  --myday-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --myday-dur-fast: 160ms;
+  --myday-dur: 260ms;
+  --myday-dur-slow: 620ms;
+
   width: 100%;
   min-height: 100%;
   background: var(--aurora-canvas, #ffffff);
   color: var(--aurora-ink, #24212e);
+}
+
+@keyframes myDayRowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes myDayEmptyEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes myDayCheckPop {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes myDayCheckRing {
+  0% {
+    opacity: 0.7;
+    transform: scale(0.55);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes myDaySlotPop {
+  0% {
+    transform: scale(0.96);
+  }
+  60% {
+    transform: scale(1.035);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes myDayProgressSheen {
+  from {
+    transform: translateX(-120%);
+  }
+  to {
+    transform: translateX(320%);
+  }
 }
 
 .body {
@@ -107,7 +178,14 @@
   font-weight: 480;
   color: var(--aurora-muted, #736f7e);
   text-transform: capitalize;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition: background-color var(--myday-dur-fast, 160ms) var(--myday-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color var(--myday-dur-fast, 160ms) var(--myday-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow var(--myday-dur-fast, 160ms) var(--myday-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--myday-dur-fast, 160ms) var(--myday-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.ribbonSlot:active {
+  transform: scale(0.96);
 }
 
 .ribbonSlot:hover {
@@ -127,6 +205,7 @@
   background: var(--aurora-purple, #7753d9);
   color: #ffffffdb;
   box-shadow: 0 4px 8px #5b36ba22;
+  animation: myDaySlotPop 320ms var(--myday-ease);
 }
 
 .ribbonSlotActive .ribbonDayNum {
@@ -262,10 +341,27 @@
 }
 
 .progressFill {
+  position: relative;
   height: 100%;
   border-radius: 9999px;
-  background: var(--aurora-green, #118366);
-  transition: width 320ms cubic-bezier(0.22, 0.61, 0.36, 1);
+  overflow: hidden;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--aurora-green, #118366) 82%, #ffffff) 0%,
+    var(--aurora-green, #118366) 55%,
+    color-mix(in srgb, var(--aurora-green, #118366) 88%, #10b981) 100%
+  );
+  transition: width var(--myday-dur-slow, 620ms) cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progressFill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 55%), transparent);
+  animation: myDayProgressSheen 1100ms var(--myday-ease) 180ms both;
+  pointer-events: none;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -288,7 +384,44 @@
   padding: 8px 9px;
   margin: 0 -9px;
   border-radius: 12px;
-  transition: background-color 140ms ease;
+  animation: myDayRowEnter 440ms var(--myday-ease) backwards;
+  transition: background-color 180ms var(--myday-ease), box-shadow 220ms var(--myday-ease);
+}
+
+.dayRow:nth-child(1) {
+  animation-delay: 0ms;
+}
+
+.dayRow:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.dayRow:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.dayRow:nth-child(4) {
+  animation-delay: 120ms;
+}
+
+.dayRow:nth-child(5) {
+  animation-delay: 160ms;
+}
+
+.dayRow:nth-child(6) {
+  animation-delay: 200ms;
+}
+
+.dayRow:nth-child(7) {
+  animation-delay: 235ms;
+}
+
+.dayRow:nth-child(8) {
+  animation-delay: 265ms;
+}
+
+.dayRow:nth-child(n + 9) {
+  animation-delay: 290ms;
 }
 
 .dayRow:hover {
@@ -363,7 +496,9 @@
   position: relative;
   z-index: 1;
   background: var(--aurora-canvas, #ffffff);
-  transition: color 140ms ease, transform 140ms ease;
+  transition: color var(--myday-dur-fast) var(--myday-ease),
+    transform var(--myday-dur-fast) var(--myday-ease),
+    background-color var(--myday-dur-fast) var(--myday-ease);
 }
 
 .dayRowPicked .checkBtn {
@@ -373,11 +508,27 @@
 
 .checkBtn:hover {
   color: #10b981;
-  transform: scale(1.06);
+  transform: scale(1.08);
+}
+
+.checkBtn:active {
+  transform: scale(0.88);
 }
 
 .checkBtnDone {
   color: #10b981;
+  animation: myDayCheckPop 460ms var(--myday-ease);
+}
+
+.checkBtnDone::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1.5px solid #10b981;
+  opacity: 0;
+  pointer-events: none;
+  animation: myDayCheckRing 520ms ease-out;
 }
 
 .checkBtnMeeting {
@@ -399,7 +550,7 @@
   letter-spacing: -0.016em;
   color: var(--aurora-ink, #24212e);
   overflow-wrap: anywhere;
-  transition: color 140ms ease;
+  transition: color var(--myday-dur-fast) var(--myday-ease);
 }
 
 .taskBodyBtn:hover .taskTitle {
@@ -451,7 +602,14 @@
   align-items: center;
   justify-content: center;
   color: var(--aurora-soft, #8a8696);
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition: background-color var(--myday-dur-fast) var(--myday-ease),
+    color var(--myday-dur-fast) var(--myday-ease),
+    box-shadow var(--myday-dur-fast) var(--myday-ease),
+    transform var(--myday-dur-fast) var(--myday-ease);
+}
+
+.rowActionBtn:active {
+  transform: scale(0.9);
 }
 
 .rowActionBtn:hover,
@@ -514,6 +672,7 @@
   min-height: 290px;
   color: var(--aurora-muted, #736f7e);
   font-size: 13px;
+  animation: myDayEmptyEnter 420ms var(--myday-ease) backwards;
 }
 
 .workFreeTitle {
@@ -1496,4 +1655,24 @@
 @media (max-width: 350px) {
   .scheduleMain .sectionTitleGroup { gap: 5px; }
   .scheduleMain .segmentedBtn { padding-inline: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .rowActionBtn:active,
+  .ribbonSlot:active,
+  .checkBtn:hover,
+  .checkBtn:active {
+    transform: none !important;
+  }
 }

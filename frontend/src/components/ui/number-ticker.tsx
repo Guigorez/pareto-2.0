@@ -14,14 +14,16 @@ export interface NumberTickerProps {
   format?: (val: number) => string;
 }
 
-/** Easing quártico suave: acelera no início e desacelera com elegância no final */
-function easeOutQuart(t: number): number {
-  return 1 - Math.pow(1 - t, 4);
+const DEFAULT_ANIMATION_MS = 520;
+
+/** Easing cúbico orgânico do GoalDial: acelera no início e desacelera com suavidade no final */
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3);
 }
 
 export function NumberTicker({
   value,
-  duration = 500,
+  duration = DEFAULT_ANIMATION_MS,
   delay = 0,
   className,
   decimals = 0,
@@ -54,53 +56,56 @@ export function NumberTicker({
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       el.textContent = formatNumber(safeTarget);
       prevValueRef.current = safeTarget;
+      isFirstRender.current = false;
       return;
     }
 
-    const startValue = isFirstRender.current ? 0 : (Number.isFinite(prevValueRef.current) ? prevValueRef.current : 0);
+    const startValue = isFirstRender.current
+      ? 0
+      : (Number.isFinite(prevValueRef.current) ? prevValueRef.current : 0);
     isFirstRender.current = false;
-    const targetValue = safeTarget;
-    const diff = targetValue - startValue;
 
-    if (diff === 0) {
-      el.textContent = formatNumber(targetValue);
+    if (startValue === safeTarget || duration <= 0) {
+      el.textContent = formatNumber(safeTarget);
+      prevValueRef.current = safeTarget;
       return;
     }
 
-    let startTime: number | null = null;
-    let animationFrameId: number;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let animationFrameId: number | null = null;
 
-    const step = (currentTime: number) => {
-      if (startTime === null) startTime = currentTime;
-      const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      const eased = easeOutQuart(progress);
-      const currentVal = startValue + diff * eased;
+    const begin = () => {
+      const start = performance.now();
 
-      if (el) {
+      const step = (now: number) => {
+        const elapsed = Math.min(1, Math.max(0, (now - start) / duration));
+
+        if (elapsed >= 1) {
+          el.textContent = formatNumber(safeTarget);
+          prevValueRef.current = safeTarget;
+          animationFrameId = null;
+          return;
+        }
+
+        const eased = easeOutCubic(elapsed);
+        const currentVal = startValue + (safeTarget - startValue) * eased;
+        prevValueRef.current = currentVal;
         el.textContent = formatNumber(currentVal);
-      }
-
-      if (progress < 1) {
         animationFrameId = requestAnimationFrame(step);
-      } else {
-        if (el) el.textContent = formatNumber(targetValue);
-        prevValueRef.current = targetValue;
-      }
+      };
+
+      animationFrameId = requestAnimationFrame(step);
     };
 
-    let timerId: NodeJS.Timeout | null = null;
     if (delay > 0) {
-      timerId = setTimeout(() => {
-        animationFrameId = requestAnimationFrame(step);
-      }, delay);
+      timerId = setTimeout(begin, delay);
     } else {
-      animationFrameId = requestAnimationFrame(step);
+      begin();
     }
 
     return () => {
       if (timerId) clearTimeout(timerId);
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
     };
   }, [value, duration, delay, formatNumber]);
 

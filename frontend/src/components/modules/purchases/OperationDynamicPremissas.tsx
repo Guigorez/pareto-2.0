@@ -158,6 +158,9 @@ export const PRESET_TEMPLATES: CostTemplate[] = [
 ];
 
 const STORAGE_TEMPLATES_KEY = 'pareto_cost_templates_v2';
+const TACTILE_TRANSITION = {
+    transition: 'transform 180ms cubic-bezier(0.22,1,0.36,1), background-color 180ms cubic-bezier(0.22,1,0.36,1), color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1), box-shadow 180ms cubic-bezier(0.22,1,0.36,1), opacity 180ms cubic-bezier(0.22,1,0.36,1)',
+} as const;
 
 function readSavedTemplates(): CostTemplate[] {
     if (typeof window === 'undefined') return [];
@@ -561,7 +564,7 @@ export function OperationDynamicPremissas({
     return (
         <div className={styles.premissasLayout}>
             <div className="min-w-0">
-                <section className="min-w-0">
+                <section className="min-w-0 motion-safe:animate-enter-smooth motion-reduce:animate-none">
                     <div className={styles.sectionTop}>
                         <h3 className={styles.sectionHeading}>
                             Câmbio de compra
@@ -570,10 +573,11 @@ export function OperationDynamicPremissas({
                             <button
                                 type="button"
                                 onClick={() => handleApplyTemplate(PRESET_TEMPLATES[0])}
-                                className="inline-flex h-7 max-sm:min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[11px] font-medium text-[var(--aurora-ink)] shadow-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]/40 active:opacity-80"
+                                style={TACTILE_TRANSITION}
+                                className="group inline-flex h-7 max-sm:min-h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[11px] font-medium text-[var(--aurora-ink)] shadow-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]/40 motion-safe:active:scale-[0.97]"
                                 title="Restaurar lista padrão de despesas com valores de referência"
                             >
-                                <RotateCcw className="size-3.5 text-[var(--aurora-purple)]" />
+                                <RotateCcw className="size-3.5 text-[var(--aurora-purple)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-rotate-45 motion-reduce:transform-none" />
                                 <span>Restaurar</span>
                             </button>
 
@@ -582,12 +586,13 @@ export function OperationDynamicPremissas({
                                     <Button
                                         variant="outline"
                                         size="sm"
-                                        className="group h-7 max-sm:min-h-9 cursor-pointer gap-1.5 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[11px] font-medium text-[var(--aurora-ink)] shadow-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]/40 data-[state=open]:bg-[var(--aurora-hover)]"
+                                        style={TACTILE_TRANSITION}
+                                        className="group h-7 max-sm:min-h-9 cursor-pointer gap-1.5 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[11px] font-medium text-[var(--aurora-ink)] shadow-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]/40 data-[state=open]:bg-[var(--aurora-hover)] motion-safe:active:scale-[0.97]"
                                         title={`Modelos de custos · ${activeTemplateName}`}
                                     >
-                                        <Layers className="size-3.5 text-[var(--aurora-purple)]" />
+                                        <Layers className="size-3.5 text-[var(--aurora-purple)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-y-0.5 motion-reduce:transform-none" />
                                         <span>Modelos</span>
-                                        <ChevronDown className="size-3 text-[var(--aurora-muted)] transition-transform duration-200 ease-out group-data-[state=open]:rotate-180" />
+                                        <ChevronDown className="size-3 text-[var(--aurora-muted)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-data-[state=open]:rotate-180 motion-reduce:transform-none" />
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent
@@ -606,7 +611,7 @@ export function OperationDynamicPremissas({
                                                 key={tpl.id}
                                                 onClick={() => handleApplyTemplate(tpl)}
                                                 className={cn(
-                                                    "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-xs transition-colors duration-100",
+                                                    "flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-xs transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99] motion-reduce:transform-none",
                                                     isSelected
                                                         ? "bg-[var(--aurora-tint)] text-[var(--aurora-deep)] focus:bg-[var(--aurora-tint)] focus:text-[var(--aurora-deep)]"
                                                         : "text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
@@ -641,7 +646,7 @@ export function OperationDynamicPremissas({
                                                         key={tpl.id}
                                                         onClick={() => handleApplyTemplate(tpl)}
                                                         className={cn(
-                                                            "group flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-xs transition-colors duration-100",
+                                                            "group flex w-full cursor-pointer items-center justify-between gap-2 rounded-[10px] px-2.5 py-2 text-xs transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99] motion-reduce:transform-none",
                                                             isSelected
                                                                 ? "bg-[var(--aurora-tint)] text-[var(--aurora-deep)] focus:bg-[var(--aurora-tint)] focus:text-[var(--aurora-deep)]"
                                                                 : "text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
@@ -673,7 +678,7 @@ export function OperationDynamicPremissas({
                                                                         console.error(err);
                                                                     }
                                                                 }}
-                                                                className="cursor-pointer rounded-md p-1 text-[var(--aurora-muted)] opacity-0 transition-all duration-150 hover:bg-[var(--aurora-canvas)]/60 hover:text-[var(--aurora-purple)] focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                                                                className="cursor-pointer rounded-md p-1 text-[var(--aurora-muted)] opacity-0 transition-[opacity,color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-canvas)]/60 hover:text-[var(--aurora-purple)] focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 motion-safe:active:scale-90 motion-reduce:transform-none"
                                                                 title={`Atualizar modelo "${tpl.name}" com valores da tela`}
                                                             >
                                                                 <Save className="size-3" />
@@ -681,7 +686,7 @@ export function OperationDynamicPremissas({
                                                             <BareButton
                                                                 type="button"
                                                                 onClick={(e) => handleDeleteSavedTemplate(tpl.id, tpl.name, e)}
-                                                                className="cursor-pointer rounded-md p-1 text-[var(--aurora-muted)] opacity-0 transition-all duration-150 hover:bg-[var(--aurora-canvas)]/60 hover:text-rose-500 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
+                                                                className="cursor-pointer rounded-md p-1 text-[var(--aurora-muted)] opacity-0 transition-[opacity,color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-canvas)]/60 hover:text-rose-500 focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100 motion-safe:active:scale-90 motion-reduce:transform-none"
                                                                 title="Excluir este modelo salvo"
                                                             >
                                                                 <Trash2 className="size-3" />
@@ -697,7 +702,7 @@ export function OperationDynamicPremissas({
                                         {activeSavedTemplate && (
                                             <DropdownMenuItem
                                                 onClick={handleQuickUpdateActiveTemplate}
-                                                className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-[var(--aurora-ink)] transition-colors duration-100 hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
+                                                className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-[var(--aurora-ink)] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99] motion-reduce:transform-none hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
                                                 title={`Salvar os valores atuais da tela no modelo "${activeSavedTemplate.name}"`}
                                             >
                                                 <Save className="size-3.5 shrink-0 text-[var(--aurora-purple)]" />
@@ -709,7 +714,7 @@ export function OperationDynamicPremissas({
                                                 setNewTemplateName(activeSavedTemplate ? activeSavedTemplate.name : '');
                                                 setIsSaveTemplateOpen(true);
                                             }}
-                                            className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-[var(--aurora-ink)] transition-colors duration-100 hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
+                                            className="flex w-full cursor-pointer items-center gap-2 rounded-[10px] px-2.5 py-2 text-xs text-[var(--aurora-ink)] transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99] motion-reduce:transform-none hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)]"
                                             title="Salvar a lista atual de itens como um novo modelo padrão"
                                         >
                                             <BookmarkPlus className="size-3.5 shrink-0 text-[var(--aurora-purple)]" />
@@ -739,7 +744,7 @@ export function OperationDynamicPremissas({
                     </div>
                 </section>
 
-                <section className="min-w-0">
+                <section className="min-w-0 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: '60ms' }}>
                     <div className={styles.sectionTop}>
                         <h3 className={styles.sectionHeading}>
                             Custos adicionais
@@ -764,7 +769,7 @@ export function OperationDynamicPremissas({
 
                     <div className={styles.costGrid}>
                         {displayCosts.map(item => (
-                            <div key={item.id} className={cn(styles.costField, "group/item")}>
+                            <div key={item.id} className={cn(styles.costField, "group/item motion-safe:animate-enter-smooth motion-reduce:animate-none")}>
                                 <div className="flex items-center justify-between gap-2">
                                     <span className={styles.costFieldLabel}>
                                         {getCostLabel(item)}
@@ -773,7 +778,7 @@ export function OperationDynamicPremissas({
                                         <BareButton
                                             type="button"
                                             onClick={() => handleRemoveItem(item.id, item.name)}
-                                            className="-m-1 shrink-0 p-1.5 text-zinc-400 opacity-60 transition-opacity hover:text-rose-500 focus-visible:opacity-100 sm:m-0 sm:p-0.5 sm:opacity-0 sm:group-hover/item:opacity-100 cursor-pointer"
+                                            className="-m-1 shrink-0 p-1.5 text-zinc-400 opacity-60 transition-[opacity,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-rose-500 focus-visible:opacity-100 sm:m-0 sm:p-0.5 sm:opacity-0 sm:group-hover/item:opacity-100 cursor-pointer motion-safe:active:scale-90 motion-reduce:transform-none"
                                             title={`Remover ${item.name}`}
                                             aria-label={`Remover ${item.name}`}
                                         >
@@ -795,20 +800,21 @@ export function OperationDynamicPremissas({
                         <button
                             type="button"
                             onClick={() => openAddCostDialog('nacionalizacao')}
-                            className={styles.ghostAction}
+                            style={TACTILE_TRANSITION}
+                            className={cn(styles.ghostAction, "group motion-safe:active:scale-[0.97]")}
                         >
-                            <Plus className="size-3.5" />
+                            <Plus className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:rotate-90 motion-reduce:transform-none" />
                             <span>Adicionar custo</span>
                         </button>
                     </div>
                 </section>
 
-                <p className={styles.infoNote}>
+                <p className={cn(styles.infoNote, "motion-safe:animate-enter-smooth motion-reduce:animate-none")} style={{ animationDelay: '120ms' }}>
                     Para testar o impacto de uma mudança, inclua apenas valores extras. A base já é o custo total do embarque. Modelos salvos ficam apenas neste navegador.
                 </p>
             </div>
 
-            <aside className={styles.scenarioCard}>
+            <aside className={cn(styles.scenarioCard, "motion-safe:animate-enter-smooth motion-reduce:animate-none")} style={{ animationDelay: '140ms' }}>
                 <div aria-live="polite">
                     <span className={styles.scenarioEyebrow}>
                         Cenário · {containerLabel || 'Operação'}
@@ -821,15 +827,15 @@ export function OperationDynamicPremissas({
                     </small>
 
                     <div className={styles.scenarioLines}>
-                        <div className={styles.scenarioLine}>
+                        <div className={cn(styles.scenarioLine, 'transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]')}>
                             <span>Carga convertida</span>
                             <b>{formatBrl(convertedCargoBrl)}</b>
                         </div>
-                        <div className={styles.scenarioLine}>
+                        <div className={cn(styles.scenarioLine, 'transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]')}>
                             <span>Adicionais</span>
                             <b>{formatBrl(totalFixedBrl)}</b>
                         </div>
-                        <div className={cn(styles.scenarioLine, styles.scenarioLineStrong)}>
+                        <div className={cn(styles.scenarioLine, styles.scenarioLineStrong, 'transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]')}>
                             <span>Média por unidade</span>
                             <b>{safeTotalUnits > 0 ? formatBrl(totalScenarioBrl / safeTotalUnits) : '—'}</b>
                         </div>
@@ -844,7 +850,8 @@ export function OperationDynamicPremissas({
                             <>
                                 <button
                                     type="button"
-                                    className={styles.primaryBtn}
+                                    style={TACTILE_TRANSITION}
+                                    className={cn(styles.primaryBtn, "motion-safe:active:scale-[0.98]")}
                                     onClick={onSavePremissas}
                                     disabled={savingPremissas}
                                 >
@@ -852,7 +859,8 @@ export function OperationDynamicPremissas({
                                 </button>
                                 <button
                                     type="button"
-                                    className={cn(styles.secondaryBtn, "w-full")}
+                                    style={TACTILE_TRANSITION}
+                                    className={cn(styles.secondaryBtn, "w-full motion-safe:active:scale-[0.98]")}
                                     onClick={() => onOpenClosing?.()}
                                 >
                                     Conferir fechamento →
@@ -861,7 +869,8 @@ export function OperationDynamicPremissas({
                         ) : (
                             <button
                                 type="button"
-                                className={styles.primaryBtn}
+                                style={TACTILE_TRANSITION}
+                                className={cn(styles.primaryBtn, "motion-safe:active:scale-[0.98]")}
                                 onClick={() => onOpenClosing?.()}
                             >
                                 Conferir fechamento →
@@ -873,7 +882,7 @@ export function OperationDynamicPremissas({
 
             {/* ── Add Cost Dialog ── */}
             <Dialog open={isAddCostOpen} onOpenChange={setIsAddCostOpen}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="sm:max-w-md duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0">
                     <DialogHeader>
                         <DialogTitle className="text-base font-semibold">
                             Adicionar Novo Custo Dinâmico
@@ -951,7 +960,7 @@ export function OperationDynamicPremissas({
 
             {/* ── Save Template Dialog ── */}
             <Dialog open={isSaveTemplateOpen} onOpenChange={setIsSaveTemplateOpen}>
-                <DialogContent className="sm:max-w-md">
+                <DialogContent className="sm:max-w-md duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0">
                     <DialogHeader>
                         <DialogTitle className="text-base font-semibold">
                             Salvar Layout Atual como Modelo
@@ -1068,8 +1077,8 @@ function CostInputBox({ value, currency, onChange, ariaLabel, variant = 'cost' }
     };
 
     return (
-        <div className={variant === 'rate' ? styles.rateInputBox : styles.costInputBox}>
-            <span className={styles.costPrefix}>
+        <div className={cn(variant === 'rate' ? styles.rateInputBox : styles.costInputBox, 'group')}>
+            <span className={cn(styles.costPrefix, 'transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:text-[var(--aurora-purple)]')}>
                 {prefix}
             </span>
             <input

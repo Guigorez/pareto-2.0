@@ -18,6 +18,7 @@ import { useProductChannelStats } from "@/hooks/use-sales"
 import { CollapsibleRow } from "@/components/ui/collapsible-row"
 import { Spinner } from "@/components/ui/spinner"
 import styles from "@/features/sales-dashboard/sales-dashboard.module.css"
+import motionStyles from "./SalesEditorial.module.css"
 import { calculateAveragePricePerItem, calculateAverageTicket } from "@/lib/sales-metrics"
 
 interface ProductChannelBreakdownProps {
@@ -49,6 +50,7 @@ interface ChannelV1Props {
     }
     renderMode?: 'table' | 'cards'
     colSpan: number
+    rowIndex?: number
 }
 
 const currencyTwoFormatter = new Intl.NumberFormat('pt-BR', {
@@ -117,6 +119,7 @@ function DistributionRow({
     width,
     tone,
     emphasis = false,
+    index = 0,
 }: {
     name: string
     value: string
@@ -124,9 +127,13 @@ function DistributionRow({
     width: number
     tone: string
     emphasis?: boolean
+    index?: number
 }) {
     return (
-        <div className={cn(styles.distRow, tone, emphasis && styles.distEmphasis)}>
+        <div
+            className={cn(styles.distRow, tone, emphasis && styles.distEmphasis, motionStyles.distRowEnter)}
+            style={{ "--dist-index": index } as React.CSSProperties}
+        >
             <div className={styles.distTop}>
                 <span className={styles.distName}>
                     <i className={styles.distDot} aria-hidden="true" />
@@ -136,7 +143,10 @@ function DistributionRow({
                 <span className={styles.distShare}>{percent}</span>
             </div>
             <div className={styles.distTrack}>
-                <span className={styles.distFill} style={{ width: `${barWidth(width)}%` }} />
+                <span
+                    className={cn(styles.distFill, motionStyles.distFillEnter)}
+                    style={{ width: `${barWidth(width)}%` }}
+                />
             </div>
         </div>
     )
@@ -172,6 +182,7 @@ function ChannelV1({
     globalConfigs,
     renderMode = 'table',
     colSpan,
+    rowIndex = 0,
 }: ChannelV1Props) {
     const [showDRE, setShowDRE] = useState(false)
     const rawName = normalizeMarketplaceKey(channel.channel)
@@ -234,7 +245,10 @@ function ChannelV1({
     if (renderMode === 'cards') {
         const profitTone = profit >= 0 ? styles.channelCardPositive : styles.channelCardNegative
         return (
-            <article className={styles.channelCard}>
+            <article
+                className={cn(styles.channelCard, motionStyles.channelRowEnter)}
+                style={{ "--channel-index": rowIndex } as React.CSSProperties}
+            >
                 <div className={styles.channelCardHead}>
                     <div className="min-w-0">
                         <span className={styles.channelCardBadge}>{rawName}</span>
@@ -299,7 +313,7 @@ function ChannelV1({
                 </BareButton>
 
                 {showDRE && (
-                    <div className={styles.channelCardDre}>
+                    <div className={cn(styles.channelCardDre, motionStyles.cardDreEnter)}>
                         <div className={styles.channelCardDreHead}>
                             <span>+ Receita Bruta</span>
                             <span>R$ {formatCurrencyRaw(channel.total_revenue)}</span>
@@ -372,7 +386,8 @@ function ChannelV1({
             <TableRow
                 onClick={toggleExpand}
                 aria-expanded={isExpanded}
-                className={styles.channelRow}
+                className={cn(styles.channelRow, motionStyles.channelRowEnter)}
+                style={{ "--channel-index": rowIndex } as React.CSSProperties}
             >
                 {/* Canal */}
                 <TableCell>
@@ -449,7 +464,7 @@ function ChannelV1({
             >
                 <div className={styles.channelPanel}>
                     <div className={styles.channelGrid}>
-                        <div className={styles.channelLedger}>
+                        <div className={cn(styles.channelLedger, motionStyles.panelLedgerEnter)}>
                             <div className={styles.ledgerHead}>
                                 <span>Lançamento</span>
                                 <span>Valor</span>
@@ -533,7 +548,7 @@ function ChannelV1({
                             )}
                         </div>
 
-                        <aside className={styles.channelAside} aria-label="Composição do canal">
+                        <aside className={cn(styles.channelAside, motionStyles.panelAsideEnter)} aria-label="Composição do canal">
                             <div className={styles.asideTicket}>
                                 <span className={styles.asideLabel}>Ticket médio</span>
                                 <strong className={styles.asideTicketValue}>
@@ -557,6 +572,7 @@ function ChannelV1({
                                         percent={formatPct(costPct)}
                                         width={costPct}
                                         tone={styles.toneProduct}
+                                        index={0}
                                     />
                                     <DistributionRow
                                         name="Custos de marketplace"
@@ -564,6 +580,7 @@ function ChannelV1({
                                         percent={formatPct(mktplacePct)}
                                         width={mktplacePct}
                                         tone={styles.toneMarket}
+                                        index={1}
                                     />
                                     <DistributionRow
                                         name="Operação e impostos"
@@ -571,6 +588,7 @@ function ChannelV1({
                                         percent={formatPct(opTaxesPct)}
                                         width={opTaxesPct}
                                         tone={styles.toneOps}
+                                        index={2}
                                     />
                                     <DistributionRow
                                         name="Margem líquida"
@@ -579,6 +597,7 @@ function ChannelV1({
                                         width={Math.abs(realMarginPct)}
                                         tone={profit >= 0 ? styles.toneResult : styles.toneNegative}
                                         emphasis
+                                        index={3}
                                     />
                                 </div>
 
@@ -594,7 +613,7 @@ function ChannelV1({
                         </aside>
                     </div>
 
-                    <div className={styles.channelResult}>
+                    <div className={cn(styles.channelResult, motionStyles.panelResultEnter)}>
                         <div className={styles.resultLabel}>
                             <span className={styles.resultTitle}>= Resultado</span>
                             <span className={cn(styles.resultChip, profit < 0 && styles.resultChipNegative)}>
@@ -707,7 +726,7 @@ export function ProductChannelBreakdown({
                         </BareButton>
                     </div>
                 )}
-                {filteredChannels.map((channel) => (
+                {filteredChannels.map((channel, index) => (
                     <ChannelV1
                         key={channel.channel}
                         channel={channel}
@@ -721,6 +740,7 @@ export function ProductChannelBreakdown({
                         globalConfigs={globalConfigs}
                         renderMode="cards"
                         colSpan={colSpan}
+                        rowIndex={index}
                     />
                 ))}
             </div>
@@ -748,7 +768,7 @@ export function ProductChannelBreakdown({
                     </TableCell>
                 </TableRow>
             )}
-            {filteredChannels.map((channel) => (
+            {filteredChannels.map((channel, index) => (
                 <ChannelV1
                     key={channel.channel}
                     channel={channel}
@@ -762,6 +782,7 @@ export function ProductChannelBreakdown({
                     globalConfigs={globalConfigs}
                     renderMode="table"
                     colSpan={colSpan}
+                    rowIndex={index}
                 />
             ))}
         </Fragment>

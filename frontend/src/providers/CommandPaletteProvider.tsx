@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useContext, useState, useCallback } from "react"
+import React, { createContext, useCallback, useContext, useMemo, useState } from "react"
 
 interface CommandPaletteContextType {
     isOpen: boolean
@@ -18,9 +18,11 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
     const open = useCallback(() => setIsOpen(true), [])
     const close = useCallback(() => setIsOpen(false), [])
     const toggle = useCallback(() => setIsOpen((prev) => !prev), [])
+    const setOpen = useCallback((nextOpen: boolean) => setIsOpen(nextOpen), [])
 
     React.useEffect(() => {
         const down = (e: KeyboardEvent) => {
+            if (e.repeat) return
             if (e.key === "k" && (e.metaKey || e.ctrlKey)) {
                 e.preventDefault()
                 toggle()
@@ -30,8 +32,13 @@ export function CommandPaletteProvider({ children }: { children: React.ReactNode
         return () => document.removeEventListener("keydown", down)
     }, [toggle])
 
+    const value = useMemo(
+        () => ({ isOpen, open, close, toggle, setOpen }),
+        [isOpen, open, close, toggle, setOpen]
+    )
+
     return (
-        <CommandPaletteContext.Provider value={{ isOpen, open, close, toggle, setOpen: setIsOpen }}>
+        <CommandPaletteContext.Provider value={value}>
             {children}
         </CommandPaletteContext.Provider>
     )

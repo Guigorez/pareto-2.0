@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatCurrency, formatNumber, cn } from "@/lib/utils";
+import styles from "./aurora/central-ads.module.css";
 import {
   evaluateImportSafety,
   formatPeriodDisplay,
@@ -151,6 +152,7 @@ export function ShopeeAdsImportDialog({
   const [uploadResult, setUploadResult] = useState<ShopeeUploadConfirmResponse | null>(null);
   const [resolution, setResolution] = useState<ShopeeResolutionMode>("update");
   const [distinctConfirmed, setDistinctConfirmed] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
 
   const resetState = () => {
     setSelectedFile(null);
@@ -161,6 +163,7 @@ export function ShopeeAdsImportDialog({
     setUploadResult(null);
     setResolution("update");
     setDistinctConfirmed(false);
+    setIsDragging(false);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -234,6 +237,7 @@ export function ShopeeAdsImportDialog({
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
+    setIsDragging(false);
     if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       processFile(e.dataTransfer.files[0]);
     }
@@ -322,7 +326,16 @@ export function ShopeeAdsImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleDialogChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-2xl">
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-2xl duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0">
+        {(isPreviewLoading || isUploading) && (
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] text-indigo-500 dark:text-indigo-400",
+              styles.dialogBusyBar,
+            )}
+          />
+        )}
         <DialogHeader className="p-5 pb-4 border-b border-zinc-200/80 dark:border-zinc-800/80">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 border border-indigo-200/60 dark:border-indigo-800/60">
@@ -354,9 +367,9 @@ export function ShopeeAdsImportDialog({
 
           {/* Resultado P\u00f3s-Grava\u00e7\u00e3o Conclu\u00edda */}
           {uploadResult ? (
-            <div className="space-y-4 py-2">
+            <div className={cn("space-y-4 py-2", styles.dialogRise)}>
               <div className="p-4 rounded-xl border border-emerald-500/20 bg-emerald-500/5 dark:bg-emerald-500/10 flex items-start gap-3">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className={cn("w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5", styles.dialogPop)} />
                 <div className="flex-1 min-w-0">
                   <h3 className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
                     {uploadResult.no_changes
@@ -439,16 +452,40 @@ export function ShopeeAdsImportDialog({
               {/* Dropzone de Arquivo */}
               {!selectedFile && (
                 <div
-                  onDragOver={(e) => e.preventDefault()}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (!isDragging) setIsDragging(true);
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault();
+                    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+                    setIsDragging(false);
+                  }}
                   onDrop={handleDrop}
                   onClick={() => fileInputRef.current?.click()}
-                  className="card-surface-elevated border-2 border-dashed border-zinc-200 dark:border-zinc-800 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer transition-all bg-zinc-50/50 dark:bg-zinc-900/20 hover:bg-zinc-50 dark:hover:bg-zinc-900/40"
+                  className={cn(
+                    "card-surface-elevated border-2 border-dashed rounded-2xl p-8 flex flex-col items-center justify-center text-center cursor-pointer",
+                    styles.importDropzone,
+                    isDragging
+                      ? cn(
+                          "border-indigo-500 bg-indigo-500/10 ring-4 ring-indigo-500/10",
+                          styles.importDropzoneActive,
+                        )
+                      : "border-zinc-200 dark:border-zinc-800 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 bg-zinc-50/50 dark:bg-zinc-900/20 hover:bg-indigo-50/30 dark:hover:bg-indigo-950/10",
+                  )}
                 >
-                  <div className="p-3 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 mb-3">
+                  <div
+                    className={cn(
+                      "p-3 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 mb-3",
+                      styles.importDropIcon,
+                    )}
+                  >
                     <UploadCloud className="w-6 h-6" />
                   </div>
                   <p className="text-sm font-semibold text-foreground">
-                    Clique para selecionar ou arraste a planilha Shopee Ads
+                    {isDragging
+                      ? "Solte a planilha Shopee Ads aqui"
+                      : "Clique para selecionar ou arraste a planilha Shopee Ads"}
                   </p>
                   <p className="text-xs text-muted-foreground mt-1 max-w-sm">
                     Suporta arquivos <strong>.xlsx</strong> e <strong>.csv</strong> exportados diretamente do Seller Center da Shopee.
@@ -466,11 +503,23 @@ export function ShopeeAdsImportDialog({
 
               {/* Spinner de Pr\u00e9via Real */}
               {isPreviewLoading && (
-                <div className="flex flex-col items-center justify-center py-8 gap-2">
+                <div
+                  className={cn(
+                    "flex flex-col items-center justify-center py-8 gap-2",
+                    styles.dialogRise,
+                  )}
+                >
                   <Spinner size="md" variant="primary" />
                   <span className="text-xs text-muted-foreground">
                     Consultando motor de Ads e gerando prévia sem escrita no banco...
                   </span>
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "mt-1 h-1 w-48 text-indigo-500 dark:text-indigo-400",
+                      styles.dialogBusyBar,
+                    )}
+                  />
                 </div>
               )}
 
@@ -480,7 +529,10 @@ export function ShopeeAdsImportDialog({
                   role="alert"
                   aria-live="assertive"
                   aria-atomic="true"
-                  className="p-3.5 rounded-xl border border-destructive/20 bg-destructive/5 text-destructive flex items-start gap-2.5 text-xs"
+                  className={cn(
+                    "p-3.5 rounded-xl border border-destructive/20 bg-destructive/5 text-destructive flex items-start gap-2.5 text-xs",
+                    styles.dialogRise,
+                  )}
                 >
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="flex-1 min-w-0">
@@ -491,7 +543,7 @@ export function ShopeeAdsImportDialog({
 
               {/* Card de Pr\u00e9via Real do Backend */}
               {preview && summary && (
-                <div className="space-y-4">
+                <div className={cn("space-y-4", styles.dialogRise)}>
                   {/* Cabe\u00e7alho do arquivo detectado */}
                   <div className="card-surface-elevated flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-zinc-900/40">
                     <div className="flex items-center gap-2.5 min-w-0">
@@ -650,7 +702,7 @@ export function ShopeeAdsImportDialog({
                           onClick={() => handleResolutionChange("merge", distinctConfirmed)}
                           disabled={isPreviewLoading}
                           className={cn(
-                            "text-left p-3 rounded-xl border transition-all space-y-1",
+                            "text-left p-3 rounded-xl border space-y-1 transition-[border-color,background-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99] motion-reduce:transition-none",
                             resolution === "merge"
                               ? "border-indigo-500 bg-indigo-500/10 dark:bg-indigo-500/20 shadow-xs"
                               : "border-zinc-200/80 dark:border-zinc-800/80 bg-card hover:border-indigo-400/60",
@@ -672,7 +724,7 @@ export function ShopeeAdsImportDialog({
                           onClick={() => handleResolutionChange("replace", false)}
                           disabled={isPreviewLoading}
                           className={cn(
-                            "text-left p-3 rounded-xl border transition-all space-y-1",
+                            "text-left p-3 rounded-xl border space-y-1 transition-[border-color,background-color,box-shadow,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99] motion-reduce:transition-none",
                             resolution === "replace"
                               ? "border-amber-500 bg-amber-500/10 dark:bg-amber-500/20 shadow-xs"
                               : "border-zinc-200/80 dark:border-zinc-800/80 bg-card hover:border-amber-400/60",
@@ -1180,7 +1232,7 @@ export function ShopeeAdsImportDialog({
                 variant="outline"
                 size="sm"
                 onClick={() => resetState()}
-                className="text-xs"
+                className="text-xs motion-safe:active:scale-[0.98]"
               >
                 Importar outro arquivo
               </Button>
@@ -1188,7 +1240,7 @@ export function ShopeeAdsImportDialog({
                 size="sm"
                 variant="default"
                 onClick={() => handleDialogChange(false)}
-                className="text-xs"
+                className="text-xs motion-safe:active:scale-[0.98]"
               >
                 Concluir
               </Button>
@@ -1200,7 +1252,7 @@ export function ShopeeAdsImportDialog({
                 size="sm"
                 disabled={isUploading || isPreviewLoading}
                 onClick={() => handleDialogChange(false)}
-                className="text-xs"
+                className="text-xs motion-safe:active:scale-[0.98]"
               >
                 {safety.noChanges ? "Fechar" : "Cancelar"}
               </Button>
@@ -1211,7 +1263,7 @@ export function ShopeeAdsImportDialog({
                 aria-disabled={!preview || isUploading || isPreviewLoading || !safety.isSafe || !hasPreviewToken}
                 title={!hasPreviewToken ? "Gere novamente a prévia para obter o token de integridade." : undefined}
                 onClick={handleConfirmUpload}
-                className="text-xs gap-1.5"
+                className="text-xs gap-1.5 motion-safe:active:scale-[0.98]"
               >
                 {isUploading ? (
                   <>

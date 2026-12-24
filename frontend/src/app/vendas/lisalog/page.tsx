@@ -1174,7 +1174,7 @@ export default function EtiquetasPage() {
                 <h2 className={lisalogStyles.sideTitle}>Pedido selecionado</h2>
 
                 {selectedRecord ? (
-                  <dl className={lisalogStyles.detailList}>
+                  <dl key={selectedRecordKey ?? undefined} className={lisalogStyles.detailList}>
                     <div className={lisalogStyles.detailRow}>
                       <dt>Número</dt>
                       <dd title={`ID do pedido no canal: ${rawId(selectedRecord['SEUPEDIDO'])}`}>

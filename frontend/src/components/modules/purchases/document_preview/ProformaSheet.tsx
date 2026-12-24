@@ -81,17 +81,17 @@ export function ProformaSheet({
     typeOfShipment,
 }: ProformaSheetProps) {
     return (
-                                <div className="w-full max-w-[880px] bg-white text-zinc-900 shadow-xl border border-zinc-300 dark:border-zinc-700 rounded-sm p-6 sm:p-8 text-[11px] font-sans transition-all shrink-0">
+                                <div className="w-full max-w-[880px] origin-top bg-white text-zinc-900 shadow-xl border border-zinc-300 dark:border-zinc-700 rounded-sm p-6 sm:p-8 text-[11px] font-sans shrink-0 motion-safe:animate-enter-smooth motion-safe:transition-[box-shadow,transform] motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-px motion-safe:hover:shadow-2xl motion-reduce:transition-none motion-reduce:transform-none">
                                     
                                     {/* Document Title */}
-                                    <div className="text-center font-bold text-[16px] tracking-wider text-zinc-950 mb-3 uppercase">
+                                    <div className="text-center font-bold text-[16px] tracking-wider text-zinc-950 mb-3 uppercase motion-safe:animate-enter-smooth [animation-delay:60ms]">
                                         PROFORMA INVOICE
                                     </div>
 
                                     {/* ── Header Section ── */}
                                     <div className="grid grid-cols-12 border border-zinc-900 divide-x divide-zinc-900 mb-0">
                                         {/* Left: Shipper Details (Cols 1-7) */}
-                                        <div className="col-span-7 p-3 bg-zinc-50/50">
+                                        <div className="col-span-7 p-3 bg-zinc-50/50 motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-100/60">
                                             <div className="font-bold text-[12px] text-red-600 mb-1 leading-tight">
                                                 Shipper: {shipperName || '—'}
                                             </div>
@@ -209,7 +209,7 @@ export function ProformaSheet({
                                     {/* ── Section 4: Product Table ── */}
                                     <div className="border-x border-b border-zinc-900">
                                         {/* Table Headers */}
-                                        <div className="grid grid-cols-[12%_14%_44%_7%_7%_8%_8%] bg-white text-zinc-800 font-normal text-[10px] border-b border-zinc-900 divide-x divide-zinc-900 text-center py-1">
+                                        <div className="grid grid-cols-[12%_14%_44%_7%_7%_8%_8%] bg-white text-zinc-800 font-normal text-[10px] border-b border-zinc-900 divide-x divide-zinc-900 text-center py-1 motion-safe:animate-enter-smooth [animation-delay:90ms]">
                                             <div>Product Code</div>
                                             <div>Reference Photos</div>
                                             <div>Goods Description</div>
@@ -221,10 +221,10 @@ export function ProformaSheet({
 
                                         {/* Model Groups */}
                                         <div className="divide-y divide-zinc-900">
-                                            {modelGroups.map((group) => {
+                                            {modelGroups.map((group, groupIdx) => {
                                                 const numRows = Math.max(group.variants.length, 2);
                                                 return (
-                                                    <div key={group.productCode} className="grid grid-cols-[12%_14%_74%] divide-x divide-zinc-900 items-stretch">
+                                                    <div key={group.productCode} className="group/model grid grid-cols-[12%_14%_74%] divide-x divide-zinc-900 items-stretch motion-safe:animate-enter-smooth motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/80" style={{ animationDelay: `${Math.min(groupIdx, 8) * 35 + 120}ms` }}>
                                                         {/* Product Code */}
                                                         <div className="flex items-center justify-center p-2 font-bold text-zinc-950 text-center text-[10px]">
                                                             {group.productCode}
@@ -236,7 +236,7 @@ export function ProformaSheet({
                                                                 <img
                                                                     src={group.photoUrl}
                                                                     alt={group.productCode}
-                                                                    className="max-h-[85px] max-w-[95px] object-contain"
+                                                                    className="max-h-[85px] max-w-[95px] object-contain motion-safe:transition-transform motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/model:scale-[1.04]"
                                                                     onError={e => { (e.target as HTMLElement).style.display = 'none'; }}
                                                                 />
                                                             ) : (
@@ -249,7 +249,7 @@ export function ProformaSheet({
                                                             {Array.from({ length: numRows }).map((_, idx) => {
                                                                 const v = group.variants[idx];
                                                                 return (
-                                                                  <div key={idx} className="grid grid-cols-[59.45%_9.45%_9.45%_10.8%_10.8%] divide-x divide-zinc-900 min-h-[46px] items-stretch text-[10px]">
+                                                                  <div key={idx} className="grid grid-cols-[59.45%_9.45%_9.45%_10.8%_10.8%] divide-x divide-zinc-900 min-h-[46px] items-stretch text-[10px] motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/80">
                                                                       {/* Goods Description */}
                                                                       <div className="p-2 text-center flex items-center justify-center text-[9px] text-zinc-900 leading-tight">
                                                                           {v ? v.description : ''}
@@ -293,7 +293,7 @@ export function ProformaSheet({
                                             })}
 
                                             {/* Totals Rows */}
-                                            <div className="grid grid-cols-[70%_7%_7%_8%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px]">
+                                            <div className="grid grid-cols-[70%_7%_7%_8%_8%] divide-x divide-zinc-900 bg-white border-t border-zinc-900 py-1 text-[10px] motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/80">
                                                 <div className="px-3 text-left font-normal text-zinc-800 flex items-center">Total This Page</div>
                                                 <div className="text-center font-normal text-zinc-950 flex items-center justify-center">{totalQuantity}</div>
                                                 <div></div>
@@ -304,7 +304,7 @@ export function ProformaSheet({
                                                 </div>
                                             </div>
 
-                                            <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white py-1 text-[10px]">
+                                            <div className="grid grid-cols-[92%_8%] divide-x divide-zinc-900 bg-white py-1 text-[10px] motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/80">
                                                 <div className="px-3 text-left font-normal text-zinc-800 flex items-center">Consignment Total</div>
                                                 <div className="text-center font-mono font-normal text-zinc-950 flex items-center justify-between px-2">
                                                     <span>$</span>
@@ -331,7 +331,7 @@ export function ProformaSheet({
                                         {/* Right: TOTAL: row + Words + Incoterms (Cols 7-12) */}
                                         <div className="col-span-6 flex flex-col justify-between">
                                             {/* Row with TOTAL: and amount */}
-                                            <div className="flex items-center justify-between px-3 py-1 bg-white border-b border-zinc-900">
+                                            <div className="flex items-center justify-between px-3 py-1 bg-white border-b border-zinc-900 motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-50/80">
                                                 <span className="font-bold text-zinc-950 text-[10px]">TOTAL:</span>
                                                 <span className="font-mono font-bold text-zinc-950 text-[10px]">
                                                     $ {totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}

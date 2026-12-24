@@ -31,13 +31,13 @@ export function ChannelFilterMenu({ channels, selectedChannels, onToggleChannel,
             aria-label={hasSelection ? `Canais: ${selectedChannels.join(", ")}` : "Todos os canais"}
             title="Filtrar por canais"
             className={cn(
-                "relative flex size-[33px] items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:text-foreground",
+                "group relative flex size-[33px] items-center justify-center rounded-[8px] text-muted-foreground transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-foreground data-[state=open]:text-foreground motion-safe:active:scale-90 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]",
                 hasSelection && "text-[var(--sales-accent-deep)]",
                 triggerClassName,
             )}
         >
-            <Store className="size-[15px]" aria-hidden="true" />
-            {hasSelection && <span className="absolute right-[7px] top-[7px] size-1.5 rounded-full bg-[var(--sales-accent)]" aria-hidden="true" />}
+            <Store className="size-[15px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-data-[state=open]:scale-95 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
+            {hasSelection && <span className="absolute right-[7px] top-[7px] size-1.5 rounded-full bg-[var(--sales-accent)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=open]:scale-125 motion-reduce:transition-none" aria-hidden="true" />}
         </Button>
     ) : (
         <Button
@@ -45,13 +45,14 @@ export function ChannelFilterMenu({ channels, selectedChannels, onToggleChannel,
             size="sm"
             aria-label="Filtrar página por canais"
             className={cn(
+                "group gap-1.5 transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none",
                 hasSelection && "border-violet-500/40 bg-violet-500/[0.06] text-violet-700 dark:border-violet-400/40 dark:bg-violet-400/10 dark:text-violet-200",
                 triggerClassName,
             )}
         >
-            <Store className="hidden md:block size-[15px]" aria-hidden="true" /><Filter className="md:hidden size-3.5" aria-hidden="true" />
+            <Store className="hidden md:block size-[15px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" /><Filter className="md:hidden size-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
             {label}
-            <ChevronDown className="size-3.5 opacity-60" aria-hidden="true" />
+            <ChevronDown className="size-3.5 opacity-60 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=open]:rotate-180 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
         </Button>
     )
 
@@ -65,7 +66,7 @@ export function ChannelFilterMenu({ channels, selectedChannels, onToggleChannel,
                         checked={selectedChannels.some((selected) => selected.trim().toUpperCase() === channel.trim().toUpperCase())}
                         onCheckedChange={() => onToggleChannel(channel)}
                         onSelect={(event) => event.preventDefault()}
-                        className="max-md:min-h-11 max-md:py-2.5 max-md:text-[13px]"
+                        className="max-md:min-h-11 max-md:py-2.5 max-md:text-[13px] data-[state=checked]:font-medium"
                     >{channel}</DropdownMenuCheckboxItem>
                 ))}
                 {selectedChannels.length > 0 && <><DropdownMenuSeparator /><DropdownMenuItem onSelect={onClearChannels} className="max-md:min-h-11 max-md:text-[13px]">Limpar filtros de canais</DropdownMenuItem></>}

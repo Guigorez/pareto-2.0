@@ -7,6 +7,10 @@
   --df-sidebar-width: 212px;
   --df-month-gap: 28px;
   --df-on-accent: #ffffff;
+  --df-ease: var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
+  --df-dur-fast: 140ms;
+  --df-dur-base: 220ms;
+  --df-dur-slow: 320ms;
 
   display: flex;
   flex-direction: column;
@@ -113,6 +117,14 @@
   color: var(--aurora-muted, #736f7e);
   pointer-events: none;
   transform: translateY(-50%);
+  transition:
+    color var(--df-dur-base) var(--df-ease),
+    transform var(--df-dur-base) var(--df-ease);
+}
+
+.searchField:focus-within .searchIcon {
+  color: var(--aurora-purple, #7753d9);
+  transform: translateY(-50%) scale(1.08);
 }
 
 .searchInput {
@@ -130,9 +142,9 @@
   line-height: 1.2;
   outline: none;
   transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease;
+    border-color var(--df-dur-base) var(--df-ease),
+    box-shadow var(--df-dur-base) var(--df-ease),
+    background-color var(--df-dur-base) var(--df-ease);
 }
 
 .searchInput::placeholder {
@@ -196,14 +208,20 @@
   cursor: pointer;
   user-select: none;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease;
+    background-color 180ms var(--df-ease),
+    border-color 180ms var(--df-ease),
+    color var(--df-dur-fast) var(--df-ease),
+    transform var(--df-dur-fast) var(--df-ease);
 }
 
 .preset:hover {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-ink, #24212e);
+}
+
+.preset:active {
+  transform: scale(0.98);
+  transition-duration: 80ms;
 }
 
 .preset:focus-visible {
@@ -266,6 +284,19 @@
   height: 14px;
   color: var(--aurora-purple, #7753d9);
   stroke-width: 2.6;
+  animation: df-check-in var(--df-dur-base) var(--df-ease) both;
+}
+
+@keyframes df-check-in {
+  from {
+    opacity: 0;
+    transform: scale(0.55) rotate(-14deg);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
 }
 
 .emptyState {
@@ -311,6 +342,15 @@
   border: 1px solid var(--aurora-line, #eae8ee);
   border-radius: 11px;
   background: var(--aurora-neutral, #f3f2f6);
+  animation: df-rise-in 260ms var(--df-ease) backwards;
+}
+
+.compareOptions > * {
+  animation: df-rise-in 240ms var(--df-ease) backwards;
+}
+
+.compareOptions > :nth-child(2) {
+  animation-delay: 40ms;
 }
 
 .compareOption {
@@ -328,15 +368,21 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease,
-    box-shadow 120ms ease;
+    background-color 180ms var(--df-ease),
+    border-color 180ms var(--df-ease),
+    color var(--df-dur-fast) var(--df-ease),
+    box-shadow 200ms var(--df-ease),
+    transform var(--df-dur-fast) var(--df-ease);
 }
 
 .compareOption:hover {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-ink, #24212e);
+}
+
+.compareOption:active {
+  transform: scale(0.985);
+  transition-duration: 80ms;
 }
 
 .compareOption:focus-visible {
@@ -386,6 +432,7 @@
   padding: 10px 16px;
   border-bottom: 1px solid var(--aurora-line, #eae8ee);
   background: var(--aurora-panel, #fcfbfd);
+  animation: df-slide-down 260ms var(--df-ease) both;
 }
 
 .calendarWrap {
@@ -394,6 +441,15 @@
   justify-content: center;
   min-width: 0;
   padding: 16px 18px 18px;
+}
+
+.calendarStage {
+  display: flex;
+  flex: 1 1 auto;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  animation: df-calendar-in 280ms var(--df-ease) both;
 }
 
 .calendar {
@@ -451,16 +507,24 @@
   cursor: pointer;
   pointer-events: auto;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease,
-    box-shadow 120ms ease;
+    background-color 180ms var(--df-ease),
+    border-color 180ms var(--df-ease),
+    color var(--df-dur-fast) var(--df-ease),
+    box-shadow 200ms var(--df-ease),
+    transform var(--df-dur-fast) var(--df-ease);
 }
 
 .navButton:hover {
   border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 28%, var(--aurora-line, #eae8ee));
   background: var(--aurora-hover, #f6f5fa);
+  box-shadow: 0 3px 8px -4px rgb(39 35 54 / 0.18);
   color: var(--aurora-ink, #24212e);
+  transform: translateY(-1px);
+}
+
+.navButton:active:not(:disabled):not([aria-disabled="true"]) {
+  transform: translateY(0) scale(0.92);
+  transition-duration: 70ms;
 }
 
 .navButton:focus-visible {
@@ -537,6 +601,7 @@
   padding: 0;
   background: transparent;
   text-align: center;
+  transition: background-color 200ms var(--df-ease);
   vertical-align: middle;
 }
 
@@ -561,14 +626,20 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 120ms ease,
-    color 120ms ease,
-    box-shadow 120ms ease;
+    background-color 180ms var(--df-ease),
+    color var(--df-dur-fast) var(--df-ease),
+    box-shadow 200ms var(--df-ease),
+    transform var(--df-dur-fast) var(--df-ease);
 }
 
-.dayButton:hover {
+.dayButton:hover:not(:disabled) {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-ink, #24212e);
+}
+
+.dayButton:active:not(:disabled) {
+  transform: scale(0.9);
+  transition-duration: 70ms;
 }
 
 .dayButton:focus-visible {
@@ -613,6 +684,7 @@
   box-shadow: none;
   color: var(--df-on-accent);
   font-weight: 650;
+  animation: df-day-pop 240ms var(--df-ease);
 }
 
 .dayButton[data-selected-single="true"]:hover,
@@ -713,16 +785,22 @@
   font-weight: 520;
   line-height: 1;
   transition:
-    background-color 120ms ease,
-    border-color 120ms ease,
-    color 120ms ease,
-    box-shadow 120ms ease;
+    background-color 180ms var(--df-ease),
+    border-color 180ms var(--df-ease),
+    color var(--df-dur-fast) var(--df-ease),
+    box-shadow 200ms var(--df-ease),
+    transform var(--df-dur-fast) var(--df-ease);
 }
 
 .cancelButton:hover {
   border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 24%, var(--aurora-line, #eae8ee));
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-ink, #24212e);
+}
+
+.cancelButton:active {
+  transform: scale(0.97);
+  transition-duration: 70ms;
 }
 
 .cancelButton:focus-visible {
@@ -744,19 +822,22 @@
   font-weight: 620;
   line-height: 1;
   transition:
-    background-color 120ms ease,
-    color 120ms ease,
-    box-shadow 120ms ease,
-    transform 120ms ease;
+    background-color 180ms var(--df-ease),
+    color var(--df-dur-fast) var(--df-ease),
+    box-shadow 220ms var(--df-ease),
+    transform var(--df-dur-fast) var(--df-ease);
 }
 
 .applyButton:hover {
   background: var(--aurora-deep, #6842c2);
+  box-shadow: 0 2px 4px rgb(39 35 54 / 0.14), 0 12px 24px -12px color-mix(in srgb, var(--aurora-purple, #7753d9) 78%, transparent);
   color: var(--df-on-accent);
+  transform: translateY(-1px);
 }
 
 .applyButton:active {
-  transform: translateY(0.5px);
+  transform: translateY(0.5px) scale(0.975);
+  transition-duration: 70ms;
 }
 
 .applyButton:focus-visible {
@@ -831,11 +912,20 @@
   border-radius: 10px;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
+  transition:
+    background-color 180ms var(--df-ease),
+    color var(--df-dur-fast) var(--df-ease),
+    transform var(--df-dur-fast) var(--df-ease);
 }
 
 .sheetClose:hover {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-ink, #24212e);
+}
+
+.sheetClose:active {
+  transform: scale(0.9);
+  transition-duration: 70ms;
 }
 
 .sheetClose:focus-visible {
@@ -976,14 +1066,65 @@
   min-height: 44px;
 }
 
+@keyframes df-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes df-slide-down {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes df-calendar-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.992);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes df-day-pop {
+  0% {
+    transform: scale(0.86);
+  }
+
+  55% {
+    transform: scale(1.06);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .searchInput,
-  .preset,
-  .compareOption,
-  .navButton,
-  .dayButton,
-  .cancelButton,
-  .applyButton {
-    transition: none;
+  .root,
+  .root *,
+  .root *::before,
+  .root *::after,
+  .popoverContent,
+  .sheetContent {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
   }
 }

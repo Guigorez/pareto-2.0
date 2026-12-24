@@ -111,20 +111,34 @@ const CONTAINER_STYLES = `
   }
   @media (prefers-reduced-motion: no-preference) {
     .import-load-stack {
-      transition: opacity 0.22s ease, filter 0.22s ease;
+      transition:
+        opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
+        filter 280ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .import-load-box {
-      animation: import-load-rise 0.42s cubic-bezier(0.2, 0.85, 0.22, 1) both;
+      transform-box: fill-box;
+      transform-origin: center bottom;
+      animation: import-load-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
   }
   @keyframes import-load-rise {
     from {
       opacity: 0;
-      transform: translateY(4px);
+      transform: translateY(8px) scale(0.96);
+    }
+    55% {
+      opacity: 1;
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: translateY(0) scale(1);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .import-load-stack,
+    .import-load-box {
+      transition: none;
+      animation: none;
     }
   }
 `;
@@ -464,7 +478,10 @@ function ContainerArtwork({
                 key={`box-${stack.segmentIndex}-${boxIndex}`}
                 className="import-load-box"
                 style={{
-                  animationDelay: `${Math.min(boxIndex * 7, 180)}ms`,
+                  animationDelay: `${Math.min(
+                    boxIndex * 7 + stack.segmentIndex * 36,
+                    260,
+                  )}ms`,
                 }}
               >
                 {box.polygons.map((spec, index) => (

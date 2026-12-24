@@ -66,6 +66,7 @@ export function StatusDot({
 
   const dot = (
     <span
+      aria-hidden="true"
       className={cn(
         "relative inline-flex shrink-0 items-center justify-center",
         sizeClass,
@@ -75,17 +76,17 @@ export function StatusDot({
       {ping && (
         <span
           className={cn(
-            "absolute inline-flex h-full w-full rounded-full opacity-70 animate-sonar pointer-events-none",
+            "absolute inline-flex h-full w-full rounded-full opacity-70 motion-safe:animate-sonar motion-reduce:hidden pointer-events-none",
             colors.ping
           )}
         />
       )}
       <span
         className={cn(
-          "relative inline-flex rounded-full",
+          "relative inline-flex rounded-full shadow-[0_0_0_1px_rgba(255,255,255,0.18)_inset] transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           sizeClass,
           colors.dot,
-          pulse && "animate-pulse"
+          pulse && "motion-safe:animate-pulse-soft motion-reduce:animate-none"
         )}
       />
     </span>
@@ -96,7 +97,9 @@ export function StatusDot({
   return (
     <span className="inline-flex items-center gap-1.5 text-xs">
       {dot}
-      <span>{label}</span>
+      <span className="transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
+        {label}
+      </span>
     </span>
   );
 }

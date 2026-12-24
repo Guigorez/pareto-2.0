@@ -282,9 +282,9 @@ function CommandPaletteItem({
         <CommandItem
             value={value}
             onSelect={onSelect}
-            className="group flex items-center justify-between gap-3 px-2.5 py-2 rounded-[9px] cursor-pointer transition-colors duration-100 data-[selected=true]:bg-[#f4f0ff] dark:data-[selected=true]:bg-[#332c4a] data-[selected=true]:text-[#24212e] dark:data-[selected=true]:text-[#f1edf9]"
+            className="group flex items-center justify-between gap-3 px-2.5 py-2 rounded-[9px] cursor-pointer animate-in fade-in-0 slide-in-from-bottom-1 [animation-duration:200ms] [animation-timing-function:var(--ease-pareto-out)] motion-reduce:animate-none transition-[background-color,color,box-shadow,transform] duration-150 ease-[var(--ease-pareto-out)] motion-reduce:transition-none data-[selected=true]:bg-[#f4f0ff] dark:data-[selected=true]:bg-[#332c4a] data-[selected=true]:text-[#24212e] dark:data-[selected=true]:text-[#f1edf9] data-[selected=true]:shadow-[inset_0_1px_0_rgba(255,255,255,0.55),0_1px_2px_rgba(104,66,194,0.12)] dark:data-[selected=true]:shadow-[inset_0_1px_0_rgba(255,255,255,0.05),0_2px_8px_rgba(0,0,0,0.24)]"
         >
-            <div className="flex items-center gap-2.5 min-w-0 flex-1 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.6] [&_svg]:text-[#8a8696] dark:[&_svg]:text-[#a099b4] group-data-[selected=true]:[&_svg]:text-[#6842c2] dark:group-data-[selected=true]:[&_svg]:text-[#c3aafa] [&_svg]:transition-colors">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:stroke-[1.6] [&_svg]:text-[#8a8696] dark:[&_svg]:text-[#a099b4] group-data-[selected=true]:[&_svg]:text-[#6842c2] dark:group-data-[selected=true]:[&_svg]:text-[#c3aafa] [&_svg]:transition-colors [&_svg]:duration-150">
                 {children}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -1168,7 +1168,7 @@ export function CommandPalette() {
                     inputRef.current?.focus()
                 }}
                 overlayClassName="bg-black/25 dark:bg-black/60 backdrop-blur-[1.5px]"
-                className="top-[max(0.75rem,env(safe-area-inset-top))] translate-y-0 md:top-[50%] md:translate-y-[-50%] max-h-[calc(100dvh-1.5rem)] overflow-hidden p-0 sm:p-0 max-w-[calc(100%-1.5rem)] sm:max-w-[600px] border border-[#eae8ee] dark:border-[#3c384c] shadow-[0_24px_64px_-16px_rgba(35,25,53,0.20)] dark:shadow-[0_28px_72px_-12px_rgba(0,0,0,0.70)] rounded-2xl bg-white dark:bg-[#242132] gap-0 transition-[opacity,transform] duration-150"
+                className="top-[max(0.75rem,env(safe-area-inset-top))] translate-y-0 md:top-[50%] md:translate-y-[-50%] max-h-[calc(100dvh-1.5rem)] overflow-hidden p-0 sm:p-0 max-w-[calc(100%-1.5rem)] sm:max-w-[600px] border border-[#eae8ee] dark:border-[#3c384c] shadow-[0_24px_64px_-16px_rgba(35,25,53,0.20)] dark:shadow-[0_28px_72px_-12px_rgba(0,0,0,0.70)] rounded-2xl bg-white dark:bg-[#242132] gap-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.955] data-[state=open]:slide-in-from-top-1.5 data-[state=open]:duration-[260ms] data-[state=open]:ease-[var(--ease-pareto-spring)] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97] data-[state=closed]:slide-out-to-top-1 data-[state=closed]:duration-[150ms] data-[state=closed]:ease-[var(--ease-pareto-in)] motion-reduce:animate-none motion-reduce:duration-0"
             >
                 <DialogHeader className="sr-only">
                     <DialogTitle>Paleta de Comandos</DialogTitle>

@@ -29,7 +29,7 @@ export function DesktopShell({ children }: { children: ReactNode }) {
       {pathname.startsWith("/login") ? (
         <>
           <div className="pareto-login-caption" data-tauri-drag-region=""><WindowControls /></div>
-          {children}
+          <div className="pareto-login-stage">{children}</div>
         </>
       ) : <DesktopWorkspace initialPath={pathname} />}
     </>

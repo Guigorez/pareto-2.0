@@ -13,6 +13,8 @@
   --sales-negative: #b43a55;
   --sales-radius: 14px;
   --sales-shadow: 0 1px 2px rgb(36 33 46 / 0.04), 0 10px 24px -18px rgb(36 33 46 / 0.28);
+  --sales-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sales-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   color: var(--sales-ink);
   background: transparent;
   padding: 0;
@@ -86,7 +88,7 @@
   background-size: 100% 100%;
   background-repeat: no-repeat;
 }
-.coastVista > :last-child { opacity: 0; transition: opacity 300ms ease; }
+.coastVista > :last-child { opacity: 0; transition: opacity 420ms var(--sales-ease); }
 :global(.dark) .coastVista > :last-child,
 :global([data-theme="dark"]) .coastVista > :last-child { opacity: 1; }
 .coastScrim {
@@ -138,9 +140,11 @@
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color 200ms var(--sales-ease), color 200ms var(--sales-ease), transform 180ms var(--sales-ease);
 }
 .teamButton:hover { background: #80599618; }
+.teamButton:active { transform: scale(0.96); }
+.teamButton:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: 2px; }
 :global(.dark) .teamButton:hover { background: #ffffff14; }
 .coastTools {
   display: flex;
@@ -166,14 +170,17 @@
   font-weight: 510;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color 200ms var(--sales-ease), border-color 200ms var(--sales-ease), color 200ms var(--sales-ease), box-shadow 240ms var(--sales-ease), transform 180ms var(--sales-ease);
 }
 :global(.dark) .coastButton,
 :global([data-theme="dark"]) .coastButton {
   border-color: rgba(255, 255, 255, 0.13);
   background: #333047ad;
 }
-.coastButton:hover { background: var(--sales-surface); color: var(--sales-accent-deep); }
+.coastButton:hover { background: var(--sales-surface); color: var(--sales-accent-deep); transform: translateY(-1px); }
+.coastButton:active { transform: scale(0.97); }
+.coastButton:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: 2px; }
+.coastButton[data-state="open"] { background: var(--sales-surface); color: var(--sales-accent-deep); }
 .coastButtonSquare { padding: 0; }
 .coastButtonToggled {
   color: var(--sales-accent-deep);
@@ -210,13 +217,17 @@
   color: var(--coast-ink);
   font-size: 12.5px;
   font-weight: 510;
+  transition: background-color 200ms var(--sales-ease), border-color 200ms var(--sales-ease), color 200ms var(--sales-ease), box-shadow 240ms var(--sales-ease), transform 180ms var(--sales-ease);
 }
 :global(.dark) .coastDateFilter > button,
 :global([data-theme="dark"]) .coastDateFilter > button {
   border-color: rgba(255, 255, 255, 0.13);
   background: #333047ad;
 }
-.coastDateFilter > button:hover { background: var(--sales-surface); color: var(--sales-accent-deep); }
+.coastDateFilter > button:hover { background: var(--sales-surface); color: var(--sales-accent-deep); transform: translateY(-1px); }
+.coastDateFilter > button:active { transform: scale(0.97); }
+.coastDateFilter > button:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: 2px; }
+.coastDateFilter > button[data-state="open"] { background: var(--sales-surface); color: var(--sales-accent-deep); }
 .commercialBody {
   --body-pad: clamp(20px, 2.1cqw, 32px);
   --graph: clamp(196px, 18.8cqw, 251px);
@@ -234,29 +245,38 @@
 .subtitle { color: var(--sales-muted); font-size: 12px; line-height: 1.4; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .actions > button, .actions > div > button { height: 34px; min-height: 34px; font-size: 12px; width: auto; max-width: 100%; white-space: normal; text-align: left; }
-.actions > button, .actions > div > button, .filters > button { height: 34px; min-height: 34px; background: var(--sales-surface); border-color: var(--sales-border); color: var(--sales-ink); border-radius: 9px; box-shadow: none; }
+.actions > button, .actions > div > button, .filters > button { height: 34px; min-height: 34px; background: var(--sales-surface); border-color: var(--sales-border); color: var(--sales-ink); border-radius: 9px; box-shadow: none; transition: background-color 200ms var(--sales-ease), border-color 200ms var(--sales-ease), color 200ms var(--sales-ease), box-shadow 240ms var(--sales-ease), transform 180ms var(--sales-ease); }
 .actions > button:hover, .actions > div > button:hover, .filters > button:hover { background: var(--sales-tint); border-color: color-mix(in srgb, var(--sales-accent) 32%, var(--sales-border)); }
+.actions > button:active, .actions > div > button:active, .filters > button:active { transform: scale(0.97); }
+.actions > button:focus-visible, .actions > div > button:focus-visible, .filters > button:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: 2px; }
 .updating { display: inline-flex; align-items: center; gap: 6px; color: var(--sales-accent-deep); font-size: 11px; }
 .filters { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
-.search { position: relative; display: flex; align-items: center; gap: 9px; width: 210px; min-width: 160px; max-width: 240px; height: 34px; min-height: 34px; padding: 0 11px; background: var(--sales-surface); border: 1px solid var(--sales-border); border-radius: 9px; transition: border-color 140ms ease, box-shadow 140ms ease; }
+.search { position: relative; display: flex; align-items: center; gap: 9px; width: 210px; min-width: 160px; max-width: 240px; height: 34px; min-height: 34px; padding: 0 11px; background: var(--sales-surface); border: 1px solid var(--sales-border); border-radius: 9px; transition: border-color 200ms var(--sales-ease), box-shadow 260ms var(--sales-ease); }
 .search:focus-within { border-color: color-mix(in srgb, var(--sales-accent) 55%, var(--sales-border)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--sales-accent) 16%, transparent); }
 .search > svg { width: 15px; height: 15px; flex-shrink: 0; color: var(--sales-muted); }
 .search input { height: 32px; min-height: 0; border: 0; box-shadow: none; background: transparent; min-width: 0; width: 100%; padding: 8px 0; font-size: 12px; color: var(--sales-ink); }
 .search input::placeholder { color: var(--sales-muted); }
-.search button { display: grid; place-items: center; width: 24px; height: 28px; border-radius: 4px; color: var(--sales-muted); cursor: pointer; }
+.search button { display: grid; place-items: center; width: 24px; height: 28px; border-radius: 4px; color: var(--sales-muted); cursor: pointer; transition: background-color 180ms var(--sales-ease), color 180ms var(--sales-ease), transform 160ms var(--sales-ease); }
+.search button:hover { background: var(--sales-subtle); color: var(--sales-ink); }
+.search button:active { transform: scale(0.9); }
+.search button:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: 2px; }
 .activeFilters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 0; padding-top: 12px; font-size: 11px; }
-.filterChip { display: inline-flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--sales-tint) 55%, transparent); border: 1px solid color-mix(in srgb, var(--sales-accent) 22%, var(--sales-border)); border-radius: 7px; padding: 3px 7px; color: var(--sales-accent-deep); font-weight: 500; }
-.filterChip button { display: grid; place-items: center; width: 20px; height: 20px; cursor: pointer; border-radius: 4px; }
+.filterChip { display: inline-flex; align-items: center; gap: 6px; background: color-mix(in srgb, var(--sales-tint) 55%, transparent); border: 1px solid color-mix(in srgb, var(--sales-accent) 22%, var(--sales-border)); border-radius: 7px; padding: 3px 7px; color: var(--sales-accent-deep); font-weight: 500; transition: background-color 200ms var(--sales-ease), border-color 200ms var(--sales-ease), transform 180ms var(--sales-ease); animation: salesChipIn 260ms var(--sales-ease) both; }
+.filterChip:hover { background: color-mix(in srgb, var(--sales-tint) 78%, transparent); }
+.filterChip button { display: grid; place-items: center; width: 20px; height: 20px; cursor: pointer; border-radius: 4px; transition: background-color 180ms var(--sales-ease), transform 160ms var(--sales-ease); }
 .filterChip button:hover { background: color-mix(in srgb, var(--sales-accent) 16%, transparent); }
+.filterChip button:active { transform: scale(0.88); }
 .clearFilters { color: var(--sales-muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: 28px; }
 .clearFilters:hover { color: var(--sales-ink); }
 .metrics { display: grid; grid-template-columns: 1.35fr 1fr 1fr 1fr; min-width: 0; padding: 0; border: 1px solid var(--sales-border); border-radius: var(--sales-radius); background: var(--sales-surface); box-shadow: var(--sales-shadow); overflow: hidden; }
 .metric { min-width: 0; padding: 20px; border-right: 1px solid var(--sales-border); }
 .metric:first-child { background: linear-gradient(160deg, color-mix(in srgb, var(--sales-accent) 9%, var(--sales-surface)) 0%, var(--sales-surface) 82%); }
 .metric:last-child { border-right: 0; }
-.metricAction { appearance: none; width: 100%; border-top: 0; border-bottom: 0; border-left: 0; text-align: left; font: inherit; color: inherit; background-color: transparent; cursor: pointer; }
+.metricAction { appearance: none; width: 100%; border-top: 0; border-bottom: 0; border-left: 0; text-align: left; font: inherit; color: inherit; background-color: transparent; cursor: pointer; transition: background-color 240ms var(--sales-ease), box-shadow 240ms var(--sales-ease), transform 200ms var(--sales-ease); }
 .metricAction:hover { background-color: color-mix(in srgb, var(--sales-accent) 5%, transparent); }
+.metricAction:active { transform: scale(0.995); }
 .metricAction[aria-pressed="true"] { box-shadow: inset 0 -2px 0 var(--sales-accent); }
+.metricAction[aria-pressed="true"]:hover { background-color: color-mix(in srgb, var(--sales-accent) 7%, transparent); }
 .metricAction:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: -2px; }
 .metricLabel { display: block; color: var(--sales-muted); font-size: 11px; font-weight: 500; letter-spacing: 0.01em; }
 .metricValue { display: block; font-size: 26px; font-weight: 600; letter-spacing: -.035em; line-height: 1.25; margin: 8px 0 8px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -303,7 +323,7 @@
 .rankShare { white-space: nowrap; font-size: 14px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 4px; }
 .rankDetail { margin: 1px 0 6px 14px; color: var(--sales-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
 .barTrack { height: 4px; background: var(--sales-subtle); border-radius: 3px; overflow: hidden; }
-.bar { height: 100%; background: var(--rank-color, var(--sales-accent)); border-radius: 3px; transition: width 180ms; }
+.bar { height: 100%; background: var(--rank-color, var(--sales-accent)); border-radius: 3px; transition: width 360ms var(--sales-ease); }
 .distributionFoot { padding: 10px 20px 14px; border-top: 1px solid var(--sales-border); color: var(--sales-muted); font-size: 11px; }
 .products { background: var(--sales-surface); border: 1px solid var(--sales-border); border-radius: var(--sales-radius); min-width: 0; overflow: hidden; box-shadow: var(--sales-shadow); }
 .tableHeading { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border-bottom: 1px solid var(--sales-border); }
@@ -389,12 +409,13 @@
   text-decoration: none !important;
   font-size: 11.5px;
   font-weight: 415;
+  transition: color 180ms var(--sales-ease), text-decoration-color 180ms var(--sales-ease);
 }
 .skuCode:hover {
   color: var(--sales-accent-deep) !important;
   text-decoration: underline !important;
 }
-.productsEditorialTable tbody tr { border: 0; cursor: pointer; transition: background-color 140ms ease; }
+.productsEditorialTable tbody tr { border: 0; cursor: pointer; transition: background-color 200ms var(--sales-ease); }
 .productsEditorialTable tbody tr:hover { background: var(--sales-subtle); }
 .productsEditorialTable tbody tr[aria-expanded="true"] { background: color-mix(in srgb, var(--sales-subtle) 72%, transparent); }
 .productsEditorialTable tbody tr:has(> td[colspan]) { cursor: default; background: transparent; }
@@ -431,8 +452,9 @@
 .channelRow > td:first-child { padding-left: 12px; }
 .channelRow > td:last-child { padding-right: 12px; }
 .channelIdentity { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.channelToggle { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border: 1px solid var(--sales-border); border-radius: 6px; background: color-mix(in srgb, var(--sales-surface) 65%, transparent); color: var(--sales-muted); cursor: pointer; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.channelToggle { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border: 1px solid var(--sales-border); border-radius: 6px; background: color-mix(in srgb, var(--sales-surface) 65%, transparent); color: var(--sales-muted); cursor: pointer; transition: background-color 200ms var(--sales-ease), border-color 200ms var(--sales-ease), color 200ms var(--sales-ease), transform 180ms var(--sales-ease); }
 .channelToggle:hover, .channelToggle[aria-expanded="true"] { background: var(--sales-tint); border-color: color-mix(in srgb, var(--sales-accent) 32%, var(--sales-border)); color: var(--sales-accent-deep); }
+.channelToggle:active { transform: scale(0.9); }
 .channelToggle:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: 2px; }
 .channelShare { color: var(--sales-muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .channelRow > td.channelRevenue { color: var(--sales-ink); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -452,8 +474,9 @@
 .productsEditorialTable tbody tr:has(> td[colspan]) > td.channelNoticeCell { padding: 8px 12px; text-align: left; white-space: normal; color: var(--sales-muted); font-size: 11.5px; background: color-mix(in srgb, var(--sales-subtle) 36%, var(--sales-surface)); }
 .channelNotice { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--sales-muted); font-size: 11.5px; }
 .channelNotice strong { color: var(--sales-ink); font-weight: 600; }
-.channelNoticeAction { color: var(--sales-accent-deep); font-size: 11.5px; font-weight: 500; cursor: pointer; }
+.channelNoticeAction { color: var(--sales-accent-deep); font-size: 11.5px; font-weight: 500; cursor: pointer; transition: color 180ms var(--sales-ease), opacity 180ms var(--sales-ease); }
 .channelNoticeAction:hover { text-decoration: underline; text-underline-offset: 3px; }
+.channelNoticeAction:active { opacity: 0.72; }
 .channelNoticeAction:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: 2px; border-radius: 4px; }
 .channelStateCell { padding: 22px 12px; background: color-mix(in srgb, var(--sales-subtle) 30%, transparent); color: var(--sales-muted); font-size: 12px; font-weight: 500; text-align: center; white-space: normal; }
 .productsEditorialTable tbody tr:has(> td[colspan]) > td.channelStateCell { padding: 22px 12px; text-align: center; white-space: normal; color: var(--sales-muted); font-size: 12px; font-weight: 500; background: color-mix(in srgb, var(--sales-subtle) 30%, transparent); }
@@ -486,9 +509,11 @@
 .asideCaption { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 12px; color: var(--sales-muted); font-size: 11px; font-weight: 500; }
 .asideCaptionUnit { color: var(--sales-muted); font-size: 10.5px; font-weight: 400; }
 .asideNote { margin: 12px 0 0; color: var(--sales-muted); font-size: 10.5px; line-height: 1.4; }
-.asideLink { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sales-border); color: var(--sales-accent-deep); font-size: 11.5px; font-weight: 500; text-decoration: none; }
+.asideLink { display: inline-flex; align-items: center; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--sales-border); color: var(--sales-accent-deep); font-size: 11.5px; font-weight: 500; text-decoration: none; transition: color 180ms var(--sales-ease), opacity 180ms var(--sales-ease); }
 .asideLink:hover { text-decoration: underline; text-underline-offset: 3px; }
-.asideLink svg { flex: none; }
+.asideLink:hover svg { transform: translateX(2px); }
+.asideLink:active { opacity: 0.75; }
+.asideLink svg { flex: none; transition: transform 200ms var(--sales-ease); }
 
 .distList { display: flex; flex: 1; flex-direction: column; justify-content: space-between; gap: 12px; }
 .distRow { display: grid; gap: 5px; }
@@ -499,7 +524,7 @@
 .distShare { min-width: 44px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .distEmphasis .distName, .distEmphasis .distShare { color: var(--tone); }
 .distTrack { height: 4px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--sales-border) 62%, transparent); }
-.distFill { display: block; height: 100%; border-radius: 3px; background: var(--tone, var(--sales-muted)); transition: width 200ms ease; }
+.distFill { display: block; height: 100%; border-radius: 3px; background: var(--tone, var(--sales-muted)); transition: width 420ms var(--sales-ease); }
 
 .channelResult { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 12px 18px; border-top: 1px solid var(--sales-border); background: color-mix(in srgb, var(--sales-surface) 55%, transparent); }
 .resultLabel { display: flex; align-items: center; gap: 9px; min-width: 0; flex-wrap: wrap; }
@@ -571,7 +596,9 @@
   .coastButton, .coastDateFilter > button { height: 32px; min-height: 32px; padding-inline: 8px; font-size: 12px; }
   .pageHeader { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
   .mobileUtilities { grid-column: 2; display: flex; align-items: center; justify-self: end; gap: 8px; }
-  .mobileIcon { position: relative; width: 36px; height: 36px; min-height: 36px; background: var(--sales-surface); border-color: var(--sales-border); color: var(--sales-ink); border-radius: 7px; }
+  .mobileIcon { position: relative; width: 36px; height: 36px; min-height: 36px; background: var(--sales-surface); border-color: var(--sales-border); color: var(--sales-ink); border-radius: 7px; transition: background-color 200ms var(--sales-ease), border-color 200ms var(--sales-ease), color 200ms var(--sales-ease), transform 180ms var(--sales-ease); }
+  .mobileIcon:active { transform: scale(0.94); }
+  .mobileIcon[data-state="open"] { background: var(--sales-tint); border-color: color-mix(in srgb, var(--sales-accent) 32%, var(--sales-border)); color: var(--sales-accent-deep); }
   .mobileDot { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #f59e0b; }
   .toolbar, .filters, .actions { display: contents; }
   .toolbar > .filters > button { grid-column: 2; grid-row: 2; width: auto; height: 36px; min-height: 36px; }
@@ -720,7 +747,9 @@
     text-align: left;
     color: inherit;
     cursor: pointer;
+    transition: transform 200ms var(--sales-ease), opacity 200ms var(--sales-ease);
   }
+  .mobileProductMain:active { transform: scale(0.992); }
   .mobileProductThumb {
     width: 44px;
     height: 44px;
@@ -797,9 +826,10 @@
     font-size: 11.5px;
     font-weight: 500;
     text-decoration: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 200ms var(--sales-ease), color 200ms var(--sales-ease), transform 180ms var(--sales-ease);
   }
   .mobileProductLink:hover { background: var(--sales-tint); color: var(--sales-accent-deep); }
+  .mobileProductLink:active { transform: scale(0.96); }
   .mobileProductLink svg { color: var(--sales-muted); }
   .mobileProductToggle {
     display: inline-flex;
@@ -812,7 +842,10 @@
     font-size: 11.5px;
     font-weight: 500;
     cursor: pointer;
+    transition: color 180ms var(--sales-ease), background-color 180ms var(--sales-ease), transform 180ms var(--sales-ease);
   }
+  .mobileProductToggle:hover { background: var(--sales-tint); }
+  .mobileProductToggle:active { transform: scale(0.95); }
   .mobileProductToggle:focus-visible,
   .mobileProductMain:focus-visible,
   .mobileProductLink:focus-visible {
@@ -845,8 +878,10 @@
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
+    transition: opacity 180ms var(--sales-ease), color 180ms var(--sales-ease);
   }
   .channelCardsNoticeAction:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .channelCardsNoticeAction:active { opacity: 0.7; }
   .channelCardsState {
     padding: 18px 14px;
     border: 1px solid var(--sales-border);
@@ -982,9 +1017,10 @@
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 140ms ease, color 140ms ease;
+    transition: background-color 200ms var(--sales-ease), color 200ms var(--sales-ease), border-color 200ms var(--sales-ease), transform 180ms var(--sales-ease);
   }
   .channelCardDreToggle:hover { background: var(--sales-subtle); color: var(--sales-ink); }
+  .channelCardDreToggle:active { transform: scale(0.985); }
   .channelCardDreToggle:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: 2px; }
   .channelCardDre {
     display: flex;
@@ -1037,6 +1073,68 @@
     font-size: 11.5px;
     font-weight: 500;
     text-decoration: none;
+    transition: color 180ms var(--sales-ease), opacity 180ms var(--sales-ease), transform 180ms var(--sales-ease);
   }
   .channelCardLink:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .channelCardLink:active { opacity: 0.72; transform: translateX(1px); }
+  .channelCardLink:focus-visible { outline: 2px solid var(--sales-accent); outline-offset: 2px; border-radius: 4px; }
+}
+
+@keyframes salesChipIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.94); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .teamButton,
+  .coastButton,
+  .coastDateFilter > button,
+  .actions > button,
+  .actions > div > button,
+  .filters > button,
+  .search,
+  .search button,
+  .filterChip,
+  .filterChip button,
+  .metricAction,
+  .bar,
+  .distFill,
+  .channelToggle,
+  .channelNoticeAction,
+  .asideLink,
+  .asideLink svg,
+  .skuCode,
+  .productsEditorialTable tbody tr,
+  .coastVista > :last-child,
+  .mobileIcon,
+  .mobileProductMain,
+  .mobileProductLink,
+  .mobileProductToggle,
+  .channelCardsNoticeAction,
+  .channelCardDreToggle,
+  .channelCardLink {
+    transition: none;
+    animation: none;
+  }
+  .teamButton:active,
+  .coastButton:hover,
+  .coastButton:active,
+  .coastDateFilter > button:hover,
+  .coastDateFilter > button:active,
+  .actions > button:active,
+  .actions > div > button:active,
+  .filters > button:active,
+  .search button:active,
+  .filterChip button:active,
+  .metricAction:active,
+  .channelToggle:active,
+  .asideLink:hover svg,
+  .mobileIcon:active,
+  .mobileProductMain:active,
+  .mobileProductLink:active,
+  .mobileProductToggle:active,
+  .channelCardDreToggle:active,
+  .channelCardLink:active {
+    transform: none;
+  }
 }

@@ -31,7 +31,10 @@ type BlockColors = readonly [string, string, string];
 const PORT_SHIP_STYLES = `
   .import-port-ship,
   .import-port-crane,
-  .import-port-birds {
+  .import-port-birds,
+  .import-port-birds path,
+  .import-port-foam,
+  .import-port-beacon {
     transform-box: fill-box;
   }
   .import-port-ship {
@@ -43,81 +46,115 @@ const PORT_SHIP_STYLES = `
   .import-port-birds {
     transform-origin: 50% 50%;
   }
+  .import-port-birds path {
+    transform-origin: 50% 50%;
+  }
+  .import-port-foam {
+    transform-origin: 50% 50%;
+  }
+  .import-port-beacon {
+    transform-origin: 50% 50%;
+  }
   @media (prefers-reduced-motion: no-preference) {
     .import-port-ripples {
-      animation: import-port-ripple-drift 11s ease-in-out infinite alternate;
+      animation: import-port-ripple-drift 13s ease-in-out infinite alternate;
     }
     .import-port-ripples-b {
-      animation-duration: 15s;
+      animation-duration: 17s;
       animation-direction: alternate-reverse;
+      animation-delay: -4s;
     }
     .import-port-ship {
-      animation: import-port-bob 6.5s ease-in-out infinite;
+      animation: import-port-bob 7.6s cubic-bezier(0.37, 0, 0.63, 1) infinite;
     }
     .import-port-crane {
-      animation: import-port-crane-sway 9s ease-in-out infinite;
+      animation: import-port-crane-sway 10.5s ease-in-out infinite;
     }
     .import-port-birds {
-      animation: import-port-birds-glide 18s ease-in-out infinite alternate;
+      animation: import-port-birds-glide 19s ease-in-out infinite alternate;
+    }
+    .import-port-birds path {
+      animation: import-port-wing 3.6s ease-in-out infinite;
+    }
+    .import-port-birds path:nth-child(2) {
+      animation-delay: -1.2s;
+    }
+    .import-port-birds path:nth-child(3) {
+      animation-delay: -2.4s;
     }
     .import-port-foam {
-      animation: import-port-foam-shift 8s ease-in-out infinite alternate;
+      animation: import-port-foam-shift 8.8s ease-in-out infinite alternate;
     }
     .import-port-beacon {
-      animation: import-port-beacon-pulse 4.2s ease-in-out infinite;
+      animation: import-port-beacon-pulse 4.4s ease-in-out infinite;
     }
   }
   @keyframes import-port-ripple-drift {
     from {
-      transform: translateX(-4px);
-      opacity: 0.8;
+      transform: translate(-4px, 0.5px);
+      opacity: 0.72;
     }
     to {
-      transform: translateX(4px);
-      opacity: 1;
+      transform: translate(4px, -0.5px);
+      opacity: 0.96;
     }
   }
   @keyframes import-port-bob {
     0%, 100% {
       transform: translateY(0) rotate(0deg);
     }
-    25% {
-      transform: translateY(-1.4px) rotate(-0.35deg);
+    22% {
+      transform: translateY(-1.4px) rotate(-0.42deg);
     }
-    75% {
-      transform: translateY(1px) rotate(0.3deg);
+    48% {
+      transform: translateY(0.5px) rotate(0.12deg);
+    }
+    74% {
+      transform: translateY(-0.7px) rotate(0.34deg);
     }
   }
   @keyframes import-port-crane-sway {
     0%, 100% {
-      transform: rotate(0deg);
+      transform: rotate(-0.12deg);
     }
     50% {
-      transform: rotate(0.35deg);
+      transform: rotate(0.48deg);
     }
   }
   @keyframes import-port-birds-glide {
     from {
-      transform: translate(0, 0);
+      transform: translate(-5px, 2px) rotate(-1.5deg);
     }
     to {
-      transform: translate(11px, -4px);
+      transform: translate(10px, -4px) rotate(1.5deg);
+    }
+  }
+  @keyframes import-port-wing {
+    0%, 100% {
+      transform: rotate(-1.5deg) scaleY(1);
+    }
+    50% {
+      transform: rotate(2deg) scaleY(0.82);
     }
   }
   @keyframes import-port-foam-shift {
     from {
-      transform: translateX(-4px);
+      transform: translateX(-5px) scaleX(0.98);
+      opacity: 0.55;
     }
     to {
-      transform: translateX(5px);
+      transform: translateX(5px) scaleX(1.03);
+      opacity: 0.82;
     }
   }
   @keyframes import-port-beacon-pulse {
     0%, 100% {
-      opacity: 0.22;
+      opacity: 0.2;
+      transform: scale(0.9);
     }
     50% {
-      opacity: 0.48;
+      opacity: 0.5;
+      transform: scale(1.16);
     }
   }
 `;

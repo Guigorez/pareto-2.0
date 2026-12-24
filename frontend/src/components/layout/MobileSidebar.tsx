@@ -163,6 +163,7 @@ export function MobileSidebar() {
   return (
     <Sheet open={isMobileOpen && mobile} onOpenChange={setMobileOpen}>
       <SheetContent side="bottom" showCloseButton={false} className={styles.menu}
+        data-mobile-menu="true"
         aria-describedby={undefined} onOpenAutoFocus={event => {
           // Focar no primeiro link mantém o teclado fechado ao abrir o menu.
           event.preventDefault();

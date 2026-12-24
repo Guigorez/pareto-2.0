@@ -1,5 +1,10 @@
 /* Pareto Aurora — modais `Novo compromisso` e `Compromisso` fiéis ao protótipo. */
 
+.overlay,
+.dialog {
+  --event-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 .panel {
   padding: 22px;
   color: var(--aurora-ink, #24212e);
@@ -34,10 +39,6 @@
   background: transparent;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    opacity 140ms ease;
 }
 
 .close:hover {
@@ -108,10 +109,6 @@
   line-height: 1.4;
   outline: none;
   text-overflow: ellipsis;
-  transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease;
 }
 
 .field::placeholder {
@@ -188,9 +185,6 @@
   line-height: 1.35;
   cursor: pointer;
   overflow-wrap: anywhere;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
 }
 
 .check:hover {
@@ -227,6 +221,12 @@
   line-height: 1;
   user-select: none;
   box-shadow: 0 0 0 1px #0000000d;
+}
+
+.checkChecked .avatar {
+  box-shadow:
+    0 0 0 1px #0000000d,
+    0 0 0 3px color-mix(in srgb, var(--aurora-purple, #7753d9) 18%, transparent);
 }
 
 .avatarEmpty {
@@ -278,12 +278,6 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease,
-    opacity 140ms ease;
 }
 
 .plain {
@@ -743,5 +737,314 @@
 
   .eventTitle {
     font-size: 20px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Movimento orgânico — curva cubic-bezier(0.22, 1, 0.36, 1).
+   Toda animação/transição vive aqui, sob prefers-reduced-motion: no-preference.
+   --------------------------------------------------------------------------- */
+@keyframes eventOverlayIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes eventOverlayOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes eventDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.965);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes eventDialogOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+  }
+}
+
+@keyframes eventSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes eventSheetOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes eventItemIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes eventCheckPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overlay {
+    will-change: opacity;
+  }
+
+  .overlay[data-state="open"] {
+    animation: eventOverlayIn 280ms var(--event-ease) both;
+  }
+
+  .overlay[data-state="closed"] {
+    animation: eventOverlayOut 200ms var(--event-ease) both;
+  }
+
+  .dialog {
+    transform-origin: 50% 46%;
+    will-change: transform, opacity;
+  }
+
+  .dialog[data-state="open"] {
+    animation: eventDialogIn 340ms var(--event-ease) both;
+  }
+
+  .dialog[data-state="closed"] {
+    animation: eventDialogOut 200ms var(--event-ease) both;
+  }
+
+  .panel > * {
+    animation: eventItemIn 320ms var(--event-ease) backwards;
+  }
+
+  .panel > :nth-child(2) {
+    animation-delay: 45ms;
+  }
+
+  .panel > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .panel > :nth-child(4) {
+    animation-delay: 110ms;
+  }
+
+  .panel > :nth-child(n + 5) {
+    animation-delay: 135ms;
+  }
+
+  /* Controles de data/hora/duração */
+  .field {
+    transition:
+      border-color 180ms var(--event-ease),
+      box-shadow 200ms var(--event-ease),
+      background-color 180ms var(--event-ease);
+  }
+
+  .icon {
+    transition:
+      color 180ms var(--event-ease),
+      transform 200ms var(--event-ease);
+  }
+
+  .control:focus-within .icon {
+    color: var(--aurora-deep, #6842c2);
+    transform: translateY(-50%) scale(1.08);
+  }
+
+  /* Participantes e cor */
+  .check {
+    transition:
+      background-color 180ms var(--event-ease),
+      color 180ms var(--event-ease),
+      transform 160ms var(--event-ease);
+  }
+
+  .check:hover {
+    transform: translateY(-1px);
+  }
+
+  .check:active {
+    transform: translateY(0) scale(0.985);
+  }
+
+  .avatar,
+  .optionAvatar {
+    transition:
+      transform 200ms var(--event-ease),
+      box-shadow 220ms var(--event-ease);
+  }
+
+  .check:hover .avatar {
+    transform: scale(1.06);
+  }
+
+  .check:active .avatar {
+    transform: scale(0.95);
+  }
+
+  .checkbox {
+    transition: transform 160ms var(--event-ease);
+  }
+
+  .checkbox:active {
+    transform: scale(0.9);
+  }
+
+  .checkbox:checked {
+    animation: eventCheckPop 240ms var(--event-ease);
+  }
+
+  /* Ações (fechar, cancelar/guardar, retirar/editar) */
+  .close {
+    transition:
+      background-color 180ms var(--event-ease),
+      color 180ms var(--event-ease),
+      opacity 160ms var(--event-ease),
+      transform 180ms var(--event-ease);
+  }
+
+  .close:hover {
+    transform: scale(1.05);
+  }
+
+  .close:active {
+    opacity: 0.83;
+    transform: scale(0.9);
+  }
+
+  .plain,
+  .primary {
+    transition:
+      background-color 180ms var(--event-ease),
+      border-color 180ms var(--event-ease),
+      color 180ms var(--event-ease),
+      box-shadow 220ms var(--event-ease),
+      opacity 160ms var(--event-ease),
+      transform 160ms var(--event-ease);
+  }
+
+  .plain:hover,
+  .primary:hover {
+    transform: translateY(-1px);
+  }
+
+  .primary:hover {
+    box-shadow: 0 8px 18px -10px color-mix(in srgb, #704acb 78%, transparent);
+  }
+
+  .plain:active,
+  .primary:active {
+    opacity: 0.9;
+    transform: translateY(0) scale(0.97);
+    box-shadow: none;
+  }
+
+  .arrowIcon {
+    transition: transform 220ms var(--event-ease);
+  }
+
+  .primary:hover .arrowIcon {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (max-width: 767px) {
+  .dialog {
+    transform-origin: 50% 100%;
+  }
+
+  .dialog[data-state="open"] {
+    animation-name: eventSheetIn;
+    animation-duration: 380ms;
+  }
+
+  .dialog[data-state="closed"] {
+    animation-name: eventSheetOut;
+    animation-duration: 240ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .dialog,
+  .panel > *,
+  .checkbox:checked {
+    animation: none !important;
+  }
+
+  .field,
+  .icon,
+  .check,
+  .avatar,
+  .optionAvatar,
+  .checkbox,
+  .close,
+  .plain,
+  .primary,
+  .arrowIcon {
+    transition: none;
+  }
+
+  .close:hover,
+  .close:active,
+  .check:hover,
+  .check:active,
+  .plain:hover,
+  .plain:active,
+  .primary:hover,
+  .primary:active,
+  .checkbox:active {
+    transform: none;
+  }
+
+  .control:focus-within .icon {
+    transform: translateY(-50%);
+  }
+
+  .primary:hover .arrowIcon {
+    transform: none;
   }
 }

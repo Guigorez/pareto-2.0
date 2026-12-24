@@ -1,7 +1,9 @@
 "use client"
 
-import { memo, useMemo, useState } from "react"
+import { memo, useMemo, useState, type CSSProperties } from "react"
+import { useReducedMotion } from "framer-motion"
 
+import { AURORA_EASE } from "@/components/aurora/AuroraMotion"
 import styles from "@/features/operacoes/aurora/operacoes-aurora.module.css"
 
 export interface InventoryFamilyMetric {
@@ -53,6 +55,46 @@ const FRAME: SlabColors = ["#9688b8", "#554870", "#3a354f"]
 const DECKS: SlabColors = ["#ffd095", "#ed985e", "#a65758"]
 const STRIPE: SlabColors = ["#fff8d9", "#fff8d9", "#fff8d9"]
 const FLOOR_COLORS: SlabColors = ["#dad6ec", "#b1abc9", "#a198bd"]
+
+const GOAL_EASE = `cubic-bezier(${AURORA_EASE.join(", ")})`
+const GOAL_DURATION_MS = 520
+
+interface ZoneInteractionState {
+  faded: boolean
+  hovered: boolean
+  selected: boolean
+  reducedMotion: boolean
+}
+
+function zoneInteractionStyle({
+  faded,
+  hovered,
+  selected,
+  reducedMotion,
+}: ZoneInteractionState): CSSProperties {
+  return {
+    opacity: faded ? 0.29 : 1,
+    filter: hovered
+      ? "brightness(1.12) saturate(1.06) drop-shadow(0 5px 6px rgba(81, 56, 102, 0.24))"
+      : selected
+        ? "brightness(1.07) saturate(1.03) drop-shadow(0 4px 5px rgba(81, 56, 102, 0.2))"
+        : faded
+          ? "saturate(0.7) brightness(0.98)"
+          : "brightness(1) saturate(1)",
+    transformBox: "fill-box",
+    transformOrigin: "center",
+    transform: reducedMotion
+      ? "none"
+      : hovered
+        ? "translateY(-2px) scale(1.014)"
+        : selected
+          ? "translateY(-1px) scale(1.006)"
+          : "translateY(0) scale(1)",
+    transition: reducedMotion
+      ? "none"
+      : `opacity ${GOAL_DURATION_MS}ms ${GOAL_EASE}, filter ${GOAL_DURATION_MS}ms ${GOAL_EASE}, transform ${GOAL_DURATION_MS}ms ${GOAL_EASE}`,
+  }
+}
 
 function cx(...values: Array<string | false | null | undefined>): string {
   return values.filter(Boolean).join(" ")
@@ -267,6 +309,7 @@ export const InventoryWarehouseMap = memo(function InventoryWarehouseMap({
   panelTitle,
 }: InventoryWarehouseMapProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
+  const reducedMotion = useReducedMotion() ?? false
   const title = panelTitle ?? "Estoque por família"
   const totalUnits = families.reduce(
     (sum, family) => sum + (Number.isFinite(family.units) ? family.units : 0),
@@ -300,10 +343,9 @@ export const InventoryWarehouseMap = memo(function InventoryWarehouseMap({
           {renderFaces(geometry.floor, "floor")}
           {geometry.shelves.map((faces, index) => {
             const family = families[index]
-            const faded =
-              selectedIndex !== -1 &&
-              selectedIndex !== index &&
-              hoveredIndex !== index
+            const hovered = hoveredIndex === index
+            const selected = Boolean(family && family.name === selectedFamily)
+            const faded = selectedIndex !== -1 && selectedIndex !== index && !hovered
             const label = family
               ? `${family.name} — ${formatUnits(family.units)} un.`
               : "Corredor ilustrativo"
@@ -314,8 +356,18 @@ export const InventoryWarehouseMap = memo(function InventoryWarehouseMap({
                 className={cx(
                   styles.stockAisle,
                   faded && styles.fade,
-                  family && hoveredIndex === index && styles.stockAisleHovered,
+                  family && hovered && styles.stockAisleHovered,
                 )}
+                style={
+                  family
+                    ? zoneInteractionStyle({
+                        faded,
+                        hovered,
+                        selected,
+                        reducedMotion,
+                      })
+                    : undefined
+                }
                 role={family ? "button" : undefined}
                 tabIndex={family ? 0 : undefined}
                 aria-label={family ? label : undefined}
@@ -344,10 +396,12 @@ export const InventoryWarehouseMap = memo(function InventoryWarehouseMap({
           {renderFaces(geometry.dockLines, "dock-lines")}
           {geometry.dockItems.map((item, itemIndex) => {
             const family = families[item.familyIndex]
+            const hovered = hoveredIndex === item.familyIndex
+            const selected = Boolean(family && family.name === selectedFamily)
             const faded =
               selectedIndex !== -1 &&
               selectedIndex !== item.familyIndex &&
-              hoveredIndex !== item.familyIndex
+              !hovered
             const label = family
               ? `${family.name} — ${formatUnits(family.units)} un.`
               : "Palete ilustrativo"
@@ -358,10 +412,18 @@ export const InventoryWarehouseMap = memo(function InventoryWarehouseMap({
                 className={cx(
                   styles.stockAisle,
                   faded && styles.fade,
-                  family &&
-                    hoveredIndex === item.familyIndex &&
-                    styles.stockAisleHovered,
+                  family && hovered && styles.stockAisleHovered,
                 )}
+                style={
+                  family
+                    ? zoneInteractionStyle({
+                        faded,
+                        hovered,
+                        selected,
+                        reducedMotion,
+                      })
+                    : undefined
+                }
                 role={family ? "button" : undefined}
                 tabIndex={family ? 0 : undefined}
                 aria-label={family ? label : undefined}
@@ -399,6 +461,11 @@ export const InventoryWarehouseMap = memo(function InventoryWarehouseMap({
           <button
             type="button"
             className={styles.addTask}
+            style={{
+              transition: reducedMotion
+                ? "none"
+                : `background-color 220ms ${GOAL_EASE}, color 220ms ${GOAL_EASE}`,
+            }}
             onClick={() => onSelectFamily(null)}
           >
             Todas
@@ -410,6 +477,7 @@ export const InventoryWarehouseMap = memo(function InventoryWarehouseMap({
         ) : (
           families.map((family, index) => {
             const selected = family.name === selectedFamily
+            const hovered = hoveredIndex === index
             const safeUnits = Number.isFinite(family.units) ? family.units : 0
             const percent =
               totalUnits > 0
@@ -424,8 +492,18 @@ export const InventoryWarehouseMap = memo(function InventoryWarehouseMap({
                 className={cx(
                   styles.familyLine,
                   selected && styles.selected,
-                  hoveredIndex === index && styles.familyLineHovered,
+                  hovered && styles.familyLineHovered,
                 )}
+                style={{
+                  transition: reducedMotion
+                    ? "none"
+                    : `background-color ${GOAL_DURATION_MS}ms ${GOAL_EASE}, color 260ms ${GOAL_EASE}, transform 320ms ${GOAL_EASE}`,
+                  transform: reducedMotion
+                    ? "none"
+                    : hovered
+                      ? "translateX(2px)"
+                      : "translateX(0)",
+                }}
                 aria-pressed={selected}
                 onClick={() => toggleFamily(family)}
                 onMouseEnter={() => setHoveredIndex(index)}
@@ -435,13 +513,42 @@ export const InventoryWarehouseMap = memo(function InventoryWarehouseMap({
               >
                 <i
                   className={styles.hDot}
-                  style={{ background: color }}
+                  style={{
+                    background: color,
+                    transition: reducedMotion
+                      ? "none"
+                      : `transform 320ms ${GOAL_EASE}, box-shadow 320ms ${GOAL_EASE}, background-color ${GOAL_DURATION_MS}ms ${GOAL_EASE}`,
+                    transform: reducedMotion
+                      ? "none"
+                      : selected
+                        ? "scale(1.18)"
+                        : hovered
+                          ? "scale(1.08)"
+                          : "scale(1)",
+                    boxShadow: selected
+                      ? `0 0 0 3px ${color}33`
+                      : hovered
+                        ? `0 0 0 2px ${color}22`
+                        : "none",
+                  }}
                   aria-hidden="true"
                 />
                 <span>{family.name}</span>
                 <b>{formatUnits(family.units)} un.</b>
                 <span className={styles.hubBar} aria-hidden="true">
-                  <i style={{ width: `${percent}%`, background: color }} />
+                  <i
+                    style={{
+                      width: `${percent}%`,
+                      background: color,
+                      transition: reducedMotion
+                        ? "none"
+                        : `width ${GOAL_DURATION_MS}ms ${GOAL_EASE}, background-color ${GOAL_DURATION_MS}ms ${GOAL_EASE}, filter 320ms ${GOAL_EASE}`,
+                      filter:
+                        hovered || selected
+                          ? "saturate(1.16) brightness(1.05)"
+                          : "saturate(1) brightness(1)",
+                    }}
+                  />
                 </span>
               </button>
             )

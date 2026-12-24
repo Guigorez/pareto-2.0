@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
@@ -135,6 +135,89 @@ function formatCompactMoney(value: number): string {
 
 function formatInstallmentCount(count: number): string {
     return count === 1 ? "1 parcela" : `${count} parcelas`;
+}
+
+const VALUE_ANIMATION_MS = 520;
+
+function useReducedMotionPreference(): boolean {
+    const [reduced, setReduced] = useState(false);
+
+    useEffect(() => {
+        if (
+            typeof window === "undefined" ||
+            typeof window.matchMedia !== "function"
+        ) {
+            return;
+        }
+        const mediaQuery = window.matchMedia(
+            "(prefers-reduced-motion: reduce)",
+        );
+        const update = () => setReduced(mediaQuery.matches);
+        update();
+        if (typeof mediaQuery.addEventListener === "function") {
+            mediaQuery.addEventListener("change", update);
+            return () => mediaQuery.removeEventListener("change", update);
+        }
+        return undefined;
+    }, []);
+
+    return reduced;
+}
+
+/**
+ * Interpola números em cubic ease-out (520 ms), no mesmo ritmo do GoalDial.
+ * Mudanças durante uma animação partem do valor intermediário atual.
+ */
+function useAnimatedNumber(
+    value: number,
+    duration = VALUE_ANIMATION_MS,
+): number {
+    const reduced = useReducedMotionPreference();
+    const safeTarget = Number.isFinite(value) ? value : 0;
+    const [display, setDisplay] = useState(safeTarget);
+    const displayRef = useRef(safeTarget);
+    const frameRef = useRef<number | null>(null);
+
+    useEffect(() => {
+        const target = Number.isFinite(value) ? value : 0;
+        if (frameRef.current !== null) {
+            cancelAnimationFrame(frameRef.current);
+            frameRef.current = null;
+        }
+
+        const from = displayRef.current;
+        if (reduced || from === target) {
+            return;
+        }
+
+        const start = performance.now();
+        const step = (now: number) => {
+            const elapsed = Math.min(1, (now - start) / duration);
+            if (elapsed >= 1) {
+                displayRef.current = target;
+                setDisplay(target);
+                frameRef.current = null;
+                return;
+            }
+            const eased = 1 - Math.pow(1 - elapsed, 3);
+            const next = from + (target - from) * eased;
+            displayRef.current = next;
+            setDisplay(next);
+            frameRef.current = requestAnimationFrame(step);
+        };
+
+        frameRef.current = requestAnimationFrame(step);
+
+        return () => {
+            if (frameRef.current !== null) {
+                cancelAnimationFrame(frameRef.current);
+                frameRef.current = null;
+            }
+        };
+    }, [value, duration, reduced]);
+
+    if (reduced) return Number.isFinite(value) ? value : 0;
+    return display;
 }
 
 function weekName(week: CashWeek): string {
@@ -516,6 +599,28 @@ export default function FinanceDashboardPage() {
             ? `${chartPath}L${chartX(chartWindow.length - 1).toFixed(2)} ${chartZero.toFixed(2)}H${chartX(0).toFixed(2)}Z`
             : "";
 
+    const animatedFinalBalance = useAnimatedNumber(
+        selectedWeek.finalBalance,
+    );
+    const animatedOperatingGeneration = useAnimatedNumber(
+        selectedWeek.inflows - selectedWeek.operatingExpenses,
+    );
+    const animatedContainerOutflow = useAnimatedNumber(
+        selectedWeek.containerOutflow,
+    );
+    const animatedMonthClosing = useAnimatedNumber(monthClosing);
+    const animatedInitialBalance = useAnimatedNumber(
+        selectedWeek.initialBalance,
+    );
+    const animatedInflows = useAnimatedNumber(selectedWeek.inflows);
+    const animatedSpecialInflows = useAnimatedNumber(
+        selectedWeek.specialInflows,
+    );
+    const animatedOperatingExpenses = useAnimatedNumber(
+        selectedWeek.operatingExpenses,
+    );
+    const animatedBankBalance = useAnimatedNumber(currentBankBalance);
+
     const toneClass = (value: number) => {
         if (value < -0.005) return styles.amountNeg;
         if (value > 0.005) return styles.amountPos;
@@ -764,26 +869,21 @@ export default function FinanceDashboardPage() {
                                         toneClass(selectedWeek.finalBalance),
                                     )}
                                 >
-                                    {formatMoney(selectedWeek.finalBalance)}
+                                    {formatMoney(animatedFinalBalance)}
                                 </strong>
                                 <small>{weekName(selectedWeek)}</small>
                             </div>
                             <div className={styles.kpiItem}>
                                 <span>Geração operacional</span>
                                 <strong>
-                                    {formatMoney(
-                                        selectedWeek.inflows -
-                                            selectedWeek.operatingExpenses,
-                                    )}
+                                    {formatMoney(animatedOperatingGeneration)}
                                 </strong>
                                 <small>Entradas menos despesas</small>
                             </div>
                             <div className={styles.kpiItem}>
                                 <span>Contêineres</span>
                                 <strong>
-                                    {formatMoney(
-                                        selectedWeek.containerOutflow,
-                                    )}
+                                    {formatMoney(animatedContainerOutflow)}
                                 </strong>
                                 <small>
                                     {formatInstallmentCount(
@@ -796,7 +896,7 @@ export default function FinanceDashboardPage() {
                             <div className={styles.kpiItem}>
                                 <span>Fechamento do mês</span>
                                 <strong className={cn(toneClass(monthClosing))}>
-                                    {formatMoney(monthClosing)}
+                                    {formatMoney(animatedMonthClosing)}
                                 </strong>
                                 <small>{selectedWeek.monthName}</small>
                             </div>
@@ -1172,19 +1272,19 @@ export default function FinanceDashboardPage() {
                                         <span>Saldo inicial</span>
                                         <b>
                                             {formatMoney(
-                                                selectedWeek.initialBalance,
+                                                animatedInitialBalance,
                                             )}
                                         </b>
                                     </div>
                                     <div>
                                         <span>Entradas</span>
-                                        <b>{formatMoney(selectedWeek.inflows)}</b>
+                                        <b>{formatMoney(animatedInflows)}</b>
                                     </div>
                                     <div>
                                         <span>Entradas extras</span>
                                         <b>
                                             {formatMoney(
-                                                selectedWeek.specialInflows,
+                                                animatedSpecialInflows,
                                             )}
                                         </b>
                                     </div>
@@ -1192,7 +1292,7 @@ export default function FinanceDashboardPage() {
                                         <span>Despesas operacionais</span>
                                         <b>
                                             {formatMoney(
-                                                -selectedWeek.operatingExpenses,
+                                                -animatedOperatingExpenses,
                                             )}
                                         </b>
                                     </div>
@@ -1200,7 +1300,7 @@ export default function FinanceDashboardPage() {
                                         <span>Contêineres</span>
                                         <b>
                                             {formatMoney(
-                                                -selectedWeek.containerOutflow,
+                                                -animatedContainerOutflow,
                                             )}
                                         </b>
                                     </div>
@@ -1214,7 +1314,7 @@ export default function FinanceDashboardPage() {
                                             )}
                                         >
                                             {formatMoney(
-                                                selectedWeek.finalBalance,
+                                                animatedFinalBalance,
                                             )}
                                         </b>
                                     </div>
@@ -1391,7 +1491,7 @@ export default function FinanceDashboardPage() {
                         <div className={styles.drawerBody}>
                             <div className={styles.drawerSummary}>
                                 <span>Saldo total em contas</span>
-                                <strong>{formatMoney(currentBankBalance)}</strong>
+                                <strong>{formatMoney(animatedBankBalance)}</strong>
                                 <small>
                                     {patrimonioStatusLabel} · {companyLabel}
                                 </small>

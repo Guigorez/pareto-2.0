@@ -432,3 +432,508 @@
     font-size: 12px;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/*  Motion — curva assinatura do Aurora Work                                  */
+/* -------------------------------------------------------------------------- */
+
+.simulationShell,
+.taskDialog,
+.taskPreview {
+  --sim-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sim-dur-fast: 160ms;
+  --sim-dur: 280ms;
+  --sim-dur-slow: 460ms;
+}
+
+@keyframes simRowIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simDetailIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simMobileDetailIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simLiftIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simNoteIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simReplyBoxIn {
+  from {
+    opacity: 0;
+    transform: translateY(-7px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simThreadIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simReplyIn {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes simIconPop {
+  0% {
+    transform: scale(0.72);
+  }
+  58% {
+    transform: scale(1.12);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes simTagIn {
+  from {
+    opacity: 0;
+    transform: translateY(2px) scale(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simChannelIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simEmptyIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simEmptyIconIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simTallyIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes simProgressGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* Banner contextual */
+.bannerChannel {
+  animation: simChannelIn 320ms var(--sim-ease) backwards;
+}
+
+.bannerChannel .bannerAvatar {
+  animation: simPopIn 380ms var(--sim-ease) backwards;
+}
+
+.bannerChannel .bannerAvatar:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.bannerChannel .bannerAvatar:nth-child(3) {
+  animation-delay: 80ms;
+}
+
+.localDot {
+  animation: simPopIn 420ms var(--sim-ease) backwards;
+  animation-delay: 120ms;
+}
+
+/* Barra de filtros e contadores */
+.simulationShell .filterTab {
+  transition:
+    background-color var(--sim-dur-fast) var(--sim-ease),
+    color var(--sim-dur-fast) var(--sim-ease),
+    box-shadow var(--sim-dur-fast) var(--sim-ease),
+    transform var(--sim-dur-fast) var(--sim-ease);
+}
+
+.simulationShell .filterTab svg {
+  transition: transform var(--sim-dur) var(--sim-ease);
+}
+
+.simulationShell .filterTab:hover svg {
+  transform: translateY(-1px);
+}
+
+.simulationShell .filterTab[aria-pressed="true"] svg {
+  transform: scale(1.1);
+}
+
+.simulationShell .filterTab:active {
+  transform: scale(0.96);
+}
+
+.tallyValue {
+  display: inline-block;
+  animation: simTallyIn 280ms var(--sim-ease) backwards;
+}
+
+/* Entrada de estados e avisos */
+.statusNote {
+  animation: simNoteIn var(--sim-dur) var(--sim-ease) backwards;
+}
+
+.simEmpty {
+  animation: simEmptyIn 420ms var(--sim-ease) backwards;
+}
+
+.simEmpty > svg {
+  animation: simEmptyIconIn 520ms var(--sim-ease) backwards;
+  animation-delay: 40ms;
+}
+
+/* Lista de mensagens */
+.simulationShell .simRow {
+  animation: simRowIn 420ms var(--sim-ease) backwards;
+  animation-delay: calc(var(--sim-index, 0) * 30ms);
+  transition:
+    background-color var(--sim-dur-fast) var(--sim-ease),
+    transform var(--sim-dur-fast) var(--sim-ease);
+}
+
+.simulationShell .simRow > span:first-child {
+  transition: transform var(--sim-dur) var(--sim-ease);
+}
+
+.simulationShell .simRow:hover {
+  transform: translateX(2px);
+}
+
+.simulationShell .simRow:hover > span:first-child {
+  transform: scale(1.04);
+}
+
+.simulationShell .simRow:active {
+  transform: scale(0.995);
+}
+
+.simulationShell .unreadDot {
+  animation: simPopIn 320ms var(--sim-ease) backwards;
+  animation-delay: calc(110ms + var(--sim-index, 0) * 30ms);
+}
+
+/* Leitor */
+.simulationShell .simDetailPane {
+  animation: simDetailIn 380ms var(--sim-ease) backwards;
+}
+
+.simulationShell .readerAction {
+  transition:
+    background-color var(--sim-dur-fast) var(--sim-ease),
+    color var(--sim-dur-fast) var(--sim-ease),
+    transform 180ms var(--sim-ease);
+}
+
+.simulationShell .readerAction:hover {
+  transform: translateY(-1px);
+}
+
+.simulationShell .readerAction:active {
+  transform: scale(0.9);
+}
+
+.actionPop {
+  animation: simIconPop 300ms var(--sim-ease) backwards;
+}
+
+/* Conversa e respostas */
+.simulationShell .threadLink {
+  transition:
+    color var(--sim-dur-fast) var(--sim-ease),
+    transform var(--sim-dur-fast) var(--sim-ease);
+}
+
+.simulationShell .threadLink:active {
+  transform: scale(0.985);
+}
+
+.threadAvatar {
+  transition: transform var(--sim-dur) var(--sim-ease);
+}
+
+.simulationShell .threadLink:hover .threadAvatar {
+  transform: translateY(-1px);
+}
+
+.threadChevron {
+  flex: none;
+  transform-origin: center;
+  transition: transform var(--sim-dur) var(--sim-ease);
+}
+
+.threadChevronOpen {
+  transform: rotate(180deg);
+}
+
+.threadReplies {
+  transform-origin: top center;
+  animation: simThreadIn 320ms var(--sim-ease) backwards;
+}
+
+.threadReply {
+  animation: simReplyIn 360ms var(--sim-ease) backwards;
+  animation-delay: calc(45ms + var(--sim-index, 0) * 45ms);
+}
+
+.simulatedTag {
+  animation: simTagIn 320ms var(--sim-ease) backwards;
+  animation-delay: 90ms;
+}
+
+/* Compositor de resposta */
+.simulationShell .replyBox {
+  animation: simReplyBoxIn 340ms var(--sim-ease) backwards;
+  transition:
+    border-color var(--sim-dur-fast) var(--sim-ease),
+    box-shadow var(--sim-dur) var(--sim-ease);
+}
+
+.simulationShell .replyBox:focus-within {
+  border-color: color-mix(in srgb, var(--ai-purple) 52%, var(--ai-line));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ai-purple) 13%, transparent);
+}
+
+.simulationShell .simCta,
+.taskDialog .simCta {
+  transition:
+    background-color var(--sim-dur-fast) var(--sim-ease),
+    border-color var(--sim-dur-fast) var(--sim-ease),
+    color var(--sim-dur-fast) var(--sim-ease),
+    box-shadow var(--sim-dur-fast) var(--sim-ease),
+    opacity var(--sim-dur-fast) var(--sim-ease),
+    transform var(--sim-dur-fast) var(--sim-ease);
+}
+
+.simulationShell .simCta:not(:disabled):hover,
+.taskDialog .simCta:not(:disabled):hover {
+  transform: translateY(-1px);
+}
+
+.simulationShell .simCta:not(:disabled):active,
+.taskDialog .simCta:not(:disabled):active {
+  transform: translateY(0) scale(0.97);
+}
+
+.simulationShell .ghostButton {
+  transition:
+    background-color var(--sim-dur-fast) var(--sim-ease),
+    color var(--sim-dur-fast) var(--sim-ease),
+    transform var(--sim-dur-fast) var(--sim-ease);
+}
+
+.simulationShell .ghostButton:hover {
+  transform: translateY(-1px);
+}
+
+.simulationShell .ghostButton:active {
+  transform: scale(0.96);
+}
+
+/* Cartão de tarefa e prévia */
+.simulationShell .taskCardButton {
+  transition:
+    border-color var(--sim-dur) var(--sim-ease),
+    box-shadow var(--sim-dur) var(--sim-ease),
+    transform var(--sim-dur-fast) var(--sim-ease);
+}
+
+.simulationShell .taskCardButton:hover {
+  transform: translateY(-1.5px);
+}
+
+.simulationShell .taskCardButton:active {
+  transform: translateY(0) scale(0.995);
+}
+
+.taskCardArrow {
+  transition:
+    color var(--sim-dur-fast) var(--sim-ease),
+    transform var(--sim-dur) var(--sim-ease);
+}
+
+.simulationShell .taskCardButton:hover .taskCardArrow {
+  color: var(--ai-deep);
+  transform: translate(1.5px, -1.5px);
+}
+
+.simulationShell .progressFill,
+.taskDialog .progressFill {
+  transform-origin: left center;
+  transition: width var(--sim-dur-slow) var(--sim-ease);
+  animation: simProgressGrow 620ms var(--sim-ease) backwards;
+}
+
+.taskPreview > * {
+  animation: simLiftIn var(--sim-dur) var(--sim-ease) backwards;
+}
+
+.taskPreview > *:nth-child(2) {
+  animation-delay: 35ms;
+}
+
+.taskPreview > *:nth-child(3) {
+  animation-delay: 70ms;
+}
+
+.taskPreview > *:nth-child(4) {
+  animation-delay: 105ms;
+}
+
+.taskPreview > *:nth-child(5) {
+  animation-delay: 140ms;
+}
+
+.taskPreview > *:nth-child(6) {
+  animation-delay: 175ms;
+}
+
+@media (max-width: 767px) {
+  .simulationShell [data-mobile-detail="true"] .simDetailPane {
+    animation: simMobileDetailIn 380ms var(--sim-ease) backwards;
+  }
+
+  .simulationShell .simRow:hover {
+    transform: none;
+  }
+
+  .simulationShell .simRow:hover > span:first-child {
+    transform: none;
+  }
+
+  .simulationShell .threadLink:hover .threadAvatar {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .simulationShell *,
+  .simulationShell *::before,
+  .simulationShell *::after,
+  .taskDialog,
+  .taskDialog *,
+  .taskDialog *::before,
+  .taskDialog *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .simulationShell button:hover,
+  .simulationShell button:active,
+  .simulationShell .simRow:hover,
+  .simulationShell .simRow:hover > span:first-child,
+  .simulationShell .threadLink:hover .threadAvatar,
+  .simulationShell .taskCardButton:hover,
+  .taskDialog button:hover,
+  .taskDialog button:active {
+    transform: none !important;
+  }
+}

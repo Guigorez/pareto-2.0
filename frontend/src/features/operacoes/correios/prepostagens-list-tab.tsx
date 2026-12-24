@@ -55,16 +55,16 @@ import { cn } from "@/lib/utils"
 type LabelPreset = "PADRAO" | "LINEAR_100_150" | "REDUZIDO"
 
 const FIELD_CLASS =
-  "h-9 rounded-[8px] border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)] text-[12px] text-[var(--aurora-ink,#24212e)] shadow-none focus-visible:border-[var(--aurora-purple,#7753d9)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple,#7753d9)]/20 dark:bg-[var(--aurora-canvas,#242132)]"
+  "h-9 rounded-[8px] border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)] text-[12px] text-[var(--aurora-ink,#24212e)] shadow-none transition-[border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:border-[var(--aurora-purple,#7753d9)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple,#7753d9)]/20 motion-reduce:transition-none dark:bg-[var(--aurora-canvas,#242132)]"
 
 const PLAIN_BUTTON_CLASS =
-  "h-9 max-sm:h-11 max-sm:w-full rounded-[8px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)] px-3 text-[12.5px] font-medium text-[var(--aurora-ink,#24212e)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple,#7753d9)]/30 disabled:opacity-50 dark:bg-[var(--aurora-canvas,#242132)]"
+  "h-9 max-sm:h-11 max-sm:w-full rounded-[8px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#fff)] px-3 text-[12.5px] font-medium text-[var(--aurora-ink,#24212e)] transition-[background-color,color,border-color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple,#7753d9)]/30 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.97] motion-reduce:transition-none disabled:opacity-50 dark:bg-[var(--aurora-canvas,#242132)]"
 
 const ACTION_BUTTON_CLASS =
-  "h-8 max-sm:h-10 gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--aurora-muted,#736f7e)] transition-colors [&_svg]:text-current hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] disabled:opacity-50"
+  "h-8 max-sm:h-10 gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--aurora-muted,#736f7e)] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] [&_svg]:text-current hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.96] motion-reduce:transition-none disabled:opacity-50"
 
 const ICON_BUTTON_CLASS =
-  "h-8 w-8 max-sm:h-10 max-sm:w-10 rounded-[8px] p-0 text-[var(--aurora-muted,#736f7e)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] disabled:opacity-50"
+  "h-8 w-8 max-sm:h-10 max-sm:w-10 rounded-[8px] p-0 text-[var(--aurora-muted,#736f7e)] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.92] motion-reduce:transition-none disabled:opacity-50"
 
 function resolvePrepostagemPessoaNome(item: CorreiosPrepostagemItem): string {
   const isReversa = item.logistica_reversa === "S" || item.servico.toUpperCase().includes("REVERS")
@@ -179,7 +179,7 @@ export function PrepostagensListTab() {
   const eventos = trackingData?.eventos || []
 
   return (
-    <div className="space-y-3">
+    <div className="animate-enter-smooth space-y-3 motion-reduce:animate-none">
       {/* Barra de filtros editorial */}
       <div className="flex flex-col justify-between gap-2.5 border-b border-[var(--aurora-line,#eae8ee)] pb-3 lg:flex-row lg:items-center">
         <form onSubmit={handleApplySearch} className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
@@ -258,9 +258,14 @@ export function PrepostagensListTab() {
             size="unstyled"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="h-9 max-sm:h-11 max-sm:w-full gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--aurora-muted,#736f7e)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] disabled:opacity-50"
+            className="group h-9 max-sm:h-11 max-sm:w-full gap-1.5 rounded-[8px] px-2.5 text-[12px] font-medium text-[var(--aurora-muted,#736f7e)] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-deep,#6842c2)] motion-safe:active:scale-[0.97] motion-reduce:transition-none disabled:opacity-50"
           >
-            <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} />
+            <RefreshCw
+              className={cn(
+                "h-3.5 w-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                isFetching ? "animate-spin" : "motion-safe:group-hover:rotate-45",
+              )}
+            />
             Atualizar
           </Button>
         </div>
@@ -268,7 +273,7 @@ export function PrepostagensListTab() {
 
       <div className="overflow-hidden">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-16 text-xs text-[var(--aurora-muted,#736f7e)]">
+          <div className="flex animate-enter-smooth flex-col items-center justify-center gap-2 py-16 text-xs text-[var(--aurora-muted,#736f7e)] motion-reduce:animate-none">
             <Spinner />
             Consultando pré-postagens nos Correios...
           </div>
@@ -313,7 +318,7 @@ export function PrepostagensListTab() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {items.map((item) => {
+                {items.map((item, index) => {
                   const isReversa = item.logistica_reversa === "S" || item.servico.toUpperCase().includes("REVERS")
                   const canCancel = item.desc_status_atual.toLowerCase().includes("pré") || item.status_atual === 2
                   const statusPillClass =
@@ -325,7 +330,8 @@ export function PrepostagensListTab() {
                   return (
                     <TableRow
                       key={item.id}
-                      className="border-b border-[var(--aurora-line,#eae8ee)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] last:border-b-0"
+                      style={{ animationDelay: `${Math.min(index, 10) * 26}ms` }}
+                      className="animate-enter-smooth border-b border-[var(--aurora-line,#eae8ee)] transition-[background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover,#f6f5fa)] motion-reduce:animate-none motion-reduce:transition-none last:border-b-0"
                     >
                       <TableCell className="px-4 py-3">
                         <div className="font-mono font-semibold tabular-nums text-[var(--aurora-ink,#24212e)]">
@@ -344,7 +350,7 @@ export function PrepostagensListTab() {
                         <div className="mt-1 flex items-center gap-1">
                           <span
                             className={cn(
-                              "inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-none",
+                              "inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-none transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                               isReversa
                                 ? "bg-[var(--aurora-tint,#f0ebff)] text-[var(--aurora-deep,#6842c2)]"
                                 : "bg-[var(--aurora-neutral,#f3f2f6)] text-[var(--aurora-muted,#736f7e)]",
@@ -378,7 +384,7 @@ export function PrepostagensListTab() {
                       <TableCell className="px-4 py-3">
                         <span
                           className={cn(
-                            "inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-none",
+                            "inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-medium leading-none transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                             statusPillClass,
                           )}
                         >
@@ -482,7 +488,7 @@ export function PrepostagensListTab() {
         )}
 
         {items.length > 0 && (
-          <div className="flex items-center justify-between border-t border-[var(--aurora-line,#eae8ee)] px-4 py-2.5 text-[12px] tabular-nums text-[var(--aurora-muted,#736f7e)]">
+          <div className="flex animate-enter-smooth items-center justify-between border-t border-[var(--aurora-line,#eae8ee)] px-4 py-2.5 text-[12px] tabular-nums text-[var(--aurora-muted,#736f7e)] motion-reduce:animate-none">
             <span>
               Página {page + 1} · {items.length} registros
             </span>
@@ -522,11 +528,11 @@ export function PrepostagensListTab() {
             </DialogDescription>
           </DialogHeader>
           {isTrackingLoading ? (
-            <div className="flex items-center justify-center gap-2 py-8 text-xs text-[var(--aurora-muted,#736f7e)]">
+            <div className="flex animate-enter-smooth items-center justify-center gap-2 py-8 text-xs text-[var(--aurora-muted,#736f7e)] motion-reduce:animate-none">
               <Spinner /> Consultando SRO...
             </div>
           ) : trackingError ? (
-            <div className="py-4 text-xs text-rose-600 dark:text-rose-400">
+            <div className="animate-enter-smooth py-4 text-xs text-rose-600 motion-reduce:animate-none dark:text-rose-400">
               {(trackingError as { response?: { data?: { detail?: string } } })?.response?.data?.detail ||
                 "Sem eventos disponíveis para este objeto ainda."}
             </div>
@@ -547,7 +553,11 @@ export function PrepostagensListTab() {
                   {eventos.map((ev, idx) => {
                     const isCurrent = idx === 0
                     return (
-                      <div key={idx} className="relative flex gap-3 pb-4 last:pb-0">
+                      <div
+                        key={idx}
+                        style={{ animationDelay: `${Math.min(idx, 8) * 35}ms` }}
+                        className="relative flex animate-enter-smooth gap-3 pb-4 motion-reduce:animate-none last:pb-0"
+                      >
                         {idx < eventos.length - 1 && (
                           <span
                             aria-hidden="true"
@@ -622,7 +632,7 @@ export function PrepostagensListTab() {
               size="sm"
               onClick={handleConfirmCancel}
               disabled={isCancelling}
-              className="h-9 max-sm:h-10 rounded-[8px]"
+              className="h-9 max-sm:h-10 rounded-[8px] transition-[transform,background-color,color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transition-none"
             >
               {isCancelling ? "Cancelando..." : "Confirmar cancelamento"}
             </Button>

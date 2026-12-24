@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useMemo, useState, type CSSProperties } from "react";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import {
   ArrowUpRight,
   CalendarDays,
@@ -9,6 +10,7 @@ import {
   Plus,
   X,
 } from "lucide-react";
+import { AURORA_EASE } from "@/components/aurora/AuroraMotion";
 import {
   marketplaceEvents,
   type MarketplaceEvent,
@@ -237,13 +239,20 @@ function ChannelStack({ event }: { event: MarketplaceEvent }) {
   );
 }
 
+function staggerDelay(index: number, step = 0.045, max = 0.26): number {
+  return Math.min(Math.max(index, 0) * step, max);
+}
+
 function EventTicket({
   event,
   onClick,
+  motionIndex = 0,
 }: {
   event: MarketplaceEvent;
   onClick?: () => void;
+  motionIndex?: number;
 }) {
+  const reducedMotion = useReducedMotion();
   const cleanName = eventName(event);
   const double = event.title.includes("data dupla");
   const className = [
@@ -270,41 +279,95 @@ function EventTicket({
       </span>
     </>
   );
+  const entry = reducedMotion
+    ? {
+        initial: { opacity: 0 },
+        animate: { opacity: 1 },
+        transition: { duration: 0 },
+      }
+    : {
+        initial: { opacity: 0, y: 12, scale: 0.985 },
+        animate: { opacity: 1, y: 0, scale: 1 },
+        transition: {
+          duration: 0.42,
+          ease: AURORA_EASE,
+          delay: staggerDelay(motionIndex),
+        },
+      };
 
   if (!onClick) {
-    return <div className={className}>{content}</div>;
+    return (
+      <motion.div className={className} {...entry}>
+        {content}
+      </motion.div>
+    );
   }
 
   return (
-    <button
+    <motion.button
       type="button"
       className={className}
       onClick={onClick}
       title={`Ver ${event.title}`}
       aria-label={`Ver ${event.title} em ${relativeDayLabel(event.date)}, ${weekdayLong(event.date)}`}
       aria-haspopup="dialog"
+      {...entry}
+      whileHover={
+        reducedMotion
+          ? undefined
+          : { y: -2, transition: { duration: 0.2, ease: AURORA_EASE } }
+      }
+      whileTap={
+        reducedMotion
+          ? undefined
+          : { scale: 0.985, transition: { duration: 0.12, ease: AURORA_EASE } }
+      }
     >
       {content}
-    </button>
+    </motion.button>
   );
 }
 
 function AgendaRow({
   event,
   onClick,
+  motionIndex = 0,
 }: {
   event: MarketplaceEvent;
   onClick: () => void;
+  motionIndex?: number;
 }) {
+  const reducedMotion = useReducedMotion();
   const [day, month] = shortDate(event.date).split(" ");
   return (
-    <button
+    <motion.button
       type="button"
       className={styles.agendaRow}
       onClick={onClick}
       title={`Ver ${event.title}`}
       aria-label={`Ver ${event.title} em ${relativeDayLabel(event.date)}, ${weekdayLong(event.date)}`}
       aria-haspopup="dialog"
+      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={
+        reducedMotion
+          ? { duration: 0 }
+          : {
+              duration: 0.36,
+              ease: AURORA_EASE,
+              delay: staggerDelay(motionIndex, 0.05, 0.3),
+            }
+      }
+      whileHover={
+        reducedMotion
+          ? undefined
+          : { x: 2, transition: { duration: 0.2, ease: AURORA_EASE } }
+      }
+      whileTap={
+        reducedMotion
+          ? undefined
+          : { scale: 0.99, transition: { duration: 0.12, ease: AURORA_EASE } }
+      }
     >
       <span className={styles.dayStamp}>
         <b>{day}</b>
@@ -317,7 +380,7 @@ function AgendaRow({
       <span className={styles.push} />
       <ChannelStack event={event} />
       <ChevronRight size={14} />
-    </button>
+    </motion.button>
   );
 }
 
@@ -337,6 +400,26 @@ function EventPreviewDialog({
   const modalDayEvents = event
     ? (eventsByDate.get(event.date) ?? [event])
     : [];
+  const reducedMotion = useReducedMotion();
+
+  const previewContainer: Variants = {
+    hidden: {},
+    visible: {
+      transition: reducedMotion
+        ? {}
+        : { staggerChildren: 0.045, delayChildren: 0.03 },
+    },
+  };
+  const previewItem: Variants = {
+    hidden: { opacity: 0, y: reducedMotion ? 0 : 8 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: reducedMotion
+        ? { duration: 0 }
+        : { duration: 0.3, ease: AURORA_EASE },
+    },
+  };
 
   const modalChannels = useMemo(() => {
     if (!event) return [];
@@ -378,36 +461,53 @@ function EventPreviewDialog({
                 Calendário comercial
               </h3>
             </DialogTitle>
-            <button
+            <motion.button
               type="button"
               onClick={onClose}
               className="-mr-1 -mt-1 flex size-8 items-center justify-center rounded-full text-[#8b8794] transition-colors hover:bg-black/[0.05] hover:text-[#24212e] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#7753d9] dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white"
               aria-label="Fechar"
+              whileTap={
+                reducedMotion
+                  ? undefined
+                  : { scale: 0.9, transition: { duration: 0.12, ease: AURORA_EASE } }
+              }
             >
               <X className="size-4" aria-hidden="true" />
-            </button>
+            </motion.button>
           </div>
 
           {event ? (
-            <div className={styles.eventPreview}>
+            <motion.div
+              key={event.date}
+              className={styles.eventPreview}
+              variants={previewContainer}
+              initial="hidden"
+              animate="visible"
+            >
               <EventTicket
                 event={event}
                 onClick={onOpenCalendar ? () => onOpenCalendar(event.date) : undefined}
               />
-              <p>
+              <motion.p variants={previewItem}>
                 <time dateTime={event.date}>
                   {parseIso(event.date).toLocaleDateString("pt-BR", {
                     dateStyle: "full",
                   })}
                 </time>
-              </p>
+              </motion.p>
               {modalDayEvents.map((dayEvent, index) => (
-                <strong key={`${dayEvent.date}-${index}`}>{dayEvent.title}</strong>
+                <motion.strong
+                  key={`${dayEvent.date}-${index}`}
+                  variants={previewItem}
+                >
+                  {dayEvent.title}
+                </motion.strong>
               ))}
-              <div
+              <motion.div
                 className={styles.eventChannels}
                 role="list"
                 aria-label="Canais participantes"
+                variants={previewItem}
               >
                 {modalChannels.map((meta) => (
                   <span key={meta.id} role="listitem">
@@ -415,27 +515,43 @@ function EventPreviewDialog({
                     {meta.label}
                   </span>
                 ))}
-              </div>
-              <div style={MODAL_ACTIONS_STYLE}>
+              </motion.div>
+              <motion.div style={MODAL_ACTIONS_STYLE} variants={previewItem}>
                 {onOpenCalendar ? (
-                  <button
+                  <motion.button
                     type="button"
                     className={`${styles.plainButton} max-md:flex-1`}
                     onClick={() => onOpenCalendar(event.date)}
+                    whileTap={
+                      reducedMotion
+                        ? undefined
+                        : {
+                            scale: 0.97,
+                            transition: { duration: 0.12, ease: AURORA_EASE },
+                          }
+                    }
                   >
                     <CalendarDays size={16} /> Abrir calendário
-                  </button>
+                  </motion.button>
                 ) : null}
                 <span className={styles.push} />
-                <button
+                <motion.button
                   type="button"
                   className={`${styles.primaryButton} max-md:flex-1`}
                   onClick={() => onPlan(event)}
+                  whileTap={
+                    reducedMotion
+                      ? undefined
+                      : {
+                          scale: 0.97,
+                          transition: { duration: 0.12, ease: AURORA_EASE },
+                        }
+                  }
                 >
                   <Plus size={15} /> Planejar campanha
-                </button>
-              </div>
-            </div>
+                </motion.button>
+              </motion.div>
+            </motion.div>
           ) : null}
         </div>
       </DialogContent>
@@ -455,6 +571,7 @@ export const AdsUpcomingPanel = memo(function AdsUpcomingPanel({
   auroraZoom,
 }: AdsUpcomingPanelProps) {
   const [modalEvent, setModalEvent] = useState<MarketplaceEvent | null>(null);
+  const reducedMotion = useReducedMotion();
 
   const pool = useMemo(() => {
     const today = todayIso();
@@ -478,17 +595,31 @@ export const AdsUpcomingPanel = memo(function AdsUpcomingPanel({
   }
 
   return (
-    <section className={styles.coming}>
+    <motion.section
+      className={styles.coming}
+      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={
+        reducedMotion
+          ? { duration: 0 }
+          : { duration: 0.4, ease: AURORA_EASE }
+      }
+    >
       <div className={styles.sectionHead}>
         <h2 className={styles.sectionTitle}>Próximas datas</h2>
         <span className={styles.push} />
-        <button
+        <motion.button
           type="button"
           className={styles.linkAction}
           onClick={() => onOpenCalendar()}
+          whileTap={
+            reducedMotion
+              ? undefined
+              : { scale: 0.97, transition: { duration: 0.12, ease: AURORA_EASE } }
+          }
         >
           Ver calendário <ArrowUpRight size={15} />
-        </button>
+        </motion.button>
       </div>
 
       {featured ? (
@@ -496,11 +627,13 @@ export const AdsUpcomingPanel = memo(function AdsUpcomingPanel({
           <EventTicket
             event={featured}
             onClick={() => setModalEvent(featured)}
+            motionIndex={0}
           />
-          {nextEvents.map((event) => (
+          {nextEvents.map((event, index) => (
             <AgendaRow
               key={`${event.date}-${event.title}`}
               event={event}
+              motionIndex={index + 1}
               onClick={() => setModalEvent(event)}
             />
           ))}
@@ -516,7 +649,7 @@ export const AdsUpcomingPanel = memo(function AdsUpcomingPanel({
         onOpenCalendar={closeModalForCalendar}
         auroraZoom={auroraZoom}
       />
-    </section>
+    </motion.section>
   );
 });
 
@@ -573,6 +706,7 @@ function CommercialCalendarBody({
   const [selectedDay, setSelectedDay] = useState(startDate);
   const [viewMonth, setViewMonth] = useState(startDate.slice(0, 7));
   const [previewEvent, setPreviewEvent] = useState<MarketplaceEvent | null>(null);
+  const reducedMotion = useReducedMotion();
 
   function selectDay(date: string) {
     setSelectedDay(date);
@@ -669,37 +803,73 @@ function CommercialCalendarBody({
   });
 
   return (
-    <div className={styles.calendarLayout}>
+    <motion.div
+      className={styles.calendarLayout}
+      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={
+        reducedMotion
+          ? { duration: 0 }
+          : { duration: 0.42, ease: AURORA_EASE }
+      }
+    >
       <div className={styles.monthFrame}>
         <div className={styles.sectionHead}>
-          <h2 className={styles.sectionTitle}>{monthTitle}</h2>
+          <motion.h2
+            key={viewMonth}
+            className={styles.sectionTitle}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.32, ease: AURORA_EASE }
+            }
+          >
+            {monthTitle}
+          </motion.h2>
           <span className={styles.push} />
-          <button
+          <motion.button
             type="button"
             className={styles.plainButton}
             onClick={() => selectDay(today)}
             title="Ir para o mês atual e selecionar hoje"
+            whileTap={
+              reducedMotion
+                ? undefined
+                : { scale: 0.96, transition: { duration: 0.12, ease: AURORA_EASE } }
+            }
           >
             Hoje
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             className={styles.squareButton}
             onClick={() => shiftMonth(-1)}
             aria-label="Mês anterior"
             title="Mês anterior"
+            whileTap={
+              reducedMotion
+                ? undefined
+                : { scale: 0.9, transition: { duration: 0.12, ease: AURORA_EASE } }
+            }
           >
             <ChevronLeft size={16} />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
             type="button"
             className={styles.squareButton}
             onClick={() => shiftMonth(1)}
             aria-label="Próximo mês"
             title="Próximo mês"
+            whileTap={
+              reducedMotion
+                ? undefined
+                : { scale: 0.9, transition: { duration: 0.12, ease: AURORA_EASE } }
+            }
           >
             <ChevronRight size={16} />
-          </button>
+          </motion.button>
         </div>
 
         <div className={styles.monthGrid}>
@@ -708,7 +878,7 @@ function CommercialCalendarBody({
               {weekday}
             </small>
           ))}
-          {dates.map((date) => {
+          {dates.map((date, index) => {
             const cellEvents = eventsByDate.get(date) ?? [];
             const planCount = planCountByDate.get(date) ?? 0;
             const weekday = parseIso(date).getDay();
@@ -728,8 +898,8 @@ function CommercialCalendarBody({
               .join(" ");
 
             return (
-              <button
-                key={date}
+              <motion.button
+                key={`${viewMonth}-${date}`}
                 type="button"
                 className={className}
                 onClick={() => selectDay(date)}
@@ -737,11 +907,29 @@ function CommercialCalendarBody({
                 aria-label={`${longDate}${date === today ? " (hoje)" : ""}${cellEvents.length > 0 ? `: ${cellEvents.map((event) => eventName(event)).join(", ")}` : ""}`}
                 aria-pressed={date === selectedDay}
                 aria-current={date === today ? "date" : undefined}
+                initial={
+                  reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.985 }
+                }
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : {
+                        duration: 0.3,
+                        ease: AURORA_EASE,
+                        delay: Math.min(index * 0.012, 0.18),
+                      }
+                }
+                whileTap={
+                  reducedMotion
+                    ? undefined
+                    : { scale: 0.96, transition: { duration: 0.1, ease: AURORA_EASE } }
+                }
               >
                 <b>{Number(date.slice(-2))}</b>
-                {cellEvents.map((event, index) => (
+                {cellEvents.map((event, eventIndex) => (
                   <span
-                    key={`${date}-event-${index}`}
+                    key={`${date}-event-${eventIndex}`}
                     className={styles.eventPill}
                   >
                     {eventName(event)}
@@ -752,7 +940,7 @@ function CommercialCalendarBody({
                     {planCount} {planCount === 1 ? "plano" : "planos"}
                   </span>
                 ) : null}
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -765,21 +953,39 @@ function CommercialCalendarBody({
 
       <aside className={styles.dayFocus}>
         <div className={styles.sectionHead}>
-          <h2 className={styles.sectionTitle}>{selectedDayLabel}</h2>
+          <motion.h2
+            key={selectedDay}
+            className={styles.sectionTitle}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 8 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.3, ease: AURORA_EASE }
+            }
+          >
+            {selectedDayLabel}
+          </motion.h2>
           <span className={styles.push} />
-          <button
+          <motion.button
             type="button"
             className={styles.linkAction}
             onClick={() => onPlanForDate(selectedDay, dayEvents[0])}
+            whileTap={
+              reducedMotion
+                ? undefined
+                : { scale: 0.96, transition: { duration: 0.12, ease: AURORA_EASE } }
+            }
           >
             <Plus size={15} /> Planejar
-          </button>
+          </motion.button>
         </div>
 
         {dayEvents.map((event, index) => (
           <EventTicket
-            key={`${event.date}-${index}`}
+            key={`${selectedDay}-${event.date}-${index}`}
             event={event}
+            motionIndex={index}
             onClick={() => setPreviewEvent(event)}
           />
         ))}
@@ -790,8 +996,8 @@ function CommercialCalendarBody({
             ? `${plan.row.product_name}${plan.sku ? ` · ${plan.sku}` : ""}`
             : plan.sku || plan.label;
           return (
-            <button
-              key={`${plan.sku}-${plan.row.channel}-${index}`}
+            <motion.button
+              key={`${selectedDay}-${plan.sku}-${plan.row.channel}-${index}`}
               type="button"
               className={styles.scheduledRow}
               onClick={() => {
@@ -799,25 +1005,59 @@ function CommercialCalendarBody({
               }}
               title={`Abrir detalhe de ${planTitle} · ${planValue}`}
               aria-label={`Abrir detalhe de ${plan.label}${plan.sku ? ` (${plan.sku})` : ""}, ${planValue}`}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : {
+                      duration: 0.32,
+                      ease: AURORA_EASE,
+                      delay: staggerDelay(dayEvents.length + index, 0.04, 0.22),
+                    }
+              }
+              whileHover={
+                reducedMotion
+                  ? undefined
+                  : { x: 2, transition: { duration: 0.18, ease: AURORA_EASE } }
+              }
+              whileTap={
+                reducedMotion
+                  ? undefined
+                  : { scale: 0.99, transition: { duration: 0.12, ease: AURORA_EASE } }
+              }
             >
               <ChannelMark meta={plan.meta} />
               <span>{plan.label}</span>
               <b className="tabular-nums">{planValue}</b>
-            </button>
+            </motion.button>
           );
         })}
 
         {dayPlans.length === 0 && dayEvents.length === 0 ? (
-          <p className={styles.subtle}>Dia livre para novas campanhas.</p>
+          <motion.p
+            key={`empty-${selectedDay}`}
+            className={styles.subtle}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.3, ease: AURORA_EASE }
+            }
+          >
+            Dia livre para novas campanhas.
+          </motion.p>
         ) : null}
 
         <div className={styles.upNext}>
           <h3>Próximas datas</h3>
           {nextEvents.length > 0 ? (
-            nextEvents.map((event) => (
+            nextEvents.map((event, index) => (
               <AgendaRow
                 key={`${event.date}-${event.title}`}
                 event={event}
+                motionIndex={index}
                 onClick={() => {
                   selectDay(event.date);
                   setPreviewEvent(event);
@@ -839,7 +1079,6 @@ function CommercialCalendarBody({
         }}
         auroraZoom={auroraZoom}
       />
-    </div>
+    </motion.div>
   );
 }
-;

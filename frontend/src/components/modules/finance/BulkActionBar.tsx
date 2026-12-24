@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { CheckCircle, Trash2, X, RotateCcw } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { AURORA_EASE } from "@/components/aurora/AuroraMotion";
 import { cn } from "@/lib/utils";
 import styles from "./BulkActionBar.module.css";
 
@@ -23,14 +24,24 @@ export function BulkActionBar({
     showPay = true,
     showRevert = false
 }: BulkActionBarProps) {
+    const reducedMotion = useReducedMotion() ?? false;
+
     return (
         <AnimatePresence>
             {selectedCount > 0 && (
                 <motion.div
-                    initial={{ y: 28, opacity: 0, scale: 0.94 }}
-                    animate={{ y: 0, opacity: 1, scale: 1 }}
-                    exit={{ y: 28, opacity: 0, scale: 0.94 }}
-                    transition={{ type: "spring", stiffness: 450, damping: 30 }}
+                    initial={reducedMotion ? { opacity: 0 } : { y: 44, opacity: 0, scale: 0.92 }}
+                    animate={reducedMotion ? { opacity: 1 } : { y: 0, opacity: 1, scale: 1 }}
+                    exit={
+                        reducedMotion
+                            ? { opacity: 0, transition: { duration: 0 } }
+                            : { y: 28, opacity: 0, scale: 0.94, transition: { duration: 0.2, ease: AURORA_EASE } }
+                    }
+                    transition={
+                        reducedMotion
+                            ? { duration: 0 }
+                            : { type: "spring", stiffness: 360, damping: 28, mass: 0.9 }
+                    }
                     className={cn(
                         styles.barPosition,
                         "fixed left-1/2 -translate-x-1/2 z-50 pointer-events-auto max-w-[calc(100vw-1.5rem)]",
@@ -45,9 +56,13 @@ export function BulkActionBar({
                         <div className={cn("flex items-center gap-2 pl-1", styles.summary)}>
                             <motion.div
                                 key={selectedCount}
-                                initial={{ scale: 0.6 }}
+                                initial={reducedMotion ? { scale: 1 } : { scale: 0.6 }}
                                 animate={{ scale: 1 }}
-                                transition={{ type: "spring", stiffness: 600, damping: 25 }}
+                                transition={
+                                    reducedMotion
+                                        ? { duration: 0 }
+                                        : { type: "spring", stiffness: 520, damping: 24, mass: 0.7 }
+                                }
                                 className="bg-[#7753d9]/25 text-[#b095ff] px-2 py-0.5 rounded-full font-mono tabular-nums text-[11px] font-bold border border-[#7753d9]/40"
                             >
                                 {selectedCount}

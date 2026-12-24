@@ -7,6 +7,7 @@
   --luneta-tint: var(--aurora-tint, #f0ebff);
   --luneta-purple: var(--aurora-purple, #7753d9);
   --luneta-deep: var(--aurora-deep, #6842c2);
+  --luneta-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   min-width: 0;
   width: 100%;
@@ -27,6 +28,50 @@
   --luneta-tint: var(--aurora-tint, #40355a);
   --luneta-purple: var(--aurora-purple, #b095ff);
   --luneta-deep: var(--aurora-deep, #c3aafa);
+}
+
+/* Movimento orgânico: mesma curva e ritmo do GoalDial. */
+@keyframes lunetaRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lunetaFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lunetaScaleIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lunetaPop {
+  0% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -72,7 +117,6 @@
 
 .coastVista > :last-child {
   opacity: 0;
-  transition: opacity 300ms ease;
 }
 
 :global(.dark) .coastVista > :last-child,
@@ -135,7 +179,6 @@
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 140ms ease;
 }
 
 .teamButton:hover {
@@ -174,7 +217,6 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 :global(.dark) .coastButton,
@@ -262,11 +304,29 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease;
+  border-radius: 8px 8px 0 0;
+}
+
+.planTab::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 3px;
+  background: var(--luneta-purple);
+  opacity: 0;
+  transform: scaleX(0.2);
+  transform-origin: center;
+  pointer-events: none;
 }
 
 .planTab:hover {
   color: var(--luneta-deep);
+}
+
+.planTab:hover::after {
+  opacity: 0.32;
+  transform: scaleX(0.5);
 }
 
 .planTabActive,
@@ -275,19 +335,36 @@
   font-weight: 600;
 }
 
-.planTabActive::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  border-radius: 3px;
-  background: var(--luneta-purple);
+.planTabActive::after,
+.planTabActive:hover::after {
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 .planTab:focus-visible {
   outline: 2px solid var(--luneta-purple);
   outline-offset: -4px;
   border-radius: 4px;
+}
+
+/* Painel de aba: entrada suave ao alternar Acompanhamento / Meta mensal. */
+.tabPanel {
+  min-width: 0;
+}
+
+/* Seletor de mês (Popover) */
+.monthChevronOpen {
+  transform: rotate(180deg);
+}
+
+.monthMenuList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.monthOption {
+  border-radius: 8px;
 }
 
 .planLead {
@@ -340,7 +417,6 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .planAction:hover {
@@ -541,11 +617,6 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
 }
 
 .emptyPrimary {
@@ -673,9 +744,6 @@
   background: transparent;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease;
 }
 
 .historyClose:hover {
@@ -737,9 +805,6 @@
 .historyRow {
   cursor: pointer;
   outline: none;
-  transition:
-    background-color 140ms ease,
-    box-shadow 140ms ease;
 }
 
 .historyRow:hover {
@@ -839,9 +904,6 @@
 .historyCellChevron svg {
   display: block;
   margin-left: auto;
-  transition:
-    transform 140ms ease,
-    color 140ms ease;
 }
 
 .historyRow:hover .historyCellChevron svg,
@@ -887,10 +949,6 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease;
 }
 
 .historyDone:hover {
@@ -964,15 +1022,6 @@
 
   .historyHint {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .historyClose,
-  .historyRow,
-  .historyCellChevron svg,
-  .historyDone {
-    transition: none;
   }
 }
 
@@ -1154,7 +1203,7 @@
     font-size: 13px;
   }
 
-  .planTabActive::after {
+  .planTab::after {
     inset: auto 8px -1px;
   }
 
@@ -1262,5 +1311,291 @@
     width: 100%;
     height: 44px;
     min-height: 44px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Movimento orgânico — curva cubic-bezier(0.22, 1, 0.36, 1) do GoalDial.
+   Toda animação/transição vive aqui, sob prefers-reduced-motion: no-preference.
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Entradas escalonadas */
+  .coastCopy > * {
+    animation: lunetaRise 500ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .coastCopy > :nth-child(2) {
+    animation-delay: 70ms;
+  }
+
+  .coastVista > :last-child {
+    transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .loading {
+    animation: lunetaFade 320ms ease backwards;
+  }
+
+  .emptyCard {
+    animation: lunetaFade 360ms ease backwards;
+  }
+
+  .emptyEmblem,
+  .emptyKicker,
+  .emptyTitle,
+  .emptyDescription,
+  .emptyActions {
+    animation: lunetaRise 480ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .emptyEmblem {
+    animation-name: lunetaPop;
+    animation-duration: 460ms;
+    animation-delay: 80ms;
+  }
+
+  .emptyKicker {
+    animation-delay: 140ms;
+  }
+
+  .emptyTitle {
+    animation-delay: 180ms;
+  }
+
+  .emptyDescription {
+    animation-delay: 230ms;
+  }
+
+  .emptyActions {
+    animation-delay: 280ms;
+  }
+
+  .planTabs {
+    animation: lunetaFade 320ms ease backwards;
+  }
+
+  .tabPanel {
+    animation: lunetaRise 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .planLead {
+    animation: lunetaRise 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .planMetric {
+    animation: lunetaRise 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .planMetric:nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  .planMetric:nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  .planMetric:nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  .coastSaved {
+    animation: lunetaPop 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .historyHeader {
+    animation: lunetaRise 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .historyFooter {
+    animation: lunetaRise 380ms cubic-bezier(0.22, 1, 0.36, 1) 60ms backwards;
+  }
+
+  .historyRow {
+    animation: lunetaRise 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .historyRow:nth-child(1) {
+    animation-delay: 60ms;
+  }
+
+  .historyRow:nth-child(2) {
+    animation-delay: 90ms;
+  }
+
+  .historyRow:nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  .historyRow:nth-child(4) {
+    animation-delay: 150ms;
+  }
+
+  .historyRow:nth-child(5) {
+    animation-delay: 180ms;
+  }
+
+  .historyRow:nth-child(6) {
+    animation-delay: 210ms;
+  }
+
+  .historyRow:nth-child(n + 7) {
+    animation-delay: 230ms;
+  }
+
+  .historyCurrent {
+    animation: lunetaPop 360ms cubic-bezier(0.22, 1, 0.36, 1) 140ms backwards;
+  }
+
+  .monthOption {
+    animation: lunetaRise 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .monthOption:nth-child(2) {
+    animation-delay: 18ms;
+  }
+
+  .monthOption:nth-child(3) {
+    animation-delay: 36ms;
+  }
+
+  .monthOption:nth-child(4) {
+    animation-delay: 54ms;
+  }
+
+  .monthOption:nth-child(5) {
+    animation-delay: 72ms;
+  }
+
+  .monthOption:nth-child(6) {
+    animation-delay: 90ms;
+  }
+
+  .monthOption:nth-child(n + 7) {
+    animation-delay: 108ms;
+  }
+
+  /* Micro-interações táteis */
+  .teamButton {
+    transition:
+      background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .teamButton:active {
+    transform: scale(0.96);
+  }
+
+  .coastButton {
+    transition:
+      background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .coastButton:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -12px rgba(88, 55, 80, 0.35);
+  }
+
+  .coastButton:active:not(:disabled) {
+    transform: translateY(0) scale(0.97);
+  }
+
+  .coastButtonPrimary:hover:not(:disabled) {
+    box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--luneta-purple) 80%, transparent);
+  }
+
+  .planTab {
+    transition:
+      color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .planTab:hover {
+    background: color-mix(in srgb, var(--luneta-hover) 70%, transparent);
+  }
+
+  .planTab::after {
+    transition:
+      transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease;
+  }
+
+  .planTab svg {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .planTab:hover svg {
+    transform: translateY(-1px);
+  }
+
+  .planTabActive svg {
+    color: var(--luneta-purple);
+  }
+
+  .planAction,
+  .planDanger,
+  .emptyPrimary,
+  .emptySecondary,
+  .historyDone,
+  .historyClose {
+    transition:
+      background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .planAction:hover:not(:disabled),
+  .planDanger:hover:not(:disabled),
+  .emptyPrimary:hover:not(:disabled),
+  .emptySecondary:hover:not(:disabled),
+  .historyDone:hover,
+  .historyClose:hover {
+    transform: translateY(-1px);
+  }
+
+  .planAction:active:not(:disabled),
+  .planDanger:active:not(:disabled),
+  .emptyPrimary:active:not(:disabled),
+  .emptySecondary:active:not(:disabled),
+  .historyDone:active,
+  .historyClose:active {
+    transform: translateY(0) scale(0.97);
+  }
+
+  .emptyPrimary:hover:not(:disabled) {
+    box-shadow: 0 12px 24px -12px color-mix(in srgb, var(--aurora-purple, #7753d9) 85%, transparent);
+  }
+
+  .historyRow {
+    transition:
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .historyRow:active {
+    background: color-mix(in srgb, var(--aurora-tint, #f0ebff) 48%, transparent);
+  }
+
+  .historyCellChevron svg {
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .monthOption {
+    transition:
+      background-color 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .monthChevron {
+    transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }

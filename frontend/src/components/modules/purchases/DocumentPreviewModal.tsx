@@ -1055,12 +1055,12 @@ export function DocumentPreviewModal({
 
     return (
         <Dialog open={isOpen} onOpenChange={open => !open && onClose()}>
-            <DialogContent className="max-w-screen-2xl sm:max-w-screen-2xl w-full h-[92vh] max-h-[960px] p-0 sm:p-0 gap-0 flex flex-col overflow-hidden bg-zinc-100 dark:bg-zinc-950 border-border">
+            <DialogContent className="max-w-screen-2xl sm:max-w-screen-2xl w-full h-[92vh] max-h-[960px] p-0 sm:p-0 gap-0 flex flex-col overflow-hidden bg-zinc-100 dark:bg-zinc-950 border-border duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0">
                 {/* ── 1. Top Bar / Modal Header ── */}
-                <div className="flex flex-wrap items-center justify-between px-4 py-3 sm:px-6 sm:py-3.5 md:pr-14 border-b bg-card shrink-0 gap-3 md:gap-4">
+                <div className="group/header flex flex-wrap items-center justify-between px-4 py-3 sm:px-6 sm:py-3.5 md:pr-14 border-b bg-card shrink-0 gap-3 md:gap-4">
                     <div className="flex min-w-0 flex-1 items-center gap-3">
                         <div className={cn(
-                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg",
+                            "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/header:scale-105 motion-reduce:transform-none",
                             docType === 'mold'
                                 ? "bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400"
                                 : "bg-blue-50 text-blue-600 dark:bg-blue-950/60 dark:text-blue-400"
@@ -1119,12 +1119,12 @@ export function DocumentPreviewModal({
                             size="sm"
                             onClick={handleSaveAll}
                             disabled={isSaving}
-                            className="max-sm:h-10 max-sm:flex-1 max-sm:px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer shadow-xs gap-1.5"
+                            className="group max-sm:h-10 max-sm:flex-1 max-sm:px-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold cursor-pointer shadow-xs gap-1.5 transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none"
                         >
                             {isSaving ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
                             ) : (
-                                <Save className="w-3.5 h-3.5" />
+                                <Save className="w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-110 motion-reduce:transform-none" />
                             )}
                             <span className="sm:hidden">{isSaving ? 'Salvando...' : 'Salvar'}</span>
                             <span className="max-sm:hidden">{isSaving ? 'Salvando...' : 'Salvar Alterações'}</span>
@@ -1136,7 +1136,7 @@ export function DocumentPreviewModal({
                             onClick={handleDownloadXlsx}
                             disabled={isExporting}
                             className={cn(
-                                "max-sm:h-10 max-sm:flex-1 max-sm:px-2 text-white font-semibold cursor-pointer shadow-xs",
+                                "group max-sm:h-10 max-sm:flex-1 max-sm:px-2 text-white font-semibold cursor-pointer shadow-xs transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none",
                                 docType === 'mold'
                                     ? "bg-purple-600 hover:bg-purple-700"
                                     : "bg-blue-600 hover:bg-blue-700"
@@ -1145,7 +1145,7 @@ export function DocumentPreviewModal({
                             {isExporting ? (
                                 <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" />
                             ) : (
-                                <Download className="w-3.5 h-3.5 mr-1.5" />
+                                <Download className="w-3.5 h-3.5 mr-1.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-y-0.5 motion-reduce:transform-none" />
                             )}
                             <span className="sm:hidden">{isExporting ? 'Exportando...' : 'XLSX'}</span>
                             <span className="max-sm:hidden">{isExporting ? 'Exportando...' : (docType === 'mold' ? 'Baixar Mold XLSX' : 'Baixar XLSX Oficial')}</span>
@@ -1158,61 +1158,45 @@ export function DocumentPreviewModal({
                     {/* LEFT PANEL: Controls & Fields */}
                     {(viewMode === 'split' || viewMode === 'edit') && (
                         <div className={cn(
-                            "border-b bg-card flex flex-col shrink-0 overflow-visible md:border-b-0 md:border-r md:overflow-hidden transition-all duration-200",
+                            "border-b bg-card flex flex-col shrink-0 overflow-visible md:border-b-0 md:border-r md:overflow-hidden motion-safe:animate-enter-smooth motion-reduce:animate-none transition-[width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                             viewMode === 'edit' ? "w-full" : "w-full md:w-[380px] lg:w-[420px]"
                         )}>
                             {/* Tabs Navigation */}
                             <div className="p-3 border-b bg-muted/40 shrink-0">
                                 <div className="grid grid-cols-4 gap-1 bg-muted p-1 rounded-lg text-xs">
-                                    <BareButton
-                                        type="button"
-                                        onClick={() => setActiveTab('buyer')}
-                                        className={cn(
-                                            "flex flex-col items-center justify-center py-1.5 px-1 rounded-md font-medium transition-all text-[11px]",
-                                            activeTab === 'buyer' ? "bg-card text-foreground shadow-xs font-bold" : "text-muted-foreground hover:text-foreground"
-                                        )}
-                                    >
-                                        <Building2 className="w-3.5 h-3.5 mb-1" />
-                                        <span>Comprador</span>
-                                    </BareButton>
-                                    <BareButton
-                                        type="button"
-                                        onClick={() => setActiveTab('shipping')}
-                                        className={cn(
-                                            "flex flex-col items-center justify-center py-1.5 px-1 rounded-md font-medium transition-all text-[11px]",
-                                            activeTab === 'shipping' ? "bg-card text-foreground shadow-xs font-bold" : "text-muted-foreground hover:text-foreground"
-                                        )}
-                                    >
-                                        <Truck className="w-3.5 h-3.5 mb-1" />
-                                        <span>{docType === 'mold' ? 'Termos/Emenda' : 'Envio/Termos'}</span>
-                                    </BareButton>
-                                    <BareButton
-                                        type="button"
-                                        onClick={() => setActiveTab('factory')}
-                                        className={cn(
-                                            "flex flex-col items-center justify-center py-1.5 px-1 rounded-md font-medium transition-all text-[11px]",
-                                            activeTab === 'factory' ? "bg-card text-foreground shadow-xs font-bold" : "text-muted-foreground hover:text-foreground"
-                                        )}
-                                    >
-                                        <CreditCard className="w-3.5 h-3.5 mb-1" />
-                                        <span>{docType === 'mold' ? 'Molde/Banco' : 'Fábrica/Banco'}</span>
-                                    </BareButton>
-                                    <BareButton
-                                        type="button"
-                                        onClick={() => setActiveTab('items')}
-                                        className={cn(
-                                            "flex flex-col items-center justify-center py-1.5 px-1 rounded-md font-medium transition-all text-[11px]",
-                                            activeTab === 'items' ? "bg-card text-foreground shadow-xs font-bold" : "text-muted-foreground hover:text-foreground"
-                                        )}
-                                    >
-                                        <Package className="w-3.5 h-3.5 mb-1" />
-                                        <span>{docType === 'mold' ? `Moldes (${moldItems.length})` : `Itens (${items.length})`}</span>
-                                    </BareButton>
+                                    {([
+                                        { id: 'buyer', label: 'Comprador', Icon: Building2 },
+                                        { id: 'shipping', label: docType === 'mold' ? 'Termos/Emenda' : 'Envio/Termos', Icon: Truck },
+                                        { id: 'factory', label: docType === 'mold' ? 'Molde/Banco' : 'Fábrica/Banco', Icon: CreditCard },
+                                        { id: 'items', label: docType === 'mold' ? `Moldes (${moldItems.length})` : `Itens (${items.length})`, Icon: Package },
+                                    ] as const).map((tab) => {
+                                        const isActive = activeTab === tab.id;
+                                        const TabIcon = tab.Icon;
+                                        return (
+                                            <BareButton
+                                                key={tab.id}
+                                                type="button"
+                                                onClick={() => setActiveTab(tab.id)}
+                                                aria-pressed={isActive}
+                                                className={cn(
+                                                    "group flex flex-col items-center justify-center py-1.5 px-1 rounded-md font-medium text-[11px] transition-[background-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.96] motion-reduce:transform-none motion-reduce:transition-none",
+                                                    isActive ? "bg-card text-foreground shadow-xs font-bold" : "text-muted-foreground hover:text-foreground hover:bg-card/50"
+                                                )}
+                                            >
+                                                <TabIcon className={cn(
+                                                    "w-3.5 h-3.5 mb-1 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-110 motion-reduce:transform-none",
+                                                    isActive && "motion-safe:scale-110"
+                                                )} />
+                                                <span>{tab.label}</span>
+                                            </BareButton>
+                                        );
+                                    })}
                                 </div>
                             </div>
 
                             {/* Tab Content Form */}
-                            <div className="flex-1 p-4 space-y-5 text-xs sm:p-5 md:overflow-y-auto">
+                            <div className="flex-1 p-4 text-xs sm:p-5 md:overflow-y-auto">
+                                <div key={activeTab} className="space-y-5 motion-safe:animate-enter-smooth motion-reduce:animate-none">
                                 {/* TAB 1: BUYER / CONSIGNEE */}
                                 {activeTab === 'buyer' && (
                                     <BuyerTab
@@ -1331,13 +1315,14 @@ export function DocumentPreviewModal({
                                         totalAmount={totalAmount}
                                     />
                                 )}
+                                </div>
                             </div>
                         </div>
                     )}
 
                     {/* RIGHT PANEL: Live Sheet Preview (Folha de PI Estilizada) */}
                     {(viewMode === 'split' || viewMode === 'preview') && (
-                        <div className="flex-1 min-w-0 overflow-x-auto p-3 sm:p-4 md:overflow-y-auto md:p-6 lg:p-8 bg-zinc-200/60 dark:bg-zinc-900 flex justify-center items-start">
+                        <div className="flex-1 min-w-0 overflow-x-auto p-3 sm:p-4 md:overflow-y-auto md:p-6 lg:p-8 bg-zinc-200/60 dark:bg-zinc-900 flex justify-center items-start motion-safe:animate-enter-smooth motion-reduce:animate-none">
                             {docType === 'mold' ? (
                                 /* Dedicated Mold Sheet Canvas (Matching factory invoice standard) */
                                 <MoldSheet

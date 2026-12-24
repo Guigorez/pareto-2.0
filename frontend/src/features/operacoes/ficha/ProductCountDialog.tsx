@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ProductThumbnail } from "@/components/ui/product-thumbnail";
 import styles from "@/features/operacoes/aurora/operacoes-aurora.module.css";
+import fichaStyles from "@/features/operacoes/ficha/product-ficha.module.css";
 import { cn, formatNumber } from "@/lib/utils";
 
 export interface ProductCountDialogProps {
@@ -50,7 +51,13 @@ export function ProductCountDialog({
           auroraZoom && auroraZoom !== 1 ? { zoom: auroraZoom } : undefined
         }
       >
-        <div className={styles.auroraModalInner}>
+        <div
+          className={cn(
+            styles.auroraModalInner,
+            fichaStyles.dialogMotion,
+            fichaStyles.dialogStagger,
+          )}
+        >
           <div className={styles.auroraModalHeader}>
             <DialogTitle className={styles.auroraModalTitle}>
               Contagem física
@@ -92,6 +99,7 @@ export function ProductCountDialog({
               autoFocus
               placeholder="—"
               className="w-32 text-right tabular-nums max-[767px]:w-full"
+              aria-describedby="product-count-hint"
               value={value}
               onChange={(event) => onValueChange(event.target.value)}
               aria-invalid={value.trim() !== "" && !isValid}
@@ -104,7 +112,7 @@ export function ProductCountDialog({
             />
           </div>
 
-          <p className={styles.hubNote}>
+          <p id="product-count-hint" className={styles.hubNote}>
             <Info className="size-3.5" aria-hidden="true" />
             <span>
               Saldo no sistema: {formatNumber(systemStock)} un.

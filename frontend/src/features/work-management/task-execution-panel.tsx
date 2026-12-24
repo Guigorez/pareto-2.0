@@ -222,7 +222,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
   if (isLoading) {
     return (
-      <div className={cn("flex flex-col items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-8 text-center", className)}>
+      <div className={cn("flex flex-col items-center justify-center rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-8 text-center motion-safe:animate-enter-smooth", className)}>
         <Spinner size="md" variant="primary" />
         <p className="mt-2 text-xs text-muted-foreground">Carregando contexto de execução e fatos operacionais...</p>
       </div>
@@ -231,15 +231,16 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
   if (isError || !context) {
     return (
-      <div className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4 text-center", className)}>
+      <div className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4 text-center motion-safe:animate-enter-smooth", className)}>
         <p className="text-xs text-muted-foreground">Não foi possível carregar o contexto de execução desta tarefa.</p>
         <Button
           variant="outline"
           size="sm"
-          className="mt-2 h-7 text-xs"
+          className="group mt-2 h-7 text-xs"
           onClick={() => runChecks()}
           disabled={isRunningChecks}
         >
+          <RefreshCw className="size-3 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:rotate-180 motion-reduce:transform-none" />
           Tentar novamente
         </Button>
       </div>
@@ -249,7 +250,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
   return (
     <div className={cn("space-y-4", className)}>
       {/* ── Barra Superior: Status & Botão de Reavaliação ── */}
-      <div className="card-surface-elevated flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3">
+      <div className="card-surface-elevated flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 hover:shadow-sm dark:hover:border-zinc-700 motion-safe:animate-enter-smooth motion-reduce:transition-none">
         <div className="flex items-center gap-2">
           <Layers className="size-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
           <div className="min-w-0">
@@ -261,23 +262,28 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
         </div>
 
         <div className="flex items-center gap-2">
-          {context.is_stale ? (
-            <Badge
-              variant="warning"
-              size="sm"
-            >
-              <AlertTriangle className="size-3" />
-              Dados Defasados
-            </Badge>
-          ) : (
-            <Badge
-              variant="success"
-              size="sm"
-            >
-              <CheckCircle2 className="size-3" />
-              Verificado
-            </Badge>
-          )}
+          <div
+            key={context.is_stale ? "stale" : "verified"}
+            className="motion-safe:animate-pop-in"
+          >
+            {context.is_stale ? (
+              <Badge
+                variant="warning"
+                size="sm"
+              >
+                <AlertTriangle className="size-3" />
+                Dados Defasados
+              </Badge>
+            ) : (
+              <Badge
+                variant="success"
+                size="sm"
+              >
+                <CheckCircle2 className="size-3" />
+                Verificado
+              </Badge>
+            )}
+          </div>
 
           <Button
             type="button"
@@ -285,9 +291,13 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
             size="sm"
             onClick={() => runChecks()}
             disabled={isRunningChecks}
-            className="h-8 gap-1.5 text-xs"
+            className="group h-8 gap-1.5 text-xs transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-indigo-500/30 hover:bg-indigo-500/5 motion-reduce:transition-none"
           >
-            {isRunningChecks ? <Spinner size="xs" variant="current" /> : <RefreshCw className="size-3.5" />}
+            {isRunningChecks ? (
+              <Spinner size="xs" variant="current" />
+            ) : (
+              <RefreshCw className="size-3.5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:rotate-180 motion-reduce:transform-none" />
+            )}
             Reavaliar
           </Button>
         </div>
@@ -295,8 +305,8 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
       {/* ── Alerta de Staleness (se os dados mudaram após submissão) ── */}
       {context.is_stale && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200">
-          <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-xs text-amber-800 dark:text-amber-200 transition-[border-color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-amber-500/45 motion-safe:animate-enter-smooth motion-reduce:transition-none">
+          <AlertTriangle className="size-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5 motion-safe:animate-pulse-soft motion-reduce:animate-none" />
           <div className="space-y-1">
             <p className="font-semibold">Os dados financeiros foram modificados após o envio</p>
             <p className="text-[11px] opacity-90">
@@ -308,7 +318,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
       {/* ── Card de Destaque: Próxima Ação Determinística ── */}
       {context.next_action && (
-        <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/[0.04] p-3.5">
+        <div className="rounded-xl border border-indigo-500/20 bg-indigo-500/[0.04] p-3.5 transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-indigo-500/30 hover:shadow-xs motion-safe:animate-enter-smooth [animation-delay:40ms] motion-reduce:transition-none">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
@@ -319,11 +329,11 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
               </h5>
             </div>
             {context.next_action.is_executable ? (
-              <Badge variant="default" size="sm" className="shrink-0">
+              <Badge variant="default" size="sm" className="shrink-0 motion-safe:animate-pop-in">
                 Executável
               </Badge>
             ) : (
-              <Badge variant="danger" size="sm" className="shrink-0">
+              <Badge variant="danger" size="sm" className="shrink-0 motion-safe:animate-pop-in">
                 Bloqueada
               </Badge>
             )}
@@ -341,11 +351,11 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
               <Button
                 type="button"
                 size="sm"
-                className="h-8 gap-1.5 text-xs"
+                className="group h-8 gap-1.5 text-xs"
                 onClick={() => router.push(context.next_action!.navigation_url!)}
               >
                 <span>Avançar para Ação</span>
-                <ArrowRight className="size-3.5" />
+                <ArrowRight className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-x-0.5 motion-reduce:transform-none" />
               </Button>
             </div>
           )}
@@ -353,7 +363,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
       )}
 
       {/* ── Bloco de Recursos Operacionais e Fatos ── */}
-      <div className="card-surface-elevated space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5">
+      <div className="card-surface-elevated space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 dark:hover:border-zinc-700 motion-safe:animate-enter-smooth [animation-delay:80ms] motion-reduce:transition-none">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <Link2 className="size-3.5 text-muted-foreground" />
@@ -365,8 +375,8 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
           {canEdit && (
             <Dialog open={isAddLinkOpen} onOpenChange={setIsAddLinkOpen}>
               <DialogTrigger asChild>
-                <Button variant="outline" size="sm" className="h-7 gap-1 text-[11px]">
-                  <Plus className="size-3" />
+                <Button variant="outline" size="sm" className="group h-7 gap-1 text-[11px]">
+                  <Plus className="size-3 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:rotate-90 motion-reduce:transform-none" />
                   Vincular Recurso
                 </Button>
               </DialogTrigger>
@@ -399,75 +409,77 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
                       </Select>
                     </div>
 
-                    {resourceType === "financial_period" ? (
-                      <>
-                        <div className="grid grid-cols-2 gap-2">
-                          <div className="space-y-1.5">
-                            <Label className="text-xs">Data Inicial</Label>
-                            <Input
-                              type="date"
-                              value={startDate}
-                              onChange={(e) => setStartDate(e.target.value)}
-                              className="h-9 text-xs"
-                              required
-                            />
+                    <div key={resourceType} className="space-y-3 motion-safe:animate-enter-smooth">
+                      {resourceType === "financial_period" ? (
+                        <>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="space-y-1.5">
+                              <Label className="text-xs">Data Inicial</Label>
+                              <Input
+                                type="date"
+                                value={startDate}
+                                onChange={(e) => setStartDate(e.target.value)}
+                                className="h-9 text-xs"
+                                required
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs">Data Final</Label>
+                              <Input
+                                type="date"
+                                value={endDate}
+                                onChange={(e) => setEndDate(e.target.value)}
+                                className="h-9 text-xs"
+                                required
+                              />
+                            </div>
                           </div>
-                          <div className="space-y-1.5">
-                            <Label className="text-xs">Data Final</Label>
-                            <Input
-                              type="date"
-                              value={endDate}
-                              onChange={(e) => setEndDate(e.target.value)}
-                              className="h-9 text-xs"
-                              required
-                            />
-                          </div>
-                        </div>
 
+                          <div className="space-y-1.5">
+                            <Label className="text-xs">Base Temporal</Label>
+                            <Select
+                              value={dateBasis}
+                              onValueChange={(val) =>
+                                setDateBasis(val as "due_date" | "competence_date" | "payment_date")
+                              }
+                            >
+                              <SelectTrigger className="h-9 text-xs">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="due_date">Data de Vencimento</SelectItem>
+                                <SelectItem value="competence_date">Data de Competência</SelectItem>
+                                <SelectItem value="payment_date">Data de Pagamento</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        </>
+                      ) : resourceType === "purchase_operation" ? (
                         <div className="space-y-1.5">
-                          <Label className="text-xs">Base Temporal</Label>
-                          <Select
-                            value={dateBasis}
-                            onValueChange={(val) =>
-                              setDateBasis(val as "due_date" | "competence_date" | "payment_date")
-                            }
-                          >
-                            <SelectTrigger className="h-9 text-xs">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="due_date">Data de Vencimento</SelectItem>
-                              <SelectItem value="competence_date">Data de Competência</SelectItem>
-                              <SelectItem value="payment_date">Data de Pagamento</SelectItem>
-                            </SelectContent>
-                          </Select>
+                          <Label className="text-xs">ID da Operação de Compras (Importação)</Label>
+                          <Input
+                            type="text"
+                            placeholder="Ex.: 12 (ID numérico da pasta de importação)"
+                            value={operationId}
+                            onChange={(e) => setOperationId(e.target.value)}
+                            className="h-9 text-xs"
+                            required
+                          />
                         </div>
-                      </>
-                    ) : resourceType === "purchase_operation" ? (
-                      <div className="space-y-1.5">
-                        <Label className="text-xs">ID da Operação de Compras (Importação)</Label>
-                        <Input
-                          type="text"
-                          placeholder="Ex.: 12 (ID numérico da pasta de importação)"
-                          value={operationId}
-                          onChange={(e) => setOperationId(e.target.value)}
-                          className="h-9 text-xs"
-                          required
-                        />
-                      </div>
-                    ) : (
-                      <div className="space-y-1.5">
-                        <Label className="text-xs">ID do Lançamento Financeiro</Label>
-                        <Input
-                          type="text"
-                          placeholder="Ex.: 1042"
-                          value={postingId}
-                          onChange={(e) => setPostingId(e.target.value)}
-                          className="h-9 text-xs"
-                          required
-                        />
-                      </div>
-                    )}
+                      ) : (
+                        <div className="space-y-1.5">
+                          <Label className="text-xs">ID do Lançamento Financeiro</Label>
+                          <Input
+                            type="text"
+                            placeholder="Ex.: 1042"
+                            value={postingId}
+                            onChange={(e) => setPostingId(e.target.value)}
+                            className="h-9 text-xs"
+                            required
+                          />
+                        </div>
+                      )}
+                    </div>
 
                     <div className="space-y-1.5">
                       <Label className="text-xs">Finalidade</Label>
@@ -508,7 +520,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
         {/* Lista de Vínculos */}
         {links.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 p-4 text-center">
+          <div className="rounded-lg border border-dashed border-zinc-200/80 dark:border-zinc-800/80 p-4 text-center transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:animate-enter-smooth motion-reduce:transition-none">
             <p className="text-xs text-muted-foreground">
               Nenhum recurso operacional vinculado. Vincule um período financeiro para executar checagens determinísticas.
             </p>
@@ -523,7 +535,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
               return (
                 <div
                   key={link.id}
-                  className="flex items-center justify-between rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 text-xs"
+                  className="group flex items-center justify-between gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 text-xs transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 hover:bg-white hover:shadow-xs dark:hover:border-zinc-700 dark:hover:bg-[#1c1c20] motion-safe:animate-enter-smooth motion-reduce:transition-none"
                 >
                   <div className="space-y-0.5 min-w-0">
                     <div className="flex items-center gap-2">
@@ -559,12 +571,12 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-7 text-muted-foreground hover:text-destructive"
+                      className="group/delete size-7 shrink-0 text-muted-foreground transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-rose-500/10 hover:text-destructive motion-reduce:transition-none"
                       disabled={isRemovingLink}
                       onClick={() => removeLink(link.id)}
                       title="Remover vínculo"
                     >
-                      <Trash2 className="size-3.5" />
+                      <Trash2 className="size-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/delete:scale-110 motion-safe:group-active/delete:scale-90 motion-reduce:transform-none" />
                     </Button>
                   )}
                 </div>
@@ -584,7 +596,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
               const m = fact.metrics || {}
               if (!fact.access_granted) {
                 return (
-                  <div key={idx} className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2.5 text-xs text-amber-700 dark:text-amber-300">
+                  <div key={idx} className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2.5 text-xs text-amber-700 dark:text-amber-300 motion-safe:animate-enter-smooth">
                     <p className="font-medium">Acesso Restrito ao Domínio Operacional</p>
                     <p className="text-[11px] opacity-80">{fact.summary_text}</p>
                   </div>
@@ -594,7 +606,11 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
               const isPurchaseFact = fact.resource_type === "purchase_operation"
 
               return (
-                <div key={idx} className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 space-y-2">
+                <div
+                  key={idx}
+                  style={{ animationDelay: `${Math.min(idx, 5) * 40}ms` }}
+                  className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 space-y-2 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 hover:shadow-xs dark:hover:border-zinc-700 motion-safe:animate-enter-smooth motion-reduce:transition-none"
+                >
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-medium text-foreground">{fact.summary_text}</p>
                     {m.is_partial && (
@@ -668,7 +684,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
       {/* ── Propostas de Ação da Inteligência Operacional ── */}
       {context.proposals && context.proposals.length > 0 && (
-        <div className="space-y-3 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3.5">
+        <div className="space-y-3 rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3.5 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-indigo-500/30 motion-safe:animate-enter-smooth [animation-delay:100ms] motion-reduce:transition-none">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
               <Bot className="size-3.5 text-indigo-600 dark:text-indigo-400" />
@@ -682,10 +698,11 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
           </div>
 
           <div className="space-y-2">
-            {context.proposals.map((prop) => (
+            {context.proposals.map((prop, idx) => (
               <div
                 key={prop.id}
-                className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 text-xs transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
+                style={{ animationDelay: `${Math.min(idx, 5) * 40}ms` }}
+                className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 text-xs transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-indigo-500/30 hover:shadow-xs dark:hover:border-indigo-400/30 motion-safe:animate-enter-smooth motion-reduce:transition-none"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -705,12 +722,12 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
                     size="sm"
                     onClick={() => applyProposal({ proposalId: prop.id, parameters: prop.payload })}
                     disabled={isApplyingProposal}
-                    className="shrink-0 h-7 text-xs gap-1.5 font-medium cursor-pointer"
+                    className="group shrink-0 h-7 text-xs gap-1.5 font-medium cursor-pointer"
                   >
                     {isApplyingProposal ? (
                       <Spinner size="xs" variant="current" />
                     ) : (
-                      <CheckCircle2 className="size-3" />
+                      <CheckCircle2 className="size-3 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-110 motion-safe:group-active:scale-90 motion-reduce:transform-none" />
                     )}
                     <span>Aplicar Proposta</span>
                   </Button>
@@ -722,7 +739,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
       )}
 
       {/* ── Bloco de Achados e Inconsistências ── */}
-      <div className="card-surface-elevated space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5">
+      <div className="card-surface-elevated space-y-3 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 dark:hover:border-zinc-700 motion-safe:animate-enter-smooth [animation-delay:120ms] motion-reduce:transition-none">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-1.5">
             <ShieldCheck className="size-3.5 text-muted-foreground" />
@@ -733,8 +750,8 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
         </div>
 
         {context.findings.length === 0 ? (
-          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-700 dark:text-emerald-300">
-            <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-700 transition-[border-color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-emerald-500/35 dark:text-emerald-300 motion-safe:animate-enter-smooth motion-reduce:transition-none">
+            <CheckCircle2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400 motion-safe:animate-pop-in" />
             <div>
               <p className="font-semibold">Nenhuma inconsistência detectada</p>
               <p className="text-[11px] opacity-90">
@@ -747,7 +764,8 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
             {context.findings.map((finding, idx) => (
               <div
                 key={`${finding.code}-${idx}`}
-                className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 text-xs space-y-1.5 transition-colors hover:border-zinc-300 dark:hover:border-zinc-700"
+                style={{ animationDelay: `${Math.min(idx, 6) * 40}ms` }}
+                className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-3 text-xs space-y-1.5 transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 hover:bg-white hover:shadow-xs dark:hover:border-zinc-700 dark:hover:bg-[#1c1c20] motion-safe:animate-enter-smooth motion-reduce:transition-none"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -766,10 +784,10 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
                       variant="ghost"
                       size="sm"
                       onClick={() => router.push(finding.deep_link!)}
-                      className="h-6 gap-1 px-2 text-[11px] text-primary hover:text-primary cursor-pointer"
+                      className="group h-6 gap-1 px-2 text-[11px] text-primary hover:text-primary cursor-pointer"
                     >
                       <span>Tratar no Financeiro</span>
-                      <ExternalLink className="size-3" />
+                      <ExternalLink className="size-3 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5 motion-reduce:transform-none" />
                     </Button>
                   )}
                 </div>
@@ -794,7 +812,7 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
       </div>
 
       {/* ── Modelo Tripartite de Evidências ── */}
-      <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5 space-y-2.5">
+      <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-3.5 space-y-2.5 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 dark:hover:border-zinc-700 motion-safe:animate-enter-smooth [animation-delay:160ms] motion-reduce:transition-none">
         <div className="flex items-center gap-1.5">
           <FileCheck2 className="size-3.5 text-muted-foreground" />
           <span className="text-xs font-semibold text-foreground">
@@ -804,7 +822,10 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
 
         <div className="grid gap-2 sm:grid-cols-3 text-xs">
           {/* 1. Usuário */}
-          <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 space-y-1">
+          <div
+            style={{ animationDelay: "40ms" }}
+            className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 space-y-1 transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 hover:shadow-xs dark:hover:border-zinc-700 motion-safe:animate-enter-smooth motion-reduce:transition-none"
+          >
             <span className="block text-[11px] font-semibold text-muted-foreground">
               1. Usuário / Executor
             </span>
@@ -816,7 +837,10 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
           </div>
 
           {/* 2. Sistema */}
-          <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 space-y-1">
+          <div
+            style={{ animationDelay: "80ms" }}
+            className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 space-y-1 transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 hover:shadow-xs dark:hover:border-zinc-700 motion-safe:animate-enter-smooth motion-reduce:transition-none"
+          >
             <span className="block text-[11px] font-semibold text-muted-foreground">
               2. Observação do Sistema
             </span>
@@ -828,7 +852,10 @@ export function TaskExecutionPanel({ taskId, canEdit = true, className }: TaskEx
           </div>
 
           {/* 3. Revisor */}
-          <div className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 space-y-1">
+          <div
+            style={{ animationDelay: "120ms" }}
+            className="rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] p-2.5 space-y-1 transition-[border-color,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300 hover:shadow-xs dark:hover:border-zinc-700 motion-safe:animate-enter-smooth motion-reduce:transition-none"
+          >
             <span className="block text-[11px] font-semibold text-muted-foreground">
               3. Validação do Revisor
             </span>

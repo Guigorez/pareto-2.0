@@ -7,10 +7,12 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "lucide-react"
+import { motion, useReducedMotion } from "framer-motion"
 import {
   DayPicker,
   getDefaultClassNames,
   type DayButton,
+  type MonthProps,
 } from "react-day-picker"
 
 import { cn } from "@/lib/utils"
@@ -70,12 +72,12 @@ function Calendar({
         ),
         button_previous: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
+          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:[&>svg]:-translate-x-0.5 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 motion-reduce:hover:scale-100 [&>svg]:transition-transform [&>svg]:duration-200 [&>svg]:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:[&>svg]:transition-none",
           defaultClassNames.button_previous
         ),
         button_next: cn(
           buttonVariants({ variant: buttonVariant }),
-          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none",
+          "size-(--cell-size) aria-disabled:opacity-50 p-0 select-none transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:[&>svg]:translate-x-0.5 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 motion-reduce:hover:scale-100 [&>svg]:transition-transform [&>svg]:duration-200 [&>svg]:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:[&>svg]:transition-none",
           defaultClassNames.button_next
         ),
         month_caption: cn(
@@ -124,13 +126,19 @@ function Calendar({
           defaultClassNames.day
         ),
         range_start: cn(
-          "rounded-l-md bg-accent",
+          "rounded-l-md bg-accent transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
           defaultClassNames.range_start
         ),
-        range_middle: cn("rounded-none", defaultClassNames.range_middle),
-        range_end: cn("rounded-r-md bg-accent", defaultClassNames.range_end),
+        range_middle: cn(
+          "rounded-none transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          defaultClassNames.range_middle
+        ),
+        range_end: cn(
+          "rounded-r-md bg-accent transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+          defaultClassNames.range_end
+        ),
         today: cn(
-          "bg-accent text-accent-foreground rounded-md data-[selected=true]:rounded-none",
+          "bg-accent text-accent-foreground rounded-md data-[selected=true]:rounded-none transition-colors duration-200 motion-reduce:transition-none",
           defaultClassNames.today
         ),
         outside: cn(
@@ -155,6 +163,7 @@ function Calendar({
             />
           )
         },
+        Month: CalendarMonth,
         Chevron: ({ className, orientation, ...props }) => {
           if (orientation === "left") {
             return (
@@ -192,6 +201,58 @@ function Calendar({
   )
 }
 
+function CalendarMonth({
+  className,
+  calendarMonth,
+  displayIndex,
+  children,
+  ...props
+}: MonthProps) {
+  void displayIndex
+  const shouldReduceMotion = useReducedMotion()
+  const monthDate = calendarMonth.date
+  const monthTime = monthDate.getTime()
+  const [monthTracker, setMonthTracker] = React.useState<{
+    current: number
+    previous: number | null
+  }>({ current: monthTime, previous: null })
+
+  if (monthTracker.current !== monthTime) {
+    setMonthTracker({ current: monthTime, previous: monthTracker.current })
+  }
+
+  const previousTime =
+    monthTracker.current === monthTime ? monthTracker.previous : monthTracker.current
+  const previousMonth = previousTime !== null ? new Date(previousTime) : null
+
+  const direction =
+    previousMonth && monthTime !== previousMonth.getTime()
+      ? monthDate > previousMonth
+        ? 1
+        : -1
+      : 0
+  const shouldAnimate = !shouldReduceMotion && previousMonth !== null
+
+  return (
+    <div className={className} {...props}>
+      <motion.div
+        key={monthTime}
+        initial={
+          shouldAnimate ? { opacity: 0, x: direction * 10 } : false
+        }
+        animate={{ opacity: 1, x: 0 }}
+        transition={
+          shouldReduceMotion
+            ? { duration: 0 }
+            : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+        }
+      >
+        {children}
+      </motion.div>
+    </div>
+  )
+}
+
 function CalendarDayButton({
   className,
   day,
@@ -222,6 +283,9 @@ function CalendarDayButton({
       data-range-middle={modifiers.range_middle}
       className={cn(
         "data-[selected-single=true]:bg-primary data-[selected-single=true]:text-primary-foreground data-[range-middle=true]:bg-accent data-[range-middle=true]:text-accent-foreground data-[range-start=true]:bg-primary data-[range-start=true]:text-primary-foreground data-[range-end=true]:bg-primary data-[range-end=true]:text-primary-foreground group-data-[focused=true]/day:border-ring group-data-[focused=true]/day:ring-ring/50 dark:hover:text-accent-foreground flex aspect-square size-auto w-full min-w-(--cell-size) flex-col gap-1 leading-none font-normal group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 group-data-[focused=true]/day:ring-[3px] data-[range-end=true]:rounded-md data-[range-end=true]:rounded-r-md data-[range-middle=true]:rounded-none data-[range-start=true]:rounded-md data-[range-start=true]:rounded-l-md [&>span]:text-xs [&>span]:opacity-70",
+        "transition-[background-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-accent active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100",
+        "data-[selected-single=true]:hover:bg-primary/90 data-[range-start=true]:hover:bg-primary/90 data-[range-end=true]:hover:bg-primary/90 data-[range-middle=true]:hover:bg-accent/80",
+        "data-[selected-single=true]:shadow-sm data-[range-start=true]:shadow-sm data-[range-end=true]:shadow-sm",
         defaultClassNames.day,
         className
       )}

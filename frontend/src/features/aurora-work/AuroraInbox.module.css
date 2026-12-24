@@ -12,10 +12,83 @@
   --ai-tint: #f0ebff;
   --ai-green: #118366;
 
+  /* Motion — curva assinatura do Aurora Work */
+  --ai-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ai-dur-fast: 150ms;
+  --ai-dur: 240ms;
+  --ai-dur-slow: 420ms;
+
   width: 100%;
   min-height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+@keyframes inboxRowIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes inboxRowOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+}
+
+@keyframes inboxDetailIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes inboxSurfaceIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes inboxIconPop {
+  0% {
+    opacity: 0.4;
+    transform: scale(0.72);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes inboxButtonPop {
+  from {
+    transform: scale(0.96);
+  }
+  to {
+    transform: scale(1);
+  }
 }
 
 :global(.dark) .shell {
@@ -74,7 +147,15 @@
   color: var(--ai-muted);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color var(--ai-dur-fast) var(--ai-ease),
+    color var(--ai-dur-fast) var(--ai-ease),
+    box-shadow var(--ai-dur) var(--ai-ease),
+    transform var(--ai-dur-fast) var(--ai-ease);
+}
+
+.segmentButton:active {
+  transform: scale(0.96);
 }
 
 .segmentButton:hover {
@@ -86,6 +167,7 @@
   color: var(--ai-ink);
   font-weight: 555;
   box-shadow: 0 1px 4px #21143519, 0 0 0 1px #2d224408;
+  animation: inboxButtonPop 220ms var(--ai-ease) backwards;
 }
 
 :global(.dark) .segmentButtonActive {
@@ -163,16 +245,31 @@
   border-radius: 13px;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color var(--ai-dur) var(--ai-ease),
+    box-shadow var(--ai-dur) var(--ai-ease),
+    transform var(--ai-dur-fast) var(--ai-ease);
+  animation: inboxRowIn 380ms var(--ai-ease) backwards;
+  animation-delay: calc(var(--ai-row-index, 0) * 26ms);
 }
 
 .row:hover {
   background: var(--ai-hover);
 }
 
+.row:active {
+  transform: scale(0.994);
+}
+
 .rowSelected,
 .rowSelected:hover {
   background: var(--ai-tint);
+}
+
+.rowExit {
+  pointer-events: none;
+  animation: inboxRowOut 190ms var(--ai-ease) forwards;
+  animation-delay: 0ms;
 }
 
 .rowLines {
@@ -207,6 +304,7 @@
   height: 14px;
   flex: none;
   color: var(--ai-deep);
+  animation: inboxIconPop 260ms var(--ai-ease) backwards;
 }
 
 .rowTime {
@@ -267,6 +365,15 @@
   transform: translateY(-50%);
   border-radius: 999px;
   background: var(--ai-purple);
+  transition:
+    opacity var(--ai-dur) var(--ai-ease),
+    transform var(--ai-dur) var(--ai-ease),
+    background-color var(--ai-dur) var(--ai-ease);
+}
+
+.unreadDot.unreadDotHidden {
+  opacity: 0;
+  transform: translateY(-50%) scale(0.25);
 }
 
 .detailPane {
@@ -274,6 +381,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  animation: inboxDetailIn 280ms var(--ai-ease) backwards;
 }
 
 @container (min-width: 620px) {
@@ -302,7 +410,7 @@
   letter-spacing: -0.03em;
   color: var(--ai-ink);
   text-decoration: none;
-  transition: color 140ms ease;
+  transition: color var(--ai-dur-fast) var(--ai-ease);
 }
 
 .channelHeading:hover {
@@ -313,6 +421,14 @@
   color: var(--ai-muted);
   margin-left: 4px;
   flex: none;
+  transition:
+    color var(--ai-dur-fast) var(--ai-ease),
+    transform var(--ai-dur-fast) var(--ai-ease);
+}
+
+.channelHeading:hover .channelArrow {
+  color: var(--ai-deep);
+  transform: translate(2px, -2px);
 }
 
 .iconAction {
@@ -324,7 +440,10 @@
   border-radius: 6px;
   color: var(--ai-muted);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color var(--ai-dur-fast) var(--ai-ease),
+    color var(--ai-dur-fast) var(--ai-ease),
+    transform var(--ai-dur-fast) var(--ai-ease);
 }
 
 .iconAction:hover {
@@ -332,8 +451,13 @@
   color: var(--ai-ink);
 }
 
+.iconAction:active {
+  transform: scale(0.9);
+}
+
 .iconActionActive {
   color: var(--ai-deep);
+  animation: inboxIconPop 260ms var(--ai-ease) backwards;
 }
 
 .sender {
@@ -394,13 +518,22 @@
   color: var(--ai-ink);
   text-decoration: none;
   box-shadow: 0 3px 6px rgba(41, 20, 81, 0.03);
-  transition: border-color 150ms ease, box-shadow 150ms ease;
+  transition:
+    border-color var(--ai-dur) var(--ai-ease),
+    box-shadow var(--ai-dur) var(--ai-ease),
+    transform var(--ai-dur) var(--ai-ease);
   text-align: left;
+  animation: inboxSurfaceIn 320ms var(--ai-ease) backwards;
 }
 
 .taskCard:hover {
   border-color: var(--ai-purple);
   box-shadow: 0 4px 10px rgba(41, 20, 81, 0.06);
+  transform: translateY(-1px);
+}
+
+.taskCard:active {
+  transform: translateY(0) scale(0.997);
 }
 
 :global(.dark) .taskCard {
@@ -515,7 +648,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--ai-purple);
-  transition: width 220ms ease;
+  transition: width var(--ai-dur) var(--ai-ease);
 }
 
 .messageBody + .actionFooter,
@@ -546,7 +679,10 @@
   font-weight: 540;
   letter-spacing: -0.01em;
   cursor: pointer;
-  transition: background-color 140ms ease, transform 120ms ease;
+  transition:
+    background-color var(--ai-dur-fast) var(--ai-ease),
+    box-shadow var(--ai-dur) var(--ai-ease),
+    transform var(--ai-dur-fast) var(--ai-ease);
 }
 
 .primaryCta:hover {
@@ -554,7 +690,7 @@
 }
 
 .primaryCta:active {
-  transform: translateY(0.5px);
+  transform: translateY(0.5px) scale(0.98);
 }
 
 .primaryCta:disabled {
@@ -579,12 +715,21 @@
   text-decoration: none;
   cursor: pointer;
   box-shadow: 0 1px 2px rgba(33, 30, 48, 0.06);
-  transition: border-color 140ms ease, background-color 140ms ease, color 140ms ease;
+  transition:
+    border-color var(--ai-dur-fast) var(--ai-ease),
+    background-color var(--ai-dur-fast) var(--ai-ease),
+    color var(--ai-dur-fast) var(--ai-ease),
+    box-shadow var(--ai-dur) var(--ai-ease),
+    transform var(--ai-dur-fast) var(--ai-ease);
 }
 
 .secondaryCta:hover {
   background: var(--ai-hover);
   color: var(--ai-deep);
+}
+
+.secondaryCta:active {
+  transform: scale(0.98);
 }
 
 .threadLink {
@@ -598,10 +743,17 @@
   font-size: 13px;
   font-weight: 550;
   cursor: pointer;
+  transition:
+    color var(--ai-dur-fast) var(--ai-ease),
+    transform var(--ai-dur-fast) var(--ai-ease);
 }
 
 .threadLink:hover {
   text-decoration: underline;
+}
+
+.threadLink:active {
+  transform: scale(0.99);
 }
 
 .replyBox > div {
@@ -615,6 +767,7 @@
   border: 1px solid var(--ai-line);
   background: var(--ai-panel);
   padding: 12px;
+  animation: inboxSurfaceIn 240ms var(--ai-ease) backwards;
 }
 
 .replyInput {
@@ -644,12 +797,14 @@
   padding: 40px 16px;
   color: var(--ai-muted);
   font-size: 13px;
+  animation: inboxSurfaceIn 320ms var(--ai-ease) backwards;
 }
 
 .emptyIcon {
   color: var(--ai-purple);
   width: 28px;
   height: 28px;
+  animation: inboxIconPop 320ms var(--ai-ease) backwards;
 }
 
 .emptyTitle {
@@ -929,6 +1084,10 @@
     transform: none;
   }
 
+  .unreadDot.unreadDotHidden {
+    transform: scale(0.25);
+  }
+
   /* Detalhe em tela cheia, mantendo a lista montada por baixo */
   .detailPane {
     display: none;
@@ -1185,4 +1344,33 @@
 
 @media (max-width: 365px) {
   .filterBar .segmentButton svg { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell *,
+  .shell *::before,
+  .shell *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .row:active,
+  .row:hover,
+  .taskCard:hover,
+  .taskCard:active,
+  .primaryCta:active,
+  .secondaryCta:active,
+  .iconAction:active,
+  .segmentButton:active,
+  .threadLink:active {
+    transform: none !important;
+  }
+
+  .channelHeading:hover .channelArrow {
+    transform: none !important;
+  }
 }

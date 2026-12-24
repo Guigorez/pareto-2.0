@@ -207,6 +207,14 @@ export const SalesProductsTable = memo(function SalesProductsTable({
         setCurrentPage(1)
     }
 
+    // Re-triggers the staggered entrance only when the visible slice changes
+    // (sort/page/size), not on every keystroke of the search filter.
+    const rowAnimationEpoch = `${sortConfig.key}:${sortConfig.direction}:${safeCurrentPage}:${pageSize}`
+    const staggerRowStyle = (index: number) => ({
+        animationDelay: `${Math.min(index, 9) * 26}ms`,
+        animationDuration: '320ms',
+    })
+
     const columns = [
         ['product_name', 'Produto', 'left'],
         ['total_revenue', 'Faturamento', 'right'],
@@ -233,7 +241,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
 
                 <div className="flex w-full items-center gap-2 md:w-auto">
                     {!hideSearch && (
-                        <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-[11px] border border-[var(--sales-border)] bg-[var(--sales-surface)] px-3 text-[var(--sales-muted)] transition-colors focus-within:border-[var(--sales-accent)] md:h-[34px] md:w-[224px] md:gap-1.5 md:rounded-[8px] md:px-2.5">
+                        <div className="flex h-11 w-full min-w-0 items-center gap-2 rounded-[11px] border border-[var(--sales-border)] bg-[var(--sales-surface)] px-3 text-[var(--sales-muted)] transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-[var(--sales-accent)] md:h-[34px] md:w-[224px] md:gap-1.5 md:rounded-[8px] md:px-2.5">
                             <Search className="size-3.5 shrink-0" aria-hidden="true" />
                             <input
                                 type="search"
@@ -253,7 +261,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                         setProductSearch('')
                                         setCurrentPage(1)
                                     }}
-                                    className="grid size-8 shrink-0 place-items-center rounded-[6px] text-[var(--sales-muted)] transition-colors hover:bg-[var(--sales-subtle)] hover:text-[var(--sales-ink)] md:size-5 md:rounded-[4px]"
+                                    className="grid size-8 shrink-0 place-items-center rounded-[6px] text-[var(--sales-muted)] transition-[background-color,color,transform] duration-150 ease-out hover:bg-[var(--sales-subtle)] hover:text-[var(--sales-ink)] active:scale-90 motion-reduce:active:scale-100 md:size-5 md:rounded-[4px]"
                                     title="Limpar busca"
                                     aria-label="Limpar busca"
                                 >
@@ -279,13 +287,21 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     <BareButton
                                         type="button"
                                         onClick={() => handleSort(key)}
-                                        className={cn('inline-flex items-center gap-1', align === 'right' && 'w-full justify-end')}
+                                        className={cn(
+                                            'inline-flex items-center gap-1 rounded-[5px] transition-[color,background-color,transform] duration-150 ease-out hover:text-[var(--sales-ink)] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--sales-accent)] motion-reduce:active:scale-100',
+                                            align === 'right' && 'w-full justify-end',
+                                        )}
                                     >
                                         <span>{label}</span>
                                         {sortConfig.key === key && (
-                                            sortConfig.direction === 'asc'
-                                                ? <ArrowUp className="size-3.5 text-[var(--sales-accent-deep)]" aria-hidden="true" />
-                                                : <ArrowDown className="size-3.5 text-[var(--sales-accent-deep)]" aria-hidden="true" />
+                                            <span
+                                                key={sortConfig.direction}
+                                                className="inline-flex animate-pop-in motion-reduce:animate-none"
+                                            >
+                                                {sortConfig.direction === 'asc'
+                                                    ? <ArrowUp className="size-3.5 text-[var(--sales-accent-deep)]" aria-hidden="true" />
+                                                    : <ArrowDown className="size-3.5 text-[var(--sales-accent-deep)]" aria-hidden="true" />}
+                                            </span>
                                         )}
                                     </BareButton>
                                 </TableHead>
@@ -309,10 +325,12 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                 const itemsCount = product.items_sold ?? ordersCount
 
                                 return (
-                                    <Fragment key={product.product_sku || index}>
+                                    <Fragment key={`${rowAnimationEpoch}:${product.product_sku || index}`}>
                                         <TableRow
                                             onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
                                             aria-expanded={isExpanded}
+                                            className="group animate-slide-up active:bg-[var(--sales-subtle)] motion-reduce:animate-none"
+                                            style={staggerRowStyle(index)}
                                         >
                                             <TableCell>
                                                 <div className="flex min-w-0 items-center gap-2.5">
@@ -320,7 +338,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                                         src={imageUrl}
                                                         alt={product.product_name}
                                                         size="sm"
-                                                        className="size-9 rounded-[8px] border-0 bg-[#f3f1f7] dark:bg-white/[0.06]"
+                                                        className="size-9 rounded-[8px] border-0 bg-[#f3f1f7] transition-transform duration-200 ease-out group-hover:scale-[1.04] dark:bg-white/[0.06]"
                                                         fallbackIcon={<Package className="size-4 text-[#9a94ab] stroke-[1.5]" />}
                                                     />
                                                     <div className="flex min-w-0 flex-col">
@@ -364,7 +382,10 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                             <TableCell>
                                                 <div className="flex items-center justify-end">
                                                     <ChevronRight
-                                                        className={cn('size-[15px] text-[var(--sales-muted)] transition-transform duration-200', isExpanded && 'rotate-90')}
+                                                        className={cn(
+                                                            'size-[15px] text-[var(--sales-muted)] transition-[transform,color] duration-200 ease-out group-hover:translate-x-0.5 group-hover:text-[var(--sales-ink)]',
+                                                            isExpanded && 'rotate-90',
+                                                        )}
                                                         aria-hidden="true"
                                                     />
                                                 </div>
@@ -404,13 +425,17 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                         const itemsCount = product.items_sold ?? ordersCount
 
                         return (
-                            <article key={product.product_sku || index} className={styles.mobileProductRow}>
+                            <article
+                                key={`${rowAnimationEpoch}:${product.product_sku || index}`}
+                                className={cn(styles.mobileProductRow, 'animate-slide-up motion-reduce:animate-none')}
+                                style={staggerRowStyle(index)}
+                            >
                                 <BareButton
                                     type="button"
                                     aria-expanded={isExpanded}
                                     aria-label={`${isExpanded ? 'Recolher' : 'Abrir'} detalhes de ${product.product_name}`}
                                     onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
-                                    className={styles.mobileProductMain}
+                                    className={cn(styles.mobileProductMain, 'transition-transform duration-150 ease-out active:scale-[0.99] motion-reduce:active:scale-100')}
                                 >
                                     <ProductThumbnail
                                         src={imageUrl}
@@ -458,7 +483,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                 <div className={styles.mobileProductActions}>
                                     <Link
                                         href={getInventoryDetailHref(product.product_sku || '', 'vendas')}
-                                        className={styles.mobileProductLink}
+                                        className={cn(styles.mobileProductLink, 'transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100')}
                                         title="Ver estoque, lead time e pedidos em trânsito deste SKU"
                                     >
                                         <SlidersHorizontal className="size-3" aria-hidden="true" />
@@ -466,7 +491,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     </Link>
                                     <Link
                                         href={`/vendas/viabilidade-margem?sku=${encodeURIComponent(product.product_sku || '')}`}
-                                        className={styles.mobileProductLink}
+                                        className={cn(styles.mobileProductLink, 'transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100')}
                                         title="Simular preço, comissões e margem para este produto"
                                     >
                                         <Calculator className="size-3" aria-hidden="true" />
@@ -474,7 +499,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                     </Link>
                                     <Link
                                         href="/vendas/luneta"
-                                        className={styles.mobileProductLink}
+                                        className={cn(styles.mobileProductLink, 'transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100')}
                                         title="Conferir ritmo de metas e preço mínimo tolerado na Luneta"
                                     >
                                         <Target className="size-3" aria-hidden="true" />
@@ -484,7 +509,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                         type="button"
                                         aria-expanded={isExpanded}
                                         onClick={() => setExpandedSku(isExpanded ? null : (product.product_sku || null))}
-                                        className={styles.mobileProductToggle}
+                                        className={cn(styles.mobileProductToggle, 'transition-transform duration-150 ease-out active:scale-[0.97] motion-reduce:active:scale-100')}
                                     >
                                         <span>{isExpanded ? 'Ocultar canais' : 'Ver canais'}</span>
                                         {isExpanded ? <ChevronUp className="size-3.5" aria-hidden="true" /> : <ChevronDown className="size-3.5" aria-hidden="true" />}
@@ -492,7 +517,7 @@ export const SalesProductsTable = memo(function SalesProductsTable({
                                 </div>
 
                                 {isExpanded && (
-                                    <div className={styles.mobileProductBreakdown}>
+                                    <div className={cn(styles.mobileProductBreakdown, 'animate-slide-up motion-reduce:animate-none')}>
                                         <ProductChannelBreakdown
                                             sku={product.product_sku || ''}
                                             productName={product.product_name}

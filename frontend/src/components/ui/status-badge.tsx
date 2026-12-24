@@ -1,6 +1,7 @@
 import type { ReactNode } from "react"
 
 import { Badge, type BadgeProps } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
 
 export type StatusBadgeStatus =
   | "healthy"
@@ -59,9 +60,17 @@ export interface StatusBadgeProps extends Omit<BadgeProps, "variant" | "dot" | "
 }
 
 /** Canonical compact badge for semantic states across the application. */
-export function StatusBadge({ status, children, ...props }: StatusBadgeProps) {
+export function StatusBadge({ status, children, className, ...props }: StatusBadgeProps) {
   return (
-    <Badge variant={STATUS_VARIANT[status]} dot {...props}>
+    <Badge
+      variant={STATUS_VARIANT[status]}
+      dot
+      className={cn(
+        "transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] [&>span:first-child]:transition-colors [&>span:first-child]:duration-200 [&>span:first-child]:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:[&>span:first-child]:transition-none",
+        className,
+      )}
+      {...props}
+    >
       {children}
     </Badge>
   )

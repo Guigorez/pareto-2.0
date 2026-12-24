@@ -161,7 +161,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "data-[selected=true]:bg-zinc-100/90 data-[selected=true]:text-zinc-950 dark:data-[selected=true]:bg-white/[0.07] dark:data-[selected=true]:text-zinc-50 [&_svg:not([class*='text-'])]:text-zinc-400 dark:[&_svg:not([class*='text-'])]:text-zinc-500 relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] outline-hidden select-none transition-colors data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "data-[selected=true]:bg-zinc-100/90 data-[selected=true]:text-zinc-950 dark:data-[selected=true]:bg-white/[0.07] dark:data-[selected=true]:text-zinc-50 [&_svg:not([class*='text-'])]:text-zinc-400 dark:[&_svg:not([class*='text-'])]:text-zinc-500 relative flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] outline-hidden select-none transition-[background-color,color,box-shadow,transform] duration-150 ease-[var(--ease-pareto-out)] motion-reduce:transition-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className
       )}
       {...props}

@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, formatCurrency, formatNumber } from "@/lib/utils";
+import styles from "./aurora/central-ads.module.css";
 import {
   useProductProfileCatalog,
   useUpsertProductProfile,
@@ -164,6 +165,7 @@ export function TikTokAdsImportDialog({
     setSelectedSkuByTikTokId({});
     setLinkingId(null);
     setSavedLinks([]);
+    setIsDragging(false);
     setIsPreviewLoading(false);
     setIsUploading(false);
     if (fileInputRef.current) {
@@ -340,7 +342,16 @@ export function TikTokAdsImportDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleDialogChange}>
-      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-2xl">
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 rounded-2xl shadow-2xl duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0">
+        {(isPreviewLoading || isUploading) && (
+          <div
+            aria-hidden="true"
+            className={cn(
+              "pointer-events-none absolute inset-x-0 top-0 z-10 h-[2px] text-zinc-500 dark:text-zinc-300",
+              styles.dialogBusyBar,
+            )}
+          />
+        )}
         <DialogHeader className="p-5 pb-4 border-b border-zinc-200/80 dark:border-zinc-800/80">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-zinc-100 dark:bg-zinc-800/80 text-zinc-800 dark:text-zinc-200 border border-zinc-200/80 dark:border-zinc-700/80">
@@ -371,8 +382,13 @@ export function TikTokAdsImportDialog({
           />
 
           {uploadResult ? (
-            <div className="py-8 flex flex-col items-center text-center space-y-4">
-              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-full border border-emerald-200/60 dark:border-emerald-800/60">
+            <div className={cn("py-8 flex flex-col items-center text-center space-y-4", styles.dialogRise)}>
+              <div
+                className={cn(
+                  "p-3 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 rounded-full border border-emerald-200/60 dark:border-emerald-800/60",
+                  styles.dialogPop,
+                )}
+              >
                 <CheckCircle2 className="w-8 h-8" />
               </div>
               <div className="space-y-1">
@@ -446,10 +462,11 @@ export function TikTokAdsImportDialog({
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
-                    setIsDragging(true);
+                    if (!isDragging) setIsDragging(true);
                   }}
                   onDragLeave={(e) => {
                     e.preventDefault();
+                    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
                     setIsDragging(false);
                   }}
                   onDrop={(e) => {
@@ -461,19 +478,30 @@ export function TikTokAdsImportDialog({
                   }}
                   onClick={() => fileInputRef.current?.click()}
                   className={cn(
-                    "border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-all duration-200",
+                    "border-2 border-dashed rounded-xl p-10 text-center cursor-pointer",
+                    styles.importDropzone,
                     isDragging
-                      ? "border-primary bg-primary/5"
-                      : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 bg-zinc-50/40 dark:bg-zinc-900/20",
+                      ? cn(
+                          "border-primary bg-primary/5 ring-4 ring-primary/10",
+                          styles.importDropzoneActive,
+                        )
+                      : "border-zinc-200 dark:border-zinc-800 hover:border-zinc-400 dark:hover:border-zinc-600 bg-zinc-50/40 dark:bg-zinc-900/20 hover:bg-zinc-100/60 dark:hover:bg-zinc-900/40",
                   )}
                 >
                   <div className="flex flex-col items-center gap-3">
-                    <div className="p-3 rounded-full bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300">
+                    <div
+                      className={cn(
+                        "p-3 rounded-full bg-zinc-100 dark:bg-zinc-800/80 text-zinc-700 dark:text-zinc-300",
+                        styles.importDropIcon,
+                      )}
+                    >
                       <UploadCloud className="w-7 h-7" />
                     </div>
                     <div className="space-y-1">
                       <p className="text-sm font-medium text-foreground">
-                        Arraste a planilha do TikTok Ads ou clique para selecionar
+                        {isDragging
+                          ? "Solte a planilha do TikTok Ads aqui"
+                          : "Arraste a planilha do TikTok Ads ou clique para selecionar"}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         Suporta arquivos <strong>.xlsx</strong> ou <strong>.csv</strong> (ex.:{" "}
@@ -485,14 +513,26 @@ export function TikTokAdsImportDialog({
               )}
 
               {isPreviewLoading && (
-                <div className="py-12 flex flex-col items-center justify-center space-y-3 text-muted-foreground">
+                <div
+                  className={cn(
+                    "py-12 flex flex-col items-center justify-center space-y-3 text-muted-foreground",
+                    styles.dialogRise,
+                  )}
+                >
                   <Spinner size="md" />
                   <p className="text-xs font-medium">Lendo planilha TikTok e validando vínculos por ID...</p>
+                  <div
+                    aria-hidden="true"
+                    className={cn(
+                      "mt-1 h-1 w-48 text-zinc-500 dark:text-zinc-300",
+                      styles.dialogBusyBar,
+                    )}
+                  />
                 </div>
               )}
 
               {parseError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2.5">
+                <div className={cn("p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 text-xs flex items-start gap-2.5", styles.dialogRise)}>
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <div className="font-semibold">Erro na análise do arquivo</div>
@@ -502,7 +542,7 @@ export function TikTokAdsImportDialog({
               )}
 
               {preview && summary && !isPreviewLoading && (
-                <div className="space-y-4">
+                <div className={cn("space-y-4", styles.dialogRise)}>
                   {/* Barra do arquivo + Data detectada/manual */}
                   <div className="card-surface-elevated p-3.5 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/50 dark:bg-zinc-900/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="space-y-1 min-w-0">
@@ -883,7 +923,7 @@ export function TikTokAdsImportDialog({
                 variant="outline"
                 size="sm"
                 onClick={() => resetState()}
-                className="text-xs"
+                className="text-xs motion-safe:active:scale-[0.98]"
               >
                 Importar outro arquivo
               </Button>
@@ -891,7 +931,7 @@ export function TikTokAdsImportDialog({
                 size="sm"
                 variant="default"
                 onClick={() => handleDialogChange(false)}
-                className="text-xs"
+                className="text-xs motion-safe:active:scale-[0.98]"
               >
                 Concluir
               </Button>
@@ -903,7 +943,7 @@ export function TikTokAdsImportDialog({
                 size="sm"
                 disabled={isUploading || isPreviewLoading}
                 onClick={() => handleDialogChange(false)}
-                className="text-xs"
+                className="text-xs motion-safe:active:scale-[0.98]"
               >
                 Cancelar
               </Button>
@@ -913,7 +953,7 @@ export function TikTokAdsImportDialog({
                 disabled={!preview || isUploading || isPreviewLoading || !safety.isSafe || !hasPreviewToken}
                 title={!hasPreviewToken ? "Gere novamente a prévia para obter o token de integridade." : undefined}
                 onClick={handleConfirmUpload}
-                className="text-xs gap-1.5"
+                className="text-xs gap-1.5 motion-safe:active:scale-[0.98]"
               >
                 {isUploading ? (
                   <>

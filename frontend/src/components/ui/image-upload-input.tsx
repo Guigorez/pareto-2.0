@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef } from "react";
+import { AnimatePresence, motion, useReducedMotion, type Transition } from "framer-motion";
 import { Upload, Link as LinkIcon, X, Loader2, Image as ImageIcon, Check } from "lucide-react";
 import { BareButton, Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -64,8 +65,13 @@ export function ImageUploadInput({
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [hasCopied, setHasCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const dragDepthRef = useRef(0);
+  const shouldReduceMotion = useReducedMotion();
 
   const resolvedUrl = resolveImageUrl(value);
+  const smoothTransition: Transition = shouldReduceMotion
+    ? { duration: 0 }
+    : { duration: 0.2, ease: [0.22, 1, 0.36, 1] };
 
   const handleUploadFile = async (file: File) => {
     if (!file.type.startsWith("image/")) {
@@ -115,8 +121,33 @@ export function ImageUploadInput({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
+  const handleDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragDepthRef.current += 1;
+    setIsDragOver(true);
+  };
+
+  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = "copy";
+    }
+    if (!isDragOver) {
+      setIsDragOver(true);
+    }
+  };
+
+  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) {
+      setIsDragOver(false);
+    }
+  };
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    dragDepthRef.current = 0;
     setIsDragOver(false);
     const file = e.dataTransfer.files?.[0];
     if (file) {
@@ -173,23 +204,25 @@ export function ImageUploadInput({
       {/* Main dropzone / preview area */}
       <div
         tabIndex={0}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setIsDragOver(true);
-        }}
-        onDragLeave={() => setIsDragOver(false)}
+        onDragEnter={handleDragEnter}
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={(e) => {
+        onClick={() => {
           if (!value && !isUploading) {
             fileInputRef.current?.click();
           }
         }}
         className={cn(
-          "rounded-lg border transition-all duration-200 overflow-hidden outline-none focus:ring-1 focus:ring-primary/40",
-          !value && "cursor-pointer hover:border-primary/50",
+          "group/dropzone relative rounded-lg border overflow-hidden outline-none transition-[border-color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none",
+          !value && "cursor-pointer motion-safe:active:scale-[0.995]",
           isDragOver
-            ? "border-primary bg-primary/5 ring-2 ring-primary/20"
-            : "border-border bg-card/60 hover:bg-card",
+            ? "border-primary bg-primary/[0.07] ring-2 ring-primary/25 shadow-sm motion-safe:scale-[1.01]"
+            : cn(
+                "border-border bg-card/60",
+                !value && "hover:border-primary/50 hover:bg-card hover:shadow-xs",
+                value && "hover:border-border/80 hover:bg-card"
+              ),
           value ? "p-2.5" : "p-3.5"
         )}
       >
@@ -197,19 +230,30 @@ export function ImageUploadInput({
           <div className="flex items-center gap-3">
             {/* Image Preview Box */}
             <div className="relative w-14 h-14 rounded-md overflow-hidden bg-muted/40 border border-border shrink-0 flex items-center justify-center">
-              {isUploading ? (
-                <Loader2 className="w-5 h-5 text-primary animate-spin" />
-              ) : (
-                <img
-                  src={resolvedUrl}
-                  alt="Preview do produto"
-                  className="w-full h-full object-cover"
-                  onError={(e) => {
-                    // Fallback to placeholder icon on render error
-                    (e.target as HTMLElement).style.display = "none";
-                  }}
-                />
-              )}
+              <AnimatePresence initial={false} mode="wait">
+                <motion.div
+                  key={isUploading ? "uploading" : "preview"}
+                  initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.94 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+                  transition={smoothTransition}
+                  className="flex h-full w-full items-center justify-center will-change-transform"
+                >
+                  {isUploading ? (
+                    <Loader2 className="w-5 h-5 text-primary animate-spin motion-reduce:animate-none" />
+                  ) : (
+                    <img
+                      src={resolvedUrl}
+                      alt="Preview do produto"
+                      className="w-full h-full object-cover"
+                      onError={(e) => {
+                        // Fallback to placeholder icon on render error
+                        (e.target as HTMLElement).style.display = "none";
+                      }}
+                    />
+                  )}
+                </motion.div>
+              </AnimatePresence>
             </div>
 
             {/* Info and action buttons */}
@@ -244,7 +288,15 @@ export function ImageUploadInput({
                   className="h-6 text-[11px] px-2 gap-1 cursor-pointer text-muted-foreground hover:text-foreground"
                   onClick={handleCopyLink}
                 >
-                  {hasCopied ? <Check className="w-3 h-3 text-emerald-600" /> : <LinkIcon className="w-3 h-3" />}
+                  <motion.span
+                    key={hasCopied ? "copied" : "copy"}
+                    initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.7 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={smoothTransition}
+                    className="inline-flex items-center will-change-transform"
+                  >
+                    {hasCopied ? <Check className="w-3 h-3 text-emerald-600" /> : <LinkIcon className="w-3 h-3" />}
+                  </motion.span>
                   {hasCopied ? "Copiado!" : "Copiar"}
                 </Button>
                 <Button
@@ -263,16 +315,27 @@ export function ImageUploadInput({
         ) : (
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
+              <div
+                className={cn(
+                  "w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 transition-[transform,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                  isDragOver
+                    ? "bg-primary/15 shadow-xs motion-safe:scale-110"
+                    : "motion-safe:group-hover/dropzone:scale-105 motion-safe:group-active/dropzone:scale-95"
+                )}
+              >
                 {isUploading ? (
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <Loader2 className="w-5 h-5 animate-spin motion-reduce:animate-none" />
                 ) : (
                   <ImageIcon className="w-5 h-5" />
                 )}
               </div>
               <div className="space-y-0.5">
                 <p className="text-xs font-semibold text-foreground">
-                  {isUploading ? "Enviando imagem..." : "Arraste uma foto ou clique para escolher"}
+                  {isUploading
+                    ? "Enviando imagem..."
+                    : isDragOver
+                      ? "Solte a imagem para enviar"
+                      : "Arraste uma foto ou clique para escolher"}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
                   PNG, JPG, WEBP até 10MB • Aceita colar com <kbd className="px-1 py-0.5 bg-muted rounded font-mono text-[10px]">Ctrl+V</kbd>
@@ -289,7 +352,7 @@ export function ImageUploadInput({
               onClick={() => fileInputRef.current?.click()}
             >
               {isUploading ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" />
               ) : (
                 <Upload className="w-3.5 h-3.5" />
               )}
@@ -300,16 +363,27 @@ export function ImageUploadInput({
       </div>
 
       {/* Optional URL input toggle */}
-      {showUrlInput && (
-        <div className="pt-1">
-          <Input
-            value={value || ""}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder={placeholder}
-            className="h-8 text-xs bg-background border-border font-mono"
-          />
-        </div>
-      )}
+      <AnimatePresence initial={false}>
+        {showUrlInput && (
+          <motion.div
+            key="url-input"
+            initial={shouldReduceMotion ? false : { height: 0, opacity: 0, y: -4 }}
+            animate={{ height: "auto", opacity: 1, y: 0 }}
+            exit={{ height: 0, opacity: 0, y: shouldReduceMotion ? 0 : -4 }}
+            transition={smoothTransition}
+            className="overflow-hidden"
+          >
+            <div className="pt-1">
+              <Input
+                value={value || ""}
+                onChange={(e) => onChange(e.target.value)}
+                placeholder={placeholder}
+                className="h-8 text-xs bg-background border-border font-mono"
+              />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

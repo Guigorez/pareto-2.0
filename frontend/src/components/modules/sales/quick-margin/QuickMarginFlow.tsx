@@ -1,10 +1,13 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowLeft, Calculator, ReceiptText } from 'lucide-react'
 import type { ChannelSimulationResult } from '@/lib/marketplace-rules'
 import { BareButton } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
+import { AURORA_EASE } from '@/components/aurora/AuroraMotion'
 import styles from './quick-margin.module.css'
 import {
   formatCurrency,
@@ -29,6 +32,79 @@ const SLICE_COLORS = {
   expenses: '#dfa051',
 } as const
 
+const VALUE_ANIMATION_MS = 520
+
+const TAP_SPRING = {
+  type: 'spring',
+  stiffness: 520,
+  damping: 32,
+  mass: 0.7,
+} as const
+
+const MotionBareButton = motion.create(BareButton)
+
+const round2 = (value: number) => Math.round(value * 100) / 100
+
+/**
+ * Interpola vários números em cubic ease-out (520 ms), no mesmo ritmo do
+ * GoalDial. Mudanças durante uma animação partem do valor intermediário atual.
+ */
+function useAnimatedNumbers(values: number[], duration = VALUE_ANIMATION_MS): number[] {
+  const reduced = useReducedMotion() ?? false
+  const targets = values.map((value) => (Number.isFinite(value) ? value : 0))
+  const key = targets.join('|')
+  const [display, setDisplay] = useState(targets)
+  const displayRef = useRef(targets)
+  const frameRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    const nextTargets = key === '' ? [] : key.split('|').map(Number)
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current)
+      frameRef.current = null
+    }
+
+    const from = displayRef.current
+    const same =
+      from.length === nextTargets.length &&
+      from.every((value, index) => value === nextTargets[index])
+
+    if (reduced || same) {
+      return
+    }
+
+    const origin = from.length === nextTargets.length ? from : nextTargets
+    const start = performance.now()
+    const step = (now: number) => {
+      const elapsed = Math.min(1, (now - start) / duration)
+      if (elapsed >= 1) {
+        displayRef.current = nextTargets
+        setDisplay(nextTargets)
+        frameRef.current = null
+        return
+      }
+      const eased = 1 - Math.pow(1 - elapsed, 3)
+      const next = nextTargets.map(
+        (value, index) => origin[index] + (value - origin[index]) * eased,
+      )
+      displayRef.current = next
+      setDisplay(next)
+      frameRef.current = requestAnimationFrame(step)
+    }
+
+    frameRef.current = requestAnimationFrame(step)
+
+    return () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current)
+        frameRef.current = null
+      }
+    }
+  }, [key, reduced, duration])
+
+  return reduced ? targets : display
+}
+
 export function QuickMarginFlow({
   simulation,
   basis,
@@ -37,46 +113,72 @@ export function QuickMarginFlow({
   backHref,
   backLabel,
 }: QuickMarginFlowProps) {
+  const reduced = useReducedMotion() ?? false
+  const stepTransition = reduced
+    ? { duration: 0 }
+    : { duration: 0.22, ease: AURORA_EASE }
+
   return (
     <>
       <div className={styles.sectionHead}>
         <h2 className={styles.sectionTitle}>Composição do resultado</h2>
         <span className={styles.push} aria-hidden="true" />
         <div className={styles.choice} role="group" aria-label="Base de exibição">
-          <BareButton
+          <MotionBareButton
             type="button"
             className={cn(styles.choiceButton, basis === 'lot' && styles.chosen)}
             aria-pressed={basis === 'lot'}
             onClick={() => onBasisChange('lot')}
+            whileTap={reduced ? undefined : { scale: 0.96 }}
+            transition={reduced ? undefined : TAP_SPRING}
           >
             Total
-          </BareButton>
-          <BareButton
+          </MotionBareButton>
+          <MotionBareButton
             type="button"
             className={cn(styles.choiceButton, basis === 'unit' && styles.chosen)}
             aria-pressed={basis === 'unit'}
             onClick={() => onBasisChange('unit')}
+            whileTap={reduced ? undefined : { scale: 0.96 }}
+            transition={reduced ? undefined : TAP_SPRING}
           >
             Por unidade
-          </BareButton>
+          </MotionBareButton>
         </div>
       </div>
 
-      {!simulation ? (
-        <div className={styles.unavailable}>
-          <Calculator size={26} aria-hidden="true" />
-          <h3>Sem preço viável</h3>
-          <p>Revise a margem desejada e o crédito fiscal para este canal.</p>
-        </div>
-      ) : (
-        <FlowResult
-          simulation={simulation}
-          basis={basis}
-          onOpenBreakdown={onOpenBreakdown}
-          backHref={backHref}
-          backLabel={backLabel}
-        />
-      )}
+      <AnimatePresence mode="wait" initial={false}>
+        {!simulation ? (
+          <motion.div
+            key="unavailable"
+            className={styles.unavailable}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={stepTransition}
+          >
+            <Calculator size={26} aria-hidden="true" />
+            <h3>Sem preço viável</h3>
+            <p>Revise a margem desejada e o crédito fiscal para este canal.</p>
+          </motion.div>
+        ) : (
+          <motion.div
+            key="result"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+            transition={stepTransition}
+          >
+            <FlowResult
+              simulation={simulation}
+              basis={basis}
+              onOpenBreakdown={onOpenBreakdown}
+              backHref={backHref}
+              backLabel={backLabel}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   )
 }
@@ -96,6 +198,9 @@ function FlowResult({
   backHref,
   backLabel,
 }: FlowResultProps) {
+  const reduced = useReducedMotion() ?? false
+  const [activeSlice, setActiveSlice] = useState<string | null>(null)
+
   const {
     netProfit,
     profitPerUnit,
@@ -115,34 +220,61 @@ function FlowResult({
 
   const loss = netProfit < 0
   const divisor = basis === 'unit' && volume > 0 ? volume : 1
-  const format = (amount: number) => formatCurrency(amount / divisor)
+
+  const [
+    netProfitAnim,
+    profitPerUnitAnim,
+    breakEvenAnim,
+    grossRevenueAnim,
+    taxCreditAnim,
+    costsAnim,
+    profitSliceAnim,
+    cmvSliceAnim,
+    commissionSliceAnim,
+    taxSliceAnim,
+    expensesSliceAnim,
+    lossSliceAnim,
+  ] = useAnimatedNumbers([
+    netProfit,
+    profitPerUnit,
+    breakEven,
+    grossRevenue / divisor,
+    totalTaxCredit / divisor,
+    totalCosts / divisor,
+    Math.max(netProfit, 0) / divisor,
+    totalCmv / divisor,
+    commissionCost / divisor,
+    taxCost / divisor,
+    (freightCost + logisticsCost + adsCost + otherCostTotal) / divisor,
+    netProfit / divisor,
+  ])
 
   const slices = [
     {
       key: 'profit',
       category: 'Lucro líquido',
-      amount: Math.max(netProfit, 0),
+      amount: Math.max(profitSliceAnim, 0),
       color: SLICE_COLORS.profit,
     },
-    { key: 'cmv', category: 'Mercadoria', amount: totalCmv, color: SLICE_COLORS.cmv },
+    { key: 'cmv', category: 'Mercadoria', amount: cmvSliceAnim, color: SLICE_COLORS.cmv },
     {
       key: 'commission',
       category: 'Comissão',
-      amount: commissionCost,
+      amount: commissionSliceAnim,
       color: SLICE_COLORS.commission,
     },
-    { key: 'tax', category: 'Impostos', amount: taxCost, color: SLICE_COLORS.tax },
+    { key: 'tax', category: 'Impostos', amount: taxSliceAnim, color: SLICE_COLORS.tax },
     {
       key: 'expenses',
       category: 'Frete e despesas',
-      amount: freightCost + logisticsCost + adsCost + otherCostTotal,
+      amount: expensesSliceAnim,
       color: SLICE_COLORS.expenses,
     },
   ] as const
 
-  const input = grossRevenue + totalTaxCredit
-  const flowBasis = Math.max(input, totalCosts) || 1
-  const available = (132 * input) / flowBasis
+  const input = Math.max(grossRevenueAnim + taxCreditAnim, 0)
+  const flowBasis = Math.max(input, costsAnim, 0) || 1
+  const available = Math.min(132, Math.max(0, (132 * input) / flowBasis))
   let cursor = 49
 
   const ribbons = slices.map((slice, index) => {
@@ -152,22 +284,32 @@ function FlowResult({
     const y = 23 + index * 46
     cursor += height
     const endHeight = Math.min(height, 38)
+    const dimmed = activeSlice !== null && activeSlice !== slice.key
 
     return (
-      <g key={slice.key} style={{ color: slice.color }}>
+      <g
+        key={slice.key}
+        style={{
+          color: slice.color,
+          opacity: dimmed ? 0.28 : 1,
+          transition: reduced ? undefined : 'opacity 180ms ease',
+        }}
+        onMouseEnter={() => setActiveSlice(slice.key)}
+        onMouseLeave={() => setActiveSlice(null)}
+      >
         <title>
-          {slice.category} · {format(slice.amount)}
+          {slice.category} · {formatCurrency(slice.amount)}
         </title>
         <path
-          d={`M6 ${start} C83 ${start} 94 ${y - endHeight / 2} 180 ${y - endHeight / 2} v${endHeight} C94 ${y + endHeight / 2} 83 ${cursor} 6 ${cursor}Z`}
+          d={`M6 ${round2(start)} C83 ${round2(start)} 94 ${round2(y - endHeight / 2)} 180 ${round2(y - endHeight / 2)} v${round2(endHeight)} C94 ${round2(y + endHeight / 2)} 83 ${round2(cursor)} 6 ${round2(cursor)}Z`}
           fill="currentColor"
           opacity={0.32}
         />
         <rect
           x={179}
-          y={y - endHeight / 2}
+          y={round2(y - endHeight / 2)}
           width={6}
-          height={endHeight}
+          height={round2(endHeight)}
           rx={2}
           fill="currentColor"
         />
@@ -181,25 +323,25 @@ function FlowResult({
         <div className={styles.quoteStat}>
           <small>Lucro mensal</small>
           <b className={loss ? styles.negative : styles.positive}>
-            {formatCurrency(netProfit)}
+            {formatCurrency(netProfitAnim)}
           </b>
         </div>
         <div className={styles.quoteStat}>
           <small>Lucro por unidade</small>
-          <b>{formatCurrency(profitPerUnit)}</b>
+          <b>{formatCurrency(profitPerUnitAnim)}</b>
         </div>
         <div className={styles.quoteStat}>
           <small>Ponto de equilíbrio</small>
-          <b>{`${formatInt(Math.max(0, breakEven))} un.`}</b>
+          <b>{`${formatInt(Math.max(0, breakEvenAnim))} un.`}</b>
         </div>
       </div>
 
       <div className={styles.flowHeading}>
         <span>
-          Receita <b>{format(grossRevenue)}</b>
+          Receita <b>{formatCurrency(grossRevenueAnim)}</b>
         </span>
         <span>
-          Créditos <b>+ {format(totalTaxCredit)}</b>
+          Créditos <b>+ {formatCurrency(taxCreditAnim)}</b>
         </span>
       </div>
 
@@ -216,27 +358,28 @@ function FlowResult({
             x="0"
             y="49"
             width="7"
-            height={available}
+            height={round2(available)}
             rx="2.5"
             fill="var(--aurora-purple)"
           />
           {loss ? (
             <rect
               x="0"
-              y={49 + available}
+              y={round2(49 + available)}
               width="7"
-              height={132 - available}
+              height={round2(132 - available)}
               rx="2"
               fill="var(--loss)"
             />
           ) : null}
         </svg>
 
-        <div className={styles.flowList}>
+        <div className={styles.flowList} onMouseLeave={() => setActiveSlice(null)}>
           {slices.map((slice, index) => {
             const negative = loss && index === 0
             const label = negative ? 'Prejuízo' : slice.category
-            const value = negative ? netProfit : slice.amount
+            const value = negative ? lossSliceAnim : slice.amount
+            const dimmed = activeSlice !== null && activeSlice !== slice.key
 
             return (
               <div
@@ -249,9 +392,14 @@ function FlowResult({
                       : styles.flowItemProfit
                     : null,
                 )}
+                style={{
+                  opacity: dimmed ? 0.5 : 1,
+                  transition: reduced ? undefined : 'opacity 180ms ease',
+                }}
+                onMouseEnter={() => setActiveSlice(slice.key)}
               >
                 <span>{label}</span>
-                <b>{format(value)}</b>
+                <b>{formatCurrency(value)}</b>
               </div>
             )
           })}
@@ -259,10 +407,16 @@ function FlowResult({
       </div>
 
       <div className={styles.quoteLinks}>
-        <BareButton type="button" className={styles.linkAction} onClick={onOpenBreakdown}>
+        <MotionBareButton
+          type="button"
+          className={styles.linkAction}
+          onClick={onOpenBreakdown}
+          whileTap={reduced ? undefined : { scale: 0.97 }}
+          transition={reduced ? undefined : TAP_SPRING}
+        >
           <ReceiptText size={15} aria-hidden="true" />
           Ver cálculo detalhado
-        </BareButton>
+        </MotionBareButton>
         <Link href={backHref ?? '/vendas/luneta'} className={styles.linkAction}>
           <ArrowLeft size={14} aria-hidden="true" />
           {backLabel ?? 'Voltar ao plano'}

@@ -67,21 +67,21 @@ export function PostingActivityTabs({
     };
 
     return (
-        <div className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4 space-y-4", className)}>
+        <div className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs p-4 space-y-4 transition-[border-color,box-shadow] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]", className)}>
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
                 <MessageSquare className="size-4 text-muted-foreground" />
                 <span>Comentários</span>
             </div>
 
-            <div className="space-y-3 text-xs">
+            <div key={postingId ?? "draft"} className="space-y-3 text-xs animate-enter-smooth motion-reduce:animate-none">
                 {postingId ? (
                     isLoadingComments ? (
-                        <div className="py-6 flex items-center justify-center gap-2 text-muted-foreground">
+                        <div className="py-6 flex items-center justify-center gap-2 text-muted-foreground animate-enter-smooth motion-reduce:animate-none">
                             <Spinner size="sm" variant="primary" />
                             <span className="text-[11px]">Carregando comentários...</span>
                         </div>
                     ) : comments.length === 0 ? (
-                        <div className="py-4 text-center space-y-1 text-muted-foreground">
+                        <div className="py-4 text-center space-y-1 text-muted-foreground animate-enter-smooth motion-reduce:animate-none">
                             <MessageSquare className="size-5 mx-auto text-muted-foreground/60 mb-1" />
                             <p className="font-medium text-foreground">Nenhum comentário registrado</p>
                             <p className="text-[11px]">
@@ -90,10 +90,11 @@ export function PostingActivityTabs({
                         </div>
                     ) : (
                         <div className="space-y-2.5 max-h-52 overflow-y-auto pr-1">
-                            {comments.map((comment) => (
+                            {comments.map((comment, index) => (
                                 <div
                                     key={comment.id}
-                                    className="p-2.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] space-y-1.5 group relative"
+                                    className="p-2.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] space-y-1.5 group relative transition-[border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300/90 dark:hover:border-zinc-700/80 animate-enter-smooth motion-reduce:animate-none motion-reduce:transform-none"
+                                    style={{ animationDelay: `${Math.min(index * 30, 180)}ms` }}
                                 >
                                     <div className="flex items-center justify-between gap-2">
                                         <div className="flex items-center gap-2">
@@ -116,7 +117,7 @@ export function PostingActivityTabs({
                                                     type="button"
                                                     onClick={() => handleDeleteComment(comment.id)}
                                                     disabled={isDeletingComment}
-                                                    className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity cursor-pointer p-0.5"
+                                                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-muted-foreground hover:text-destructive transition-[opacity,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 cursor-pointer p-0.5 motion-reduce:transform-none"
                                                     title="Excluir comentário"
                                                 >
                                                     <Trash2 className="size-3" />
@@ -132,7 +133,7 @@ export function PostingActivityTabs({
                         </div>
                     )
                 ) : initialObservation ? (
-                    <div className="p-2.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] space-y-1">
+                    <div className="p-2.5 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/70 dark:bg-[#18181b] space-y-1 animate-enter-smooth motion-reduce:animate-none">
                         <div className="text-[11px] font-semibold text-foreground">Observação do Rascunho:</div>
                         <p className="text-muted-foreground text-xs whitespace-pre-wrap leading-relaxed">
                             {initialObservation}
@@ -152,7 +153,7 @@ export function PostingActivityTabs({
                             }
                         }}
                         rows={2}
-                        className="text-xs resize-none"
+                        className="text-xs resize-none transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                     />
                     <div className="flex items-center justify-between">
                         <span className="text-[10px] text-muted-foreground">
@@ -163,7 +164,7 @@ export function PostingActivityTabs({
                             size="sm"
                             onClick={handleSendComment}
                             disabled={isSubmittingComment || !commentText.trim()}
-                            className="h-7 px-3 text-xs gap-1.5 cursor-pointer"
+                            className="h-7 px-3 text-xs gap-1.5 cursor-pointer transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.96] motion-reduce:transform-none"
                         >
                             {isSubmittingComment ? <Spinner size="xs" /> : <Send className="size-3" />}
                             <span>{postingId ? "Comentar" : "Salvar Nota"}</span>

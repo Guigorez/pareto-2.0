@@ -66,7 +66,7 @@ const LabeledInput = ({ label, className, unit, value, onChange, placeholder, ty
                 onChange={onChange}
                 onFocus={handleFocus}
                 className={cn(
-                    "h-9 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary", 
+                    "h-9 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none", 
                     className
                 )} 
                 {...props} 
@@ -79,7 +79,7 @@ const LabeledSelect = ({ label, options, value, onChange, placeholder }: any) =>
     <div className="space-y-1 w-full">
         {label && <Label className="text-[11px] font-medium text-muted-foreground">{label}</Label>}
         <Select value={value} onValueChange={onChange}>
-            <SelectTrigger className="h-9 text-xs bg-background border-border rounded-md font-medium">
+            <SelectTrigger className="h-9 text-xs bg-background border-border rounded-md font-medium transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                 <SelectValue placeholder={placeholder} />
             </SelectTrigger>
             <SelectContent className="text-xs">
@@ -616,19 +616,19 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                 </DialogTrigger>
             ) : externalOpen === undefined ? (
                 <DialogTrigger asChild>
-                    <Button size="sm" className="px-3.5 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg gap-1.5 cursor-pointer">
-                        <Plus className="w-3.5 h-3.5" />
+                    <Button size="sm" className="group px-3.5 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg gap-1.5 cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none">
+                        <Plus className="w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:rotate-90 motion-reduce:transform-none" />
                         <span>Adicionar Produto</span>
                     </Button>
                 </DialogTrigger>
             ) : null}
             
-            <DialogContent className="sm:max-w-6xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white text-foreground border border-border shadow-2xl rounded-xl">
+            <DialogContent className="sm:max-w-6xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white text-foreground border border-border shadow-2xl rounded-xl duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0">
                 
                 {/* ── Dialog Header (Pareto Standard) ── */}
-                <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-muted/20 border-b border-border flex flex-wrap items-center justify-between gap-3 shrink-0">
+                <div className="group/dialog-header px-4 py-3.5 sm:px-6 sm:py-4 bg-muted/20 border-b border-border flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div className="flex min-w-0 items-center gap-3">
-                        <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/dialog-header:scale-105 motion-reduce:transform-none">
                             <Box className="w-4 h-4" />
                         </div>
                         <div>
@@ -673,7 +673,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                             <div className="lg:col-span-8 space-y-6">
                                 
                                 {/* 1. Informações Básicas */}
-                                <div className="bg-card border border-border rounded-lg p-4 space-y-3">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-3 motion-safe:animate-enter-smooth motion-reduce:animate-none transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ animationDelay: "40ms" }}>
                                     <div className="flex items-center gap-2 pb-2 border-b border-border">
                                         <Tag className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
@@ -696,14 +696,14 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                             {showCatalog && filteredCatalog.length > 0 && (
                                                 <>
                                                     <div className="fixed inset-0 z-[55]" onClick={() => setShowCatalog(false)} />
-                                                    <div className="absolute top-full left-0 right-0 z-[60] mt-1 bg-white dark:bg-zinc-900 border border-border shadow-xl rounded-lg max-h-[240px] overflow-y-auto">
+                                                    <div className="absolute top-full left-0 right-0 z-[60] mt-1 bg-white dark:bg-zinc-900 border border-border shadow-xl rounded-lg max-h-[240px] overflow-y-auto motion-safe:animate-enter-smooth motion-reduce:animate-none">
                                                         <div className="px-3 py-1.5 border-b border-border bg-muted/40 text-[10px] font-semibold uppercase text-muted-foreground tracking-wider">
                                                             Produtos Registrados no Catálogo
                                                         </div>
                                                         {filteredCatalog.map(item => (
                                                             <div 
                                                                 key={item.id} 
-                                                                className="px-3 py-2.5 hover:bg-muted/40 cursor-pointer text-xs border-b border-border/50 last:border-0 flex items-center justify-between group transition-colors" 
+                                                                className="px-3 py-2.5 hover:bg-muted/40 active:bg-muted/60 cursor-pointer text-xs border-b border-border/50 last:border-0 flex items-center justify-between group transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.995] motion-reduce:transform-none" 
                                                                 onClick={() => handleSelectProduct(item)}
                                                             >
                                                                 <div className="flex flex-col">
@@ -728,7 +728,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                 </div>
 
                                 {/* 2. Voltagem & Precificação */}
-                                <div className="bg-card border border-border rounded-lg p-4 space-y-4">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-4 motion-safe:animate-enter-smooth motion-reduce:animate-none transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ animationDelay: "85ms" }}>
                                     <div className="flex items-center justify-between pb-2 border-b border-border">
                                         <div className="flex items-center gap-2">
                                             <Zap className="w-3.5 h-3.5 text-amber-500" />
@@ -777,7 +777,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
 
                                     {/* Single Mode Form */}
                                     {formData.voltage_mode !== "dual" ? (
-                                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 motion-safe:animate-enter-smooth motion-reduce:animate-none">
                                             <div className="col-span-1">
                                                 <LabeledSelect
                                                     label="Voltagem"
@@ -825,9 +825,9 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                         </div>
                                     ) : (
                                         /* Dual Mode Form (127V & 220V) */
-                                        <div className="space-y-3">
+                                        <div className="space-y-3 motion-safe:animate-enter-smooth motion-reduce:animate-none">
                                             {/* 127V Variant Card */}
-                                            <div className="p-3 rounded-lg bg-muted/20 border border-border space-y-2">
+                                            <div className="p-3 rounded-lg bg-muted/20 border border-border space-y-2 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-xs font-bold text-foreground">Variante 127V</span>
                                                     <Badge variant="secondary" size="xs" className="font-mono">127 Volts</Badge>
@@ -868,7 +868,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                             </div>
 
                                             {/* 220V Variant Card */}
-                                            <div className="p-3 rounded-lg bg-muted/20 border border-border space-y-2">
+                                            <div className="p-3 rounded-lg bg-muted/20 border border-border space-y-2 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                                 <div className="flex items-center justify-between">
                                                     <span className="text-xs font-bold text-foreground">Variante 220V</span>
                                                     <Badge variant="secondary" size="xs" className="font-mono">220 Volts</Badge>
@@ -912,7 +912,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                 </div>
 
                                 {/* 3. Dados de Embalagem & Envio */}
-                                <div className="bg-card border border-border rounded-lg p-4 space-y-3">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-3 motion-safe:animate-enter-smooth motion-reduce:animate-none transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ animationDelay: "130ms" }}>
                                     <div className="flex items-center gap-2 pb-2 border-b border-border">
                                         <Box className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
@@ -967,7 +967,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                 </div>
 
                                 {/* 4. Dados Fiscais & Fabricante */}
-                                <div className="bg-card border border-border rounded-lg p-4 space-y-3">
+                                <div className="bg-card border border-border rounded-lg p-4 space-y-3 motion-safe:animate-enter-smooth motion-reduce:animate-none transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ animationDelay: "175ms" }}>
                                     <div className="flex items-center gap-2 pb-2 border-b border-border">
                                         <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
                                         <h3 className="text-xs font-semibold tracking-tight text-foreground font-display">
@@ -1008,7 +1008,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
 
                             {/* ── Right 4 Columns (Executive Summary & Live Preview) ── */}
                             <div className="lg:col-span-4 lg:sticky lg:top-0 space-y-4">
-                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-5 space-y-4">
+                                <div className="card-surface-elevated bg-card border border-border rounded-xl p-5 space-y-4 motion-safe:animate-enter-smooth motion-reduce:animate-none transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none" style={{ animationDelay: "110ms" }}>
                                     
                                     {/* Sidebar Header */}
                                     <div className="flex items-center justify-between pb-3 border-b border-border">
@@ -1079,7 +1079,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                         type="button"
                                         disabled={loading}
                                         onClick={handleInitialSubmit as any}
-                                        className="w-full h-9 max-sm:h-11 mt-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                        className="w-full h-9 max-sm:h-11 mt-2 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg flex items-center justify-center gap-2 cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98] motion-reduce:transform-none motion-reduce:transition-none"
                                     >
                                         {loading ? (
                                             <>
@@ -1105,7 +1105,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
             
             {/* ── Smart Distribution Dialog (Pareto Standard) ── */}
             <AlertDialog open={showOverflow} onOpenChange={setShowOverflow}>
-                <AlertDialogContent className="sm:max-w-lg bg-card text-foreground border border-border rounded-xl shadow-2xl p-6">
+                <AlertDialogContent className="sm:max-w-lg bg-card text-foreground border border-border rounded-xl shadow-2xl p-6 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="flex items-center gap-2 text-base font-semibold tracking-tight font-display text-foreground">
                             <Package className="w-4 h-4 text-primary" />
@@ -1120,7 +1120,7 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                                 
                                 <div className="bg-muted/30 rounded-lg border border-border p-3 space-y-2">
                                     {distributionPlan.map((slot, i) => (
-                                        <div key={i} className="flex items-center gap-2 text-xs">
+                                        <div key={i} className="flex items-center gap-2 text-xs motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: `${60 + i * 45}ms` }}>
                                             {slot.isNew ? (
                                                 <Plus className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                                             ) : (
@@ -1147,13 +1147,13 @@ export function AddProductDialog({ container, operationId, allContainers = [], o
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter className="flex-row items-center justify-end gap-2 mt-4">
-                        <AlertDialogCancel disabled={overflowLoading} className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer">
+                        <AlertDialogCancel disabled={overflowLoading} className="h-8 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none">
                             Cancelar
                         </AlertDialogCancel>
                         <Button
                             disabled={overflowLoading}
                             onClick={handleSmartDistribute}
-                            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg cursor-pointer"
+                            className="h-8 px-3.5 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 rounded-lg cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none"
                         >
                             {overflowLoading ? "Distribuindo..." : "Confirmar Distribuição"}
                         </Button>

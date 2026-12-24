@@ -47,7 +47,7 @@ const LabeledInput = ({ label, icon: Icon, className, ...props }: LabeledInputPr
         )}
         <Input 
             className={cn(
-                "h-8 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary", 
+                "h-8 text-xs bg-background border-border rounded-md font-medium focus-visible:ring-1 focus-visible:ring-primary transition-[border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none", 
                 className
             )} 
             {...props} 
@@ -110,12 +110,12 @@ export function EditDispatchDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg bg-card text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden">
+            <DialogContent className="sm:max-w-lg bg-card text-foreground border border-border rounded-xl shadow-2xl p-0 overflow-hidden duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0">
                 
                 {/* Header */}
-                <div className="px-4 pt-4 pb-3.5 sm:px-6 sm:pt-5 sm:pb-4 border-b border-border/60 bg-card flex items-center justify-between">
+                <div className="group px-4 pt-4 pb-3.5 sm:px-6 sm:pt-5 sm:pb-4 border-b border-border/60 bg-card flex items-center justify-between">
                     <div className="flex items-center gap-3 pr-8">
-                        <div className="w-9 h-9 rounded-lg bg-muted/50 border border-border flex items-center justify-center shrink-0 text-foreground">
+                        <div className="w-9 h-9 rounded-lg bg-muted/50 border border-border flex items-center justify-center shrink-0 text-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-105 motion-reduce:transform-none">
                             <Ship className="w-4 h-4 text-foreground" />
                         </div>
                         <div>
@@ -133,7 +133,7 @@ export function EditDispatchDialog({
                 <div className="p-4 sm:p-6 space-y-4 text-xs">
                     
                     {/* Section 1: Identificação */}
-                    <div className="space-y-3">
+                    <div className="space-y-3 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "40ms" }}>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                             Identificação da Operação
                         </div>
@@ -152,7 +152,7 @@ export function EditDispatchDialog({
                             <div className="sm:col-span-2 space-y-1">
                                 <Label className="text-[11px] font-medium text-muted-foreground">Tipo de Contêiner</Label>
                                 <Select value={containerType} onValueChange={setContainerType}>
-                                    <SelectTrigger className="h-8 text-xs bg-background border-border rounded-md font-medium">
+                                    <SelectTrigger className="h-8 text-xs bg-background border-border rounded-md font-medium transition-[border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                         <SelectValue placeholder="Selecione o tipo..." />
                                     </SelectTrigger>
                                     <SelectContent className="text-xs">
@@ -167,7 +167,7 @@ export function EditDispatchDialog({
                         </div>
                     </div>
 
-                    <div className="border-t border-border pt-4 space-y-3">
+                    <div className="border-t border-border pt-4 space-y-3 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "95ms" }}>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                             Operador Logístico & Despacho
                         </div>
@@ -191,7 +191,7 @@ export function EditDispatchDialog({
                         </div>
                     </div>
 
-                    <div className="border-t border-border pt-4 space-y-3">
+                    <div className="border-t border-border pt-4 space-y-3 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "150ms" }}>
                         <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                             Rota de Entrada & Destino Final
                         </div>
@@ -218,14 +218,14 @@ export function EditDispatchDialog({
                 </div>
 
                 {/* Footer */}
-                <div className="px-4 py-3 sm:px-6 sm:py-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-border/60 bg-card flex items-center justify-end gap-2">
+                <div className="px-4 py-3 sm:px-6 sm:py-3.5 pb-[calc(0.75rem+env(safe-area-inset-bottom))] border-t border-border/60 bg-card flex items-center justify-end gap-2 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "205ms" }}>
                     <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => onOpenChange(false)}
                         disabled={isSaving}
-                        className="max-sm:h-10 max-sm:flex-1 font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer"
+                        className="max-sm:h-10 max-sm:flex-1 font-medium bg-card border-border hover:bg-muted text-foreground cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none"
                     >
                         Cancelar
                     </Button>
@@ -234,7 +234,7 @@ export function EditDispatchDialog({
                         size="sm"
                         onClick={handleSave}
                         disabled={isSaving}
-                        className="max-sm:h-10 max-sm:flex-1 px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg gap-1.5 cursor-pointer"
+                        className="group max-sm:h-10 max-sm:flex-1 px-4 font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 rounded-lg gap-1.5 cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none"
                     >
                         {isSaving ? (
                             <>
@@ -243,7 +243,7 @@ export function EditDispatchDialog({
                             </>
                         ) : (
                             <>
-                                <Check className="w-3.5 h-3.5" />
+                                <Check className="w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-110 motion-reduce:transform-none" />
                                 <span>Salvar Informações</span>
                             </>
                         )}

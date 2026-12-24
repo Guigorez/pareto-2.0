@@ -1,5 +1,13 @@
 /* Tributos e NCMs — acabamento fiel ao protótipo Pareto Aurora. */
 
+.root,
+.modalPanel {
+  --taxes-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --taxes-dur-fast: 160ms;
+  --taxes-dur: 240ms;
+  --taxes-dur-slow: 380ms;
+}
+
 .root {
   container-type: inline-size;
   container-name: taxes-manager;
@@ -74,9 +82,10 @@
   cursor: pointer;
   user-select: none;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
+    background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 220ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .choiceButton:hover {
@@ -89,7 +98,7 @@
 }
 
 .choiceButton:active {
-  opacity: 0.83;
+  transform: scale(0.96);
 }
 
 .choiceButtonActive {
@@ -141,8 +150,9 @@
   letter-spacing: inherit;
   outline: none;
   transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
+    border-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 240ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .searchInput::placeholder {
@@ -189,6 +199,9 @@
 .tariffGrid > svg:last-child {
   justify-self: end;
   color: var(--aurora-soft, #8a8696);
+  transition:
+    color 200ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 220ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .tariffHead {
@@ -214,9 +227,12 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    border-color 140ms ease;
+    background-color 200ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-radius 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 220ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .tariffRow:hover {
@@ -231,7 +247,7 @@
 }
 
 .tariffRow:active {
-  opacity: 0.83;
+  transform: scale(0.994);
 }
 
 .tariffRowActive,
@@ -240,6 +256,16 @@
   border-radius: 9px;
   background: var(--aurora-tint, #f0ebff);
   color: var(--aurora-deep, #6842c2);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aurora-purple, #7753d9) 14%, transparent);
+}
+
+.tariffRowActive > svg:last-child {
+  color: var(--aurora-deep, #6842c2);
+  transform: translateX(2px);
+}
+
+.tariffRowActive:active {
+  transform: scale(0.994);
 }
 
 .tariffRowActive:focus-visible {
@@ -421,8 +447,9 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .addTask:hover {
@@ -436,7 +463,7 @@
 }
 
 .addTask:active {
-  opacity: 0.83;
+  transform: scale(0.96);
 }
 
 .addTask > svg {
@@ -481,6 +508,10 @@
   display: block;
   height: 100%;
   border-radius: inherit;
+  transform-origin: left center;
+  transition:
+    width 420ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 240ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 /* Produtos vinculados — .sku-ties */
@@ -505,8 +536,9 @@
   text-align: left;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .detailOption:hover {
@@ -520,12 +552,20 @@
 }
 
 .detailOption:active {
-  opacity: 0.83;
+  transform: scale(0.992);
 }
 
 .detailOption > svg:last-child {
   flex: none;
   color: var(--aurora-soft, #8a8696);
+  transition:
+    color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 220ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.detailOption:hover > svg:last-child {
+  color: var(--aurora-deep, #6842c2);
+  transform: translateX(2px);
 }
 
 .productLabel {
@@ -608,8 +648,9 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .ghostAction:hover {
@@ -623,7 +664,7 @@
 }
 
 .ghostAction:active {
-  opacity: 0.83;
+  transform: scale(0.96);
 }
 
 .ghostDanger:hover {
@@ -653,17 +694,18 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    opacity 140ms ease;
+    background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 220ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
-.plainButton:active,
-.primaryButton:active,
-.dangerButton:active {
-  opacity: 0.83;
+.plainButton:active:not(:disabled),
+.primaryButton:active:not(:disabled),
+.dangerButton:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
 }
 
 .plainButton:focus-visible,
@@ -694,6 +736,8 @@
 .plainButton:hover:not(:disabled) {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px #211e3016;
 }
 
 :global(.dark) .plainButton,
@@ -713,6 +757,8 @@
 
 .primaryButton:hover:not(:disabled) {
   background: color-mix(in srgb, var(--aurora-purple, #7753d9) 88%, #000000);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--aurora-purple, #7753d9) 32%, transparent);
 }
 
 :global(.dark) .primaryButton,
@@ -737,6 +783,8 @@
 
 .dangerButton:hover:not(:disabled) {
   background: #b63346;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px #d6405438;
 }
 
 /* ---------------------------------------------------------------------------
@@ -748,6 +796,7 @@
   font-size: 14px;
   line-height: 1.45;
   letter-spacing: -0.012em;
+  animation: taxesModalIn 360ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 .modalHeader {
@@ -781,13 +830,15 @@
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .modalClose:hover {
   background: var(--aurora-neutral, #f3f2f6);
   color: var(--aurora-ink, #24212e);
+  transform: scale(1.06);
 }
 
 .modalClose:focus-visible {
@@ -796,7 +847,7 @@
 }
 
 .modalClose:active {
-  opacity: 0.83;
+  transform: scale(0.9);
 }
 
 .form {
@@ -832,9 +883,9 @@
   outline: none;
   text-overflow: ellipsis;
   transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease;
+    border-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 240ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .field::placeholder {
@@ -896,11 +947,17 @@
   color: var(--aurora-ink, #24212e);
   font-size: 13px;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .pickLabel:hover {
   background: var(--aurora-hover, #f6f5fa);
+}
+
+.pickLabel:active {
+  transform: scale(0.994);
 }
 
 .pickLabel:has(:focus-visible) {
@@ -995,8 +1052,8 @@
   text-align: center;
   outline: none;
   transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
+    border-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 240ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .simInput:focus-visible {
@@ -1057,6 +1114,10 @@
 
 .simTable tbody tr:last-child td {
   border-bottom: 0;
+}
+
+.simTable tbody tr {
+  transition: background-color 180ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .simTable tbody tr:hover {
@@ -1487,5 +1548,124 @@
 
   .simTable {
     min-width: 420px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Movimento — curva cubic-bezier(0.22, 1, 0.36, 1) compartilhada
+   --------------------------------------------------------------------------- */
+.detailBody {
+  animation: taxesDetailIn 340ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+.customsStamp {
+  animation: taxesStampIn 640ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)) 80ms backwards;
+}
+
+.dutyBar > i {
+  animation: taxesDutyGrow 520ms var(--taxes-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+}
+
+.dutyRate:nth-child(2) .dutyBar > i {
+  animation-delay: 45ms;
+}
+
+.dutyRate:nth-child(3) .dutyBar > i {
+  animation-delay: 90ms;
+}
+
+.dutyRate:nth-child(4) .dutyBar > i {
+  animation-delay: 135ms;
+}
+
+.dutyRate:nth-child(5) .dutyBar > i {
+  animation-delay: 180ms;
+}
+
+@keyframes taxesDetailIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes taxesModalIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes taxesStampIn {
+  from {
+    transform: translateY(-50%) scale(0.92);
+  }
+  to {
+    transform: translateY(-50%) scale(1);
+  }
+}
+
+@keyframes taxesDutyGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .detailBody,
+  .customsStamp,
+  .dutyBar > i,
+  .modalPanel {
+    animation: none !important;
+  }
+
+  .choiceButton,
+  .searchInput,
+  .tariffGrid > svg:last-child,
+  .tariffRow,
+  .addTask,
+  .dutyBar > i,
+  .detailOption,
+  .detailOption > svg:last-child,
+  .ghostAction,
+  .plainButton,
+  .primaryButton,
+  .dangerButton,
+  .modalClose,
+  .field,
+  .pickLabel,
+  .simInput,
+  .simTable tbody tr {
+    transition: none !important;
+  }
+
+  .choiceButton:active,
+  .tariffRow:active,
+  .tariffRowActive > svg:last-child,
+  .addTask:active,
+  .detailOption:active,
+  .detailOption:hover > svg:last-child,
+  .ghostAction:active,
+  .plainButton:hover:not(:disabled),
+  .plainButton:active:not(:disabled),
+  .primaryButton:hover:not(:disabled),
+  .primaryButton:active:not(:disabled),
+  .dangerButton:hover:not(:disabled),
+  .dangerButton:active:not(:disabled),
+  .modalClose:hover,
+  .modalClose:active,
+  .pickLabel:active {
+    transform: none !important;
   }
 }

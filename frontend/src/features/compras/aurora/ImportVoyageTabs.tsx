@@ -1,6 +1,13 @@
 "use client";
 
-import { useMemo, useState, type CSSProperties, type JSX } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type JSX,
+} from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -68,6 +75,131 @@ const PAYMENT_GRID_COLUMNS =
   "minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr)";
 const TIMELINE_GRID_COLUMNS =
   "minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)";
+
+const VOYAGE_STYLES = `
+  .import-voyage-tabs {
+    position: relative;
+  }
+  .import-voyage-tabs-group {
+    position: relative;
+  }
+  .import-voyage-tab-indicator {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 0;
+    height: 2px;
+    border-radius: 3px;
+    background: var(--aurora-purple, #7753d9);
+    opacity: 0;
+    pointer-events: none;
+    transform: translate3d(0, 0, 0);
+    will-change: transform, width;
+  }
+  button.import-voyage-tab.is-active::after {
+    display: none;
+  }
+  .import-voyage-panel {
+    min-width: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .import-voyage-tab-indicator {
+      transition:
+        transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+        width 320ms cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .import-voyage-tab {
+      transition:
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .import-voyage-tab:active {
+      transform: scale(0.97);
+    }
+    .import-voyage-link {
+      transition:
+        background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .import-voyage-link:active {
+      transform: scale(0.97);
+    }
+    .import-voyage-link svg {
+      transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .import-voyage-link:hover svg {
+      transform: translate(1px, -1px);
+    }
+    .import-voyage-panel {
+      animation: import-voyage-panel-in 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    button.import-voyage-prod-row {
+      transition:
+        opacity 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-voyage-prod-row:hover {
+      transform: translateY(-1px);
+    }
+    button.import-voyage-prod-row:active {
+      transform: translateY(0) scale(0.996);
+    }
+    button.import-voyage-prod-row .import-voyage-chevron {
+      transition:
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-voyage-prod-row:hover .import-voyage-chevron,
+    button.import-voyage-prod-row:focus-visible .import-voyage-chevron {
+      transform: translateX(2px);
+    }
+    .import-voyage-payment-row,
+    .import-voyage-timeline-row {
+      animation: import-voyage-row-in 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    .import-voyage-payment-row:nth-child(2),
+    .import-voyage-timeline-row:nth-child(2) {
+      animation-delay: 35ms;
+    }
+    .import-voyage-payment-row:nth-child(3),
+    .import-voyage-timeline-row:nth-child(3) {
+      animation-delay: 70ms;
+    }
+    .import-voyage-payment-row:nth-child(4),
+    .import-voyage-timeline-row:nth-child(4) {
+      animation-delay: 105ms;
+    }
+    .import-voyage-payment-row:nth-child(n + 5),
+    .import-voyage-timeline-row:nth-child(n + 5) {
+      animation-delay: 140ms;
+    }
+  }
+  @keyframes import-voyage-panel-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes import-voyage-row-in {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+`;
 
 const SELECTED_ROW_STYLE: CSSProperties = {
   background:
@@ -491,6 +623,11 @@ export function ImportVoyageTabs({
   onOpenPlanningTab,
 }: ImportVoyageTabsProps): JSX.Element {
   const [activeTab, setActiveTab] = useState<ImportVoyageTab>("products");
+  const tabGroupRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<
+    Partial<Record<ImportVoyageTab, HTMLButtonElement | null>>
+  >({});
+  const indicatorRef = useRef<HTMLSpanElement>(null);
   const now = useMemo(() => new Date(), []);
   const photoLookup = useMemo(() => buildPhotoLookup(operation), [operation]);
   const paymentRows = useMemo(
@@ -501,6 +638,33 @@ export function ImportVoyageTabs({
     () => buildMilestones(operation, now),
     [operation, now],
   );
+
+  useEffect(() => {
+    const group = tabGroupRef.current;
+    const indicator = indicatorRef.current;
+    if (!group || !indicator) return;
+
+    const syncIndicator = () => {
+      const activeButton = tabRefs.current[activeTab];
+      if (!activeButton) return;
+      indicator.style.width = `${activeButton.offsetWidth}px`;
+      indicator.style.transform = `translate3d(${activeButton.offsetLeft}px, 0, 0)`;
+      indicator.style.opacity = "1";
+    };
+
+    syncIndicator();
+
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", syncIndicator);
+      return () => window.removeEventListener("resize", syncIndicator);
+    }
+
+    const observer = new ResizeObserver(syncIndicator);
+    observer.observe(group);
+    const activeButton = tabRefs.current[activeTab];
+    if (activeButton) observer.observe(activeButton);
+    return () => observer.disconnect();
+  }, [activeTab]);
 
   const normalizedSelectedSku = selectedSku?.trim()
     ? selectedSku.trim().toLowerCase()
@@ -522,9 +686,11 @@ export function ImportVoyageTabs({
 
   return (
     <section aria-label="Detalhes do embarque">
-      <div className={styles.inlineTabs}>
+      <style>{VOYAGE_STYLES}</style>
+      <div className={cn(styles.inlineTabs, "import-voyage-tabs")}>
         <div
-          className={styles.inlineTabsGroup}
+          ref={tabGroupRef}
+          className={cn(styles.inlineTabsGroup, "import-voyage-tabs-group")}
           role="tablist"
           aria-label="Seções do embarque"
         >
@@ -534,6 +700,9 @@ export function ImportVoyageTabs({
             return (
               <button
                 key={tab.id}
+                ref={(node) => {
+                  tabRefs.current[tab.id] = node;
+                }}
                 type="button"
                 role="tab"
                 id={`import-voyage-tab-${tab.id}`}
@@ -541,7 +710,9 @@ export function ImportVoyageTabs({
                 aria-controls={`import-voyage-panel-${tab.id}`}
                 className={cn(
                   styles.inlineTab,
+                  "import-voyage-tab",
                   isActive && styles.inlineTabActive,
+                  isActive && "is-active",
                 )}
                 onClick={() => setActiveTab(tab.id)}
               >
@@ -550,11 +721,16 @@ export function ImportVoyageTabs({
               </button>
             );
           })}
+          <span
+            ref={indicatorRef}
+            className="import-voyage-tab-indicator"
+            aria-hidden="true"
+          />
         </div>
 
         <Link
           href="/operacoes/inventario"
-          className={styles.inlineTabsLink}
+          className={cn(styles.inlineTabsLink, "import-voyage-link")}
           onClick={(event) => {
             if (!onOpenInventory) return;
             event.preventDefault();
@@ -568,9 +744,11 @@ export function ImportVoyageTabs({
 
       {activeTab === "products" ? (
         <div
+          key="products"
           role="tabpanel"
           id="import-voyage-panel-products"
           aria-labelledby="import-voyage-tab-products"
+          className="import-voyage-panel"
         >
           {segments.length === 0 ? (
             <div className={styles.emptyBlock}>
@@ -620,6 +798,7 @@ export function ImportVoyageTabs({
                       className={cn(
                         styles.hubRow,
                         styles.voyageProdGrid,
+                        "import-voyage-prod-row",
                         "transition-opacity",
                         isDimmed && "opacity-45",
                       )}
@@ -659,7 +838,10 @@ export function ImportVoyageTabs({
                       </span>
 
                       <ChevronRight
-                        className={styles.hubChevron}
+                        className={cn(
+                          styles.hubChevron,
+                          "import-voyage-chevron",
+                        )}
                         size={15}
                         aria-hidden="true"
                       />
@@ -674,9 +856,11 @@ export function ImportVoyageTabs({
 
       {activeTab === "payments" ? (
         <div
+          key="payments"
           role="tabpanel"
           id="import-voyage-panel-payments"
           aria-labelledby="import-voyage-tab-payments"
+          className="import-voyage-panel"
         >
           {paymentRows.length === 0 ? (
             <div className={styles.emptyBlock}>
@@ -692,7 +876,7 @@ export function ImportVoyageTabs({
               </p>
               <button
                 type="button"
-                className={styles.inlineTabsLink}
+                className={cn(styles.inlineTabsLink, "import-voyage-link")}
                 onClick={() => onOpenPlanningTab?.("financeiro")}
               >
                 Abrir Financeiro no Planejamento
@@ -715,7 +899,11 @@ export function ImportVoyageTabs({
                 {paymentRows.map((payment, index) => (
                   <div
                     key={`${payment.id}-${index}`}
-                    className={cn(styles.hubRow, styles.voyagePaymentRow)}
+                    className={cn(
+                      styles.hubRow,
+                      styles.voyagePaymentRow,
+                      "import-voyage-payment-row",
+                    )}
                     style={{ gridTemplateColumns: PAYMENT_GRID_COLUMNS }}
                   >
                     <b title={payment.stage}>{payment.stage}</b>
@@ -743,7 +931,7 @@ export function ImportVoyageTabs({
               <div className="flex flex-wrap items-center justify-between gap-3 px-1 pt-3 pb-1 text-[12.5px]">
                 <button
                   type="button"
-                  className={styles.inlineTabsLink}
+                  className={cn(styles.inlineTabsLink, "import-voyage-link")}
                   onClick={() => onOpenPlanningTab?.("financeiro")}
                 >
                   Abrir Financeiro no Planejamento
@@ -767,9 +955,11 @@ export function ImportVoyageTabs({
 
       {activeTab === "timeline" ? (
         <div
+          key="timeline"
           role="tabpanel"
           id="import-voyage-panel-timeline"
           aria-labelledby="import-voyage-tab-timeline"
+          className="import-voyage-panel"
         >
           <div
             className={cn(styles.hubRow, styles.hubTableHead)}
@@ -784,7 +974,11 @@ export function ImportVoyageTabs({
             {milestones.map((milestone) => (
               <div
                 key={milestone.id}
-                className={cn(styles.hubRow, styles.voyageTimelineRow)}
+                className={cn(
+                  styles.hubRow,
+                  styles.voyageTimelineRow,
+                  "import-voyage-timeline-row",
+                )}
                 style={{ gridTemplateColumns: TIMELINE_GRID_COLUMNS }}
               >
                 <b>{milestone.label}</b>

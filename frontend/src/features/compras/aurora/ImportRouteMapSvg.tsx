@@ -56,40 +56,66 @@ const MAP_STYLES = `
     font-size: 11px;
     line-height: 1.2;
   }
-  .import-route-progress-ring {
+  .import-route-progress-ring,
+  .import-route-halo,
+  .import-route-ping,
+  .import-route-current-halo {
     transform-box: fill-box;
     transform-origin: center;
   }
   @media (prefers-reduced-motion: no-preference) {
     .import-route-pending {
-      animation: import-route-dash 2.8s linear infinite;
+      animation: import-route-dash 2.2s linear infinite;
+    }
+    .import-route-progress-line {
+      animation: import-route-draw 2.1s cubic-bezier(0.22, 0.61, 0.36, 1) both;
     }
     .import-route-progress-glow {
-      animation: import-route-pulse 3.4s ease-in-out infinite;
+      animation:
+        import-route-draw 2.3s cubic-bezier(0.22, 0.61, 0.36, 1) both,
+        import-route-pulse 3.4s ease-in-out 2.3s infinite;
     }
     .import-route-halo {
-      animation: import-route-halo-pulse 3.8s ease-in-out infinite;
+      animation: import-route-halo-pulse 4s ease-in-out infinite;
     }
     .import-route-halo-destination {
-      animation-delay: 1.5s;
+      animation-delay: 1.6s;
     }
     .import-route-waves {
-      animation: import-route-wave-drift 14s ease-in-out infinite alternate;
+      animation: import-route-wave-drift 15s ease-in-out infinite alternate;
     }
     .import-route-waves-b {
-      animation-duration: 18s;
+      animation-duration: 19s;
       animation-direction: alternate-reverse;
+      animation-delay: -5s;
     }
     .import-route-progress-ring {
       animation: import-route-ring-spin 18s linear infinite;
     }
+    .import-route-current-halo {
+      animation: import-route-current-pulse 3s ease-in-out infinite;
+    }
+    .import-route-ping {
+      animation: import-route-ping 2.8s cubic-bezier(0.22, 0.61, 0.36, 1) infinite both;
+    }
+    .import-route-ping-b {
+      animation-delay: 1.4s;
+    }
     .import-route-vessel-pulse {
-      animation: import-route-vessel-bob 3.2s ease-in-out infinite;
+      animation: import-route-vessel-bob 3.8s ease-in-out infinite;
     }
   }
   @keyframes import-route-dash {
     to {
       stroke-dashoffset: -10;
+    }
+  }
+  @keyframes import-route-draw {
+    from {
+      stroke-dashoffset: var(--import-route-progress, 0);
+    }
+    to {
+      stroke-dashoffset: 0;
     }
   }
   @keyframes import-route-pulse {
@@ -99,18 +125,45 @@ const MAP_STYLES = `
   }
   @keyframes import-route-halo-pulse {
     0%, 100% {
-      opacity: 0.16;
+      opacity: 0.14;
+      transform: scale(0.88);
+    }
+    50% {
+      opacity: 0.32;
+      transform: scale(1.12);
+    }
+  }
+  @keyframes import-route-current-pulse {
+    0%, 100% {
+      opacity: 0.12;
+      transform: scale(0.86);
     }
     50% {
       opacity: 0.3;
+      transform: scale(1.18);
+    }
+  }
+  @keyframes import-route-ping {
+    0% {
+      opacity: 0.6;
+      transform: scale(0.45);
+    }
+    70% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 0;
+      transform: scale(2.2);
     }
   }
   @keyframes import-route-wave-drift {
     from {
-      transform: translateX(-6px);
+      transform: translate(-6px, 0);
+      opacity: 0.72;
     }
     to {
-      transform: translateX(6px);
+      transform: translate(6px, -1px);
+      opacity: 1;
     }
   }
   @keyframes import-route-ring-spin {
@@ -283,6 +336,16 @@ function clampLabelX(x: number, width: number): number {
   return Math.min(MAP_WIDTH - half - 10, Math.max(half + 10, x));
 }
 
+type RouteDrawStyle = CSSProperties & {
+  "--import-route-progress": string;
+};
+
+function routeDrawStyle(progress: number): RouteDrawStyle {
+  return {
+    "--import-route-progress": String(Number((progress * 100).toFixed(3))),
+  };
+}
+
 const VESSEL_WRAPPER_STYLE: CSSProperties = {
   position: "absolute",
   zIndex: 2,
@@ -328,6 +391,7 @@ export function ImportRouteMapSvg({
   const progress = resolveRouteProgress(statusTone, progressProp);
   const markerPoint = pointAlongRoute(progress, originPoint);
   const showVessel = progress > 0 && progress < 1;
+  const drawStyle = routeDrawStyle(progress);
 
   const originLabelWidth = labelWidth(origin);
   const destinationLabelWidth = labelWidth(destination);
@@ -384,7 +448,7 @@ export function ImportRouteMapSvg({
               <stop offset="100%" stopColor="#ffbd97" />
             </linearGradient>
 
-            <filter id={glowId} x="-20%" y="-40%" width="140%" height="180%">
+            <filter id={glowId} x="-50%" y="-50%" width="200%" height="200%">
               <feGaussianBlur stdDeviation="4" />
             </filter>
           </defs>
@@ -430,8 +494,10 @@ export function ImportRouteMapSvg({
             pathLength={100}
             opacity="0.38"
             filter={`url(#${glowId})`}
+            style={drawStyle}
           />
           <path
+            className="import-route-progress-line"
             d={routePath}
             fill="none"
             stroke={`url(#${courseId})`}
@@ -439,20 +505,54 @@ export function ImportRouteMapSvg({
             strokeLinecap="round"
             strokeDasharray={`${progress * 100} 101`}
             pathLength={100}
+            style={drawStyle}
           />
 
           {showVessel ? (
-            <circle
-              className="import-route-progress-ring"
-              cx={markerPoint[0]}
-              cy={markerPoint[1]}
-              r="27"
-              fill="none"
-              stroke="#ffe6c8"
-              strokeOpacity="0.3"
-              strokeWidth="1.4"
-              strokeDasharray="3 7"
-            />
+            <g className="import-route-current-point">
+              <circle
+                className="import-route-current-halo"
+                cx={markerPoint[0]}
+                cy={markerPoint[1]}
+                r="24"
+                fill="#ffbd97"
+                opacity="0.2"
+                filter={`url(#${glowId})`}
+              />
+              <circle
+                className="import-route-ping"
+                cx={markerPoint[0]}
+                cy={markerPoint[1]}
+                r="16"
+                fill="none"
+                stroke="#ffe6c8"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                opacity="0.35"
+              />
+              <circle
+                className="import-route-ping import-route-ping-b"
+                cx={markerPoint[0]}
+                cy={markerPoint[1]}
+                r="16"
+                fill="none"
+                stroke="#ffe6c8"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                opacity="0.35"
+              />
+              <circle
+                className="import-route-progress-ring"
+                cx={markerPoint[0]}
+                cy={markerPoint[1]}
+                r="27"
+                fill="none"
+                stroke="#ffe6c8"
+                strokeOpacity="0.3"
+                strokeWidth="1.4"
+                strokeDasharray="3 7"
+              />
+            </g>
           ) : null}
 
           <g>

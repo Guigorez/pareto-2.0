@@ -1,6 +1,7 @@
 /* Grupos comerciais — modal Master-Detail Aurora */
 
 .modalShell {
+  --mg-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --aurora-ink: var(--foreground, #24212e);
   --aurora-muted: var(--muted-foreground, #736f7e);
   --aurora-line: var(--border, #eae8ee);
@@ -17,6 +18,14 @@
   color: var(--aurora-ink);
   font: 13px/1.45 var(--font-geist, "Geist", "Segoe UI", sans-serif);
   letter-spacing: -0.012em;
+}
+
+.dialogOverlay {
+  --mg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dialogContent {
+  --mg-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* ---------- Header ---------- */
@@ -741,6 +750,334 @@
   color: var(--aurora-ink);
   font-size: 12px;
   font-weight: 500;
+}
+
+/* ---------- Motion ---------- */
+@keyframes mgOverlayIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mgOverlayOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes mgDialogIn {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.965);
+    filter: blur(6px);
+  }
+  62% {
+    filter: blur(0);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes mgDialogOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.975);
+    filter: blur(4px);
+  }
+}
+
+@keyframes mgShellIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mgSidebarIn {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes mgDetailIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mgItemIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mgRowIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialogOverlay {
+    will-change: opacity;
+  }
+
+  .dialogOverlay[data-state="open"] {
+    animation: mgOverlayIn 320ms var(--mg-ease) both;
+  }
+
+  .dialogOverlay[data-state="closed"] {
+    animation: mgOverlayOut 220ms var(--mg-ease) both;
+  }
+
+  .dialogContent {
+    transform-origin: 50% 44%;
+    will-change: transform, opacity, filter;
+  }
+
+  .dialogContent[data-state="open"] {
+    animation: mgDialogIn 460ms var(--mg-ease) both;
+  }
+
+  .dialogContent[data-state="closed"] {
+    animation: mgDialogOut 240ms var(--mg-ease) both;
+  }
+
+  .header {
+    animation: mgShellIn 380ms var(--mg-ease) 40ms backwards;
+  }
+
+  .sidebar {
+    animation: mgSidebarIn 420ms var(--mg-ease) 70ms backwards;
+  }
+
+  .detail {
+    animation: mgDetailIn 420ms var(--mg-ease) 110ms backwards;
+  }
+
+  .createBar {
+    animation: mgItemIn 340ms var(--mg-ease) 90ms backwards;
+  }
+
+  .searchWrap {
+    animation: mgItemIn 320ms var(--mg-ease) 130ms backwards;
+  }
+
+  .groupRow {
+    animation: mgItemIn 380ms var(--mg-ease) backwards;
+    animation-delay: calc(100ms + var(--mg-index, 0) * 26ms);
+    transition:
+      background-color 180ms var(--mg-ease),
+      color 180ms var(--mg-ease),
+      transform 180ms var(--mg-ease),
+      box-shadow 180ms var(--mg-ease);
+  }
+
+  .groupRow:hover {
+    transform: translateX(1px);
+  }
+
+  .groupRow:active {
+    transform: scale(0.985);
+    transition-duration: 90ms;
+  }
+
+  .groupRowActive {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--aurora-purple) 16%, transparent);
+  }
+
+  .groupEmpty {
+    animation: mgItemIn 340ms var(--mg-ease) 130ms backwards;
+  }
+
+  .closeButton {
+    transition:
+      background-color 180ms var(--mg-ease),
+      color 180ms var(--mg-ease),
+      transform 180ms var(--mg-ease);
+  }
+
+  .closeButton:hover {
+    transform: scale(1.06);
+  }
+
+  .closeButton:active {
+    transform: scale(0.9);
+    transition-duration: 90ms;
+  }
+
+  .primaryBtn {
+    transition:
+      background-color 180ms var(--mg-ease),
+      opacity 180ms var(--mg-ease),
+      transform 160ms var(--mg-ease),
+      box-shadow 200ms var(--mg-ease);
+  }
+
+  .primaryBtn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--aurora-btn) 70%, transparent);
+  }
+
+  .primaryBtn:active:not(:disabled) {
+    transform: translateY(0) scale(0.96);
+    box-shadow: 0 2px 6px -4px color-mix(in srgb, var(--aurora-btn) 55%, transparent);
+    transition-duration: 90ms;
+  }
+
+  .plainBtn {
+    transition:
+      background-color 180ms var(--mg-ease),
+      border-color 180ms var(--mg-ease),
+      color 180ms var(--mg-ease),
+      transform 160ms var(--mg-ease),
+      box-shadow 200ms var(--mg-ease);
+  }
+
+  .plainBtn:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px -8px rgba(29, 16, 53, 0.35);
+  }
+
+  .plainBtn:active:not(:disabled) {
+    transform: translateY(0) scale(0.97);
+    transition-duration: 90ms;
+  }
+
+  .iconAction {
+    transition:
+      background-color 180ms var(--mg-ease),
+      color 180ms var(--mg-ease),
+      transform 160ms var(--mg-ease);
+  }
+
+  .iconAction:hover:not(:disabled) {
+    transform: scale(1.06);
+  }
+
+  .iconAction:active:not(:disabled) {
+    transform: scale(0.9);
+    transition-duration: 90ms;
+  }
+
+  .makePrimaryBtn {
+    transition:
+      background-color 180ms var(--mg-ease),
+      color 180ms var(--mg-ease),
+      transform 160ms var(--mg-ease);
+  }
+
+  .makePrimaryBtn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .makePrimaryBtn:active:not(:disabled) {
+    transform: translateY(0) scale(0.96);
+    transition-duration: 90ms;
+  }
+
+  .emptyDetail {
+    animation: mgItemIn 420ms var(--mg-ease) 150ms backwards;
+  }
+
+  .detailHeader {
+    animation: mgItemIn 360ms var(--mg-ease) 70ms backwards;
+  }
+
+  .section {
+    animation: mgDetailIn 400ms var(--mg-ease) backwards;
+  }
+
+  .detailHeader + .section {
+    animation-delay: 110ms;
+  }
+
+  .section + .section {
+    animation-delay: 140ms;
+  }
+
+  .skuRow {
+    animation: mgRowIn 320ms var(--mg-ease) backwards;
+    animation-delay: calc(60ms + var(--mg-row-index, 0) * 22ms);
+    transition:
+      background-color 180ms var(--mg-ease),
+      transform 180ms var(--mg-ease);
+  }
+
+  .skuRow:hover {
+    transform: translateX(1px);
+  }
+
+  .skuEmpty {
+    animation: mgItemIn 360ms var(--mg-ease) 130ms backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialogOverlay,
+  .dialogContent,
+  .header,
+  .sidebar,
+  .detail,
+  .createBar,
+  .searchWrap,
+  .groupRow,
+  .groupEmpty,
+  .closeButton,
+  .primaryBtn,
+  .plainBtn,
+  .iconAction,
+  .makePrimaryBtn,
+  .emptyDetail,
+  .detailHeader,
+  .section,
+  .skuRow,
+  .skuEmpty {
+    animation: none !important;
+  }
+
+  .dialogContent,
+  .dialogOverlay {
+    filter: none !important;
+  }
 }
 
 /* ---------- Responsive ---------- */

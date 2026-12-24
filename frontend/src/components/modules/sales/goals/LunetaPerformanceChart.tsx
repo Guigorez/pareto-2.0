@@ -184,6 +184,110 @@ function GoalDial({ percentage }: { percentage: number | null }) {
     )
 }
 
+const NUMBER_ANIMATION_MS = DIAL_ANIMATION_MS
+
+function usePrefersReducedMotion(): boolean {
+    const [reduced, setReduced] = useState(false)
+
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+        const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+        const update = () => setReduced(query.matches)
+        update()
+        query.addEventListener?.('change', update)
+        return () => query.removeEventListener?.('change', update)
+    }, [])
+
+    return reduced
+}
+
+/**
+ * Interpola números em cubic ease-out (520 ms), no mesmo ritmo do GoalDial.
+ * Mudanças feitas durante uma animação partem do valor intermediário atual.
+ */
+function useAnimatedNumber(value: number): number {
+    const reduced = usePrefersReducedMotion()
+    const safeTarget = Number.isFinite(value) ? value : 0
+    const [display, setDisplay] = useState(safeTarget)
+    const displayRef = useRef(safeTarget)
+    const frameRef = useRef<number | null>(null)
+
+    useEffect(() => {
+        const target = Number.isFinite(value) ? value : 0
+        if (frameRef.current !== null) {
+            cancelAnimationFrame(frameRef.current)
+            frameRef.current = null
+        }
+
+        const from = displayRef.current
+        if (reduced || from === target) {
+            return
+        }
+
+        const start = performance.now()
+        const step = (now: number) => {
+            const elapsed = Math.min(1, (now - start) / NUMBER_ANIMATION_MS)
+            if (elapsed >= 1) {
+                displayRef.current = target
+                setDisplay(target)
+                frameRef.current = null
+                return
+            }
+            const eased = 1 - Math.pow(1 - elapsed, 3)
+            const next = from + (target - from) * eased
+            displayRef.current = next
+            setDisplay(next)
+            frameRef.current = requestAnimationFrame(step)
+        }
+
+        frameRef.current = requestAnimationFrame(step)
+
+        return () => {
+            if (frameRef.current !== null) {
+                cancelAnimationFrame(frameRef.current)
+                frameRef.current = null
+            }
+        }
+    }, [value, reduced])
+
+    return reduced ? safeTarget : display
+}
+
+function SummaryNumbers({
+    hasPerformance,
+    isVolume,
+    dateLabel,
+    actual,
+    planned,
+}: {
+    hasPerformance: boolean
+    isVolume: boolean
+    dateLabel: string
+    actual: number
+    planned: number
+}) {
+    const animatedActual = useAnimatedNumber(hasPerformance ? actual : 0)
+    const animatedPlanned = useAnimatedNumber(planned)
+    const formatValue = (value: number) => isVolume ? `${fmtNumber(value)} un.` : fmtMoney(value)
+    const animatedGap = Math.abs(animatedActual - animatedPlanned)
+    const targetGap = actual - planned
+
+    return (
+        <div className={styles.numbers}>
+            <small>{dateLabel}</small>
+            <b>{hasPerformance ? formatValue(animatedActual) : '—'}</b>
+            <span>de {formatValue(animatedPlanned)}</span>
+            <strong>
+                {!hasPerformance ? 'Dados de vendas indisponíveis.' :
+                    planned <= 0 ? 'Sem meta definida' :
+                    Math.abs(targetGap) < 0.005 ? 'Meta atingida' :
+                    targetGap > 0 ? `${formatValue(animatedGap)} acima da meta` :
+                    `Faltam ${formatValue(animatedGap)}`}
+            </strong>
+        </div>
+    )
+}
+
 export function LunetaPerformanceChart({
     periods,
     products,
@@ -318,7 +422,6 @@ export function LunetaPerformanceChart({
 
     const isVolume = viewMode === 'volume'
     const hasPerformance = Boolean(performanceData?.products)
-    const formatValue = (value: number) => isVolume ? `${fmtNumber(value)} un.` : fmtMoney(value)
     const formatRowValue = (value: number) => isVolume ? fmtNumber(value) : fmtMoney(value)
     const targetTotal = isVolume ? totals.totalTargetVol : totals.totalTargetRev
     const actualTotal = isVolume ? totals.totalRealVol : totals.totalRealRev
@@ -360,7 +463,7 @@ export function LunetaPerformanceChart({
                             <PopoverContent
                                 align="end"
                                 sideOffset={6}
-                                className="w-auto min-w-[260px] max-w-[calc(100vw-1.5rem)] gap-0 rounded-[14px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-1.5 text-[var(--aurora-ink)] shadow-lg shadow-black/[0.06] dark:shadow-black/30"
+                                className={`${styles.periodPopover} w-auto min-w-[260px] max-w-[calc(100vw-1.5rem)] gap-0 rounded-[14px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-1.5 text-[var(--aurora-ink)] shadow-lg shadow-black/[0.06] dark:shadow-black/30`}
                             >
                                 <div className={styles.periodMenuHeader}>Acompanhar período</div>
                                 <div className={styles.periodMenuList} role="listbox" aria-label="Período da meta">
@@ -369,6 +472,7 @@ export function LunetaPerformanceChart({
                                         role="option"
                                         aria-selected={!selected}
                                         className={`${styles.periodOption} ${!selected ? styles.periodOptionActive : ''}`}
+                                        style={{ '--period-index': 0 } as React.CSSProperties}
                                         onClick={() => {
                                             setSelectedPeriod(null)
                                             setPeriodMenuOpen(false)
@@ -379,7 +483,7 @@ export function LunetaPerformanceChart({
                                             : <CalendarDays size={16} aria-hidden="true" className={styles.periodOptionIcon} />}
                                         <span className={styles.periodOptionText}>Mês inteiro</span>
                                     </button>
-                                    {chartData.map((item) => {
+                                    {chartData.map((item, index) => {
                                         const active = selected?.periodNumber === item.periodNumber
                                         return (
                                             <button
@@ -388,6 +492,7 @@ export function LunetaPerformanceChart({
                                                 role="option"
                                                 aria-selected={active}
                                                 className={`${styles.periodOption} ${active ? styles.periodOptionActive : ''}`}
+                                                style={{ '--period-index': index + 1 } as React.CSSProperties}
                                                 onClick={() => {
                                                     setSelectedPeriod(item.periodNumber)
                                                     setPeriodMenuOpen(false)
@@ -412,16 +517,13 @@ export function LunetaPerformanceChart({
                     </div>
                     <div className={styles.figures} aria-live="polite">
                         <GoalDial percentage={hasPerformance && planned > 0 ? percentage : null} />
-                        <div className={styles.numbers}>
-                            <small>{selected?.dateLabel ?? 'Realizado no mês'}</small>
-                            <b>{hasPerformance ? formatValue(actual) : '—'}</b>
-                            <span>de {formatValue(planned)}</span>
-                            <strong>{!hasPerformance ? 'Dados de vendas indisponíveis.' :
-                                planned <= 0 ? 'Sem meta definida' :
-                                Math.abs(actual - planned) < 0.005 ? 'Meta atingida' :
-                                actual > planned ? `${formatValue(actual - planned)} acima da meta` :
-                                `Faltam ${formatValue(planned - actual)}`}</strong>
-                        </div>
+                        <SummaryNumbers
+                            hasPerformance={hasPerformance}
+                            isVolume={isVolume}
+                            dateLabel={selected?.dateLabel ?? 'Realizado no mês'}
+                            actual={actual}
+                            planned={planned}
+                        />
                     </div>
                 </div>
                 <div className={styles.rhythm}>

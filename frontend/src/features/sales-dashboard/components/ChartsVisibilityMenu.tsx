@@ -42,10 +42,10 @@ const CHART_ITEMS = [
 }>
 
 const ITEM_CLASS =
-    "group relative flex cursor-pointer items-center gap-2.5 rounded-lg py-2 pr-2.5 pl-2.5 text-[13px] font-medium text-[var(--aurora-ink)] outline-hidden select-none transition-colors duration-150 hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)] data-[disabled]:pointer-events-none data-[disabled]:opacity-45 [&>span:first-child]:hidden max-md:min-h-11 max-md:py-2.5 max-md:text-[13px]"
+    "group relative flex cursor-pointer items-center gap-2.5 rounded-lg py-2 pr-2.5 pl-2.5 text-[13px] font-medium text-[var(--aurora-ink)] outline-hidden select-none transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] focus:bg-[var(--aurora-hover)] focus:text-[var(--aurora-ink)] motion-safe:active:scale-[0.985] motion-reduce:transition-none motion-reduce:transform-none data-[disabled]:pointer-events-none data-[disabled]:opacity-45 [&>span:first-child]:hidden max-md:min-h-11 max-md:py-2.5 max-md:text-[13px]"
 
 const FOOTER_BUTTON_CLASS =
-    "flex flex-1 cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-[12px] font-medium text-[var(--aurora-muted)] transition-colors hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] active:bg-[var(--aurora-neutral)] disabled:pointer-events-none disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] max-md:min-h-10 max-md:text-xs"
+    "flex flex-1 cursor-pointer items-center justify-center rounded-lg px-2 py-1.5 text-[12px] font-medium text-[var(--aurora-muted)] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] active:bg-[var(--aurora-neutral)] motion-safe:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40 disabled:motion-safe:active:scale-100 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] max-md:min-h-10 max-md:text-xs"
 
 export function ChartsVisibilityMenu({
     visibleCharts,
@@ -68,24 +68,24 @@ export function ChartsVisibilityMenu({
             aria-label="Exibir gráficos"
             title="Exibir gráficos"
             className={cn(
-                "relative flex size-[33px] items-center justify-center rounded-[8px] text-muted-foreground transition-colors hover:text-foreground",
+                "group relative flex size-[33px] items-center justify-center rounded-[8px] text-muted-foreground transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:text-foreground data-[state=open]:text-foreground motion-safe:active:scale-90 motion-reduce:transition-none motion-reduce:transform-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]",
                 triggerClassName,
             )}
         >
-            <SlidersHorizontal className="size-[15px]" aria-hidden="true" />
+            <SlidersHorizontal className="size-[15px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-data-[state=open]:rotate-90 motion-reduce:transition-none motion-reduce:transform-none" aria-hidden="true" />
             {visibleCount < 3 && (
                 <span
-                    className="absolute right-[7px] top-[7px] size-1.5 rounded-full bg-amber-500 ring-2 ring-white/70 dark:ring-black/30"
+                    className="absolute right-[7px] top-[7px] size-1.5 rounded-full bg-amber-500 ring-2 ring-white/70 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=open]:scale-125 dark:ring-black/30 motion-reduce:transition-none"
                     aria-hidden="true"
                 />
             )}
         </Button>
     ) : (
-        <Button variant="outline" size={size} className={cn("w-full sm:w-auto gap-1.5 px-3", triggerClassName)}>
+        <Button variant="outline" size={size} className={cn("group w-full sm:w-auto gap-1.5 px-3 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none", triggerClassName)}>
             {visibleCount === 3 ? (
-                <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:transition-none motion-reduce:transform-none" />
             ) : (
-                <EyeOff className="w-3.5 h-3.5 text-amber-500" />
+                <EyeOff className="w-3.5 h-3.5 text-amber-500 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:transition-none motion-reduce:transform-none" />
             )}
             <span>Exibição</span>
             {visibleCount < 3 && (
@@ -93,7 +93,7 @@ export function ChartsVisibilityMenu({
                     {visibleCount}/3
                 </Badge>
             )}
-            <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5" />
+            <ChevronDown className="w-3.5 h-3.5 opacity-60 ml-0.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=open]:rotate-180 motion-reduce:transition-none motion-reduce:transform-none" />
         </Button>
     )
 
@@ -137,7 +137,7 @@ export function ChartsVisibilityMenu({
                                 className={ITEM_CLASS}
                             >
                                 <Icon
-                                    className="size-3.5 shrink-0 text-[var(--aurora-muted)] transition-colors group-hover:text-[var(--aurora-deep)]"
+                                    className="size-3.5 shrink-0 text-[var(--aurora-muted)] transition-[color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:text-[var(--aurora-deep)] group-hover:scale-110 motion-reduce:transition-none motion-reduce:transform-none"
                                     strokeWidth={1.75}
                                     aria-hidden="true"
                                 />
@@ -145,13 +145,13 @@ export function ChartsVisibilityMenu({
                                 <span
                                     aria-hidden="true"
                                     className={cn(
-                                        "pointer-events-none flex size-[18px] shrink-0 items-center justify-center rounded-[6px] border transition-all duration-150",
+                                        "pointer-events-none flex size-[18px] shrink-0 items-center justify-center rounded-[6px] border transition-[background-color,border-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                                         checked
-                                            ? "border-[var(--aurora-purple)] bg-[var(--aurora-purple)] text-white shadow-[0_1px_2px_color-mix(in_srgb,var(--aurora-purple)_28%,transparent)]"
-                                            : "border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-transparent group-hover:border-[var(--aurora-purple)]",
+                                            ? "scale-100 border-[var(--aurora-purple)] bg-[var(--aurora-purple)] text-white shadow-[0_1px_2px_color-mix(in_srgb,var(--aurora-purple)_28%,transparent)]"
+                                            : "scale-95 border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-transparent group-hover:scale-100 group-hover:border-[var(--aurora-purple)]",
                                     )}
                                 >
-                                    <Check className="size-3 stroke-[3]" aria-hidden="true" />
+                                    <Check className={cn("size-3 stroke-[3] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none", checked ? "scale-100 opacity-100" : "scale-50 opacity-0")} aria-hidden="true" />
                                 </span>
                             </DropdownMenuCheckboxItem>
                         )

@@ -5,7 +5,7 @@ import { Slot } from "radix-ui"
 import { cn } from "@/lib/utils"
 
 const badgeVariants = cva(
-  "inline-flex h-5 items-center justify-center rounded-full border border-transparent px-2 font-sans text-[10px] leading-none font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[color,box-shadow] overflow-hidden select-none",
+  "inline-flex h-5 items-center justify-center rounded-full border border-transparent px-2 font-sans text-[10px] leading-none font-medium w-fit whitespace-nowrap shrink-0 [&>svg]:size-3 gap-1.5 [&>svg]:pointer-events-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 overflow-hidden select-none",
   {
     variants: {
       variant: {
@@ -106,7 +106,7 @@ function Badge({
           className={cn(
             "size-1.5 rounded-full shrink-0",
             dotColor,
-            pulse && "animate-pulse"
+            pulse && "animate-pulse motion-reduce:animate-none"
           )}
           aria-hidden="true"
         />

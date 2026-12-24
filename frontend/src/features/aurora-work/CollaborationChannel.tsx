@@ -1750,7 +1750,8 @@ export function CollaborationChannel({
       const root = streamScrollRef.current
       if (!root) return
       const target = root.querySelector<HTMLElement>(`[data-letter="${CSS.escape(threadMessageId)}"]`)
-      target?.scrollIntoView({ block: "center", behavior: "smooth" })
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      target?.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" })
     })
     return () => cancelAnimationFrame(frame)
   }, [tab, threadMessageId])

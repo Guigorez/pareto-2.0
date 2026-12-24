@@ -6,6 +6,7 @@
   --danger-bg: #fbe9eb;
   --amber: #ab602c;
   --amber-bg: #fdf0e2;
+  --lan-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   min-width: 0;
   width: 100%;
@@ -95,7 +96,7 @@
 
 .coastVista > :last-child {
   opacity: 0;
-  transition: opacity 300ms ease;
+  transition: opacity 320ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 :global(.dark) .coastVista > :last-child,
@@ -167,7 +168,13 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.teamButton:active {
+  transform: scale(0.97);
 }
 
 .teamButton:hover {
@@ -215,7 +222,12 @@
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color 200ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 200ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 200ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 200ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 :global(.dark) .coastButton,
@@ -240,6 +252,7 @@
 
 .coastButton:active {
   opacity: 0.83;
+  transform: scale(0.97);
 }
 
 .coastButton:focus-visible {
@@ -257,7 +270,7 @@
 }
 
 .coastButtonChevron {
-  transition: transform 200ms ease;
+  transition: transform 240ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .coastButton[data-state="open"] .coastButtonChevron {
@@ -323,7 +336,14 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.monthNavBtn:active {
+  transform: scale(0.92);
 }
 
 .monthNavBtn:hover {
@@ -362,7 +382,14 @@
   text-transform: lowercase;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.monthPickerBtn:active {
+  transform: scale(0.97);
 }
 
 .monthPickerBtn svg {
@@ -406,6 +433,7 @@
 
 /* Faixa contextual de retorno à tarefa */
 .contextBanner {
+  animation: ledgerRise 320ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -466,7 +494,14 @@
   font-weight: 510;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.contextAction:active {
+  transform: scale(0.97);
 }
 
 .contextAction:hover {
@@ -634,7 +669,9 @@
   font: inherit;
   font-size: 12.5px;
   outline: none;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 200ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 240ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .searchInput::placeholder {
@@ -668,6 +705,14 @@
   background: transparent;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
+  transition:
+    background-color 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    opacity 120ms ease;
+}
+
+.searchClear:active {
+  opacity: 0.7;
 }
 
 .searchClear:hover {
@@ -729,7 +774,7 @@
   letter-spacing: -0.01em;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition: color 200ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .planTab:hover {
@@ -742,13 +787,24 @@
   font-weight: 600;
 }
 
-.planTabActive::after {
+.planTab::after {
   content: "";
   position: absolute;
   inset: auto 0 -1px;
   height: 2px;
   border-radius: 3px;
   background: var(--aurora-purple, #7753d9);
+  opacity: 0;
+  transform: scaleX(0.35);
+  transform-origin: center;
+  transition:
+    opacity 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 280ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.planTabActive::after {
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 .planTab:focus-visible {
@@ -790,7 +846,15 @@
   line-height: 1.35;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color 220ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 200ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 240ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.choiceButton:active {
+  transform: scale(0.96);
 }
 
 .choiceButton:hover {
@@ -843,6 +907,7 @@
 }
 
 .listHead {
+  animation: ledgerFade 260ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
   min-height: 38px;
   padding-block: 10px 8px;
   border-bottom: 1px solid var(--aurora-line, #eae8ee);
@@ -875,7 +940,7 @@
   font-weight: inherit;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition: color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .sortButton:hover,
@@ -894,6 +959,15 @@
   width: 12px;
   height: 12px;
   opacity: 0.55;
+  transition:
+    opacity 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 220ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.sortButtonActive .sortIcon,
+.sortButton:hover .sortIcon {
+  transform: translateY(-1px);
 }
 
 .sortIconActive {
@@ -911,11 +985,20 @@
   color: var(--aurora-ink, #24212e);
   font-size: 13px;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  animation: ledgerRise 340ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  animation-delay: calc(var(--row-index, 0) * 26ms);
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 240ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .row:hover {
   background: var(--aurora-hover, #f6f5fa);
+}
+
+.row:active {
+  background: color-mix(in srgb, var(--aurora-tint, #f0ebff) 62%, var(--aurora-hover, #f6f5fa));
 }
 
 .row:focus-visible {
@@ -926,6 +1009,18 @@
 .rowSelected,
 .rowSelected:hover {
   background: var(--aurora-tint, #f0ebff);
+  box-shadow: inset 2px 0 0 var(--aurora-purple, #7753d9);
+}
+
+.rowSelected:active {
+  background: color-mix(in srgb, var(--aurora-tint, #f0ebff) 86%, var(--aurora-purple, #7753d9));
+}
+
+:global(.dark) .rowSelected,
+:global([data-theme="dark"]) .rowSelected,
+:global(.dark) .rowSelected:hover,
+:global([data-theme="dark"]) .rowSelected:hover {
+  box-shadow: inset 2px 0 0 var(--aurora-purple, #b095ff);
 }
 
 .row > * {
@@ -940,6 +1035,16 @@
 
 .checkbox {
   border-color: var(--aurora-muted, #736f7e);
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 200ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.checkbox:active {
+  transform: scale(0.9);
 }
 
 .checkbox[data-state="checked"],
@@ -1139,7 +1244,14 @@
   background: transparent;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.iconButton:active {
+  transform: scale(0.92);
 }
 
 .iconButton:hover,
@@ -1159,6 +1271,7 @@
 .cardList {
   display: none;
   flex-direction: column;
+  animation: ledgerFade 260ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 .card {
@@ -1167,16 +1280,34 @@
   padding: 13px 4px;
   border-bottom: 1px solid var(--aurora-line, #eae8ee);
   cursor: pointer;
-  transition: background-color 140ms ease;
+  animation: ledgerRise 340ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  animation-delay: calc(var(--row-index, 0) * 26ms);
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 240ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .card:hover {
   background: var(--aurora-hover, #f6f5fa);
 }
 
+.card:active {
+  background: color-mix(in srgb, var(--aurora-tint, #f0ebff) 62%, var(--aurora-hover, #f6f5fa));
+  transform: scale(0.995);
+}
+
 .cardSelected,
 .cardSelected:hover {
   background: var(--aurora-tint, #f0ebff);
+  box-shadow: inset 3px 0 0 var(--aurora-purple, #7753d9);
+}
+
+:global(.dark) .cardSelected,
+:global([data-theme="dark"]) .cardSelected,
+:global(.dark) .cardSelected:hover,
+:global([data-theme="dark"]) .cardSelected:hover {
+  box-shadow: inset 3px 0 0 var(--aurora-purple, #b095ff);
 }
 
 .cardTop {
@@ -1268,7 +1399,15 @@
   background: transparent;
   color: var(--aurora-green, #118366);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.cardQuickButton:active {
+  transform: scale(0.92);
 }
 
 .cardQuickButton:hover {
@@ -1287,6 +1426,7 @@
    Estados: carregando, vazio e erro
    --------------------------------------------------------------------------- */
 .loading {
+  animation: ledgerFade 280ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1299,6 +1439,7 @@
 }
 
 .emptyState {
+  animation: ledgerRise 340ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1349,7 +1490,14 @@
   font-size: 12.5px;
   font-weight: 510;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.emptyClear:active {
+  transform: scale(0.96);
 }
 
 .emptyClear:hover {
@@ -1363,6 +1511,7 @@
 }
 
 .errorBox {
+  animation: ledgerRise 300ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1422,6 +1571,14 @@
   font: inherit;
   font-size: 12px;
   cursor: pointer;
+  transition:
+    border-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 200ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.pageSizeSelect:hover {
+  border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 32%, var(--aurora-line, #eae8ee));
 }
 
 .pageSizeSelect:focus-visible {
@@ -1454,7 +1611,15 @@
   background: var(--aurora-canvas, #ffffff);
   color: var(--aurora-ink, #24212e);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 160ms var(--lan-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.pageButton:active:not(:disabled) {
+  transform: scale(0.92);
 }
 
 .pageButton:hover:not(:disabled) {
@@ -2076,7 +2241,39 @@
   }
 }
 
+@keyframes ledgerRise {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ledgerFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .page,
+  .page *,
+  .page *::before,
+  .page *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
   .coastVista > :last-child,
   .coastButton,
   .teamButton,
@@ -2088,6 +2285,23 @@
   .searchInput,
   .monthNavBtn,
   .monthPickerBtn {
-    transition: none;
+    transition: none !important;
+  }
+
+  .teamButton:active,
+  .coastButton:active,
+  .monthNavBtn:active,
+  .monthPickerBtn:active,
+  .contextAction:active,
+  .choiceButton:active,
+  .iconButton:active,
+  .checkbox:active,
+  .cardQuickButton:active,
+  .emptyClear:active,
+  .pageButton:active,
+  .card:active,
+  .sortButtonActive .sortIcon,
+  .sortButton:hover .sortIcon {
+    transform: none !important;
   }
 }

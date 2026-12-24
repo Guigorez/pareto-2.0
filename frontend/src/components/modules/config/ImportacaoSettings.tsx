@@ -97,11 +97,14 @@ const DEFAULT_MODEL_KEY = 'cbm_40hc'
 const sectionTitleClass =
   'text-[18px] font-semibold leading-tight tracking-[-0.035em] text-[var(--aurora-ink)]'
 
+const PARETO_EASE_CLASS = 'ease-[cubic-bezier(0.22,1,0.36,1)]'
+const tactilePressClass = `transition-[background-color,color,border-color,box-shadow,transform,opacity] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.97]`
+
 const primaryButtonClass =
-  'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-[9px] bg-[var(--aurora-purple)] px-3.5 text-[13px] font-medium text-[var(--aurora-canvas)] transition-colors outline-none hover:bg-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45'
+  `inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-[9px] bg-[var(--aurora-purple)] px-3.5 text-[13px] font-medium text-[var(--aurora-canvas)] ${tactilePressClass} outline-none hover:bg-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45`
 
 const accentButtonClass =
-  'inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-transparent px-1.5 text-[13px] font-medium text-[var(--aurora-deep)] transition-colors outline-none hover:bg-[var(--aurora-tint)] hover:text-[var(--aurora-purple)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45'
+  `group inline-flex h-8 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-transparent px-1.5 text-[13px] font-medium text-[var(--aurora-deep)] ${tactilePressClass} outline-none hover:bg-[var(--aurora-tint)] hover:text-[var(--aurora-purple)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45`
 
 const numberFormatter2 = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 2,
@@ -303,7 +306,7 @@ export function ImportacaoSettings() {
     <div className={cn('font-sans text-[13px] text-[var(--aurora-ink)]', mobile.root)}>
       <div className="grid grid-cols-1 gap-7 pb-2 pt-1 md:grid-cols-2 lg:gap-10">
         {/* ── Coluna esquerda: Volume por modelo ── */}
-        <section className="min-w-0">
+        <section className="min-w-0 motion-safe:animate-slide-up">
           <div className="mb-[18px] flex min-h-[30px] flex-wrap items-center justify-between gap-3">
             <h2 className={sectionTitleClass}>Volume por modelo</h2>
             <button
@@ -311,20 +314,21 @@ export function ImportacaoSettings() {
               onClick={handleRestoreDefaults}
               className={cn(accentButtonClass, mobile.actionButton)}
             >
-              <RotateCcw className="h-[15px] w-[15px]" aria-hidden="true" />
+              <RotateCcw className={cn('h-[15px] w-[15px] transition-transform duration-300', PARETO_EASE_CLASS, 'group-hover:-rotate-45 group-active:-rotate-90')} aria-hidden="true" />
               Restaurar
             </button>
           </div>
 
           <div className="grid gap-1">
-            {CONTAINER_MODELS.map((model) => {
+            {CONTAINER_MODELS.map((model, index) => {
               const selected = model.key === selectedModelKey
               return (
                 <div
                   key={model.key}
                   onClick={() => setSelectedModelKey(model.key)}
+                  style={{ animationDelay: `${index * 45}ms` }}
                   className={cn(
-                    'flex items-center justify-between gap-3 rounded-[9px] px-3 py-2.5 transition-colors',
+                    `flex items-center justify-between gap-3 rounded-[9px] px-3 py-2.5 motion-safe:animate-slide-up transition-[background-color,transform,box-shadow] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.995]`,
                     selected
                       ? 'bg-[var(--aurora-tint)]'
                       : 'bg-transparent hover:bg-[var(--aurora-hover)]',
@@ -340,9 +344,9 @@ export function ImportacaoSettings() {
                   >
                     <Container
                       className={cn(
-                        'h-[19px] w-[19px] shrink-0 transition-colors',
+                        `h-[19px] w-[19px] shrink-0 transition-[color,transform] duration-300 ${PARETO_EASE_CLASS} group-hover:scale-110 group-active:scale-95`,
                         selected
-                          ? 'text-[var(--aurora-deep)]'
+                          ? 'scale-105 text-[var(--aurora-deep)]'
                           : 'text-[var(--aurora-muted)] group-hover:text-[var(--aurora-deep)]'
                       )}
                       strokeWidth={1.75}
@@ -351,7 +355,7 @@ export function ImportacaoSettings() {
                     <span className="grid min-w-0 gap-0.5">
                       <b
                         className={cn(
-                          'truncate text-[13.5px] leading-snug font-semibold tracking-[-0.015em]',
+                          `truncate text-[13.5px] leading-snug font-semibold tracking-[-0.015em] transition-colors duration-200 ${PARETO_EASE_CLASS}`,
                           selected
                             ? 'text-[var(--aurora-deep)]'
                             : 'text-[var(--aurora-ink)] group-hover:text-[var(--aurora-deep)]'
@@ -361,7 +365,7 @@ export function ImportacaoSettings() {
                       </b>
                       <small
                         className={cn(
-                          'truncate text-[11.5px] leading-snug font-normal',
+                          `truncate text-[11.5px] leading-snug font-normal transition-colors duration-200 ${PARETO_EASE_CLASS}`,
                           selected
                             ? 'text-[var(--aurora-deep)] opacity-80'
                             : 'text-[var(--aurora-muted)]'
@@ -374,7 +378,7 @@ export function ImportacaoSettings() {
 
                   <label
                     className={cn(
-                      'flex h-9 w-[42%] max-w-[116px] min-w-[92px] shrink-0 items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 shadow-[0_1px_2px_#25164008] transition-[border-color,box-shadow] focus-within:border-[var(--aurora-purple)] focus-within:shadow-[0_0_0_3px_var(--aurora-tint)]',
+                      `flex h-9 w-[42%] max-w-[116px] min-w-[92px] shrink-0 items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 shadow-[0_1px_2px_#25164008] transition-[border-color,box-shadow] duration-200 ${PARETO_EASE_CLASS} focus-within:border-[var(--aurora-purple)] focus-within:shadow-[0_0_0_3px_var(--aurora-tint)]`,
                       mobile.modelInput
                     )}
                     onClick={(event) => event.stopPropagation()}
@@ -403,19 +407,19 @@ export function ImportacaoSettings() {
           </div>
 
           {(isDirty || isSavingContainers) && (
-            <div className="mt-4 flex justify-end">
+            <div className="mt-4 flex justify-end motion-safe:animate-slide-up">
               <button
                 type="button"
                 onClick={handleSaveContainers}
                 disabled={isSavingContainers}
-                className={cn(primaryButtonClass, mobile.actionButton, mobile.fullWidth)}
+                className={cn(primaryButtonClass, 'group/save', mobile.actionButton, mobile.fullWidth)}
               >
                 {isSavingContainers ? (
                   <Spinner size="sm" variant="current" />
                 ) : (
                   <>
                     Salvar alterações
-                    <ArrowRight className="h-[15px] w-[15px]" aria-hidden="true" />
+                    <ArrowRight className={cn('h-[15px] w-[15px] transition-transform duration-300', PARETO_EASE_CLASS, 'group-hover/save:translate-x-0.5')} aria-hidden="true" />
                   </>
                 )}
               </button>
@@ -424,7 +428,7 @@ export function ImportacaoSettings() {
         </section>
 
         {/* ── Coluna direita: Comparar carga ── */}
-        <section className="min-w-0">
+        <section className="min-w-0 motion-safe:animate-slide-up [animation-delay:70ms]">
           <div className={cn('mb-[18px] flex min-h-[30px] items-center justify-between gap-3', mobile.compareHead)}>
             <h2 className={sectionTitleClass}>Comparar carga</h2>
             <Select
@@ -436,7 +440,7 @@ export function ImportacaoSettings() {
                 size="sm"
                 aria-label="Selecionar embarque para comparar"
                 className={cn(
-                  'h-8 min-h-8 w-auto min-w-[168px] max-w-[240px] shrink-0 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-xs font-medium text-[var(--aurora-ink)] shadow-[0_1px_2px_#211e3010] transition-colors hover:bg-[var(--aurora-hover)] data-[state=open]:bg-[var(--aurora-hover)] [&_svg]:text-[var(--aurora-muted)]',
+                  'h-8 min-h-8 w-auto min-w-[168px] max-w-[240px] shrink-0 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-xs font-medium text-[var(--aurora-ink)] shadow-[0_1px_2px_#211e3010] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] data-[state=open]:bg-[var(--aurora-hover)] [&_svg]:text-[var(--aurora-muted)]',
                   mobile.compareSelect
                 )}
               >
@@ -465,7 +469,7 @@ export function ImportacaoSettings() {
             </Select>
           </div>
 
-          <div className={cn('my-4 flex h-[clamp(150px,17.4cqw,208px)] items-center justify-center sm:my-5', mobile.containerArt)}>
+          <div className={cn('my-4 flex h-[clamp(150px,17.4cqw,208px)] items-center justify-center sm:my-5 motion-safe:animate-pop-in [animation-delay:140ms]', mobile.containerArt)}>
             <ImportContainerMiniArtwork
               segments={segments}
               totalCbm={loadCbm}
@@ -473,7 +477,7 @@ export function ImportacaoSettings() {
             />
           </div>
 
-          <div className="min-w-0">
+          <div className="min-w-0 motion-safe:animate-enter-smooth [animation-delay:120ms]">
             <b className="block text-[15px] leading-snug font-semibold tracking-[-0.02em] text-[var(--aurora-ink)]">
               {selectedModel.label}
             </b>
@@ -484,7 +488,7 @@ export function ImportacaoSettings() {
               </span>
               <span
                 className={cn(
-                  'inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[12px] font-medium whitespace-nowrap tabular-nums',
+                  `inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-[12px] font-medium whitespace-nowrap tabular-nums transition-colors duration-300 ${PARETO_EASE_CLASS}`,
                   occupancyBadgeClass
                 )}
               >
@@ -502,7 +506,7 @@ export function ImportacaoSettings() {
             >
               <span
                 className={cn(
-                  'block h-full rounded-full transition-[width] duration-300',
+                  'block h-full rounded-full transition-[width,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
                   progressBarClass
                 )}
                 style={{ width: `${progressWidth}%` }}
@@ -525,19 +529,19 @@ export function ImportacaoSettings() {
               <Link
                 href="/compras/planejamento"
                 className={cn(
-                  'inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-[var(--aurora-deep)] outline-none transition-colors hover:text-[var(--aurora-purple)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]',
+                  `group/link inline-flex items-center gap-1.5 rounded-md text-[13px] font-medium text-[var(--aurora-deep)] outline-none transition-colors duration-200 ${PARETO_EASE_CLASS} hover:text-[var(--aurora-purple)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]`,
                   mobile.inlineLink
                 )}
               >
                 Abrir manifesto
-                <ArrowUpRight className="h-[14px] w-[14px]" aria-hidden="true" />
+                <ArrowUpRight className={cn('h-[14px] w-[14px] transition-transform duration-300', PARETO_EASE_CLASS, 'group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5')} aria-hidden="true" />
               </Link>
             </div>
           </div>
         </section>
       </div>
 
-      <p className="mt-4 flex items-start gap-2 border-t border-[var(--aurora-line)] pt-4 text-[12.5px] leading-relaxed text-[var(--aurora-muted)]">
+      <p className="mt-4 flex items-start gap-2 border-t border-[var(--aurora-line)] pt-4 text-[12.5px] leading-relaxed text-[var(--aurora-muted)] motion-safe:animate-enter-smooth [animation-delay:200ms]">
         <Info
           className="mt-0.5 h-3.5 w-3.5 shrink-0"
           strokeWidth={1.75}

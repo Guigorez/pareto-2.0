@@ -114,13 +114,13 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-xl p-0 rounded-xl border-border bg-card shadow-2xl overflow-hidden text-foreground">
+            <DialogContent className="sm:max-w-xl p-0 rounded-xl border-border bg-card shadow-2xl overflow-hidden text-foreground duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0">
                 
                 {/* ── Dialog Header (Pareto 2.0 Standard: bg-muted/20 border-b border-border) ── */}
-                <div className="px-4 py-3.5 sm:px-6 sm:py-4 bg-muted/20 border-b border-border">
+                <div className="group px-4 py-3.5 sm:px-6 sm:py-4 bg-muted/20 border-b border-border">
                     <DialogHeader>
                         <div className="flex items-center gap-2.5">
-                            <div className="w-8 h-8 rounded-lg bg-card border border-border flex items-center justify-center text-foreground">
+                            <div className="w-8 h-8 rounded-lg bg-card border border-border flex items-center justify-center text-foreground transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-[1.03] motion-reduce:transform-none">
                                 <Ship className="w-4 h-4" />
                             </div>
                             <div>
@@ -139,7 +139,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                 <form onSubmit={handleCreate} className="px-4 py-4 sm:px-6 sm:py-5 space-y-4">
                     
                     {/* Row 1: Operation Name & Custom Tag */}
-                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "40ms" }}>
                         <div className="sm:col-span-8 space-y-1.5">
                             <Label htmlFor="op-name" className="text-xs font-medium text-foreground">
                                 Nome da Operação <span className="text-rose-500">*</span>
@@ -151,7 +151,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 onChange={(e) => setName(e.target.value)}
                                 required
                                 autoFocus
-                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary/20 font-medium"
+                                className="h-9 text-xs bg-card border-border rounded-lg transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-primary/20 font-medium"
                             />
                         </div>
                         <div className="sm:col-span-4 space-y-1.5">
@@ -163,19 +163,19 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 placeholder="Ex: #026"
                                 value={invoiceNumber}
                                 onChange={(e) => setInvoiceNumber(e.target.value)}
-                                className="h-9 text-xs font-mono bg-card border-border rounded-lg placeholder:text-muted-foreground/60 font-bold"
+                                className="h-9 text-xs font-mono bg-card border-border rounded-lg transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none placeholder:text-muted-foreground/60 font-bold"
                             />
                         </div>
                     </div>
 
                     {/* Row 2: Container Type & Incoterm (2 Columns) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "85ms" }}>
                         <div className="space-y-1.5">
                             <Label className="text-xs font-medium text-foreground">
                                 Tipo de Contêiner <span className="text-rose-500">*</span>
                             </Label>
                             <Select value={containerType} onValueChange={setContainerType}>
-                                <SelectTrigger className="h-9 text-xs bg-card border-border rounded-lg">
+                                <SelectTrigger className="h-9 text-xs bg-card border-border rounded-lg transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                     <SelectValue placeholder="Selecione o tipo" />
                                 </SelectTrigger>
                                 <SelectContent className="bg-popover border border-border">
@@ -201,14 +201,14 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                     value={exchangeRate}
                                     onChange={(e) => setExchangeRate(e.target.value)}
                                     placeholder="5.60"
-                                    className="h-9 pl-9 text-xs font-mono bg-card border-border rounded-lg placeholder:text-muted-foreground font-medium"
+                                    className="h-9 pl-9 text-xs font-mono bg-card border-border rounded-lg transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none placeholder:text-muted-foreground font-medium"
                                 />
                             </div>
                         </div>
                     </div>
 
                     {/* Row 3: Origin Port & Destination (2 Columns) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "130ms" }}>
                         <div className="space-y-1.5">
                             <Label htmlFor="op-port" className="text-xs font-medium text-foreground">
                                 Porto de Origem <span className="text-[10px] text-muted-foreground font-normal">(Opcional)</span>
@@ -218,7 +218,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 placeholder="Ningbo (CN)"
                                 value={dispatchPort}
                                 onChange={(e) => setDispatchPort(e.target.value)}
-                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 font-medium"
+                                className="h-9 text-xs bg-card border-border rounded-lg transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none placeholder:text-muted-foreground/60 font-medium"
                             />
                         </div>
 
@@ -231,13 +231,13 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 placeholder="Ex: CD Itajaí (SC)"
                                 value={dispatchDestination}
                                 onChange={(e) => setDispatchDestination(e.target.value)}
-                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 font-medium"
+                                className="h-9 text-xs bg-card border-border rounded-lg transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none placeholder:text-muted-foreground/60 font-medium"
                             />
                         </div>
                     </div>
 
                     {/* Row 4: Logistics Operator & Incoterm (2 Columns) */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "175ms" }}>
                         <div className="space-y-1.5">
                             <Label htmlFor="op-operator" className="text-xs font-medium text-foreground">
                                 Operador Logístico / Despachante <span className="text-[10px] text-muted-foreground font-normal">(Opcional)</span>
@@ -247,7 +247,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 placeholder="Ex: Allog, GNH, DHL"
                                 value={dispatchCompany}
                                 onChange={(e) => setDispatchCompany(e.target.value)}
-                                className="h-9 text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground/60 font-medium"
+                                className="h-9 text-xs bg-card border-border rounded-lg transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none placeholder:text-muted-foreground/60 font-medium"
                             />
                         </div>
 
@@ -256,7 +256,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                                 Incoterm
                             </Label>
                             <Select value={incoterm} onValueChange={setIncoterm}>
-                                <SelectTrigger className="h-9 text-xs bg-card border-border rounded-lg">
+                                <SelectTrigger className="h-9 text-xs bg-card border-border rounded-lg transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                     <SelectValue placeholder="Selecione o incoterm" />
                                 </SelectTrigger>
                                 <SelectContent className="bg-popover border border-border">
@@ -271,7 +271,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                     </div>
 
                     {/* Row 5: Notes / Description */}
-                    <div className="space-y-1.5">
+                    <div className="space-y-1.5 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "220ms" }}>
                         <Label htmlFor="op-desc" className="text-xs font-medium text-foreground">
                             Observações / Notas da Carga
                         </Label>
@@ -281,19 +281,19 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                             value={description}
                             onChange={(e) => setDescription(e.target.value)}
                             rows={2}
-                            className="text-xs bg-card border-border rounded-lg placeholder:text-muted-foreground resize-none font-medium"
+                            className="text-xs bg-card border-border rounded-lg transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none placeholder:text-muted-foreground resize-none font-medium"
                         />
                     </div>
 
                     {/* ── Dialog Footer ── */}
-                    <div className="pt-2 border-t border-border flex items-center justify-end gap-2.5">
+                    <div className="pt-2 border-t border-border flex items-center justify-end gap-2.5 motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "265ms" }}>
                         <Button
                             type="button"
                             variant="outline"
                             size="sm"
                             onClick={() => onOpenChange(false)}
                             disabled={loading}
-                            className="h-8 max-sm:h-10 max-sm:flex-1 px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer"
+                            className="h-8 max-sm:h-10 max-sm:flex-1 px-3 text-xs font-medium bg-card border-border hover:bg-muted text-foreground rounded-lg cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none"
                         >
                             Cancelar
                         </Button>
@@ -301,7 +301,7 @@ export function CreateOperationDialog({ open, onOpenChange }: CreateOperationDia
                             type="submit"
                             size="sm"
                             disabled={loading}
-                            className="h-8 max-sm:h-10 max-sm:flex-1 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg flex items-center gap-1.5 cursor-pointer transition-colors"
+                            className="h-8 max-sm:h-10 max-sm:flex-1 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-100 rounded-lg flex items-center gap-1.5 cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none"
                         >
                             {loading ? (
                                 <>

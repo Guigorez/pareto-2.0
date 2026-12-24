@@ -84,7 +84,7 @@ function MonthPicker({ value, options, onChange }: {
                     <Calendar className="size-[15px] shrink-0" aria-hidden="true" />
                     <span className="truncate">{formatLabel(value)}</span>
                     <ChevronDown
-                        className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-180")}
+                        className={cn(styles.monthChevron, "size-3.5 shrink-0", open && styles.monthChevronOpen)}
                         aria-hidden="true"
                     />
                 </BareButton>
@@ -93,7 +93,7 @@ function MonthPicker({ value, options, onChange }: {
                 <div className="px-2 py-1 text-[11px] font-medium text-[var(--aurora-muted)]">
                     Selecione o mês
                 </div>
-                <div className="max-h-56 overflow-y-auto space-y-0.5 mt-1">
+                <div className={cn(styles.monthMenuList, "max-h-56 overflow-y-auto space-y-0.5 mt-1")}>
                     {options.map(m => {
                         const isSelected = m === value
                         return (
@@ -107,7 +107,8 @@ function MonthPicker({ value, options, onChange }: {
                                     setOpen(false)
                                 }}
                                 className={cn(
-                                    "text-xs transition-colors cursor-pointer text-left",
+                                    styles.monthOption,
+                                    "text-xs cursor-pointer text-left",
                                     isSelected
                                         ? "bg-[var(--aurora-hover)] text-[var(--aurora-ink)] font-semibold"
                                         : "text-[var(--aurora-muted)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)]"
@@ -926,7 +927,7 @@ export default function GoalsPage() {
                         </div>
 
                         {activeTab === 'tracking' && (
-                            <div role="tabpanel" aria-label="Acompanhamento">
+                            <div role="tabpanel" aria-label="Acompanhamento" className={styles.tabPanel}>
                                 <LunetaPerformanceChart
                                     periods={periods}
                                     products={products}
@@ -958,7 +959,7 @@ export default function GoalsPage() {
                         )}
 
                         {activeTab === 'monthly' && (
-                            <div role="tabpanel" aria-label="Meta mensal">
+                            <div role="tabpanel" aria-label="Meta mensal" className={styles.tabPanel}>
                                 <div className={styles.planLead}>
                                     <div>
                                         <h2>Meta mensal</h2>

@@ -6,6 +6,7 @@ import { ProductThumbnail } from "@/components/ui/product-thumbnail";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import styles from "./central-ads.module.css";
 import type { ProductProfileCatalogItem } from "@/hooks/use-product-profile";
 import {
   getAdsChannelMeta,
@@ -33,10 +34,10 @@ const FIELD_LABEL_CLASS =
   "grid min-w-0 gap-[7px] text-[12.5px] font-medium text-[var(--aurora-muted,#736f7e)]";
 
 const INPUT_CLASS =
-  "h-[40px] w-full min-w-0 rounded-[10px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] px-3 text-[13.5px] font-normal text-[var(--aurora-ink,#24212e)] outline-none transition-[border-color,box-shadow] placeholder:text-[var(--aurora-muted,#736f7e)] placeholder:opacity-60 focus:border-[var(--aurora-purple,#7753d9)] focus:ring-1 focus:ring-[var(--aurora-purple,#7753d9)]";
+  "h-[40px] w-full min-w-0 rounded-[10px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] px-3 text-[13.5px] font-normal text-[var(--aurora-ink,#24212e)] outline-none transition-[border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] placeholder:text-[var(--aurora-muted,#736f7e)] placeholder:opacity-60 focus:border-[var(--aurora-purple,#7753d9)] focus:ring-1 focus:ring-[var(--aurora-purple,#7753d9)] motion-reduce:transition-none";
 
 const POPOVER_CONTENT_CLASS =
-  "z-[80] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-panel,#fcfbfd)] p-0 text-[var(--aurora-ink,#24212e)] shadow-xl";
+  "z-[80] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-panel,#fcfbfd)] p-0 text-[var(--aurora-ink,#24212e)] shadow-xl duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0";
 
 export interface AdsNewPlanSubmitPayload {
   campaignName: string;
@@ -364,7 +365,7 @@ function AdsNewPlanForm({
   };
 
   return (
-    <form noValidate className="flex flex-col gap-4 md:gap-[17px]" onSubmit={handleSubmit}>
+    <form noValidate className={cn("flex flex-col gap-4 md:gap-[17px]", styles.dialogRise)} onSubmit={handleSubmit}>
       <div className="flex items-start justify-between gap-3">
         <DialogTitle className="text-[20px] font-semibold leading-none tracking-[-0.025em] text-[var(--aurora-ink,#24212e)]">
           Planejar campanha
@@ -372,7 +373,7 @@ function AdsNewPlanForm({
         <button
           type="button"
           onClick={onClose}
-          className="-mr-1 -mt-1 flex size-8 items-center justify-center rounded-full text-[20px] leading-none text-[var(--aurora-muted,#736f7e)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-ink,#24212e)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)]"
+          className="-mr-1 -mt-1 flex size-8 items-center justify-center rounded-full text-[20px] leading-none text-[var(--aurora-muted,#736f7e)] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover,#f6f5fa)] hover:text-[var(--aurora-ink,#24212e)] motion-safe:active:scale-90 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)]"
           aria-label="Fechar"
         >
           ×
@@ -415,10 +416,10 @@ function AdsNewPlanForm({
               aria-controls="ads-plan-product-options"
               aria-labelledby="ads-plan-product-label"
               className={cn(
-                "flex h-[47px] w-full min-w-0 items-center gap-2.5 rounded-[10px] border bg-[var(--aurora-canvas,#ffffff)] px-2.5 pr-3 text-left outline-none transition-[border-color,box-shadow]",
+                "flex h-[47px] w-full min-w-0 items-center gap-2.5 rounded-[10px] border bg-[var(--aurora-canvas,#ffffff)] px-2.5 pr-3 text-left outline-none transition-[border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.995] motion-reduce:transition-none",
                 productOpen
                   ? "border-[var(--aurora-purple,#7753d9)] ring-1 ring-[var(--aurora-purple,#7753d9)]"
-                  : "border-[var(--aurora-line,#eae8ee)] focus-visible:border-[var(--aurora-purple,#7753d9)] focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)]",
+                  : "border-[var(--aurora-line,#eae8ee)] hover:border-[var(--aurora-purple,#7753d9)]/45 focus-visible:border-[var(--aurora-purple,#7753d9)] focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)]",
               )}
             >
               {selectedProduct ? (
@@ -461,7 +462,7 @@ function AdsNewPlanForm({
               )}
               <ChevronDown
                 className={cn(
-                  "size-[15px] shrink-0 text-[var(--aurora-muted,#736f7e)] transition-transform",
+                  "size-[15px] shrink-0 text-[var(--aurora-muted,#736f7e)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                   productOpen && "rotate-180",
                 )}
                 aria-hidden="true"
@@ -477,7 +478,7 @@ function AdsNewPlanForm({
             )}
           >
             <div className="border-b border-[var(--aurora-line,#eae8ee)] p-2">
-              <div className="flex h-9 items-center gap-2 rounded-lg border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] px-2.5 focus-within:border-[var(--aurora-purple,#7753d9)] focus-within:ring-1 focus-within:ring-[var(--aurora-purple,#7753d9)]">
+              <div className="flex h-9 items-center gap-2 rounded-lg border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] px-2.5 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:border-[var(--aurora-purple,#7753d9)] focus-within:ring-1 focus-within:ring-[var(--aurora-purple,#7753d9)] motion-reduce:transition-none">
                 <Search
                   className="size-3.5 shrink-0 text-[var(--aurora-muted,#736f7e)]"
                   aria-hidden="true"
@@ -516,7 +517,7 @@ function AdsNewPlanForm({
                         setError(null);
                       }}
                       className={cn(
-                        "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors",
+                        "flex w-full items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99] motion-reduce:transition-none",
                         selected
                           ? "bg-[var(--aurora-tint,#f0ebff)] text-[var(--aurora-deep,#6842c2)]"
                           : "text-[var(--aurora-ink,#24212e)] hover:bg-[var(--aurora-hover,#f6f5fa)]",
@@ -545,7 +546,7 @@ function AdsNewPlanForm({
                         ) : null}
                       </span>
                       {selected ? (
-                        <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                        <Check className={cn("size-3.5 shrink-0", styles.dialogPop)} aria-hidden="true" />
                       ) : null}
                     </button>
                   );
@@ -578,9 +579,9 @@ function AdsNewPlanForm({
                   setError(null);
                 }}
                 className={cn(
-                  "flex h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-[10px] border px-2.5 text-[12px] font-medium leading-none tracking-[-0.01em] whitespace-nowrap transition-colors last:col-span-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)] md:h-[40px] md:text-[11.5px] md:last:col-span-1",
+                  "flex h-[42px] min-w-0 items-center justify-center gap-1.5 rounded-[10px] border px-2.5 text-[12px] font-medium leading-none tracking-[-0.01em] whitespace-nowrap transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-px motion-safe:active:scale-[0.97] motion-reduce:transition-none last:col-span-2 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)] md:h-[40px] md:text-[11.5px] md:last:col-span-1",
                   selected
-                    ? "border-[var(--aurora-purple,#7753d9)] bg-[var(--aurora-tint,#f0ebff)] text-[var(--aurora-deep,#6842c2)]"
+                    ? "border-[var(--aurora-purple,#7753d9)] bg-[var(--aurora-tint,#f0ebff)] text-[var(--aurora-deep,#6842c2)] shadow-[0_1px_2px_rgba(33,30,48,0.06)]"
                     : "border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] text-[var(--aurora-ink,#24212e)] hover:bg-[var(--aurora-hover,#f6f5fa)]",
                 )}
               >
@@ -626,16 +627,16 @@ function AdsNewPlanForm({
                 aria-controls="ads-plan-duration-options"
                 aria-labelledby="ads-plan-duration-label"
                 className={cn(
-                  "flex h-[40px] w-full min-w-0 items-center justify-between gap-2 rounded-[10px] border bg-[var(--aurora-canvas,#ffffff)] px-3 text-left text-[13.5px] font-normal text-[var(--aurora-ink,#24212e)] outline-none transition-[border-color,box-shadow]",
+                  "flex h-[40px] w-full min-w-0 items-center justify-between gap-2 rounded-[10px] border bg-[var(--aurora-canvas,#ffffff)] px-3 text-left text-[13.5px] font-normal text-[var(--aurora-ink,#24212e)] outline-none transition-[border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.995] motion-reduce:transition-none",
                   durationOpen
                     ? "border-[var(--aurora-purple,#7753d9)] ring-1 ring-[var(--aurora-purple,#7753d9)]"
-                    : "border-[var(--aurora-line,#eae8ee)] focus-visible:border-[var(--aurora-purple,#7753d9)] focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)]",
+                    : "border-[var(--aurora-line,#eae8ee)] hover:border-[var(--aurora-purple,#7753d9)]/45 focus-visible:border-[var(--aurora-purple,#7753d9)] focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)]",
                 )}
               >
                 <span className="truncate">{currentDurationOption.label}</span>
                 <ChevronDown
                   className={cn(
-                    "size-[15px] shrink-0 text-[var(--aurora-muted,#736f7e)] transition-transform",
+                    "size-[15px] shrink-0 text-[var(--aurora-muted,#736f7e)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
                     durationOpen && "rotate-180",
                   )}
                   aria-hidden="true"
@@ -670,7 +671,7 @@ function AdsNewPlanForm({
                         setError(null);
                       }}
                       className={cn(
-                        "flex h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[12.5px] transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)]",
+                        "flex h-9 w-full items-center justify-between gap-2 rounded-lg px-2.5 text-left text-[12.5px] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)]",
                         selected
                           ? "bg-[var(--aurora-tint,#f0ebff)] font-semibold text-[var(--aurora-deep,#6842c2)]"
                           : "text-[var(--aurora-ink,#24212e)] hover:bg-[var(--aurora-hover,#f6f5fa)]",
@@ -678,7 +679,7 @@ function AdsNewPlanForm({
                     >
                       <span>{option.label}</span>
                       {selected ? (
-                        <Check className="size-3.5 shrink-0" aria-hidden="true" />
+                        <Check className={cn("size-3.5 shrink-0", styles.dialogPop)} aria-hidden="true" />
                       ) : null}
                     </button>
                   );
@@ -690,7 +691,7 @@ function AdsNewPlanForm({
 
         <label className={FIELD_LABEL_CLASS}>
           Orçamento total
-          <span className="flex h-[40px] items-center rounded-[10px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] px-3 transition-[border-color,box-shadow] focus-within:border-[var(--aurora-purple,#7753d9)] focus-within:ring-1 focus-within:ring-[var(--aurora-purple,#7753d9)]">
+          <span className="flex h-[40px] items-center rounded-[10px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] px-3 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-within:border-[var(--aurora-purple,#7753d9)] focus-within:ring-1 focus-within:ring-[var(--aurora-purple,#7753d9)] motion-reduce:transition-none">
             <span className="shrink-0 text-[12.5px] text-[var(--aurora-muted,#736f7e)]">
               R$
             </span>
@@ -711,7 +712,7 @@ function AdsNewPlanForm({
         </label>
       </div>
 
-      <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-tint,#f0ebff)] px-4 py-3">
+      <div className="flex items-center justify-between gap-3 rounded-[10px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-tint,#f0ebff)] px-4 py-3 transition-[background-color,border-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
         <span className="min-w-0 truncate text-[12.5px] font-medium text-[var(--aurora-deep,#6842c2)]">
           {intervalLabel}
         </span>
@@ -749,14 +750,14 @@ function AdsNewPlanForm({
             type="button"
             onClick={onClose}
             disabled={busy}
-            className="h-10 flex-1 rounded-[10px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] px-4 text-[12.5px] font-medium text-[var(--aurora-ink,#24212e)] transition-colors hover:bg-[var(--aurora-hover,#f6f5fa)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)] disabled:cursor-not-allowed disabled:opacity-50 md:h-[38px] md:flex-none"
+            className="h-10 flex-1 rounded-[10px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] px-4 text-[12.5px] font-medium text-[var(--aurora-ink,#24212e)] transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover,#f6f5fa)] motion-safe:active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--aurora-purple,#7753d9)] disabled:cursor-not-allowed disabled:opacity-50 md:h-[38px] md:flex-none"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--aurora-purple,#7753d9)] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[var(--aurora-deep,#6842c2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple,#7753d9)]/40 disabled:cursor-not-allowed disabled:opacity-60 md:h-[38px] md:flex-none dark:bg-[var(--aurora-purple,#b095ff)] dark:text-[#221a3a] dark:hover:bg-[var(--aurora-deep,#c3aafa)]"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--aurora-purple,#7753d9)] px-4 text-[12.5px] font-semibold text-white transition-[background-color,color,box-shadow,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-deep,#6842c2)] motion-safe:active:scale-[0.98] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple,#7753d9)]/40 disabled:cursor-not-allowed disabled:opacity-60 md:h-[38px] md:flex-none dark:bg-[var(--aurora-purple,#b095ff)] dark:text-[#221a3a] dark:hover:bg-[var(--aurora-deep,#c3aafa)]"
           >
             {busy ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -798,7 +799,7 @@ export function AdsNewPlanDialog({
         aria-describedby={undefined}
         overlayClassName="bg-[#1c1828]/35 backdrop-blur-[3px]"
         style={auroraZoom && auroraZoom !== 1 ? { zoom: auroraZoom } : undefined}
-        className="max-w-[600px] gap-0 overflow-y-auto overscroll-contain rounded-[16px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] p-4 text-[var(--aurora-ink,#24212e)] shadow-2xl shadow-black/20 outline-none md:max-w-[600px] md:px-[28px] md:py-[26px]"
+        className="max-w-[600px] gap-0 overflow-y-auto overscroll-contain rounded-[16px] border border-[var(--aurora-line,#eae8ee)] bg-[var(--aurora-canvas,#ffffff)] p-4 text-[var(--aurora-ink,#24212e)] shadow-2xl shadow-black/20 outline-none duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0 md:max-w-[600px] md:px-[28px] md:py-[26px]"
       >
         {open ? (
           <AdsNewPlanForm

@@ -4,6 +4,7 @@ import { BareButton } from "@/components/ui/button"
 import React, { useState, useMemo, useEffect } from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
+import { AnimatePresence, motion, useReducedMotion, type MotionProps } from "framer-motion"
 import { AlertCircle, ArrowLeftRight, MessageSquare, X } from "lucide-react"
 import { DateRange } from "react-day-picker"
 import { differenceInCalendarDays, format } from "date-fns"
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils"
 import { buildLocationPipelineData } from "@/features/sales-dashboard/location"
 import { SalesDistributionCard } from "@/features/sales-dashboard/components/SalesDistributionCard"
 import { ChannelFilterMenu } from "@/features/sales-dashboard/components/ChannelFilterMenu"
+import { AURORA_EASE } from "@/components/aurora/AuroraMotion"
 import styles from "@/features/sales-dashboard/sales-dashboard.module.css"
 
 import {
@@ -59,7 +61,7 @@ const SalesTrendChart = dynamic(
     {
         ssr: false,
         loading: () => (
-            <div className={cn(styles.panel, "min-h-80 flex items-center justify-center text-xs text-muted-foreground")}>
+            <div className={cn(styles.panel, "min-h-80 flex items-center justify-center text-xs text-muted-foreground motion-safe:animate-pulse-soft")}>
                 Carregando evolução diária...
             </div>
         ),
@@ -76,6 +78,12 @@ const DEFAULT_CHART_PALETTE = [
 
 export default function SalesPage() {
     const chartPalette = DEFAULT_CHART_PALETTE
+    const reducedMotion = useReducedMotion() ?? false
+    const enterMotion = (delay = 0): MotionProps => ({
+        initial: reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 },
+        animate: { opacity: 1, y: 0 },
+        transition: reducedMotion ? { duration: 0 } : { duration: 0.42, ease: AURORA_EASE, delay },
+    })
     const { scenario } = useSandbox()
     const { activeCompanySlug } = useUserContext()
     const [channelCatalog, setChannelCatalog] = useState<{ scope: typeof activeCompanySlug; names: string[]; source?: DashboardResponse }>({ scope: activeCompanySlug, names: [] })
@@ -380,7 +388,7 @@ export default function SalesPage() {
     if (error || !data) {
         return (
             <div className={styles.dashboard}>
-                <div className={cn(styles.panel, styles.error)}>
+                <div className={cn(styles.panel, styles.error, "motion-safe:animate-enter-smooth")}>
                     <Alert variant="destructive" className="max-w-md mx-auto">
                         <AlertCircle className="h-4 w-4" />
                         <AlertTitle>Erro ao carregar dados</AlertTitle>
@@ -402,34 +410,62 @@ export default function SalesPage() {
     return (
         <div id="dashboard-content" className={styles.dashboard} data-aurora-full-bleed="true">
             <header className={styles.coast}>
-                <div className={styles.coastVista} aria-hidden="true">
+                <motion.div
+                    className={styles.coastVista}
+                    aria-hidden="true"
+                    initial={{ opacity: 0, scale: reducedMotion ? 1 : 1.03 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={reducedMotion ? { duration: 0 } : { duration: 0.76, ease: AURORA_EASE }}
+                >
                     <div style={{ backgroundImage: "url(/aurora/paisagens/vendas-claro.svg)" }} />
                     <div style={{ backgroundImage: "url(/aurora/paisagens/vendas-escuro.svg)" }} />
-                </div>
+                </motion.div>
                 <div className={styles.coastScrim} aria-hidden="true" />
 
                 <div className={styles.coastCopy}>
-                    <div className={styles.coastTitle}>
+                    <motion.div
+                        className={styles.coastTitle}
+                        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: AURORA_EASE, delay: 0.04 }}
+                    >
                         <h1>Vendas</h1>
                         <span className={styles.coastDivider} aria-hidden="true" />
                         <Link
                             href="/tarefas?tab=colaboracao&canal=comercial"
-                            className={styles.teamButton}
+                            className={cn(styles.teamButton, "group")}
                             title="Conversar em #comercial"
                             aria-label="Conversar no canal comercial em Tarefas"
                         >
-                            <MessageSquare className="size-3.5" aria-hidden="true" />
+                            <MessageSquare
+                                className="size-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-6 group-active:scale-90 motion-reduce:transition-none motion-reduce:transform-none"
+                                aria-hidden="true"
+                            />
                             <span>comercial</span>
                         </Link>
-                        {isUpdating && (
-                            <span className={styles.updating}>
-                                <Spinner size="xs" variant="current" />
-                                Atualizando…
-                            </span>
-                        )}
-                    </div>
+                        <AnimatePresence initial={false}>
+                            {isUpdating && (
+                                <motion.span
+                                    key="sales-updating"
+                                    className={styles.updating}
+                                    initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -4 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    exit={reducedMotion ? { opacity: 0 } : { opacity: 0, x: -4 }}
+                                    transition={reducedMotion ? { duration: 0 } : { duration: 0.22, ease: AURORA_EASE }}
+                                >
+                                    <Spinner size="xs" variant="current" />
+                                    Atualizando…
+                                </motion.span>
+                            )}
+                        </AnimatePresence>
+                    </motion.div>
 
-                    <div className={styles.coastTools}>
+                    <motion.div
+                        className={styles.coastTools}
+                        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: AURORA_EASE, delay: 0.1 }}
+                    >
                         <div className={styles.coastDateFilter}>
                             <DateFilterPopover
                                 open={calendarOpen}
@@ -470,9 +506,12 @@ export default function SalesPage() {
                             aria-label={isComparing ? "Desativar comparação com o período anterior" : "Comparar com o período anterior"}
                             onClick={() => setIsComparing((prev) => !prev)}
                             title="Comparar com o período anterior"
-                            className={cn(styles.coastButton, isComparing && styles.coastButtonToggled)}
+                            className={cn(styles.coastButton, "group", isComparing && styles.coastButtonToggled)}
                         >
-                            <ArrowLeftRight className="size-[15px]" aria-hidden="true" />
+                            <ArrowLeftRight
+                                className="size-[15px] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 group-active:scale-90 motion-reduce:transition-none motion-reduce:transform-none"
+                                aria-hidden="true"
+                            />
                             <span>Comparar</span>
                         </BareButton>
 
@@ -483,49 +522,70 @@ export default function SalesPage() {
                             iconOnly
                             triggerClassName={cn(styles.coastButton, styles.coastButtonSquare)}
                         />
-                    </div>
+                    </motion.div>
                 </div>
             </header>
 
             <div className={styles.commercialBody}>
-                {selectedChannels.length > 0 && (
-                    <div className={styles.activeFilters} aria-label="Canais selecionados">
-                        {selectedChannels.map((channel) => (
-                            <span key={channel} className={styles.filterChip}>
-                                {channel}
-                                <BareButton type="button" aria-label={`Remover filtro do canal ${channel}`} onClick={() => handleToggleChannel(channel)}><X className="size-3" /></BareButton>
-                            </span>
-                        ))}
-                        <BareButton type="button" className={styles.clearFilters} onClick={handleClearChannels}>Limpar canais</BareButton>
-                    </div>
-                )}
+                <AnimatePresence initial={false}>
+                    {selectedChannels.length > 0 && (
+                        <motion.div
+                            key="active-filters"
+                            className={styles.activeFilters}
+                            aria-label="Canais selecionados"
+                            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                            transition={reducedMotion ? { duration: 0 } : { duration: 0.24, ease: AURORA_EASE }}
+                        >
+                            {selectedChannels.map((channel, index) => (
+                                <span
+                                    key={channel}
+                                    className={styles.filterChip}
+                                    style={reducedMotion ? undefined : { animationDelay: `${Math.min(index, 6) * 32}ms` }}
+                                >
+                                    {channel}
+                                    <BareButton type="button" aria-label={`Remover filtro do canal ${channel}`} onClick={() => handleToggleChannel(channel)}><X className="size-3" /></BareButton>
+                                </span>
+                            ))}
+                            <BareButton type="button" className={styles.clearFilters} onClick={handleClearChannels}>Limpar canais</BareButton>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
 
-                <SalesKpiGrid
-                    currentItems={currentItems}
-                    avgOrdersPerDay={avgOrdersPerDay}
-                    avgTicket={avgTicket}
-                    comparisonLabel={comparisonLabel}
-                    currentMargin={currentMargin}
-                    currentOrders={currentOrders}
-                    dateFilter={dateFilter}
-                    firstCardSubtitle={firstCardSubtitle}
-                    isComparing={isComparing}
-                    marginGrowth={marginGrowth}
-                    netProfitCalc={netProfitCalc}
-                    ordersGrowth={ordersGrowth}
-                    prevAvgTicket={prevAvgTicket}
-                    prevKpisOrders={prevKpis?.total_orders || prevKpis?.total_items || 0}
-                    prevMargin={prevMargin}
-                    revenue={revenue}
-                    revenueGrowth={revenueGrowth}
-                    ticketGrowth={ticketGrowth}
-                    isUpdating={isUpdating}
-                    chartMetric={chartMetric}
-                    onChartMetricChange={handleChartMetricChange}
-                />
+                <motion.div {...enterMotion(0.08)}>
+                    <SalesKpiGrid
+                        currentItems={currentItems}
+                        avgOrdersPerDay={avgOrdersPerDay}
+                        avgTicket={avgTicket}
+                        comparisonLabel={comparisonLabel}
+                        currentMargin={currentMargin}
+                        currentOrders={currentOrders}
+                        dateFilter={dateFilter}
+                        firstCardSubtitle={firstCardSubtitle}
+                        isComparing={isComparing}
+                        marginGrowth={marginGrowth}
+                        netProfitCalc={netProfitCalc}
+                        ordersGrowth={ordersGrowth}
+                        prevAvgTicket={prevAvgTicket}
+                        prevKpisOrders={prevKpis?.total_orders || prevKpis?.total_items || 0}
+                        prevMargin={prevMargin}
+                        revenue={revenue}
+                        revenueGrowth={revenueGrowth}
+                        ticketGrowth={ticketGrowth}
+                        isUpdating={isUpdating}
+                        chartMetric={chartMetric}
+                        onChartMetricChange={handleChartMetricChange}
+                    />
+                </motion.div>
 
                 {(visibleCharts.trend || hasDistribution) && (
-                    <div className={cn(styles.analysis, (!visibleCharts.trend || !hasDistribution) && styles.analysisSolo)}>
+                    <motion.div
+                        className={cn(styles.analysis, (!visibleCharts.trend || !hasDistribution) && styles.analysisSolo)}
+                        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={reducedMotion ? { duration: 0 } : { duration: 0.46, ease: AURORA_EASE, delay: 0.14 }}
+                    >
                         {visibleCharts.trend && (
                             <SalesTrendChart
                                 chartSeries={chartSeries}
@@ -551,28 +611,30 @@ export default function SalesPage() {
                                 onSelectChannel={handleToggleChannel}
                             />
                         )}
-                    </div>
+                    </motion.div>
                 )}
 
-                <SalesProductsTable
-                    dataUpdatedAt={dataUpdatedAt}
-                    endDate={endDate}
-                    products={data.top_products || []}
-                    startDate={startDate}
-                    isUpdating={isUpdating}
-                    productSearch={productSearch}
-                    onProductSearchChange={setProductSearch}
-                    hideSearch={false}
-                    selectedChannels={selectedChannels}
-                    exportAction={
-                        <ExportMenu
-                            onExportExcel={handleExportExcel}
-                            onExportImage={handleExportImage}
-                            isCapturing={isCapturing}
-                            iconOnly
-                        />
-                    }
-                />
+                <motion.div {...enterMotion(0.2)}>
+                    <SalesProductsTable
+                        dataUpdatedAt={dataUpdatedAt}
+                        endDate={endDate}
+                        products={data.top_products || []}
+                        startDate={startDate}
+                        isUpdating={isUpdating}
+                        productSearch={productSearch}
+                        onProductSearchChange={setProductSearch}
+                        hideSearch={false}
+                        selectedChannels={selectedChannels}
+                        exportAction={
+                            <ExportMenu
+                                onExportExcel={handleExportExcel}
+                                onExportImage={handleExportImage}
+                                isCapturing={isCapturing}
+                                iconOnly
+                            />
+                        }
+                    />
+                </motion.div>
             </div>
         </div>
     )

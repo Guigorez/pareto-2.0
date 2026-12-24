@@ -4,6 +4,10 @@
  */
 
 .workspace {
+  --tasks-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tasks-dur-fast: 160ms;
+  --tasks-dur: 240ms;
+
   container-type: inline-size;
   width: 100%;
   min-height: 100%;
@@ -68,14 +72,25 @@
   line-height: 1.35;
   white-space: nowrap;
   cursor: pointer;
+  transform-origin: center;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    box-shadow 220ms var(--tasks-ease),
+    transform 200ms var(--tasks-ease);
 }
 
 .viewBtn:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.viewBtn:not(.viewBtnActive):hover {
+  transform: translateY(-1px);
+}
+
+.viewBtn:active {
+  transform: scale(0.96);
+  transition-duration: 90ms;
 }
 
 .viewBtnActive {
@@ -111,10 +126,13 @@
   font-weight: 500;
   line-height: 1.35;
   cursor: pointer;
+  transform-origin: center;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    border-color 140ms ease;
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    border-color var(--tasks-dur-fast) var(--tasks-ease),
+    box-shadow 220ms var(--tasks-ease),
+    transform 200ms var(--tasks-ease);
 }
 
 .onlyMineBtn:hover,
@@ -122,6 +140,16 @@
   color: var(--aurora-deep, #6842c2);
   background: var(--aurora-tint, #f0ebff);
   border-color: var(--aurora-tint, #f0ebff);
+}
+
+.onlyMineBtn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgb(33 30 48 / 8%);
+}
+
+.onlyMineBtn:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 90ms;
 }
 
 /* Search input matching prototype `.catalog-query` */
@@ -152,8 +180,8 @@
   font-size: 12.5px;
   outline: none;
   transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease;
+    border-color var(--tasks-dur-fast) var(--tasks-ease),
+    box-shadow 220ms var(--tasks-ease);
 }
 
 .searchInput::placeholder {
@@ -178,11 +206,21 @@
   background: transparent;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
+  transition:
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .searchClear:hover {
   color: var(--aurora-ink, #24212e);
   background: var(--aurora-hover, #f6f5fa);
+  transform: scale(1.06);
+}
+
+.searchClear:active {
+  transform: scale(0.9);
+  transition-duration: 80ms;
 }
 
 /* Banner Area Filter dropdown — portaled to <body> so the banner's overflow
@@ -211,6 +249,7 @@
   box-shadow:
     0 10px 28px -6px rgb(28 19 46 / 18%),
     0 2px 6px rgb(28 19 46 / 6%);
+  animation: tasksPortalMenuIn 200ms var(--tasks-ease) backwards;
 }
 
 .areaDropdownItem {
@@ -227,11 +266,20 @@
   font-weight: 480;
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition:
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .areaDropdownItem:hover {
   background: var(--aurora-hover, #f6f5fa);
+  transform: translateX(2px);
+}
+
+.areaDropdownItem:active {
+  transform: translateX(1px) scale(0.98);
+  transition-duration: 80ms;
 }
 
 .areaDropdownItemActive {
@@ -250,6 +298,7 @@
   display: grid;
   gap: clamp(10px, 1.4cqw, 20px);
   align-items: stretch;
+  animation: tasksStageIn 380ms var(--tasks-ease) backwards;
 }
 
 .lane {
@@ -262,8 +311,11 @@
   background: color-mix(in srgb, var(--stage) 4%, var(--aurora-panel, #fcfbfd));
   min-height: clamp(355px, 38cqw, 516px);
   transition:
-    background-color 150ms ease,
-    outline-color 150ms ease;
+    background-color 180ms var(--tasks-ease),
+    outline-color 180ms var(--tasks-ease),
+    border-radius 220ms var(--tasks-ease),
+    box-shadow 220ms var(--tasks-ease);
+  animation: tasksLaneIn 420ms var(--tasks-ease) backwards;
 }
 
 @container (min-width: 611px) {
@@ -331,6 +383,7 @@
   background: var(--aurora-tint, #f0ebff);
   outline: 1.5px dashed var(--aurora-purple, #7753d9);
   outline-offset: -1.5px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aurora-purple, #7753d9) 10%, transparent);
 }
 
 .laneFolded {
@@ -357,6 +410,22 @@
   font-weight: 565;
   letter-spacing: -0.014em;
   cursor: pointer;
+  transition:
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
+}
+
+.laneTitleBtn:hover {
+  color: var(--aurora-deep, #6842c2);
+}
+
+.laneTitleBtn:active {
+  transform: scale(0.97);
+  transition-duration: 80ms;
+}
+
+.laneTitleBtn:hover .laneChevron {
+  color: var(--aurora-deep, #6842c2);
 }
 
 .laneFolded .laneTitleBtn {
@@ -373,6 +442,7 @@
 .laneChevron {
   color: var(--aurora-soft, #8a8696);
   flex: none;
+  transition: color var(--tasks-dur-fast) var(--tasks-ease);
 }
 
 .laneCount {
@@ -402,14 +472,22 @@
   background: transparent;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
+  transform-origin: center;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .laneAddIcon:hover {
   background: var(--aurora-canvas, #fff);
   color: var(--aurora-ink, #24212e);
+  transform: scale(1.08);
+}
+
+.laneAddIcon:active {
+  transform: scale(0.9);
+  transition-duration: 80ms;
 }
 
 /* Task Card */
@@ -422,10 +500,13 @@
   box-shadow:
     0 2px 3px #2c1b4607,
     0 5px 10px -5px #2c1b460e;
+  transform-origin: center;
   transition:
-    border-color 160ms ease,
-    box-shadow 160ms ease,
-    opacity 160ms ease;
+    border-color 200ms var(--tasks-ease),
+    box-shadow var(--tasks-dur) var(--tasks-ease),
+    opacity 200ms var(--tasks-ease),
+    transform var(--tasks-dur) var(--tasks-ease);
+  animation: tasksCardIn 360ms var(--tasks-ease) backwards;
 }
 
 :global(.dark) .card,
@@ -433,13 +514,28 @@
   box-shadow: 0 2px 6px rgb(0 0 0 / 24%);
 }
 
-.card:hover {
+.card:not(.cardDragging):has(> .cardMain:hover) {
+  transform: translateY(-2px);
   border-color: color-mix(in srgb, var(--stage, var(--aurora-purple, #7753d9)), var(--aurora-line, #eae8ee) 55%);
-  box-shadow: 0 4px 13px #34205210;
+  box-shadow: 0 6px 18px -6px #34205224;
+}
+
+:global(.dark) .card:not(.cardDragging):has(> .cardMain:hover),
+:global([data-theme="dark"]) .card:not(.cardDragging):has(> .cardMain:hover) {
+  box-shadow: 0 8px 20px -8px rgb(0 0 0 / 55%);
+}
+
+.card:not(.cardDragging):has(> .cardMain:active) {
+  transform: translateY(0) scale(0.985);
+  box-shadow:
+    0 1px 3px #2c1b460a,
+    0 2px 6px -2px #2c1b460f;
+  transition-duration: 90ms;
 }
 
 .cardDragging {
   opacity: 0.4;
+  transform: none;
 }
 
 /* Pointer-driven drag ghost. It is portaled to <body>, so lanes and the shell's
@@ -471,6 +567,9 @@
   opacity: 0.97;
   transform: rotate(1.1deg);
   cursor: grabbing;
+  transition: box-shadow 220ms var(--tasks-ease);
+  animation: tasksGhostIn 220ms var(--tasks-ease) backwards;
+  will-change: transform;
 }
 
 .dragOverlayCard .cardFooter {
@@ -601,18 +700,30 @@
   background: color-mix(in srgb, var(--aurora-canvas, #fff) 80%, transparent);
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
+  transform-origin: center;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .cardMoreBtnWithCover {
   top: calc(clamp(68px, 7.5cqw, 100px) + 15px);
 }
 
-.cardMoreBtn:hover {
+.cardMoreBtn:hover,
+.cardMoreBtn[aria-expanded="true"] {
   background: var(--aurora-tint, #f0ebff);
   color: var(--aurora-deep, #6842c2);
+}
+
+.cardMoreBtn:hover {
+  transform: scale(1.08);
+}
+
+.cardMoreBtn:active {
+  transform: scale(0.9);
+  transition-duration: 80ms;
 }
 
 /* Floating card context menu + table status menu */
@@ -631,6 +742,8 @@
   box-shadow:
     0 12px 30px -6px rgb(28 19 46 / 20%),
     0 2px 6px rgb(28 19 46 / 8%);
+  transform-origin: top right;
+  animation: tasksMenuIn 180ms var(--tasks-ease) backwards;
 }
 
 .cardMenuWithCover {
@@ -669,11 +782,20 @@
   text-align: left;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition:
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .cardMenuItem:hover {
   background: var(--aurora-hover, #f6f5fa);
+  transform: translateX(2px);
+}
+
+.cardMenuItem:active {
+  transform: translateX(1px) scale(0.98);
+  transition-duration: 80ms;
 }
 
 .cardMenuItemDanger {
@@ -711,13 +833,20 @@
   font-weight: 480;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .addCardBtn:hover {
   background: var(--aurora-canvas, #fff);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+}
+
+.addCardBtn:active {
+  transform: translateY(0) scale(0.98);
+  transition-duration: 80ms;
 }
 
 /* Shared area label (.job-label) */
@@ -744,6 +873,7 @@
 .tableWrap {
   width: 100%;
   min-width: 0;
+  animation: tasksStageIn 360ms var(--tasks-ease) backwards;
 }
 
 .tableHeader,
@@ -774,6 +904,8 @@
   border-bottom: 1px solid var(--aurora-line, #eae8ee);
   border-radius: 0;
   font-size: 13px;
+  transition: background-color var(--tasks-dur-fast) var(--tasks-ease);
+  animation: tasksRowIn 320ms var(--tasks-ease) backwards;
 }
 
 .tableRow > * {
@@ -806,11 +938,18 @@
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition:
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .jobCell:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.jobCell:active {
+  transform: scale(0.985);
+  transition-duration: 80ms;
 }
 
 .tableTitleBtn {
@@ -855,11 +994,18 @@
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition:
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .statusCellBtn:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.statusCellBtn:active {
+  transform: scale(0.97);
+  transition-duration: 80ms;
 }
 
 .statusIcon,
@@ -886,16 +1032,27 @@
   background: transparent;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
-  transition: color 140ms ease;
+  transition:
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .rowChevron:hover {
+  background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+  transform: translateX(2px);
+}
+
+.rowChevron:active {
+  transform: translateX(1px) scale(0.9);
+  transition-duration: 80ms;
 }
 
 /* Lista view */
 .listGroup {
   margin-top: var(--body-pad);
+  animation: tasksStageIn 380ms var(--tasks-ease) backwards;
 }
 
 .sectionHead {
@@ -947,13 +1104,20 @@
   font-weight: 525;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .addTaskBtn:hover {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+}
+
+.addTaskBtn:active {
+  transform: translateY(0) scale(0.96);
+  transition-duration: 80ms;
 }
 
 .listRow {
@@ -966,6 +1130,8 @@
   padding: 9px 1px;
   border-bottom: 1px solid var(--aurora-line, #eae8ee);
   font-size: 13.5px;
+  transition: background-color var(--tasks-dur-fast) var(--tasks-ease);
+  animation: tasksRowIn 320ms var(--tasks-ease) backwards;
 }
 
 .listCheck {
@@ -980,14 +1146,22 @@
   background: transparent;
   color: var(--aurora-canvas, #fff);
   cursor: pointer;
+  transform-origin: center;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease;
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    border-color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .listCheck:hover {
   border-color: var(--aurora-deep, #6842c2);
   background: var(--aurora-tint, #f0ebff);
+  transform: scale(1.08);
+}
+
+.listCheck:active {
+  transform: scale(0.88);
+  transition-duration: 80ms;
 }
 
 .listCheckDone,
@@ -1011,11 +1185,18 @@
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition:
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    transform 180ms var(--tasks-ease);
 }
 
 .listTitleBtn:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.listTitleBtn:active {
+  transform: scale(0.985);
+  transition-duration: 80ms;
 }
 
 .listTitleBtn.listTitleDone {
@@ -1051,6 +1232,7 @@
   text-align: center;
   color: var(--aurora-muted, #736f7e);
   font-size: 13px;
+  animation: tasksEmptyIn 380ms var(--tasks-ease) backwards;
 }
 
 .emptyIcon {
@@ -1087,14 +1269,25 @@
   font-weight: 480;
   box-shadow: 0 1px 2px #211e3010;
   cursor: pointer;
+  transform-origin: center;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color var(--tasks-dur-fast) var(--tasks-ease),
+    color var(--tasks-dur-fast) var(--tasks-ease),
+    border-color var(--tasks-dur-fast) var(--tasks-ease),
+    box-shadow 220ms var(--tasks-ease),
+    transform 200ms var(--tasks-ease);
 }
 
 .emptyAction:hover {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgb(33 30 48 / 8%);
+}
+
+.emptyAction:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 80ms;
 }
 
 /* Stage tokens (status picker + icons) */
@@ -1402,7 +1595,16 @@
     font-weight: 500;
     line-height: 1.2;
     white-space: nowrap;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    transition:
+      background-color var(--tasks-dur-fast) var(--tasks-ease),
+      border-color var(--tasks-dur-fast) var(--tasks-ease),
+      color var(--tasks-dur-fast) var(--tasks-ease),
+      transform 180ms var(--tasks-ease);
+  }
+
+  .mobileLaneTab:active {
+    transform: scale(0.96);
+    transition-duration: 80ms;
   }
 
   .mobileLaneTab svg {
@@ -1708,7 +1910,9 @@
     height: 22px;
     border: 1.5px solid #bcb6c7;
     border-radius: 50%;
-    transition: background-color 140ms ease, border-color 140ms ease;
+    transition:
+      background-color var(--tasks-dur-fast) var(--tasks-ease),
+      border-color var(--tasks-dur-fast) var(--tasks-ease);
   }
 
   .listCheckDone,
@@ -1807,5 +2011,167 @@
 
   .listRow {
     grid-template-columns: 42px minmax(0, 1fr) 28px;
+  }
+}
+
+/* Motion — mesma curva assinatura do Aurora Work */
+@keyframes tasksStageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tasksLaneIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tasksCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tasksRowIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tasksEmptyIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tasksMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tasksPortalMenuIn {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@keyframes tasksGhostIn {
+  from {
+    opacity: 0;
+    transform: rotate(1.1deg) scale(0.96);
+  }
+  to {
+    opacity: 0.97;
+    transform: rotate(1.1deg) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace *,
+  .workspace *::before,
+  .workspace *::after,
+  .areaDropdownMenu,
+  .areaDropdownMenu *,
+  .areaDropdownMenu *::before,
+  .areaDropdownMenu *::after,
+  .dragOverlayCard * {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .areaDropdownMenu,
+  .dragOverlayCard {
+    animation: none;
+    transition-duration: 0.01ms !important;
+  }
+
+  .board,
+  .lane,
+  .card,
+  .tableWrap,
+  .tableRow,
+  .listGroup,
+  .listRow,
+  .emptyState,
+  .cardMenu,
+  .statusMenu,
+  .areaDropdownMenu,
+  .dragOverlayCard {
+    animation: none;
+  }
+
+  .viewBtn:hover,
+  .viewBtn:active,
+  .onlyMineBtn:hover,
+  .onlyMineBtn:active,
+  .searchClear:hover,
+  .searchClear:active,
+  .areaDropdownItem:hover,
+  .areaDropdownItem:active,
+  .laneTitleBtn:active,
+  .laneAddIcon:hover,
+  .laneAddIcon:active,
+  .card:not(.cardDragging):has(> .cardMain:hover),
+  .card:not(.cardDragging):has(> .cardMain:active),
+  .cardMoreBtn:hover,
+  .cardMoreBtn:active,
+  .cardMenuItem:hover,
+  .cardMenuItem:active,
+  .addCardBtn:hover,
+  .addCardBtn:active,
+  .jobCell:active,
+  .statusCellBtn:active,
+  .rowChevron:hover,
+  .rowChevron:active,
+  .addTaskBtn:hover,
+  .addTaskBtn:active,
+  .listCheck:hover,
+  .listCheck:active,
+  .listTitleBtn:active,
+  .emptyAction:hover,
+  .emptyAction:active,
+  .mobileLaneTab:active {
+    transform: none;
   }
 }

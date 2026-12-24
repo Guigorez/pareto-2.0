@@ -15,7 +15,14 @@ const auroraIcons: NonNullable<ToasterProps["icons"]> = {
     error: <XCircle size={15} aria-hidden="true" />,
     warning: <AlertTriangle size={15} aria-hidden="true" />,
     info: <Info size={15} aria-hidden="true" />,
-    loading: <Loader2 size={15} className="animate-spin" aria-hidden="true" />,
+    loading: (
+        <Loader2
+            size={15}
+            className="animate-spin motion-reduce:animate-none"
+            style={{ animationDuration: "0.85s", animationTimingFunction: "cubic-bezier(0.55, 0.05, 0.35, 0.95)" }}
+            aria-hidden="true"
+        />
+    ),
 }
 
 const Toaster = ({

@@ -112,10 +112,10 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl text-foreground">
+            <DialogContent className="sm:max-w-xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-[#131316] border border-zinc-200/80 dark:border-zinc-800/80 rounded-xl shadow-xl text-foreground duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0">
                 <DialogHeader className="p-5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex-shrink-0">
                     <DialogTitle className="flex items-center gap-2 text-base font-semibold text-foreground">
-                        <Tag className="w-4 h-4 text-indigo-500" />
+                        <Tag className="w-4 h-4 text-indigo-500 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transform-none" />
                         <span>Gestão de Categorias Financeiras</span>
                     </DialogTitle>
                     <DialogDescription className="text-xs text-muted-foreground">
@@ -126,7 +126,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                 <div className="flex-1 overflow-y-auto p-5 flex flex-col gap-4">
                     {/* Form Area */}
                     {isFormOpen ? (
-                        <div className="card-surface-elevated bg-zinc-50/70 dark:bg-[#18181b] p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 space-y-3">
+                        <div className="card-surface-elevated bg-zinc-50/70 dark:bg-[#18181b] p-4 rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 space-y-3 animate-enter-smooth motion-reduce:animate-none">
                             <h3 className="font-semibold text-xs text-foreground">
                                 {editingCategory ? "Editar Categoria" : "Nova Categoria"}
                             </h3>
@@ -137,7 +137,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                         value={name}
                                         onChange={(e) => setName(e.target.value)}
                                         placeholder="Ex: Água, Luz, Internet, Fornecedores..."
-                                        className="h-8 text-xs bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80"
+                                        className="h-8 text-xs bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                     />
                                 </div>
                                 <div className="space-y-1.5 w-[70px]">
@@ -146,19 +146,19 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                         type="color"
                                         value={color}
                                         onChange={(e) => setColor(e.target.value)}
-                                        className="h-8 p-1 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 cursor-pointer"
+                                        className="h-8 p-1 bg-white dark:bg-[#131316] border-zinc-200/80 dark:border-zinc-800/80 cursor-pointer transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 motion-reduce:transform-none"
                                     />
                                 </div>
                             </div>
                             <div className="flex justify-end gap-2 pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60">
-                                <Button variant="outline" onClick={resetForm} size="sm">
+                                <Button variant="outline" onClick={resetForm} size="sm" className="active:scale-[0.97] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transform-none">
                                     Cancelar
                                 </Button>
                                 <Button 
                                     onClick={handleSave} 
                                     size="sm" 
                                     disabled={isCreating || isUpdating}
-                                    className="gap-1.5"
+                                    className="gap-1.5 active:scale-[0.97] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transform-none"
                                 >
                                     {(isCreating || isUpdating) && <Spinner size="xs" variant="inverted" />}
                                     Salvar Categoria
@@ -166,11 +166,11 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                             </div>
                         </div>
                     ) : (
-                        <div className="flex justify-end">
+                        <div className="flex justify-end animate-enter-smooth motion-reduce:animate-none">
                             <Button 
                                 onClick={() => setIsFormOpen(true)} 
                                 size="sm" 
-                                className="gap-1.5"
+                                className="gap-1.5 active:scale-[0.97] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transform-none"
                             >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>Adicionar Categoria</span>
@@ -204,11 +204,15 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                         </TableCell>
                                     </TableRow>
                                 ) : (
-                                    categories.map((category) => (
-                                        <TableRow key={category.id} className="hover:bg-muted/30 transition-colors">
+                                    categories.map((category, index) => (
+                                        <TableRow
+                                            key={category.id}
+                                            className="hover:bg-muted/30 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] animate-enter-smooth motion-reduce:animate-none"
+                                            style={{ animationDelay: `${Math.min(index * 26, 208)}ms` }}
+                                        >
                                             <TableCell className="px-3 py-2.5">
                                                 <div
-                                                    className="w-3.5 h-3.5 rounded-full border border-black/10"
+                                                    className="w-3.5 h-3.5 rounded-full border border-black/10 transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                                                     style={{ backgroundColor: category.color || "#64748b" }}
                                                 />
                                             </TableCell>
@@ -220,7 +224,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="w-8 h-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer"
+                                                        className="w-8 h-8 text-muted-foreground hover:text-foreground hover:bg-muted rounded-md cursor-pointer transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 motion-reduce:transform-none"
                                                         onClick={() => handleOpenEdit(category)}
                                                     >
                                                         <Edit2 className="w-3.5 h-3.5" />
@@ -228,7 +232,7 @@ export function CategoryManagementModal({ isOpen, onOpenChange, initialMode = "l
                                                     <Button
                                                         variant="ghost"
                                                         size="icon"
-                                                        className="w-8 h-8 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md cursor-pointer"
+                                                        className="w-8 h-8 text-muted-foreground hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-md cursor-pointer transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 motion-reduce:transform-none"
                                                         onClick={() => setCategoryToDelete(category)}
                                                     >
                                                         <Trash2 className="w-3.5 h-3.5" />

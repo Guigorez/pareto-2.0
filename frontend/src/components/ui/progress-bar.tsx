@@ -65,7 +65,12 @@ function ProgressBar({
       {...props}
     >
       <div
-        className={cn("h-full rounded-full transition-all duration-300", colorClass, indicatorClassName)}
+        className={cn(
+          "relative h-full overflow-hidden rounded-full transition-[width] duration-[520ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[width] motion-reduce:transition-none",
+          "after:pointer-events-none after:absolute after:inset-0 after:rounded-full after:bg-gradient-to-r after:from-transparent after:via-white/25 after:to-transparent after:opacity-70",
+          colorClass,
+          indicatorClassName
+        )}
         style={{ width: `${percentage}%` }}
       />
     </div>

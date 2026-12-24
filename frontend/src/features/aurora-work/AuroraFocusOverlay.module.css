@@ -11,6 +11,12 @@
   background: linear-gradient(180deg, #110f25 0%, #161224 42%, #292550 76%, #453159 100%);
   color: #fff5e6;
   outline: none;
+  transform-origin: 50% 46%;
+  will-change: opacity, transform, filter;
+}
+
+.overlayLeaving {
+  pointer-events: none;
 }
 
 .topbar {
@@ -25,6 +31,7 @@
   min-height: 0;
   overflow: hidden;
   container-type: size;
+  isolation: isolate;
 }
 
 .backdropLayer {
@@ -32,6 +39,8 @@
   inset: 0;
   pointer-events: none;
   user-select: none;
+  transform-origin: 56% 40%;
+  will-change: transform;
 }
 
 .backdropLayer > * {
@@ -71,17 +80,109 @@
   font-size: 15px;
   font-weight: 480;
   letter-spacing: -0.01em;
+  transition: color 420ms ease;
+}
+
+.eyebrowLive {
+  color: #f3dfc1;
+}
+
+.timerStage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin: clamp(8px, 1.6cqh, 18px) 0 clamp(14px, 2.6cqh, 28px);
+}
+
+.dial {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(280px, 56cqh, 560px);
+  max-width: 94vw;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.dialTrack {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.07);
+  stroke-width: 0.7;
+}
+
+.dialTick {
+  stroke: rgba(255, 245, 230, 0.15);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  transition:
+    stroke 320ms ease,
+    stroke-width 320ms ease,
+    opacity 320ms ease;
+}
+
+.dialTickMajor {
+  stroke: rgba(255, 245, 230, 0.26);
+  stroke-width: 1.5;
+}
+
+.dialTickLit {
+  stroke: rgba(251, 227, 181, 0.78);
+}
+
+.dialTickMajor.dialTickLit {
+  stroke: rgba(251, 227, 181, 0.92);
+}
+
+.dialTickHead {
+  stroke: #fff5e6;
+  filter: drop-shadow(0 0 5px rgba(251, 227, 181, 0.85));
+}
+
+.dialPaused .dialTickLit {
+  stroke: rgba(214, 194, 236, 0.5);
+}
+
+.dialPaused .dialTickMajor.dialTickLit {
+  stroke: rgba(214, 194, 236, 0.62);
+}
+
+.dialCompleted .dialTickLit,
+.dialCompleted .dialTickMajor.dialTickLit {
+  stroke: #ffe8c2;
+}
+
+.dialCompleted {
+  filter: drop-shadow(0 0 22px rgba(251, 227, 181, 0.22));
 }
 
 .countdown {
+  position: relative;
+  z-index: 1;
+  margin: 0;
   font-size: clamp(4.5rem, 15.5cqh, 8.75rem);
   font-weight: 300;
   letter-spacing: -0.045em;
   line-height: 1.08;
   font-variant-numeric: tabular-nums;
   color: #fff5e6;
-  margin: clamp(8px, 1.6cqh, 18px) 0 clamp(14px, 2.6cqh, 28px);
   text-shadow: 0 4px 24px rgba(17, 15, 37, 0.35);
+  transition:
+    color 420ms ease,
+    text-shadow 420ms ease;
+}
+
+.countdownPaused {
+  color: rgba(255, 245, 230, 0.8);
+  text-shadow: 0 4px 24px rgba(17, 15, 37, 0.28);
+}
+
+.countdownCompleted {
+  color: #fff8ec;
+  text-shadow:
+    0 0 34px rgba(251, 227, 181, 0.36),
+    0 4px 24px rgba(17, 15, 37, 0.35);
 }
 
 .taskTitle {
@@ -116,24 +217,53 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+  will-change: transform;
+  transition:
+    background-color 220ms ease,
+    border-color 220ms ease,
+    box-shadow 220ms ease,
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.roundButton svg {
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .roundButton:hover {
   background: rgba(255, 255, 255, 0.16);
-  border-color: rgba(255, 255, 255, 0.5);
+  border-color: rgba(255, 255, 255, 0.56);
+  box-shadow:
+    0 10px 24px rgba(12, 9, 26, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  transform: translateY(-1px) scale(1.04);
+}
+
+.roundButton:hover svg {
+  transform: scale(1.08);
+}
+
+.roundButton:hover .resetIcon {
+  transform: rotate(-45deg) scale(1.06);
 }
 
 .roundButton:active {
-  transform: scale(0.96);
+  transform: scale(0.93);
+  transition-duration: 90ms;
+}
+
+.roundButton:active svg {
+  transform: scale(0.9);
 }
 
 .primaryPill {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   height: 46px;
   min-width: 142px;
   padding: 0 22px;
   border-radius: 9999px;
-  background: #fbe3b5;
+  background: linear-gradient(180deg, #fff0d6 0%, #fbe3b5 100%);
   color: #282338;
   font-size: 15px;
   font-weight: 560;
@@ -141,16 +271,48 @@
   align-items: center;
   justify-content: center;
   gap: 10px;
-  box-shadow: 0 6px 24px rgba(17, 15, 37, 0.34);
-  transition: background-color 140ms ease, transform 140ms ease;
+  box-shadow:
+    0 8px 26px rgba(17, 15, 37, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  will-change: transform;
+  transition:
+    box-shadow 240ms ease,
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 220ms ease;
+}
+
+.primaryPill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(255, 255, 255, 0.58) 45%,
+    transparent 62%
+  );
+  transform: translateX(-130%);
+  pointer-events: none;
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .primaryPill:hover {
-  background: #fff0d6;
+  box-shadow:
+    0 12px 32px rgba(17, 15, 37, 0.42),
+    0 0 0 4px rgba(251, 227, 181, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.78);
+  transform: translateY(-1.5px) scale(1.02);
+}
+
+.primaryPill:hover::before {
+  transform: translateX(130%);
 }
 
 .primaryPill:active {
-  transform: scale(0.98);
+  transform: translateY(0) scale(0.965);
+  transition-duration: 90ms;
 }
 
 .endButton {
@@ -159,13 +321,21 @@
   font-weight: 450;
   padding: 4px 10px;
   border-radius: 6px;
-  transition: color 140ms ease, background-color 140ms ease;
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    transform 160ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 .endButton:hover {
   color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
   text-decoration: underline;
   text-underline-offset: 4px;
+}
+
+.endButton:active {
+  transform: scale(0.96);
 }
 
 .floatingPill {
@@ -174,22 +344,180 @@
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow: 0 14px 36px rgba(12, 9, 26, 0.42), 0 2px 8px rgba(12, 9, 26, 0.25);
   backdrop-filter: blur(12px);
+  transform-origin: 100% 100%;
+  will-change: opacity, transform, filter;
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .overlay {
-    animation: focusArrive 280ms cubic-bezier(0.2, 0.85, 0.22, 1);
+    animation: focusArrive 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .overlayLeaving {
+    animation: focusLeave 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
   }
 
   .floatingPill {
-    animation: pillArrive 200ms cubic-bezier(0.2, 0.85, 0.22, 1);
+    animation: pillArrive 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .floatingPill button {
+    transition:
+      transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+      background-color 180ms ease,
+      color 180ms ease,
+      opacity 180ms ease;
+  }
+
+  .floatingPill button:active {
+    transform: scale(0.94);
+  }
+
+  .topbar {
+    animation: topbarIn 460ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  }
+
+  .backdropLayer {
+    animation: sceneDrift 26s ease-in-out infinite alternate;
+  }
+
+  .vignette {
+    animation: vignetteBreath 9s ease-in-out infinite alternate;
+  }
+
+  .eyebrow {
+    animation: riseIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 90ms both;
+  }
+
+  .timerStage {
+    animation: riseIn 580ms cubic-bezier(0.22, 1, 0.36, 1) 150ms both;
+  }
+
+  .taskTitle {
+    animation: riseIn 540ms cubic-bezier(0.22, 1, 0.36, 1) 230ms both;
+  }
+
+  .controls {
+    animation: riseIn 540ms cubic-bezier(0.22, 1, 0.36, 1) 310ms both;
+  }
+
+  .endButton {
+    animation: fadeIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 380ms both;
+  }
+
+  .eyebrowIconLive {
+    animation: iconPulse 3.8s ease-in-out infinite;
+  }
+
+  .pillIconLive {
+    animation: iconPulse 3.8s ease-in-out infinite;
+  }
+
+  .dialRunning {
+    animation: dialBreath 5s ease-in-out infinite;
+  }
+
+  .countdownRunning {
+    animation: countdownGlow 5s ease-in-out infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .floatingPill,
+  .topbar,
+  .backdropLayer,
+  .vignette,
+  .eyebrow,
+  .timerStage,
+  .taskTitle,
+  .controls,
+  .endButton,
+  .eyebrowIconLive,
+  .pillIconLive,
+  .dialRunning,
+  .countdownRunning {
+    animation: none !important;
+  }
+
+  .dialTick,
+  .countdown,
+  .eyebrow,
+  .roundButton,
+  .roundButton svg,
+  .primaryPill,
+  .primaryPill::before,
+  .endButton,
+  .floatingPill button {
+    transition: none !important;
+  }
+
+  .roundButton:hover,
+  .primaryPill:hover,
+  .roundButton:active,
+  .primaryPill:active,
+  .endButton:active,
+  .roundButton:hover svg,
+  .roundButton:hover .resetIcon,
+  .floatingPill button:active {
+    transform: none;
+  }
+
+  .dialTickHead {
+    filter: none;
+  }
+
+  .primaryPill::before {
+    display: none;
   }
 }
 
 @keyframes focusArrive {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    filter: blur(14px);
+    transform: scale(1.035);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+}
+
+@keyframes focusLeave {
+  from {
+    opacity: 1;
+    filter: blur(0);
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    filter: blur(12px);
+    transform: scale(1.02);
+  }
+}
+
+@keyframes pillArrive {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes topbarIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
   }
   to {
     opacity: 1;
@@ -197,13 +525,76 @@
   }
 }
 
-@keyframes pillArrive {
+@keyframes fadeIn {
   from {
     opacity: 0;
-    transform: translateY(8px) scale(0.98);
   }
   to {
     opacity: 1;
-    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes riseIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sceneDrift {
+  from {
+    transform: scale(1.035) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.08) translate3d(-0.6%, 0.5%, 0);
+  }
+}
+
+@keyframes vignetteBreath {
+  from {
+    opacity: 0.86;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes iconPulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.82;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes dialBreath {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.94;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.022);
+    opacity: 1;
+  }
+}
+
+@keyframes countdownGlow {
+  0%,
+  100% {
+    text-shadow: 0 4px 24px rgba(17, 15, 37, 0.35);
+  }
+  50% {
+    text-shadow:
+      0 0 30px rgba(251, 227, 181, 0.16),
+      0 4px 24px rgba(17, 15, 37, 0.35);
   }
 }

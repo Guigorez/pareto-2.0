@@ -65,11 +65,17 @@ function EmptyState({
       className={cn(emptyStateVariants({ size }), className)}
       {...props}
     >
-      <div className={cn(iconWrapperVariants({ size }))} aria-hidden="true">
+      <div
+        className={cn(
+          iconWrapperVariants({ size }),
+          "animate-enter-smooth shadow-[inset_0_1px_0_rgba(255,255,255,0.65),0_1px_2px_rgba(24,20,38,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_1px_2px_rgba(0,0,0,0.2)] motion-reduce:animate-none"
+        )}
+        aria-hidden="true"
+      >
         {resolvedIcon}
       </div>
 
-      <div className="space-y-1 max-w-sm">
+      <div className="animate-enter-smooth space-y-1 max-w-sm [animation-delay:70ms] motion-reduce:animate-none">
         <h4
           className={cn(
             "font-semibold text-foreground tracking-tight leading-tight",
@@ -90,7 +96,11 @@ function EmptyState({
         )}
       </div>
 
-      {action && <div className="mt-1 flex items-center justify-center gap-2">{action}</div>}
+      {action && (
+        <div className="animate-enter-smooth mt-1 flex items-center justify-center gap-2 [animation-delay:140ms] motion-reduce:animate-none">
+          {action}
+        </div>
+      )}
     </div>
   )
 }

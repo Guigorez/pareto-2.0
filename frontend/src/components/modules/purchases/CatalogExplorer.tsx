@@ -767,7 +767,10 @@ export const CatalogExplorer = forwardRef<CatalogExplorerHandle>(function Catalo
                 <div className={styles.toolbarRow}>
                     <h2 className={styles.panelTitle}>
                         <span>Catálogo de importação</span>
-                        <span className={styles.countTag}>
+                        <span
+                            key={`${filteredCatalog.length}-${selectedSupplierFilter}`}
+                            className={styles.countTag}
+                        >
                             {filteredCatalog.length === totalItems
                                 ? totalItems
                                 : `${filteredCatalog.length} de ${totalItems}`}
@@ -863,13 +866,16 @@ export const CatalogExplorer = forwardRef<CatalogExplorerHandle>(function Catalo
                                 <span className="text-center" role="columnheader">Ações</span>
                             </div>
 
-                            {filteredCatalog.map(product => {
+                            {filteredCatalog.map((product, index) => {
                                 const cbm = getCartonCbm(product)
                                 return (
                                     <div
-                                        key={product.id}
+                                        key={`${product.id}-${selectedSupplierFilter}`}
                                         className={styles.row}
-                                        style={CATALOG_GRID_STYLE}
+                                        style={{
+                                            ...CATALOG_GRID_STYLE,
+                                            "--catalog-index": Math.min(index, 8),
+                                        } as CSSProperties}
                                         role="row"
                                     >
                                         <span className={styles.productCell} role="cell">

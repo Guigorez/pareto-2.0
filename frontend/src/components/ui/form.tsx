@@ -133,7 +133,10 @@ const FormDescription = React.forwardRef<
         <p
             ref={ref}
             id={formDescriptionId}
-            className={cn("text-[0.8rem] text-muted-foreground", className)}
+            className={cn(
+                "text-[0.8rem] text-muted-foreground motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:[animation-duration:200ms] motion-safe:[animation-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none",
+                className
+            )}
             {...props}
         />
     )
@@ -155,7 +158,10 @@ const FormMessage = React.forwardRef<
         <p
             ref={ref}
             id={formMessageId}
-            className={cn("text-[0.8rem] font-medium text-destructive", className)}
+            className={cn(
+                "text-[0.8rem] font-medium text-destructive motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:[animation-duration:200ms] motion-safe:[animation-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none",
+                className
+            )}
             {...props}
         >
             {body}

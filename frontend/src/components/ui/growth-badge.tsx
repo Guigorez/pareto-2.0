@@ -17,7 +17,7 @@ export function GrowthBadge({ deltaPct, inverse = false, className }: GrowthBadg
 
     if (isZero) {
         return (
-            <TagBadge color="#64748b" className={`font-semibold ${className || ""}`} title="Comparado ao mês anterior">
+            <TagBadge color="#64748b" className={`font-semibold tabular-nums ${className || ""}`} title="Comparado ao mês anterior">
                 0.0%
             </TagBadge>
         );
@@ -27,7 +27,7 @@ export function GrowthBadge({ deltaPct, inverse = false, className }: GrowthBadg
         return (
             <TagBadge
                 color="#059669"
-                className={`gap-0.5 font-semibold ${className || ""}`}
+                className={`gap-0.5 font-semibold tabular-nums hover:[&_svg]:-translate-y-px hover:[&_svg]:translate-x-px motion-reduce:hover:[&_svg]:translate-x-0 motion-reduce:hover:[&_svg]:translate-y-0 ${className || ""}`}
                 title={`${deltaPct >= 0 ? "+" : ""}${deltaPct.toFixed(1)}% vs. mês anterior`}
             >
                 <ArrowUpRight className="w-3 h-3" />
@@ -40,7 +40,7 @@ export function GrowthBadge({ deltaPct, inverse = false, className }: GrowthBadg
     return (
         <TagBadge
             color="#f43f5e"
-            className={`gap-0.5 font-semibold ${className || ""}`}
+            className={`gap-0.5 font-semibold tabular-nums hover:[&_svg]:translate-y-px hover:[&_svg]:translate-x-px motion-reduce:hover:[&_svg]:translate-x-0 motion-reduce:hover:[&_svg]:translate-y-0 ${className || ""}`}
             title={`${deltaPct >= 0 ? "+" : ""}${deltaPct.toFixed(1)}% vs. mês anterior`}
         >
             <ArrowDownRight className="w-3 h-3" />

@@ -205,11 +205,17 @@ export function ProductFichaTabs({
                 className={cn(
                   opsStyles.tabButton,
                   isActive && opsStyles.tabButtonActive,
+                  "group/tab",
                 )}
                 onClick={() => onTabChange(tab.id)}
               >
-                <Icon className="size-4 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
+                <Icon
+                  className="size-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/tab:scale-110 motion-safe:group-hover/tab:-rotate-3 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
+                <span className="inline-block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/tab:-translate-y-px motion-reduce:transition-none">
+                  {label}
+                </span>
               </button>
             );
           })}
@@ -245,20 +251,32 @@ export function ProductFichaTabs({
           <button
             type="button"
             onClick={onEditSpecs}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-0 bg-transparent p-0 text-sm font-medium transition-opacity hover:opacity-80"
+            className="group inline-flex shrink-0 items-center gap-1 whitespace-nowrap border-0 bg-transparent p-0 text-sm font-medium transition-[opacity,transform,translate,scale,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-80 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.97] motion-reduce:transition-none"
             style={{ color: "var(--aurora-deep)" }}
           >
-            Editar dados <span aria-hidden="true">↗</span>
+            Editar dados{" "}
+            <span
+              className="inline-block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none"
+              aria-hidden="true"
+            >
+              ↗
+            </span>
           </button>
         ) : null}
 
         {showShipmentsLink ? (
           <Link
             href="/compras/planejamento"
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium transition-opacity hover:opacity-80"
+            className="group inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-medium transition-[opacity,transform,translate,scale,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:opacity-80 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.97] motion-reduce:transition-none"
             style={{ color: "var(--aurora-deep)" }}
           >
-            Ver embarques <span aria-hidden="true">↗</span>
+            Ver embarques{" "}
+            <span
+              className="inline-block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none"
+              aria-hidden="true"
+            >
+              ↗
+            </span>
           </Link>
         ) : null}
       </div>
@@ -268,7 +286,7 @@ export function ProductFichaTabs({
           role="tabpanel"
           id="product-ficha-panel-receipts"
           aria-labelledby="product-ficha-tab-receipts"
-          className="overflow-x-auto"
+          className="animate-enter-smooth overflow-x-auto motion-reduce:animate-none"
         >
           {receipts.length === 0 ? (
             <div className={opsStyles.emptyLedger}>
@@ -284,9 +302,15 @@ export function ProductFichaTabs({
               </p>
               <Link
                 href="/compras/planejamento"
-                className={opsStyles.emptyLedgerLink}
+                className={cn(opsStyles.emptyLedgerLink, "group")}
               >
-                Ver embarques <span aria-hidden="true">↗</span>
+                Ver embarques{" "}
+                <span
+                  className="inline-block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transition-none"
+                  aria-hidden="true"
+                >
+                  ↗
+                </span>
               </Link>
             </div>
           ) : (
@@ -315,11 +339,15 @@ export function ProductFichaTabs({
                     className={cn(
                       opsStyles.hubRow,
                       fichaStyles.skuArrivalGrid,
+                      "group/row",
                     )}
                   >
                     <span className={fichaStyles.skuCarrier}>
                       <Ship
-                        className={cn("size-4", fichaStyles.skuCarrierIcon)}
+                        className={cn(
+                          "size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/row:-translate-y-0.5 motion-safe:group-hover/row:rotate-[-4deg] motion-reduce:transition-none",
+                          fichaStyles.skuCarrierIcon,
+                        )}
                         aria-hidden="true"
                       />
                       <span className={fichaStyles.skuCarrierText}>
@@ -341,7 +369,10 @@ export function ProductFichaTabs({
                     <b data-label="Unid.">{formatNumber(receipt.units)}</b>
                     <span data-label="Volume">{receipt.volume || "—"}</span>
                     <ChevronRight
-                      className={cn("size-4", opsStyles.hubChevron)}
+                      className={cn(
+                        "size-4 transition-[transform,translate,color]! duration-200! ease-[cubic-bezier(0.22,1,0.36,1)]! motion-safe:group-hover/row:translate-x-2 motion-reduce:transition-none!",
+                        opsStyles.hubChevron,
+                      )}
                       aria-hidden="true"
                     />
                   </Link>
@@ -365,7 +396,7 @@ export function ProductFichaTabs({
           role="tabpanel"
           id="product-ficha-panel-kardex"
           aria-labelledby="product-ficha-tab-kardex"
-          className="overflow-x-auto"
+          className="animate-enter-smooth overflow-x-auto motion-reduce:animate-none"
         >
           {filteredKardex.length === 0 ? (
             <div className={opsStyles.emptyLedger}>
@@ -385,10 +416,13 @@ export function ProductFichaTabs({
               </p>
               <button
                 type="button"
-                className={cn(opsStyles.plainButton, "mt-1")}
+                className={cn(opsStyles.plainButton, "group mt-1")}
                 onClick={() => onOpenEntry?.()}
               >
-                <Plus className="size-4" aria-hidden="true" />
+                <Plus
+                  className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:rotate-90 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
                 Nova entrada
               </button>
             </div>

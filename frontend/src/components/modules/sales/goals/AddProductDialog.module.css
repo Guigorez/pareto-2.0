@@ -13,6 +13,7 @@
 
 .dialog {
   --add-product-pad: 24px;
+  --add-product-ease: cubic-bezier(0.22, 1, 0.36, 1);
   display: flex;
   flex-direction: column;
   gap: 0;
@@ -48,12 +49,20 @@
   color: var(--aurora-muted);
   opacity: 1;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 180ms var(--add-product-ease),
+    color 180ms var(--add-product-ease),
+    border-color 180ms var(--add-product-ease),
+    transform 160ms var(--add-product-ease);
 }
 
 .dialog :global([data-slot="dialog-close"]):hover {
   background: var(--aurora-hover);
   color: var(--aurora-ink);
+}
+
+.dialog :global([data-slot="dialog-close"]):active {
+  transform: scale(0.92);
 }
 
 .dialog :global([data-slot="dialog-close"]):focus-visible {
@@ -162,7 +171,7 @@
   padding: 0 12px;
   border-bottom: 1px solid var(--aurora-line);
   background: var(--aurora-canvas);
-  transition: box-shadow 140ms ease;
+  transition: box-shadow 220ms var(--add-product-ease);
 }
 
 .searchRow:focus-within {
@@ -226,11 +235,17 @@
   color: var(--aurora-ink);
   text-align: left;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition:
+    background-color 180ms var(--add-product-ease),
+    transform 160ms var(--add-product-ease);
 }
 
 .option:hover {
   background: var(--aurora-hover);
+}
+
+.option:active {
+  transform: scale(0.988);
 }
 
 .optionSelected,
@@ -254,7 +269,11 @@
   border-radius: 5px;
   background: var(--aurora-canvas);
   color: transparent;
-  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
+  transition:
+    border-color 200ms var(--add-product-ease),
+    background-color 200ms var(--add-product-ease),
+    color 200ms var(--add-product-ease),
+    transform 200ms var(--add-product-ease);
 }
 
 .check svg {
@@ -266,6 +285,22 @@
   border-color: var(--aurora-purple);
   background: var(--aurora-purple);
   color: #fff;
+  transform: scale(1.04);
+}
+
+.checkSelected svg {
+  animation: addProductCheckIn 220ms var(--add-product-ease);
+}
+
+@keyframes addProductCheckIn {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 :global(.dark) .checkSelected,
@@ -320,7 +355,10 @@
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
   outline: none;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 180ms var(--add-product-ease),
+    box-shadow 240ms var(--add-product-ease),
+    background-color 220ms var(--add-product-ease);
 }
 
 .fieldInput:hover {
@@ -346,6 +384,18 @@
   font-size: 12px;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
+  animation: addProductSummaryIn 280ms var(--add-product-ease);
+}
+
+@keyframes addProductSummaryIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .summary p {
@@ -389,7 +439,17 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color 180ms var(--add-product-ease),
+    border-color 180ms var(--add-product-ease),
+    color 180ms var(--add-product-ease),
+    box-shadow 220ms var(--add-product-ease),
+    transform 160ms var(--add-product-ease);
+}
+
+.buttonGhost:active,
+.buttonPrimary:active {
+  transform: scale(0.97);
 }
 
 .buttonGhost {
@@ -431,6 +491,7 @@
   background: var(--aurora-purple);
   cursor: not-allowed;
   opacity: 0.45;
+  transform: none;
 }
 
 .buttonPrimary svg {
@@ -535,5 +596,17 @@
   .buttonGhost,
   .buttonPrimary {
     transition: none;
+  }
+
+  .dialog :global([data-slot="dialog-close"]):active,
+  .option:active,
+  .buttonGhost:active,
+  .buttonPrimary:active {
+    transform: none;
+  }
+
+  .summary,
+  .checkSelected svg {
+    animation: none;
   }
 }

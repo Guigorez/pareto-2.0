@@ -15,14 +15,16 @@ const sectionTitleClass =
 
 const fieldLabelClass = 'text-[12.5px] font-medium text-[var(--aurora-muted)]'
 
-const fieldControlClass =
-  'h-[38px] w-full min-w-0 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[13px] font-normal text-[var(--aurora-ink)] outline-none transition-[border-color,box-shadow] placeholder:text-[var(--aurora-soft)] focus:border-[var(--aurora-purple)] focus:shadow-[0_0_0_3px_var(--aurora-tint)] focus:outline-none disabled:cursor-not-allowed disabled:bg-[var(--aurora-hover)] disabled:text-[var(--aurora-muted)]'
+const fieldControlClass = cn(
+  'h-[38px] w-full min-w-0 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-[13px] font-normal text-[var(--aurora-ink)] outline-none transition-[border-color,box-shadow] placeholder:text-[var(--aurora-soft)] focus:border-[var(--aurora-purple)] focus:shadow-[0_0_0_3px_var(--aurora-tint)] focus:outline-none disabled:cursor-not-allowed disabled:bg-[var(--aurora-hover)] disabled:text-[var(--aurora-muted)]',
+  mobile.field
+)
 
 const plainButtonClass =
-  'inline-flex h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-[13px] text-[13px] font-medium text-[var(--aurora-ink)] shadow-[0_1px_2px_#211e3010] transition-colors outline-none hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45'
+  'inline-flex h-[34px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-[13px] text-[13px] font-medium text-[var(--aurora-ink)] shadow-[0_1px_2px_#211e3010] transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] active:duration-100 outline-none hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100'
 
 const primaryButtonClass =
-  'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-[9px] bg-[var(--aurora-purple)] px-3.5 text-[13px] font-medium text-[var(--aurora-canvas)] transition-colors outline-none hover:bg-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45'
+  'inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-[7px] rounded-[9px] bg-[var(--aurora-purple)] px-3.5 text-[13px] font-medium text-[var(--aurora-canvas)] transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] active:duration-100 outline-none hover:bg-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-45 disabled:active:scale-100'
 
 interface BrandPalette {
   label: string
@@ -127,7 +129,7 @@ function ExpandableField({
   }
 
   return (
-    <section className={cn('rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-4', mobile.expandableCard)}>
+    <section className={cn('rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-4', mobile.expandableCard, mobile.sectionEnter)}>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <h3 className="flex items-center gap-2 text-[13px] font-semibold tracking-[-0.02em] text-[var(--aurora-ink)]">
@@ -152,7 +154,8 @@ function ExpandableField({
         {items.map((item, idx) => (
           <div
             key={idx}
-            className="flex flex-col gap-2 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-2 sm:flex-row sm:items-center"
+            className={cn('flex flex-col gap-2 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-2 sm:flex-row sm:items-center', mobile.rowEnter)}
+            style={{ animationDelay: `${Math.min(idx, 5) * 40}ms` }}
           >
             <div className="w-full sm:w-36 sm:shrink-0">
               <input
@@ -180,8 +183,9 @@ function ExpandableField({
               title="Remover linha"
               aria-label="Remover linha"
               className={cn(
-                'inline-flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--aurora-muted)] outline-none transition-colors hover:bg-[var(--aurora-hover)] hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] dark:hover:text-rose-400',
-                mobile.iconButton
+                'inline-flex h-[38px] w-[38px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-[var(--aurora-muted)] outline-none hover:bg-[var(--aurora-hover)] hover:text-rose-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] dark:hover:text-rose-400',
+                mobile.iconButton,
+                mobile.interactive
               )}
             >
               <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -359,7 +363,7 @@ export function GeneralSettings() {
     <div className={cn('font-sans text-[13px] text-[var(--aurora-ink)]', mobile.root)}>
       <div className="grid grid-cols-1 gap-7 pb-2 pt-1 md:grid-cols-2 lg:gap-10">
         {/* ── Coluna esquerda: Empresa e identidade ── */}
-        <section className="min-w-0">
+        <section className={cn('min-w-0', mobile.sectionEnter)}>
           <div className="mb-[18px] flex min-h-[30px] items-center gap-3">
             <h2 className={sectionTitleClass}>Empresa e identidade</h2>
           </div>
@@ -402,7 +406,7 @@ export function GeneralSettings() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="group grid h-20 w-32 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-1.5 text-[var(--aurora-muted)] outline-none transition-colors hover:border-[var(--aurora-purple)] hover:bg-[var(--aurora-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
+                className="group grid h-20 w-32 shrink-0 cursor-pointer place-items-center overflow-hidden rounded-xl border border-dashed border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-1.5 text-[var(--aurora-muted)] outline-none transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--aurora-purple)] hover:bg-[var(--aurora-hover)] active:scale-[0.97] active:duration-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
                 title="Clique para enviar ou trocar logotipo"
                 aria-label="Enviar ou trocar logotipo"
               >
@@ -411,7 +415,7 @@ export function GeneralSettings() {
                   <img
                     src={logoPreview}
                     alt="Logo da Empresa"
-                    className="h-full w-full object-contain"
+                    className={cn('h-full w-full object-contain', mobile.fadeIn)}
                   />
                 ) : (
                   <span className="flex flex-col items-center gap-1 transition-colors group-hover:text-[var(--aurora-ink)]">
@@ -497,7 +501,7 @@ export function GeneralSettings() {
         </section>
 
         {/* ── Coluna direita: Prévia da identidade ── */}
-        <section className="min-w-0">
+        <section className={cn('min-w-0', mobile.sectionEnter)} style={{ animationDelay: '90ms' }}>
           <div className="mb-[18px] flex min-h-[30px] items-center gap-3">
             <h2 className={sectionTitleClass}>Prévia da identidade</h2>
           </div>
@@ -584,11 +588,12 @@ export function GeneralSettings() {
                   aria-pressed={active}
                   title={`Paleta ${palette.label}`}
                   className={cn(
-                    'inline-flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1.5 text-[12px] font-medium outline-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]',
+                    'inline-flex cursor-pointer items-center gap-2 rounded-full border px-2.5 py-1.5 text-[12px] font-medium outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]',
                     active
                       ? 'border-[var(--aurora-purple)] bg-[var(--aurora-tint)] text-[var(--aurora-deep)]'
                       : 'border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-muted)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)]',
-                    mobile.paletteButton
+                    mobile.paletteButton,
+                    mobile.interactive
                   )}
                 >
                   <span
@@ -611,7 +616,7 @@ export function GeneralSettings() {
         </section>
       </div>
 
-      <p className="mt-4 flex items-start gap-2 border-t border-[var(--aurora-line)] pt-4 text-[12.5px] leading-relaxed text-[var(--aurora-muted)]">
+      <p className={cn('mt-4 flex items-start gap-2 border-t border-[var(--aurora-line)] pt-4 text-[12.5px] leading-relaxed text-[var(--aurora-muted)]', mobile.fadeIn)} style={{ animationDelay: '160ms' }}>
         <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <span>
           O nome fantasia aparece na barra lateral e nas fichas da equipe. As alterações são

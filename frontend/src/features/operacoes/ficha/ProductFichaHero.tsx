@@ -139,19 +139,20 @@ export function ProductFichaHero({
     <section className={styles.skuTop}>
       {/* Galeria */}
       <div className={styles.skuGallery}>
-        <div className={styles.skuStage}>
+        <div className={cn(styles.skuStage, "group/stage")}>
           {activeUrl && showActiveImage ? (
             <Image
+              key={activeUrl}
               src={activeUrl}
               alt={`${name} — imagem ${Math.max(activeIndex, 0) + 1}`}
               fill
               unoptimized
               sizes="(min-width: 1024px) 45vw, 100vw"
-              className="object-contain"
+              className="object-contain animate-page-enter transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/stage:scale-[1.015] motion-reduce:animate-none motion-reduce:transition-none"
               onError={() => setFailedUrl(activeUrl)}
             />
           ) : (
-            <span className="flex size-20 items-center justify-center rounded-full border border-dashed border-[var(--aurora-line,#eae8ee)] bg-white/60 dark:bg-white/[0.03]">
+            <span className="flex size-20 animate-enter-smooth items-center justify-center rounded-full border border-dashed border-[var(--aurora-line,#eae8ee)] bg-white/60 motion-reduce:animate-none dark:bg-white/[0.03]">
               <Package className="size-12 text-[var(--aurora-soft)]" />
             </span>
           )}
@@ -160,9 +161,12 @@ export function ProductFichaHero({
             type="button"
             onClick={() => setIsExpanded(true)}
             aria-label="Ampliar imagem do produto"
-            className={styles.skuExpandBtn}
+            className={cn(styles.skuExpandBtn, "group")}
           >
-            <Maximize2 className="size-4" aria-hidden="true" />
+            <Maximize2
+              className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-110 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
           </button>
         </div>
 
@@ -180,7 +184,9 @@ export function ProductFichaHero({
                 className={cn(
                   styles.skuThumb,
                   isActive && styles.skuThumbActive,
+                  "animate-enter-smooth motion-reduce:animate-none",
                 )}
+                style={{ animationDelay: `${90 + index * 40}ms` }}
               >
                 {isBroken ? (
                   <span className="flex h-full w-full items-center justify-center">
@@ -206,12 +212,19 @@ export function ProductFichaHero({
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploadingImage}
             aria-label="Adicionar foto do produto"
-            className={styles.skuAddThumb}
+            className={cn(
+              styles.skuAddThumb,
+              "group animate-enter-smooth motion-reduce:animate-none",
+            )}
+            style={{ animationDelay: `${90 + images.length * 40}ms` }}
           >
             {isUploadingImage ? (
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
             ) : (
-              <ImagePlus className="size-4" aria-hidden="true" />
+              <ImagePlus
+                className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-110 motion-safe:group-hover:rotate-6 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
             )}
           </button>
           <input
@@ -236,9 +249,12 @@ export function ProductFichaHero({
           </span>
           <Link
             href="/tarefas?tab=colaboracao&canal=operacoes"
-            className={styles.skuChannelLink}
+            className={cn(styles.skuChannelLink, "group")}
           >
-            <MessageSquare className="size-3.5" aria-hidden="true" />
+            <MessageSquare
+              className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-110 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
             Levar ao canal
           </Link>
         </div>
@@ -250,11 +266,14 @@ export function ProductFichaHero({
             type="button"
             onClick={onOpenCount}
             aria-label="Conferir contagem física"
-            className={styles.skuStat}
+            className={cn(styles.skuStat, "group")}
           >
             <span className={styles.skuStatLabel}>
               Estoque físico
-              <Pencil className="size-3" aria-hidden="true" />
+              <Pencil
+                className="size-3 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-rotate-12 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
             </span>
             <strong
               className={
@@ -271,11 +290,14 @@ export function ProductFichaHero({
             type="button"
             onClick={onOpenReceiptsTab}
             aria-label="Ver recebimentos"
-            className={styles.skuStat}
+            className={cn(styles.skuStat, "group")}
           >
             <span className={styles.skuStatLabel}>
               A receber
-              <ArrowDownToLine className="size-3.5" aria-hidden="true" />
+              <ArrowDownToLine
+                className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-y-0.5 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
             </span>
             <strong className={styles.skuStatValue}>
               {incomingQty > 0 ? `${formatNumber(incomingQty)} un.` : "—"}
@@ -286,9 +308,14 @@ export function ProductFichaHero({
         <button
           type="button"
           onClick={() => onOpenReceiptsTab?.()}
-          className={styles.skuTransit}
+          className={cn(styles.skuTransit, "group/transit")}
         >
-          <ProductPalletIcon className={styles.palletMini} />
+          <ProductPalletIcon
+            className={cn(
+              styles.palletMini,
+              "motion-safe:group-hover/transit:-translate-y-0.5 motion-safe:group-hover/transit:scale-[1.05] motion-safe:group-hover/transit:-rotate-1 motion-reduce:transition-none",
+            )}
+          />
           {hasArrival ? (
             <>
               <span className={styles.skuTransitMain}>
@@ -317,7 +344,7 @@ export function ProductFichaHero({
             </>
           )}
           <ChevronRight
-            className="size-4 shrink-0 text-[var(--aurora-soft)]"
+            className="size-4 shrink-0 text-[var(--aurora-soft)] transition-[transform,translate,color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover/transit:translate-x-1 motion-safe:group-hover/transit:text-[var(--aurora-deep)] motion-reduce:transition-none"
             aria-hidden="true"
           />
         </button>
@@ -326,18 +353,24 @@ export function ProductFichaHero({
           <button
             type="button"
             onClick={onOpenEntry}
-            className={styles.skuActionPrimary}
+            className={cn(styles.skuActionPrimary, "group")}
           >
-            <Plus className="size-4" aria-hidden="true" />
+            <Plus
+              className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:rotate-90 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
             Nova entrada
           </button>
 
           <button
             type="button"
             onClick={onOpenCount}
-            className={styles.skuActionPlain}
+            className={cn(styles.skuActionPlain, "group")}
           >
-            <ClipboardCheck className="size-4" aria-hidden="true" />
+            <ClipboardCheck
+              className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:-rotate-6 motion-safe:group-hover:scale-110 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
             Contagem física
           </button>
 
@@ -346,9 +379,12 @@ export function ProductFichaHero({
               <button
                 type="button"
                 aria-label="Mais ações"
-                className={styles.skuActionMore}
+                className={cn(styles.skuActionMore, "group")}
               >
-                <Ellipsis className="size-4" aria-hidden="true" />
+                <Ellipsis
+                  className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-110 motion-reduce:transition-none"
+                  aria-hidden="true"
+                />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -415,7 +451,7 @@ export function ProductFichaHero({
               type="button"
               onClick={() => setIsExpanded(false)}
               aria-label="Fechar"
-              className="flex size-8 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent text-xl leading-none text-[var(--aurora-muted)] transition-colors hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]"
+              className="flex size-8 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent text-xl leading-none text-[var(--aurora-muted)] transition-[color,background-color,transform,scale,rotate] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] motion-safe:hover:scale-105 motion-safe:active:scale-95 motion-reduce:transition-none"
             >
               ×
             </button>
@@ -424,16 +460,17 @@ export function ProductFichaHero({
           <div className="relative mt-4 h-[min(56vh,460px)] w-full overflow-hidden rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)]">
             {activeUrl && showActiveImage ? (
               <Image
+                key={activeUrl}
                 src={activeUrl}
                 alt={`${name} — imagem ${Math.max(activeIndex, 0) + 1}`}
                 fill
                 unoptimized
                 sizes="(min-width: 1024px) 780px, 100vw"
-                className="object-contain"
+                className="object-contain animate-page-enter motion-reduce:animate-none"
                 onError={() => setFailedUrl(activeUrl)}
               />
             ) : (
-              <span className="flex h-full w-full items-center justify-center">
+              <span className="flex h-full w-full animate-enter-smooth items-center justify-center motion-reduce:animate-none">
                 <Package className="size-12 text-[var(--aurora-soft)]" />
               </span>
             )}
@@ -445,9 +482,12 @@ export function ProductFichaHero({
               onClick={() => stepImage(-1)}
               disabled={images.length <= 1}
               aria-label="Foto anterior"
-              className="flex size-8 items-center justify-center rounded-full border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-ink)] transition-colors hover:bg-[var(--aurora-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[var(--aurora-canvas)]"
+              className="flex size-8 items-center justify-center rounded-full border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-ink)] transition-[color,background-color,border-color,transform,translate,scale,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] motion-safe:hover:scale-105 motion-safe:active:scale-95 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[var(--aurora-canvas)]"
             >
-              <ChevronLeft className="size-4" aria-hidden="true" />
+              <ChevronLeft
+                className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-x-0.5 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
             </button>
             <span
               className="min-w-[112px] text-center text-xs font-medium tabular-nums text-[var(--aurora-muted)]"
@@ -460,9 +500,12 @@ export function ProductFichaHero({
               onClick={() => stepImage(1)}
               disabled={images.length <= 1}
               aria-label="Próxima foto"
-              className="flex size-8 items-center justify-center rounded-full border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-ink)] transition-colors hover:bg-[var(--aurora-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[var(--aurora-canvas)]"
+              className="flex size-8 items-center justify-center rounded-full border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-ink)] transition-[color,background-color,border-color,transform,translate,scale,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] motion-safe:hover:scale-105 motion-safe:active:scale-95 motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-[var(--aurora-canvas)]"
             >
-              <ChevronRight className="size-4" aria-hidden="true" />
+              <ChevronRight
+                className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:translate-x-0.5 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
             </button>
           </div>
 
@@ -478,11 +521,12 @@ export function ProductFichaHero({
                   aria-label={`Selecionar imagem ${index + 1}`}
                   aria-pressed={isActive}
                   className={cn(
-                    "relative size-16 shrink-0 overflow-hidden rounded-lg border-2 bg-[var(--aurora-panel)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--aurora-canvas)]",
+                    "relative size-16 shrink-0 animate-enter-smooth overflow-hidden rounded-lg border-2 bg-[var(--aurora-panel)] transition-[border-color,box-shadow,transform,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--aurora-canvas)] motion-safe:hover:scale-[1.06] motion-safe:active:scale-95 motion-reduce:animate-none motion-reduce:transition-none",
                     isActive
                       ? "border-[var(--aurora-purple)]"
                       : "border-transparent hover:border-[var(--aurora-line)]",
                   )}
+                  style={{ animationDelay: `${20 + index * 35}ms` }}
                 >
                   {isBroken ? (
                     <span className="flex h-full w-full items-center justify-center">
@@ -509,12 +553,16 @@ export function ProductFichaHero({
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploadingImage}
                 aria-label="Adicionar foto do produto"
-                className="flex size-16 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-[var(--aurora-line)] bg-transparent text-[var(--aurora-muted)] transition-colors hover:border-[var(--aurora-purple)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-purple)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] disabled:cursor-not-allowed disabled:opacity-60"
+                className="flex size-16 shrink-0 animate-enter-smooth items-center justify-center rounded-lg border-2 border-dashed border-[var(--aurora-line)] bg-transparent text-[var(--aurora-muted)] transition-[border-color,background-color,color,transform,scale,rotate] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--aurora-purple)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-purple)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] motion-safe:hover:scale-[1.06] motion-safe:active:scale-95 motion-reduce:animate-none motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-60"
+                style={{ animationDelay: `${20 + images.length * 35}ms` }}
               >
                 {isUploadingImage ? (
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                 ) : (
-                  <Plus className="size-4" aria-hidden="true" />
+                  <Plus
+                    className="size-4 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:rotate-90 motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
                 )}
               </button>
             ) : null}

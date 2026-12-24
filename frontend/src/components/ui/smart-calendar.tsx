@@ -1,8 +1,9 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { DayPicker, useNavigation, DateRange } from "react-day-picker";
+import { DayPicker, useNavigation, DateRange, type MonthProps } from "react-day-picker";
 import { Calendar as CalendarIcon, ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { ptBR } from "date-fns/locale";
 import { subDays, format, isSameDay, addYears, subYears, addMonths, subMonths, startOfMonth, endOfMonth, startOfYear, endOfYear } from "date-fns";
@@ -14,6 +15,7 @@ const calendarStyles = `
   /* Intervalo selecionado no calendário */
   .pareto-cal .pareto-range-middle {
     background-color: var(--muted);
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .pareto-cal .pareto-week-row > .pareto-range-middle:first-child {
     border-radius: 4px 0 0 4px;
@@ -21,7 +23,23 @@ const calendarStyles = `
   .pareto-cal .pareto-week-row > .pareto-range-middle:last-child {
     border-radius: 0 4px 4px 0;
   }
+  @media (prefers-reduced-motion: reduce) {
+    .pareto-cal .pareto-range-middle {
+      transition: none;
+    }
+  }
 `;
+
+const navIconTransition = "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none";
+
+const calendarDayButtonClass =
+  "w-8 h-8 text-xs font-medium text-foreground rounded-md hover:bg-muted hover:text-foreground transition-[background-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-90 motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer select-none";
+
+const calendarSelectedDayClass =
+  "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:font-semibold [&>button]:rounded-md [&>button]:shadow-sm hover:[&>button]:bg-primary/90 hover:[&>button]:text-primary-foreground [&>button]:active:scale-[0.92] [&>button]:transition-[background-color,color,box-shadow,transform] [&>button]:duration-200 [&>button]:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:[&>button]:transition-none motion-reduce:[&>button]:active:scale-100";
+
+const calendarRangeMiddleClass =
+  "pareto-range-middle [&>button]:bg-transparent [&>button]:text-foreground [&>button]:rounded-none hover:[&>button]:bg-foreground/[0.06] hover:[&>button]:text-foreground motion-reduce:[&>button]:transition-none";
 
 export const PRESETS = [
   { label: "Hoje", getValue: () => { const t = new Date(); return { from: t, to: t } } },
@@ -33,6 +51,59 @@ export const PRESETS = [
   { label: "Ano atual", getValue: () => { const t = new Date(); return { from: startOfYear(t), to: endOfYear(t) } } },
 ];
 
+function AnimatedMonth({
+  className,
+  calendarMonth,
+  displayIndex,
+  children,
+  ...props
+}: MonthProps) {
+  void displayIndex;
+  const shouldReduceMotion = useReducedMotion();
+  const monthDate = calendarMonth.date;
+  const monthTime = monthDate.getTime();
+  const [monthTracker, setMonthTracker] = useState<{
+    current: number;
+    previous: number | null;
+  }>({ current: monthTime, previous: null });
+
+  if (monthTracker.current !== monthTime) {
+    setMonthTracker({ current: monthTime, previous: monthTracker.current });
+  }
+
+  const previousTime =
+    monthTracker.current === monthTime ? monthTracker.previous : monthTracker.current;
+  const previousMonth = previousTime !== null ? new Date(previousTime) : null;
+
+  const direction =
+    previousMonth && monthTime !== previousMonth.getTime()
+      ? monthDate > previousMonth
+        ? 1
+        : -1
+      : 0;
+  const shouldAnimate = !shouldReduceMotion && previousMonth !== null;
+
+  return (
+    <div className={className} {...props}>
+      <motion.div
+        key={monthTime}
+        initial={shouldAnimate ? { opacity: 0, x: direction * 10 } : false}
+        animate={{ opacity: 1, x: 0 }}
+        transition={
+          shouldReduceMotion
+            ? { duration: 0 }
+            : { duration: 0.24, ease: [0.22, 1, 0.36, 1] }
+        }
+      >
+        {children}
+      </motion.div>
+    </div>
+  );
+}
+
+const calendarNavButtonClass =
+  "p-1 rounded-md text-muted-foreground hover:bg-muted hover:text-foreground active:scale-90 transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40 cursor-pointer group";
+
 function MonthCaption(props: any) {
   const { calendarMonth } = props;
   const { goToMonth } = useNavigation();
@@ -41,22 +112,22 @@ function MonthCaption(props: any) {
   return (
     <div className="flex items-center justify-between w-full h-7 px-1">
       <div className="flex items-center gap-0.5">
-        <BareButton onClick={() => goToMonth(subYears(displayMonth, 1))} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
-          <ChevronsLeft className="w-3.5 h-3.5" />
+        <BareButton onClick={() => goToMonth(subYears(displayMonth, 1))} className={calendarNavButtonClass} type="button">
+          <ChevronsLeft className={cn("w-3.5 h-3.5 motion-safe:group-hover:-translate-x-0.5", navIconTransition)} />
         </BareButton>
-        <BareButton onClick={() => goToMonth(subMonths(displayMonth, 1))} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
-          <ChevronLeft className="w-3.5 h-3.5" />
+        <BareButton onClick={() => goToMonth(subMonths(displayMonth, 1))} className={calendarNavButtonClass} type="button">
+          <ChevronLeft className={cn("w-3.5 h-3.5 motion-safe:group-hover:-translate-x-0.5", navIconTransition)} />
         </BareButton>
       </div>
       <span className="text-xs font-semibold text-foreground lowercase tracking-wide">
         {format(displayMonth, "LLLL yyyy", { locale: ptBR })}
       </span>
       <div className="flex items-center gap-0.5">
-        <BareButton onClick={() => goToMonth(addMonths(displayMonth, 1))} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
-          <ChevronRight className="w-3.5 h-3.5" />
+        <BareButton onClick={() => goToMonth(addMonths(displayMonth, 1))} className={calendarNavButtonClass} type="button">
+          <ChevronRight className={cn("w-3.5 h-3.5 motion-safe:group-hover:translate-x-0.5", navIconTransition)} />
         </BareButton>
-        <BareButton onClick={() => goToMonth(addYears(displayMonth, 1))} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
-          <ChevronsRight className="w-3.5 h-3.5" />
+        <BareButton onClick={() => goToMonth(addYears(displayMonth, 1))} className={calendarNavButtonClass} type="button">
+          <ChevronsRight className={cn("w-3.5 h-3.5 motion-safe:group-hover:translate-x-0.5", navIconTransition)} />
         </BareButton>
       </div>
     </div>
@@ -117,7 +188,7 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
       <Popover>
         <PopoverTrigger asChild>
           <div className="flex flex-row bg-muted border border-border rounded-md p-0.5 items-center cursor-pointer w-fit">
-            <BareButton className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-background text-foreground font-semibold">
+            <BareButton className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 flex items-center justify-center gap-1.5 whitespace-nowrap bg-background text-foreground font-semibold">
               <CalendarIcon className="w-3 h-3 text-muted-foreground" />
               <span>{displayString}</span>
             </BareButton>
@@ -139,7 +210,7 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
                       key={p.label}
                       onClick={() => handlePresetClick(p)}
                       className={cn(
-                        "shrink-0 md:w-full whitespace-nowrap text-left px-2 h-9 md:h-7 flex items-center rounded-md text-xs font-medium transition-colors justify-between cursor-pointer",
+                        "shrink-0 md:w-full whitespace-nowrap text-left px-2 h-9 md:h-7 flex items-center rounded-md text-xs font-medium transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 justify-between cursor-pointer",
                         isSelected 
                           ? "bg-accent text-accent-foreground font-semibold" 
                           : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -164,7 +235,7 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
                 numberOfMonths={isMobile ? 1 : 2}
                 locale={ptBR}
                 hideNavigation
-                components={{ MonthCaption: MonthCaption }}
+                components={{ Month: AnimatedMonth, MonthCaption: MonthCaption }}
                 classNames={{
                   root: "pareto-cal",
                   months: "flex gap-4",
@@ -175,10 +246,10 @@ export function SmartDatePicker({ value, onChange, defaultPreset = "Mês atual",
                   weeks: "flex flex-col mt-0.5",
                   week: "pareto-week-row flex",
                   day: "w-8 h-8 p-0 relative",
-                  day_button: "w-8 h-8 text-xs font-medium text-foreground rounded-md hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
-                  range_start: "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:font-semibold [&>button]:rounded-md hover:[&>button]:bg-primary",
-                  range_end: "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:font-semibold [&>button]:rounded-md hover:[&>button]:bg-primary",
-                  range_middle: "pareto-range-middle [&>button]:bg-transparent [&>button]:text-foreground [&>button]:rounded-none",
+                  day_button: calendarDayButtonClass,
+                  range_start: calendarSelectedDayClass,
+                  range_end: calendarSelectedDayClass,
+                  range_middle: calendarRangeMiddleClass,
                   today: "[&>button]:font-bold [&>button]:text-foreground",
                   outside: "[&>button]:text-muted-foreground/40",
                   selected: "",
@@ -233,7 +304,7 @@ export function SmartSingleDatePicker({ value, onChange, appearance = "default" 
             </Button>
           ) : (
             <div className="flex flex-row bg-muted border border-border rounded-md p-0.5 items-center cursor-pointer w-fit">
-            <BareButton className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-background text-foreground font-semibold">
+            <BareButton className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 flex items-center justify-center gap-1.5 whitespace-nowrap bg-background text-foreground font-semibold">
               <CalendarIcon className="w-3 h-3 text-muted-foreground" />
               <span>{displayString}</span>
             </BareButton>
@@ -255,7 +326,7 @@ export function SmartSingleDatePicker({ value, onChange, appearance = "default" 
               numberOfMonths={1}
               locale={ptBR}
               hideNavigation
-              components={{ MonthCaption: MonthCaption }}
+              components={{ Month: AnimatedMonth, MonthCaption: MonthCaption }}
               classNames={{
                 root: "pareto-cal",
                 months: "flex gap-4",
@@ -266,10 +337,10 @@ export function SmartSingleDatePicker({ value, onChange, appearance = "default" 
                 weeks: "flex flex-col mt-0.5",
                 week: "pareto-week-row flex",
                 day: "w-8 h-8 p-0 relative",
-                day_button: "w-8 h-8 text-xs font-medium text-foreground rounded-md hover:bg-muted hover:text-foreground transition-colors cursor-pointer",
+                day_button: calendarDayButtonClass,
                 today: "[&>button]:font-bold [&>button]:text-foreground",
                 outside: "[&>button]:text-muted-foreground/40",
-                selected: "[&>button]:bg-primary [&>button]:text-primary-foreground [&>button]:font-semibold [&>button]:rounded-md hover:[&>button]:bg-primary",
+                selected: calendarSelectedDayClass,
               }}
             />
           </div>
@@ -319,7 +390,7 @@ export function SmartMonthPicker({ value, onChange, appearance = "default", clas
             <BareButton
               type="button"
               className={cn(
-                "h-7 px-2.5 rounded-md bg-card border border-border/60 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted/40 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer select-none",
+                "h-7 px-2.5 rounded-md bg-card border border-border/60 text-xs font-semibold text-foreground shadow-2xs hover:bg-muted/40 transition-[background-color,color,border-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer select-none",
                 className
               )}
             >
@@ -333,7 +404,7 @@ export function SmartMonthPicker({ value, onChange, appearance = "default", clas
             </Button>
           ) : (
             <div className="flex flex-row bg-muted border border-border rounded-md p-0.5 items-center cursor-pointer w-fit">
-            <BareButton className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 whitespace-nowrap bg-background text-foreground font-semibold">
+            <BareButton className="px-4 py-1.5 rounded text-[10px] font-mono uppercase tracking-wider transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 flex items-center justify-center gap-1.5 whitespace-nowrap bg-background text-foreground font-semibold">
               <CalendarIcon className="w-3 h-3 text-muted-foreground" />
               <span>{displayString}</span>
             </BareButton>
@@ -348,14 +419,14 @@ export function SmartMonthPicker({ value, onChange, appearance = "default", clas
           <div className="flex flex-col gap-3 w-[220px]">
             {/* Header / Year Selector */}
             <div className="flex items-center justify-between px-1">
-              <BareButton onClick={() => setDisplayYear(y => y - 1)} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
-                <ChevronLeft className="w-3.5 h-3.5" />
+              <BareButton onClick={() => setDisplayYear(y => y - 1)} className={calendarNavButtonClass} type="button">
+                <ChevronLeft className={cn("w-3.5 h-3.5 motion-safe:group-hover:-translate-x-0.5", navIconTransition)} />
               </BareButton>
               <span className="text-xs font-semibold text-foreground tracking-wide">
                 {displayYear}
               </span>
-              <BareButton onClick={() => setDisplayYear(y => y + 1)} className="p-1 text-muted-foreground hover:text-foreground transition-colors cursor-pointer" type="button">
-                <ChevronRight className="w-3.5 h-3.5" />
+              <BareButton onClick={() => setDisplayYear(y => y + 1)} className={calendarNavButtonClass} type="button">
+                <ChevronRight className={cn("w-3.5 h-3.5 motion-safe:group-hover:translate-x-0.5", navIconTransition)} />
               </BareButton>
             </div>
 
@@ -368,9 +439,9 @@ export function SmartMonthPicker({ value, onChange, appearance = "default", clas
                     key={m}
                     onClick={() => handleSelect(idx)}
                     className={cn(
-                      "h-9 rounded-md text-xs lowercase font-medium transition-colors cursor-pointer flex items-center justify-center",
+                      "h-9 rounded-md text-xs lowercase font-medium transition-[background-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer flex items-center justify-center select-none",
                       isSelected
-                        ? "bg-primary text-primary-foreground font-semibold"
+                        ? "bg-primary text-primary-foreground font-semibold shadow-sm"
                         : "text-foreground hover:bg-muted"
                     )}
                   >

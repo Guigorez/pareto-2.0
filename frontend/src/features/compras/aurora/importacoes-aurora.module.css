@@ -2,6 +2,7 @@
 
 .page {
   --gap: 32px;
+  --imp-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   min-width: 0;
   width: 100%;
@@ -28,6 +29,36 @@
 :global(.dark) .page {
   background: var(--aurora-paper, #242132);
   color: var(--aurora-ink, #f1edf9);
+}
+
+/* Movimento orgânico: mesma curva e ritmo do GoalDial. */
+@keyframes impRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes impFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes impGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -149,7 +180,7 @@
 
 .coastVista > :last-child {
   opacity: 0;
-  transition: opacity 300ms ease;
+  transition: opacity 320ms var(--imp-ease);
 }
 
 :global(.dark) .coastVista > :last-child {
@@ -175,6 +206,7 @@
   min-width: 0;
   margin-inline: auto;
   padding-inline: var(--gap, 32px);
+  animation: impRise 520ms var(--imp-ease) both;
 }
 
 .coastTitle,
@@ -220,7 +252,13 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    transform 160ms var(--imp-ease);
+}
+
+.teamButton:active {
+  transform: scale(0.96);
 }
 
 .teamButton:hover {
@@ -266,7 +304,12 @@
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    border-color 180ms var(--imp-ease),
+    color 180ms var(--imp-ease),
+    box-shadow 220ms var(--imp-ease),
+    transform 160ms var(--imp-ease);
 }
 
 :global(.dark) .coastButton {
@@ -274,18 +317,22 @@
   background: #333047ad;
 }
 
-.coastButton:hover {
+.coastButton:hover:not(:disabled) {
   background: var(--aurora-canvas, #ffffff);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -12px #58375059;
 }
 
 :global(.dark) .coastButton:hover {
   background: var(--aurora-canvas, #242132);
   color: var(--aurora-deep, #c3aafa);
+  box-shadow: 0 8px 18px -12px #00000073;
 }
 
-.coastButton:active {
+.coastButton:active:not(:disabled) {
   opacity: 0.83;
+  transform: translateY(0) scale(0.97);
 }
 
 .coastButton:focus-visible {
@@ -351,11 +398,19 @@
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    color 180ms var(--imp-ease),
+    box-shadow 200ms var(--imp-ease),
+    transform 160ms var(--imp-ease);
 }
 
 .currencyBtn:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.currencyBtn:active {
+  transform: scale(0.96);
 }
 
 .currencyBtn:focus-visible {
@@ -468,7 +523,27 @@
   letter-spacing: -0.044em;
   line-height: 1.25;
   font-variant-numeric: tabular-nums;
-  transition: color 140ms ease;
+  transition: color 200ms var(--imp-ease);
+}
+
+.kpiItem {
+  animation: impRise 520ms var(--imp-ease) both;
+}
+
+.kpiItem:nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.kpiItem:nth-child(2) {
+  animation-delay: 115ms;
+}
+
+.kpiItem:nth-child(3) {
+  animation-delay: 170ms;
+}
+
+.kpiItem:nth-child(4) {
+  animation-delay: 225ms;
 }
 
 .kpiItem small {
@@ -520,9 +595,15 @@ button.kpiItem:focus-visible {
 
 .hubSplit > * {
   min-width: 0;
+  animation: impRise 560ms var(--imp-ease) both;
+}
+
+.hubSplit > :nth-child(1) {
+  animation-delay: 140ms;
 }
 
 .hubSplit > :nth-child(2) {
+  animation-delay: 220ms;
   border-left: 1px solid var(--aurora-line, #eae8ee);
   padding-left: clamp(20px, 2.4cqw, 36px);
 }
@@ -716,7 +797,10 @@ button.kpiItem:focus-visible {
   -webkit-backdrop-filter: blur(7px);
   color: #ffffff;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    border-color 180ms var(--imp-ease),
+    transform 160ms var(--imp-ease);
 }
 
 .portExpandBtn:hover {
@@ -725,6 +809,7 @@ button.kpiItem:focus-visible {
 
 .portExpandBtn:active {
   opacity: 0.83;
+  transform: scale(0.94);
 }
 
 .portExpandBtn:focus-visible {
@@ -761,6 +846,7 @@ button.kpiItem:focus-visible {
   gap: 16px;
   min-width: 0;
   border-bottom: 1px solid var(--aurora-line, #eae8ee);
+  animation: impFade 360ms var(--imp-ease) both;
 }
 
 .inlineTabsGroup {
@@ -796,11 +882,39 @@ button.kpiItem:focus-visible {
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: color 140ms ease, background-color 140ms ease;
+  transition:
+    color 180ms var(--imp-ease),
+    background-color 180ms var(--imp-ease),
+    transform 160ms var(--imp-ease);
+}
+
+.inlineTab:active {
+  transform: scale(0.97);
+}
+
+.inlineTab::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  border-radius: 3px;
+  background: var(--aurora-purple, #7753d9);
+  opacity: 0;
+  transform: scaleX(0.2);
+  transform-origin: center;
+  transition:
+    transform 380ms var(--imp-ease),
+    opacity 220ms var(--imp-ease);
+  pointer-events: none;
 }
 
 .inlineTab:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.inlineTab:hover::after {
+  opacity: 0.32;
+  transform: scaleX(0.5);
 }
 
 .inlineTab:focus-visible {
@@ -808,18 +922,16 @@ button.kpiItem:focus-visible {
   outline-offset: 2px;
 }
 
-.inlineTabActive {
+.inlineTabActive,
+.inlineTabActive:hover {
   color: var(--aurora-deep, #6842c2);
   font-weight: 600;
 }
 
-.inlineTabActive::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 -1px;
-  height: 2px;
-  border-radius: 3px;
-  background: var(--aurora-purple, #7753d9);
+.inlineTabActive::after,
+.inlineTabActive:hover::after {
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 .inlineTabsLink {
@@ -840,11 +952,18 @@ button.kpiItem:focus-visible {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    color 180ms var(--imp-ease),
+    transform 160ms var(--imp-ease);
 }
 
 .inlineTabsLink:hover {
   background: var(--aurora-tint, #f0ebff);
+}
+
+.inlineTabsLink:active {
+  transform: scale(0.97);
 }
 
 .inlineTabsLink:focus-visible {
@@ -897,7 +1016,9 @@ button.kpiItem:focus-visible {
   font-size: 13px;
   text-align: left;
   font-variant-numeric: tabular-nums;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    color 180ms var(--imp-ease);
 }
 
 .hubRow > * {
@@ -915,6 +1036,10 @@ button.hubRow {
 button.hubRow:hover {
   background: var(--aurora-hover, #f6f5fa);
   border-radius: 8px;
+}
+
+button.hubRow:active {
+  background: color-mix(in srgb, var(--aurora-tint, #f0ebff) 48%, transparent);
 }
 
 button.hubRow:focus-visible {
@@ -939,6 +1064,14 @@ button.hubRow:focus-visible {
 .hubChevron {
   justify-self: end;
   color: var(--aurora-soft, #8a8696);
+  transition:
+    transform 220ms var(--imp-ease),
+    color 180ms var(--imp-ease);
+}
+
+.hubRow:hover .hubChevron,
+.costLine:hover .hubChevron {
+  transform: translateX(2px);
 }
 
 .hubTag {
@@ -1085,6 +1218,11 @@ button.hubRow:focus-visible {
   height: 100%;
   min-width: 2px;
   background: var(--share-color, var(--aurora-purple, #7753d9));
+  transform-origin: left center;
+  transition:
+    width 520ms var(--imp-ease),
+    background-color 220ms var(--imp-ease);
+  animation: impGrow 520ms var(--imp-ease) both;
 }
 
 .shareDot {
@@ -1173,6 +1311,12 @@ button.hubRow:focus-visible {
   min-width: 2px;
   border-radius: 4px;
   background: #ab98e5;
+  transform-origin: left center;
+  transition:
+    left 520ms var(--imp-ease),
+    width 520ms var(--imp-ease),
+    background-color 220ms var(--imp-ease);
+  animation: impGrow 520ms var(--imp-ease) both;
 }
 
 .fleetBarTransit {
@@ -1243,12 +1387,44 @@ button.hubRow:focus-visible {
   font-size: 13px;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    border-color 180ms var(--imp-ease),
+    color 180ms var(--imp-ease),
+    box-shadow 220ms var(--imp-ease),
+    transform 180ms var(--imp-ease);
+  animation: impRise 480ms var(--imp-ease) backwards;
+}
+
+.factoryTile:nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.factoryTile:nth-child(2) {
+  animation-delay: 105ms;
+}
+
+.factoryTile:nth-child(3) {
+  animation-delay: 150ms;
+}
+
+.factoryTile:nth-child(4) {
+  animation-delay: 195ms;
+}
+
+.factoryTile:nth-child(n + 5) {
+  animation-delay: 225ms;
 }
 
 .factoryTile:hover {
   background: var(--aurora-panel, #fcfbfd);
   border-color: var(--aurora-purple, #7753d9);
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px -18px #58375066;
+}
+
+.factoryTile:active {
+  transform: translateY(0) scale(0.99);
 }
 
 .factoryTile:focus-visible {
@@ -1272,6 +1448,14 @@ button.hubRow:focus-visible {
   border-radius: 13px;
   background: var(--aurora-tint, #f0ebff);
   color: var(--aurora-deep, #6842c2);
+  transition:
+    background-color 220ms var(--imp-ease),
+    color 220ms var(--imp-ease),
+    transform 220ms var(--imp-ease);
+}
+
+.factoryTile:hover .factoryGlyph {
+  transform: translateY(-1px) scale(1.04);
 }
 
 .factoryTile:nth-child(4n + 2) .factoryGlyph {
@@ -1340,6 +1524,11 @@ button.hubRow:focus-visible {
   height: 100%;
   border-radius: inherit;
   background: var(--factory-color, var(--aurora-purple, #7753d9));
+  transform-origin: left center;
+  transition:
+    width 520ms var(--imp-ease),
+    background-color 220ms var(--imp-ease);
+  animation: impGrow 520ms var(--imp-ease) 160ms both;
 }
 
 :global(.dark) .factoryTile {
@@ -1350,6 +1539,7 @@ button.hubRow:focus-visible {
 :global(.dark) .factoryTile:hover {
   background: var(--aurora-panel, #272435);
   border-color: var(--aurora-purple, #b095ff);
+  box-shadow: 0 10px 24px -18px #00000080;
 }
 
 :global(.dark) .factoryTileMeta b {
@@ -1398,9 +1588,15 @@ button.hubRow:focus-visible {
 
 .planHero > * {
   min-width: 0;
+  animation: impRise 560ms var(--imp-ease) both;
+}
+
+.planHero > :nth-child(1) {
+  animation-delay: 120ms;
 }
 
 .planHero > :nth-child(2) {
+  animation-delay: 200ms;
   border-left: 1px solid var(--aurora-line, #eae8ee);
   padding-left: clamp(20px, 2.4cqw, 36px);
 }
@@ -1549,6 +1745,23 @@ button.hubRow:focus-visible {
   min-width: 2px;
   border-radius: 2px;
   background: var(--cost-color, var(--aurora-purple, #7753d9));
+  transform-origin: left center;
+  transition:
+    flex-grow 520ms var(--imp-ease),
+    background-color 220ms var(--imp-ease);
+  animation: impGrow 520ms var(--imp-ease) both;
+}
+
+.costStackedBar > :nth-child(2) {
+  animation-delay: 70ms;
+}
+
+.costStackedBar > :nth-child(3) {
+  animation-delay: 140ms;
+}
+
+.costStackedBar > :nth-child(n + 4) {
+  animation-delay: 200ms;
 }
 
 .costLine {
@@ -1561,7 +1774,7 @@ button.hubRow:focus-visible {
   color: var(--aurora-muted, #736f7e);
   font-size: 13px;
   line-height: 1.45;
-  transition: color 140ms ease;
+  transition: color 180ms var(--imp-ease);
 }
 
 .costLine:hover,
@@ -1612,16 +1825,24 @@ button.hubRow:focus-visible {
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    color 180ms var(--imp-ease),
+    box-shadow 220ms var(--imp-ease),
+    transform 160ms var(--imp-ease);
 }
 
-.costPrimaryBtn:hover {
+.costPrimaryBtn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--aurora-purple, #7753d9) 88%, #000000);
   color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--aurora-purple, #7753d9) 80%, transparent);
 }
 
-.costPrimaryBtn:active {
+.costPrimaryBtn:active:not(:disabled) {
   opacity: 0.83;
+  transform: translateY(0) scale(0.97);
+  box-shadow: 0 1px 2px #5837501a;
 }
 
 .costPrimaryBtn:focus-visible {
@@ -1659,16 +1880,22 @@ button.hubRow:focus-visible {
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    border-color 180ms var(--imp-ease),
+    color 180ms var(--imp-ease),
+    transform 160ms var(--imp-ease);
 }
 
-.costSecondaryBtn:hover {
+.costSecondaryBtn:hover:not(:disabled) {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
 }
 
-.costSecondaryBtn:active {
+.costSecondaryBtn:active:not(:disabled) {
   opacity: 0.83;
+  transform: translateY(0) scale(0.97);
 }
 
 .costSecondaryBtn:focus-visible {
@@ -1772,6 +1999,7 @@ button.hubRow:focus-visible {
   min-width: 0;
   min-height: 30px;
   margin-block: 8px 14px;
+  animation: impRise 420ms var(--imp-ease) 100ms backwards;
 }
 
 .filterGroup {
@@ -1801,11 +2029,19 @@ button.hubRow:focus-visible {
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color 180ms var(--imp-ease),
+    color 180ms var(--imp-ease),
+    box-shadow 200ms var(--imp-ease),
+    transform 160ms var(--imp-ease);
 }
 
 .filterPill:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.filterPill:active {
+  transform: scale(0.96);
 }
 
 .filterPill:focus-visible {
@@ -1854,7 +2090,9 @@ input.searchBox {
   font-size: 12.5px;
   letter-spacing: inherit;
   outline: none;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 180ms var(--imp-ease),
+    box-shadow 220ms var(--imp-ease);
 }
 
 .searchBox > input::placeholder,
@@ -1878,11 +2116,13 @@ input.searchBox:focus-visible {
   color: var(--aurora-muted, #736f7e);
   font-size: 13px;
   text-align: center;
+  animation: impFade 360ms var(--imp-ease) both;
 }
 
 .emptyBlock svg {
   margin-bottom: 4px;
   color: var(--aurora-purple, #7753d9);
+  animation: impRise 480ms var(--imp-ease) 60ms backwards;
 }
 
 .emptyBlock b {
@@ -2943,5 +3183,38 @@ input.searchBox:focus-visible {
     content: "Data · ";
     font-size: 11px;
     font-weight: 425;
+  }
+}
+
+/* Movimento reduzido: sem animações nem micro-deslocamentos. */
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .coastButton:hover:not(:disabled),
+  .coastButton:active:not(:disabled),
+  .teamButton:active,
+  .currencyBtn:active,
+  .portExpandBtn:active,
+  .inlineTab:active,
+  .inlineTabsLink:active,
+  .filterPill:active,
+  .factoryTile:hover,
+  .factoryTile:active,
+  .factoryTile:hover .factoryGlyph,
+  .costPrimaryBtn:hover:not(:disabled),
+  .costPrimaryBtn:active:not(:disabled),
+  .costSecondaryBtn:hover:not(:disabled),
+  .costSecondaryBtn:active:not(:disabled),
+  .hubRow:hover .hubChevron,
+  .costLine:hover .hubChevron {
+    transform: none;
   }
 }

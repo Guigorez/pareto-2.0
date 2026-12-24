@@ -1289,7 +1289,7 @@ export function AuroraMyDay() {
             ) : null}
 
             {itemCount === 0 ? (
-              <div className={styles.workFree}>
+              <div key={`empty-${selectedDateKey}`} className={styles.workFree}>
                 <Sunrise
                   className="size-8"
                   style={{ color: "var(--aurora-purple, #7753d9)" }}
@@ -1306,7 +1306,7 @@ export function AuroraMyDay() {
                 </button>
               </div>
             ) : (
-              <div className={styles.dayRail}>
+              <div key={selectedDateKey} className={styles.dayRail}>
                 {agenda.map((entry) => {
                   if ("event" in entry) {
                     const { event } = entry

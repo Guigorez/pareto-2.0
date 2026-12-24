@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useUserContext } from "@/context/UserContext";
@@ -35,6 +36,7 @@ export function WorkspaceSwitcher({
   const { companies, activeCompany, handleCompanySwitch } = useUserContext();
   const queryClient = useQueryClient();
   const [pendingSlug, setPendingSlug] = useState<string | null>(null);
+  const shouldReduceMotion = useReducedMotion() ?? false;
   const collapsed = variant === "sidebar-collapsed";
   const mobile = variant === "mobile";
 
@@ -70,9 +72,26 @@ export function WorkspaceSwitcher({
   };
 
   const pending = pendingSlug !== null && pendingSlug !== activeCompany?.slug;
+  const pendingPulse = pending && !shouldReduceMotion;
 
   return (
-    <div aria-busy={pending} data-company-switcher data-pending={pending || undefined}>
+    <motion.div
+      aria-busy={pending}
+      data-company-switcher
+      data-pending={pending || undefined}
+      initial={false}
+      animate={
+        pendingPulse
+          ? { scale: [1, 0.985, 1], opacity: [1, 0.88, 1] }
+          : { scale: 1, opacity: 1 }
+      }
+      whileTap={shouldReduceMotion || pending ? undefined : { scale: 0.985 }}
+      transition={
+        pendingPulse
+          ? { duration: 1.3, repeat: Infinity, ease: "easeInOut" }
+          : { type: "spring", stiffness: 520, damping: 30, mass: 0.7 }
+      }
+    >
       <SegmentedControl
         aria-label="Selecionar empresa"
         value={activeCompany?.slug || ""}
@@ -95,7 +114,7 @@ export function WorkspaceSwitcher({
                   width={16}
                   height={16}
                   alt=""
-                  className="shrink-0 rounded-full ring-1 ring-white/[0.16]"
+                  className="shrink-0 rounded-full ring-1 ring-white/[0.16] transition-transform duration-200 ease-out group-hover:scale-110 group-active:scale-90"
                 />
                 <span className={collapsed ? "sr-only" : "truncate"}>{name}</span>
               </span>
@@ -108,11 +127,16 @@ export function WorkspaceSwitcher({
         className={cn(
           "bg-white/[0.06] text-[#aaa4ba] ring-1 ring-inset ring-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]",
           "dark:bg-white/[0.05] dark:ring-white/[0.07]",
-          pending && "animate-pulse",
           collapsed ? "w-9" : mobile ? "h-11" : "h-9",
         )}
-        itemClassName={collapsed ? "h-8 w-8 flex-none px-0" : mobile ? "h-10 px-2" : "h-8 justify-center px-1.5"}
+        itemClassName={
+          collapsed
+            ? "h-8 w-8 flex-none px-0 transition-[color,background-color,transform] duration-150 active:scale-95"
+            : mobile
+              ? "h-10 px-2 transition-[color,background-color,transform] duration-150 active:scale-95"
+              : "h-8 justify-center px-1.5 transition-[color,background-color,transform] duration-150 active:scale-95"
+        }
       />
-    </div>
+    </motion.div>
   );
 }

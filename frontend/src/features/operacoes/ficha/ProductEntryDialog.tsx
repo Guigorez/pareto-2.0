@@ -63,7 +63,7 @@ const fieldInputClass =
   "h-[38px] rounded-[8px] border-[color:var(--aurora-line)] bg-[color:var(--aurora-canvas)] px-2.5 text-[13px] font-[465] text-[color:var(--aurora-ink)] shadow-none placeholder:text-[color:var(--aurora-soft)] focus-visible:border-[color:var(--aurora-purple)] focus-visible:ring-2 focus-visible:ring-[color:var(--aurora-tint)] focus-visible:ring-offset-0 aria-invalid:border-rose-500 aria-invalid:ring-rose-500/15 aria-invalid:focus-visible:border-rose-500 dark:aria-invalid:border-rose-400";
 
 const fieldLabelClass =
-  "text-[12.5px] leading-none font-[480] text-[color:var(--aurora-muted)]";
+  "text-[12.5px] leading-none font-[480] text-[color:var(--aurora-muted)] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:text-[color:var(--aurora-deep)] motion-reduce:transition-none";
 
 export function ProductEntryDialog({
   open,
@@ -115,7 +115,9 @@ export function ProductEntryDialog({
           auroraZoom && auroraZoom !== 1 ? { zoom: auroraZoom } : undefined
         }
       >
-        <div className={styles.auroraModalInner}>
+        <div
+          className={cn(styles.auroraModalInner, fichaStyles.dialogMotion)}
+        >
           <div className={styles.auroraModalHeader}>
             <DialogTitle className={styles.auroraModalTitle}>
               Nova entrada
@@ -130,7 +132,11 @@ export function ProductEntryDialog({
             </button>
           </div>
 
-          <form className="flex flex-col" onSubmit={handleSubmit} noValidate>
+          <form
+            className={cn("flex flex-col", fichaStyles.dialogStagger)}
+            onSubmit={handleSubmit}
+            noValidate
+          >
             <div className="flex items-center justify-between gap-3 rounded-xl border border-[color:var(--aurora-line)] bg-[color:var(--aurora-panel)] px-3 py-2.5">
               <div className="flex min-w-0 items-center gap-3">
                 <ProductThumbnail src={imageUrl} alt={productName} size="sm" />
@@ -148,7 +154,7 @@ export function ProductEntryDialog({
               </span>
             </div>
 
-            <div className="mt-3.5 grid gap-1.5">
+            <div className="group mt-3.5 grid gap-1.5">
               <Label htmlFor="product-entry-note" className={fieldLabelClass}>
                 Documento ou origem
               </Label>
@@ -164,7 +170,7 @@ export function ProductEntryDialog({
             </div>
 
             <div className="mt-3.5 grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
-              <div className="grid min-w-0 content-start gap-1.5">
+              <div className="group grid min-w-0 content-start gap-1.5">
                 <Label
                   htmlFor="product-entry-quantity"
                   className={fieldLabelClass}
@@ -185,7 +191,7 @@ export function ProductEntryDialog({
                 />
               </div>
 
-              <div className="grid min-w-0 content-start gap-1.5">
+              <div className="group grid min-w-0 content-start gap-1.5">
                 <Label
                   htmlFor="product-entry-unit-cost"
                   className={fieldLabelClass}
@@ -223,18 +229,34 @@ export function ProductEntryDialog({
                 <span className="text-[color:var(--aurora-muted)]">
                   Após a entrada
                 </span>
-                <b className="font-[560] tabular-nums text-[color:var(--aurora-ink)]">
+                <b
+                  key={
+                    parsedQty > 0
+                      ? `after-${currentStock + parsedQty}`
+                      : "after-empty"
+                  }
+                  className={cn(
+                    "font-[560] tabular-nums text-[color:var(--aurora-ink)]",
+                    fichaStyles.valueSwap,
+                  )}
+                >
                   {parsedQty > 0
                     ? `${formatNumber(currentStock + parsedQty)} un.`
                     : "—"}
                 </b>
               </div>
               {previewWeightedCost != null && parsedQty > 0 ? (
-                <div className="flex items-center justify-between gap-3 border-t border-[color:var(--aurora-line)] pb-2.5 pt-2 text-xs">
+                <div className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 flex items-center justify-between gap-3 border-t border-[color:var(--aurora-line)] pb-2.5 pt-2 text-xs motion-safe:duration-[260ms] motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
                   <span className="text-[color:var(--aurora-muted)]">
                     Novo custo médio
                   </span>
-                  <span className="tabular-nums text-[color:var(--aurora-muted)]">
+                  <span
+                    key={`weighted-${previewWeightedCost}`}
+                    className={cn(
+                      "tabular-nums text-[color:var(--aurora-muted)]",
+                      fichaStyles.valueSwap,
+                    )}
+                  >
                     {formatCurrency(previewWeightedCost)}
                   </span>
                 </div>
@@ -255,7 +277,7 @@ export function ProductEntryDialog({
             {validationError ? (
               <p
                 role="alert"
-                className="mt-2 text-xs text-rose-600 dark:text-rose-400"
+                className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 mt-2 text-xs text-rose-600 motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none dark:text-rose-400"
               >
                 {validationError}
               </p>

@@ -1,5 +1,100 @@
 /* Pareto Aurora — modal `Nova tarefa` fiel ao protótipo. */
 
+.dialog {
+  --nt-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --nt-ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --nt-dur-fast: 160ms;
+  --nt-dur: 220ms;
+  --nt-dur-slow: 340ms;
+}
+
+/* Abertura/fechamento orgânico do diálogo (desktop: elevação + escala suave). */
+.dialog[data-state="open"] {
+  animation: ntDialogIn var(--nt-dur-slow) var(--nt-ease) both;
+}
+
+.dialog[data-state="closed"] {
+  animation: ntDialogOut 180ms var(--nt-ease-out) both;
+  pointer-events: none;
+}
+
+@keyframes ntDialogIn {
+  from {
+    opacity: 0;
+    scale: 0.94;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+    transform: none;
+  }
+}
+
+@keyframes ntDialogOut {
+  from {
+    opacity: 1;
+    scale: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    scale: 0.965;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes ntHeaderIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes ntFieldEnter {
+  from {
+    opacity: 0;
+    transform: translateY(7px) scale(0.992);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* Entrada em cascata do conteúdo, apenas na abertura. */
+.dialog[data-state="open"] .header {
+  animation: ntHeaderIn 320ms var(--nt-ease) 20ms both;
+}
+
+.dialog[data-state="open"] .form > * {
+  animation: ntFieldEnter 400ms var(--nt-ease) both;
+}
+
+.dialog[data-state="open"] .form > :nth-child(1) {
+  animation-delay: 45ms;
+}
+
+.dialog[data-state="open"] .form > :nth-child(2) {
+  animation-delay: 80ms;
+}
+
+.dialog[data-state="open"] .form > :nth-child(3) {
+  animation-delay: 115ms;
+}
+
+.dialog[data-state="open"] .form > :nth-child(4) {
+  animation-delay: 150ms;
+}
+
+.dialog[data-state="open"] .form > :nth-child(5) {
+  animation-delay: 185ms;
+}
+
 .panel {
   padding: 22px;
   color: var(--aurora-ink, #24212e);
@@ -30,13 +125,23 @@
   border-radius: 6px;
   color: var(--aurora-muted, #736f7e);
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color var(--nt-dur-fast) ease,
+    color var(--nt-dur-fast) ease,
+    transform var(--nt-dur) var(--nt-ease);
+}
+
+.close svg {
+  transition: transform 260ms var(--nt-ease);
 }
 
 .close:hover {
   background: var(--aurora-neutral, #f3f2f6);
   color: var(--aurora-ink, #24212e);
+  transform: scale(1.05);
+}
+
+.close:hover svg {
+  transform: rotate(90deg);
 }
 
 .close:focus-visible {
@@ -46,6 +151,8 @@
 
 .close:active {
   opacity: 0.83;
+  transform: scale(0.9);
+  transition-duration: 80ms;
 }
 
 .form {
@@ -71,6 +178,7 @@
   font-size: 12.5px;
   font-weight: 480;
   line-height: 1.3;
+  transition: color var(--nt-dur) var(--nt-ease);
 }
 
 .row .fieldGroup {
@@ -79,6 +187,11 @@
 
 .label {
   color: var(--aurora-muted, #736f7e);
+  transition: color var(--nt-dur) var(--nt-ease);
+}
+
+.fieldGroup:focus-within .label {
+  color: var(--aurora-purple, #7753d9);
 }
 
 .control {
@@ -104,19 +217,37 @@
   outline: none;
   text-overflow: ellipsis;
   transition:
-    border-color 140ms ease,
-    box-shadow 140ms ease,
-    background-color 140ms ease;
+    border-color var(--nt-dur) var(--nt-ease),
+    box-shadow var(--nt-dur) var(--nt-ease),
+    background-color var(--nt-dur) var(--nt-ease),
+    color var(--nt-dur-fast) var(--nt-ease);
+}
+
+.field:hover:not(:focus) {
+  border-color: color-mix(
+    in srgb,
+    var(--aurora-purple, #7753d9) 30%,
+    var(--aurora-line, #eae8ee)
+  );
 }
 
 .field::placeholder {
   color: var(--aurora-soft, #8a8696);
+  transition: color var(--nt-dur) var(--nt-ease);
 }
 
 .field:focus {
   outline: none;
   border-color: var(--aurora-purple, #7753d9);
   box-shadow: 0 0 0 3px var(--aurora-tint, #f0ebff);
+}
+
+.field:focus::placeholder {
+  color: color-mix(
+    in srgb,
+    var(--aurora-soft, #8a8696) 72%,
+    transparent
+  );
 }
 
 /* Título da tarefa (#app input) */
@@ -131,6 +262,19 @@
   font-size: 13px;
   font-weight: 450;
   line-height: 1.4;
+  transition:
+    border-color var(--nt-dur) var(--nt-ease),
+    box-shadow var(--nt-dur) var(--nt-ease),
+    background-color var(--nt-dur) var(--nt-ease),
+    transform var(--nt-dur) var(--nt-ease);
+}
+
+.titleInput:hover:not(:focus) {
+  border-color: color-mix(
+    in srgb,
+    var(--aurora-purple, #7753d9) 24%,
+    var(--aurora-line, #eae8ee)
+  );
 }
 
 .titleInput:focus,
@@ -139,7 +283,7 @@
   outline-offset: 2px;
   border-color: var(--aurora-line, #eae8ee);
   background: var(--aurora-hover, #f6f5fa);
-  box-shadow: none;
+  box-shadow: 0 0 0 4px var(--aurora-tint, #f0ebff);
 }
 
 .select {
@@ -156,6 +300,19 @@
   transform: translateY(-50%);
   color: var(--aurora-muted, #736f7e);
   pointer-events: none;
+  transition:
+    color var(--nt-dur) var(--nt-ease),
+    transform var(--nt-dur) var(--nt-ease);
+}
+
+.control:hover .icon {
+  color: var(--aurora-ink, #24212e);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.control:focus-within .icon {
+  color: var(--aurora-purple, #7753d9);
+  transform: translateY(-50%) scale(1.1);
 }
 
 .dateInput,
@@ -193,12 +350,24 @@
   font-weight: 425;
   line-height: 1.45;
   resize: vertical;
+  transition:
+    border-color var(--nt-dur) var(--nt-ease),
+    box-shadow var(--nt-dur) var(--nt-ease),
+    background-color var(--nt-dur) var(--nt-ease);
+}
+
+.textarea:hover:not(:focus) {
+  border-color: color-mix(
+    in srgb,
+    var(--aurora-purple, #7753d9) 30%,
+    var(--aurora-line, #eae8ee)
+  );
 }
 
 .textarea:focus {
   border-color: var(--aurora-line, #eae8ee);
   outline: 1px solid var(--aurora-purple, #7753d9);
-  box-shadow: none;
+  box-shadow: 0 0 0 4px var(--aurora-tint, #f0ebff);
 }
 
 .footer {
@@ -219,11 +388,12 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease,
-    opacity 140ms ease;
+    background-color var(--nt-dur-fast) ease,
+    border-color var(--nt-dur-fast) ease,
+    color var(--nt-dur-fast) ease,
+    box-shadow var(--nt-dur) var(--nt-ease),
+    opacity var(--nt-dur-fast) ease,
+    transform var(--nt-dur) var(--nt-ease);
 }
 
 .cancel:active,
@@ -252,6 +422,14 @@
 .cancel:hover {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px #211e3018;
+}
+
+.cancel:active {
+  transform: translateY(0) scale(0.97);
+  box-shadow: 0 1px 2px #211e3010;
+  transition-duration: 90ms;
 }
 
 /* .primary */
@@ -264,15 +442,37 @@
   background: #704acb;
   color: #ffffff;
   font-weight: 540;
+  box-shadow: 0 1px 2px #3b217514;
+}
+
+.submit svg {
+  transition: transform var(--nt-dur) var(--nt-ease);
 }
 
 .submit:hover:not(:disabled) {
   background: #5f3ab7;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px #704acb45;
+}
+
+.submit:hover:not(:disabled) svg {
+  transform: translateX(3px);
+}
+
+.submit:active:not(:disabled) {
+  transform: translateY(0) scale(0.965);
+  box-shadow: 0 2px 6px #704acb30;
+  transition-duration: 90ms;
+}
+
+.submit:active:not(:disabled) svg {
+  transform: translateX(1px) scale(0.95);
 }
 
 .submit:disabled {
   opacity: 0.45;
   cursor: default;
+  box-shadow: none;
 }
 
 :global(.dark) .panel,
@@ -293,6 +493,10 @@
 :global(.dark) .fieldGroup,
 :global(.dark) .label {
   color: var(--aurora-muted, #b1abc0);
+}
+
+:global(.dark) .fieldGroup:focus-within .label {
+  color: var(--aurora-purple, #b095ff);
 }
 
 :global(.dark) .field {
@@ -322,6 +526,7 @@
   border-color: var(--aurora-line, #3c384c);
   background: var(--aurora-hover, #353146);
   outline-color: var(--aurora-purple, #b095ff);
+  box-shadow: 0 0 0 4px var(--aurora-tint, #40355a);
 }
 
 :global(.dark) .dateInput,
@@ -333,6 +538,14 @@
   color: var(--aurora-muted, #b1abc0);
 }
 
+:global(.dark) .control:hover .icon {
+  color: var(--aurora-ink, #f1edf9);
+}
+
+:global(.dark) .control:focus-within .icon {
+  color: var(--aurora-purple, #b095ff);
+}
+
 :global(.dark) .textarea {
   border-color: var(--aurora-line, #3c384c);
   background: var(--aurora-canvas, #242132);
@@ -342,6 +555,7 @@
 :global(.dark) .textarea:focus {
   border-color: var(--aurora-line, #3c384c);
   outline-color: var(--aurora-purple, #b095ff);
+  box-shadow: 0 0 0 4px var(--aurora-tint, #40355a);
 }
 
 :global(.dark) .cancel {
@@ -354,6 +568,11 @@
 :global(.dark) .cancel:hover {
   background: var(--aurora-hover, #353146);
   color: var(--aurora-deep, #c3aafa);
+  box-shadow: 0 4px 12px #00000040;
+}
+
+:global(.dark) .submit:hover:not(:disabled) {
+  box-shadow: 0 8px 20px #00000066;
 }
 
 @media (max-width: 767px) {
@@ -365,6 +584,14 @@
     translate: none;
     border-radius: 22px 22px 0 0;
     scroll-padding-bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .dialog[data-state="open"] {
+    animation-name: ntSheetIn;
+  }
+
+  .dialog[data-state="closed"] {
+    animation-name: ntSheetOut;
   }
 
   .panel { padding: 10px 20px 0; }
@@ -387,6 +614,32 @@
   .submit { flex: 1; }
 }
 
+@keyframes ntSheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+    scale: 0.985;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    scale: 1;
+  }
+}
+
+@keyframes ntSheetOut {
+  from {
+    opacity: 1;
+    transform: none;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(22px);
+    scale: 0.99;
+  }
+}
+
 @media (max-width: 480px) {
   .row { grid-template-columns: minmax(0, 1fr); }
   .row + .row { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
@@ -395,4 +648,49 @@
 @media (max-width: 339px) {
   .panel { padding-inline: 16px; }
   .row + .row { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialog[data-state="open"],
+  .dialog[data-state="closed"],
+  .dialog[data-state="open"] .header,
+  .dialog[data-state="open"] .form > * {
+    animation: none;
+  }
+
+  .close,
+  .close svg,
+  .field,
+  .titleInput,
+  .icon,
+  .label,
+  .fieldGroup,
+  .textarea,
+  .cancel,
+  .submit,
+  .submit svg {
+    transition: none;
+  }
+
+  .close:hover,
+  .close:active,
+  .control:hover .icon,
+  .control:focus-within .icon,
+  .cancel:hover,
+  .cancel:active,
+  .submit:hover:not(:disabled),
+  .submit:active:not(:disabled),
+  .submit:hover:not(:disabled) svg,
+  .submit:active:not(:disabled) svg {
+    transform: none;
+  }
+
+  .close:hover svg {
+    transform: none;
+  }
+
+  .control:hover .icon,
+  .control:focus-within .icon {
+    transform: translateY(-50%);
+  }
 }

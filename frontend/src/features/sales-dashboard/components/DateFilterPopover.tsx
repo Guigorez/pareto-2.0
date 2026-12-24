@@ -394,35 +394,40 @@ function DateFilterPopoverPanel({
                     )}
 
                     <div className={styles.calendarWrap}>
-                        {(!draftIsComparing || draftActiveCalendarTab === "primary") ? (
-                            <Calendar
-                                initialFocus
-                                mode="range"
-                                showOutsideDays={false}
-                                month={draftPrimaryMonth}
-                                onMonthChange={setDraftPrimaryMonth}
-                                selected={draftPrimarySelected}
-                                onSelect={handleSelectPrimaryCalendar}
-                                numberOfMonths={isMobileViewport ? 1 : 2}
-                                locale={ptBR}
-                                className={styles.calendar}
-                                classNames={auroraCalendarClassNames}
-                            />
-                        ) : (
-                            <Calendar
-                                initialFocus
-                                mode="range"
-                                showOutsideDays={false}
-                                month={draftCompareMonth}
-                                onMonthChange={setDraftCompareMonth}
-                                selected={draftCompareSelected}
-                                onSelect={handleSelectCompareCalendar}
-                                numberOfMonths={isMobileViewport ? 1 : 2}
-                                locale={ptBR}
-                                className={styles.calendar}
-                                classNames={auroraCalendarClassNames}
-                            />
-                        )}
+                        <div
+                            key={draftActiveCalendarTab}
+                            className={styles.calendarStage}
+                        >
+                            {(!draftIsComparing || draftActiveCalendarTab === "primary") ? (
+                                <Calendar
+                                    initialFocus
+                                    mode="range"
+                                    showOutsideDays={false}
+                                    month={draftPrimaryMonth}
+                                    onMonthChange={setDraftPrimaryMonth}
+                                    selected={draftPrimarySelected}
+                                    onSelect={handleSelectPrimaryCalendar}
+                                    numberOfMonths={isMobileViewport ? 1 : 2}
+                                    locale={ptBR}
+                                    className={styles.calendar}
+                                    classNames={auroraCalendarClassNames}
+                                />
+                            ) : (
+                                <Calendar
+                                    initialFocus
+                                    mode="range"
+                                    showOutsideDays={false}
+                                    month={draftCompareMonth}
+                                    onMonthChange={setDraftCompareMonth}
+                                    selected={draftCompareSelected}
+                                    onSelect={handleSelectCompareCalendar}
+                                    numberOfMonths={isMobileViewport ? 1 : 2}
+                                    locale={ptBR}
+                                    className={styles.calendar}
+                                    classNames={auroraCalendarClassNames}
+                                />
+                            )}
+                        </div>
                     </div>
                 </section>
             </div>

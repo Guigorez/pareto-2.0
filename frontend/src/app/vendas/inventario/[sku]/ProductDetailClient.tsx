@@ -1,10 +1,16 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import {
+  AnimatePresence,
+  motion,
+  useAnimationControls,
+  useReducedMotion,
+} from "framer-motion";
 import {
   AlertCircle,
   ChevronDown,
@@ -59,6 +65,7 @@ const CATALOG_LIMIT = 2000;
 const INVENTORY_LIMIT = 2000;
 const MAX_PHOTOS = 4;
 const COUNTS_STORAGE_PREFIX = "pareto.operacoes.inventario.contagens.v1";
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 const numberFormatter = new Intl.NumberFormat("pt-BR");
 const currencyFormatter = new Intl.NumberFormat("pt-BR", {
@@ -459,6 +466,11 @@ function ProductFichaAurora({
   const [isSkuPickerOpen, setIsSkuPickerOpen] = useState(false);
   const [skuQuery, setSkuQuery] = useState("");
 
+  const reduceMotion = useReducedMotion() ?? false;
+  const pressTransition = { duration: reduceMotion ? 0 : 0.18, ease: EASE };
+  const tapMotion = reduceMotion ? undefined : { scale: 0.96 };
+  const hoverLift = reduceMotion ? undefined : { y: -1 };
+
   const activeProduct = useMemo(
     () =>
       products.find(
@@ -478,24 +490,35 @@ function ProductFichaAurora({
   const canEdit = Boolean(sku && realProfile && !isLoadingProfile && !isError);
 
   let body: React.ReactNode;
+  let bodyKey: string;
   if (!sku) {
-    body = isCatalogLoading ? (
-      <LoadingState label="Carregando catálogo de produtos..." />
-    ) : (
-      <EmptyCatalogState />
-    );
+    if (isCatalogLoading) {
+      bodyKey = "catalog-loading";
+      body = <LoadingState label="Carregando catálogo de produtos..." />;
+    } else {
+      bodyKey = "catalog-empty";
+      body = <EmptyCatalogState />;
+    }
   } else if (isLoadingProfile) {
+    bodyKey = `profile-loading-${sku}`;
     body = <LoadingState label="Carregando ficha do produto..." />;
   } else if (isError || !realProfile) {
+    bodyKey = `profile-error-${sku}`;
     body = (
-      <div className="flex h-64 flex-col items-center justify-center gap-3 text-rose-600 dark:text-rose-400">
+      <motion.div
+        initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduceMotion ? 0 : 0.28, ease: EASE }}
+        className="flex h-64 flex-col items-center justify-center gap-3 text-rose-600 dark:text-rose-400"
+      >
         <AlertCircle className="h-7 w-7" aria-hidden="true" />
         <span className="text-sm">
           Não foi possível carregar este produto.
         </span>
-      </div>
+      </motion.div>
     );
   } else {
+    bodyKey = `profile-content-${sku}`;
     body = (
       <ProductFichaContent
         key={sku}
@@ -549,9 +572,12 @@ function ProductFichaAurora({
           <div className={styles.coastTools}>
             <Popover open={isSkuPickerOpen} onOpenChange={setIsSkuPickerOpen}>
               <PopoverTrigger asChild>
-                <button
+                <motion.button
                   type="button"
                   className={styles.coastButton}
+                  whileHover={hoverLift}
+                  whileTap={tapMotion}
+                  transition={pressTransition}
                   style={
                     activeProduct?.hasDistinctName
                       ? {
@@ -602,7 +628,7 @@ function ProductFichaAurora({
                     className="size-3.5 shrink-0 opacity-60"
                     aria-hidden="true"
                   />
-                </button>
+                </motion.button>
               </PopoverTrigger>
               <PopoverContent
                 align="start"
@@ -635,16 +661,28 @@ function ProductFichaAurora({
                         : "Catálogo de produtos vazio."}
                     </p>
                   ) : (
-                    filteredCatalog.map((item) => {
+                    filteredCatalog.map((item, index) => {
                       const selected =
                         normalizeSkuKey(item.sku) ===
                         normalizeSkuKey(activeSku);
                       return (
-                        <button
+                        <motion.button
                           key={item.sku}
                           type="button"
                           role="option"
                           aria-selected={selected}
+                          initial={{ opacity: 0, y: reduceMotion ? 0 : 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: reduceMotion ? 0 : 0.2,
+                            ease: EASE,
+                            delay: reduceMotion
+                              ? 0
+                              : Math.min(index, 8) * 0.018,
+                          }}
+                          whileTap={
+                            reduceMotion ? undefined : { scale: 0.985 }
+                          }
                           onClick={() => {
                             setIsSkuPickerOpen(false);
                             setSkuQuery("");
@@ -687,7 +725,7 @@ function ProductFichaAurora({
                               </>
                             )}
                           </span>
-                        </button>
+                        </motion.button>
                       );
                     })
                   )}
@@ -695,46 +733,100 @@ function ProductFichaAurora({
               </PopoverContent>
             </Popover>
 
-            <Link href="/operacoes/inventario" className={styles.coastButton}>
-              <Warehouse className="size-[15px]" aria-hidden="true" />
-              <span>Inventário</span>
-            </Link>
+            <motion.span
+              className="inline-flex"
+              whileHover={hoverLift}
+              whileTap={tapMotion}
+              transition={pressTransition}
+            >
+              <Link href="/operacoes/inventario" className={styles.coastButton}>
+                <Warehouse className="size-[15px]" aria-hidden="true" />
+                <span>Inventário</span>
+              </Link>
+            </motion.span>
 
-            <button
+            <motion.button
               type="button"
               className={styles.coastButton}
               onClick={() => setIsEditDialogOpen(true)}
               disabled={!canEdit}
+              whileHover={canEdit ? hoverLift : undefined}
+              whileTap={canEdit ? tapMotion : undefined}
+              transition={pressTransition}
             >
               <SquarePen className="size-[15px]" aria-hidden="true" />
               <span>Editar ficha</span>
-            </button>
+            </motion.button>
           </div>
         </div>
       </header>
 
-      <div className={styles.opsBody}>{body}</div>
+      <div className={styles.opsBody}>
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={bodyKey}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{
+              opacity: 0,
+              transition: { duration: reduceMotion ? 0 : 0.14, ease: EASE },
+            }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.26,
+              ease: EASE,
+            }}
+            className="min-w-0"
+          >
+            {body}
+          </motion.div>
+        </AnimatePresence>
+      </div>
     </div>
   );
 }
 
 function LoadingState({ label }: { label: string }) {
+  const reduceMotion = useReducedMotion() ?? false;
   return (
-    <div className="flex h-64 flex-col items-center justify-center gap-3 text-muted-foreground">
-      <Spinner size="lg" variant="primary" />
+    <motion.div
+      initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduceMotion ? 0 : 0.28, ease: EASE }}
+      className="flex h-64 flex-col items-center justify-center gap-3 text-muted-foreground"
+    >
+      <motion.div
+        animate={
+          reduceMotion
+            ? undefined
+            : { scale: [1, 1.04, 1], opacity: [0.86, 1, 0.86] }
+        }
+        transition={
+          reduceMotion
+            ? undefined
+            : { duration: 2.2, repeat: Infinity, ease: EASE }
+        }
+      >
+        <Spinner size="lg" variant="primary" />
+      </motion.div>
       <span className="text-sm">{label}</span>
-    </div>
+    </motion.div>
   );
 }
 
 function EmptyCatalogState() {
+  const reduceMotion = useReducedMotion() ?? false;
   return (
-    <div className="flex h-64 flex-col items-center justify-center gap-3 text-muted-foreground">
+    <motion.div
+      initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: reduceMotion ? 0 : 0.3, ease: EASE }}
+      className="flex h-64 flex-col items-center justify-center gap-3 text-muted-foreground"
+    >
       <PackageSearch className="h-7 w-7" aria-hidden="true" />
       <span className="text-sm">
         Nenhum produto encontrado no catálogo para abrir a ficha.
       </span>
-    </div>
+    </motion.div>
   );
 }
 
@@ -794,6 +886,21 @@ function ProductFichaContent({
     // Sincronização única com o armazenamento local ao trocar de empresa.
     setLocalCounts(stored);
   }, [storageKey]);
+
+  const reduceMotion = useReducedMotion() ?? false;
+  const tabsControls = useAnimationControls();
+  const previousTabRef = useRef(activeTab);
+
+  useEffect(() => {
+    if (previousTabRef.current === activeTab) return;
+    previousTabRef.current = activeTab;
+    if (reduceMotion) return;
+    void tabsControls.start({
+      opacity: [0.58, 1],
+      y: [6, 0],
+      transition: { duration: 0.28, ease: EASE },
+    });
+  }, [activeTab, reduceMotion, tabsControls]);
 
   const localCountEntry = localCounts[sku] ?? null;
 
@@ -1248,62 +1355,104 @@ function ProductFichaContent({
 
   return (
     <>
-      <ProductFichaHero
-        sku={sku}
-        name={displayName}
-        family={family}
-        imageUrl={heroImageUrl}
-        gallery={heroGallery}
-        stockQty={displayStock}
-        reservedQty={reservedStock}
-        incomingQty={manifestSummary.totalIncoming}
-        nextArrivalTitle={
-          manifestSummary.nextArrival
-            ? `${manifestSummary.nextArrival.shipment} · ${manifestSummary.nextArrival.units.toLocaleString("pt-BR")} un.`
-            : undefined
-        }
-        nextArrivalRoute={manifestSummary.nextArrival?.route}
-        nextArrivalDate={manifestSummary.nextArrival?.etaLabel}
-        onOpenEntry={openNewEntry}
-        onOpenCount={openCountDialog}
-        onUploadImage={handleUploadImage}
-        isUploadingImage={isUploadingImage}
-        onOpenReceiptsTab={() => setActiveTab("receipts")}
-        onEditSpecs={() => onEditDialogOpenChange(true)}
-        auroraZoom={auroraZoom}
-        hasPhysicalCount={hasPhysicalCount}
-      />
+      <motion.div
+        initial={{ opacity: 0, y: reduceMotion ? 0 : 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: reduceMotion ? 0 : 0.42, ease: EASE }}
+      >
+        <ProductFichaHero
+          sku={sku}
+          name={displayName}
+          family={family}
+          imageUrl={heroImageUrl}
+          gallery={heroGallery}
+          stockQty={displayStock}
+          reservedQty={reservedStock}
+          incomingQty={manifestSummary.totalIncoming}
+          nextArrivalTitle={
+            manifestSummary.nextArrival
+              ? `${manifestSummary.nextArrival.shipment} · ${manifestSummary.nextArrival.units.toLocaleString("pt-BR")} un.`
+              : undefined
+          }
+          nextArrivalRoute={manifestSummary.nextArrival?.route}
+          nextArrivalDate={manifestSummary.nextArrival?.etaLabel}
+          onOpenEntry={openNewEntry}
+          onOpenCount={openCountDialog}
+          onUploadImage={handleUploadImage}
+          isUploadingImage={isUploadingImage}
+          onOpenReceiptsTab={() => setActiveTab("receipts")}
+          onEditSpecs={() => onEditDialogOpenChange(true)}
+          auroraZoom={auroraZoom}
+          hasPhysicalCount={hasPhysicalCount}
+        />
+      </motion.div>
 
-      <ProductFichaTabs
-        sku={sku}
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
-        receipts={receipts}
-        kardex={kardexRows}
-        specs={productSpecs}
-        storageSpecs={storageSpecs}
-        description={htmlToPlainText(formData.notes || realProfile?.notes)}
-        ncmCode={formData.ncm || realProfile?.ncm || ""}
-        onEditSpecs={() => onEditDialogOpenChange(true)}
-        onOpenEntry={openNewEntry}
-      />
-
-      {activeTab === "kardex" && hasEstimatedKardex && (
-        <div
-          role="note"
-          className="mt-4 flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200"
-        >
-          <AlertCircle
-            className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
-            aria-hidden="true"
+      <motion.div
+        initial={{ opacity: 0, y: reduceMotion ? 0 : 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: reduceMotion ? 0 : 0.42,
+          ease: EASE,
+          delay: reduceMotion ? 0 : 0.07,
+        }}
+      >
+        <motion.div animate={tabsControls} className="min-w-0">
+          <ProductFichaTabs
+            sku={sku}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            receipts={receipts}
+            kardex={kardexRows}
+            specs={productSpecs}
+            storageSpecs={storageSpecs}
+            description={htmlToPlainText(formData.notes || realProfile?.notes)}
+            ncmCode={formData.ncm || realProfile?.ncm || ""}
+            onEditSpecs={() => onEditDialogOpenChange(true)}
+            onOpenEntry={openNewEntry}
           />
-          <p>
-            As variações abaixo são estimadas pela diferença entre snapshots de
-            saldo. Elas não comprovam um movimento fiscal com documento, tipo e
-            saldo próprios.
-          </p>
-        </div>
-      )}
+        </motion.div>
+      </motion.div>
+
+      <AnimatePresence initial={false}>
+        {activeTab === "kardex" && hasEstimatedKardex && (
+          <motion.div
+            key="estimated-kardex-note"
+            initial={{
+              opacity: 0,
+              height: 0,
+              y: reduceMotion ? 0 : -4,
+            }}
+            animate={{ opacity: 1, height: "auto", y: 0 }}
+            exit={{
+              opacity: 0,
+              height: 0,
+              y: reduceMotion ? 0 : -4,
+            }}
+            transition={{
+              duration: reduceMotion ? 0 : 0.26,
+              ease: EASE,
+            }}
+            className="overflow-hidden"
+          >
+            <div className="pt-4">
+              <div
+                role="note"
+                className="flex items-start gap-2 rounded-xl border border-amber-500/20 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-amber-900 dark:text-amber-200"
+              >
+                <AlertCircle
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                  aria-hidden="true"
+                />
+                <p>
+                  As variações abaixo são estimadas pela diferença entre
+                  snapshots de saldo. Elas não comprovam um movimento fiscal
+                  com documento, tipo e saldo próprios.
+                </p>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <ProductEditSpecsDialog
         open={isEditDialogOpen}

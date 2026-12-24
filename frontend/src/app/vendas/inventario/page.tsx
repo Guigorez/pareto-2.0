@@ -1,9 +1,10 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useQuery } from "@tanstack/react-query"
+import { AnimatePresence, motion, useAnimationControls, useReducedMotion } from "framer-motion"
 import {
     AlertCircle,
     ChevronRight,
@@ -47,6 +48,7 @@ const INVENTORY_LIMIT = 2000
 const PRODUCT_HREF = "/operacoes/ficha-produto"
 const COUNTS_STORAGE_PREFIX = "pareto.operacoes.inventario.contagens.v1"
 const SHIPMENTS_HREF = "/compras/planejamento"
+const EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
 const INACTIVE_OPERATION_STATUSES = new Set([
     "entregue",
     "delivered",
@@ -298,6 +300,59 @@ export default function InventoryPage() {
     const [countItem, setCountItem] = useState<InventoryAuroraItem | null>(null)
     const [manifestItem, setManifestItem] = useState<InventoryAuroraItem | null>(null)
     const [countInput, setCountInput] = useState("")
+
+    const reduceMotion = useReducedMotion() ?? false
+    const pressTransition = { duration: reduceMotion ? 0 : 0.18, ease: EASE }
+    const tapMotion = reduceMotion ? undefined : { scale: 0.96 }
+    const hoverLift = reduceMotion ? undefined : { y: -1 }
+    const revealGroup = {
+        hidden: {},
+        show: {
+            transition: {
+                staggerChildren: reduceMotion ? 0 : 0.055,
+                delayChildren: reduceMotion ? 0 : 0.04,
+            },
+        },
+    }
+    const revealItem = {
+        hidden: { opacity: 0, y: reduceMotion ? 0 : 10 },
+        show: {
+            opacity: 1,
+            y: 0,
+            transition: { duration: reduceMotion ? 0 : 0.4, ease: EASE },
+        },
+    }
+    const sectionReveal = (delay: number) => ({
+        initial: { opacity: 0, y: reduceMotion ? 0 : 12 },
+        animate: { opacity: 1, y: 0 },
+        transition: {
+            duration: reduceMotion ? 0 : 0.42,
+            ease: EASE,
+            delay: reduceMotion ? 0 : delay,
+        },
+    })
+    const modalReveal = (delay: number) => ({
+        initial: { opacity: 0, y: reduceMotion ? 0 : 8 },
+        animate: { opacity: 1, y: 0 },
+        transition: {
+            duration: reduceMotion ? 0 : 0.32,
+            ease: EASE,
+            delay: reduceMotion ? 0 : delay,
+        },
+    })
+    const tabsControls = useAnimationControls()
+    const previousTabRef = useRef(activeTab)
+
+    useEffect(() => {
+        if (previousTabRef.current === activeTab) return
+        previousTabRef.current = activeTab
+        if (reduceMotion) return
+        void tabsControls.start({
+            opacity: [0.58, 1],
+            y: [6, 0],
+            transition: { duration: 0.28, ease: EASE },
+        })
+    }, [activeTab, reduceMotion, tabsControls])
 
     const storageKey = `${COUNTS_STORAGE_PREFIX}:${activeCompanySlug || "empresa"}`
 
@@ -624,54 +679,100 @@ export default function InventoryPage() {
                     </div>
 
                     <div className={styles.coastTools}>
-                        <Link href={PRODUCT_HREF} className={styles.coastButton}>
-                            <PackageSearch className="size-[15px]" aria-hidden="true" />
-                            <span>Ficha do produto</span>
-                        </Link>
-                        <button
+                        <motion.span
+                            className="inline-flex"
+                            whileHover={hoverLift}
+                            whileTap={tapMotion}
+                            transition={pressTransition}
+                        >
+                            <Link href={PRODUCT_HREF} className={styles.coastButton}>
+                                <PackageSearch className="size-[15px]" aria-hidden="true" />
+                                <span>Ficha do produto</span>
+                            </Link>
+                        </motion.span>
+                        <motion.button
                             type="button"
                             className={styles.coastButton}
                             onClick={() => setActiveTab("count")}
                             aria-pressed={activeTab === "count"}
+                            whileHover={hoverLift}
+                            whileTap={tapMotion}
+                            transition={pressTransition}
                         >
                             <ClipboardList className="size-[15px]" aria-hidden="true" />
                             <span>Contagem física</span>
-                        </button>
-                        <button
+                        </motion.button>
+                        <motion.button
                             type="button"
                             className={styles.coastButton}
                             onClick={() => setShowHidden((current) => !current)}
                             aria-pressed={showHidden}
                             title={showHidden ? "Ocultar produtos ocultos" : "Mostrar produtos ocultos"}
+                            whileHover={hoverLift}
+                            whileTap={tapMotion}
+                            transition={pressTransition}
                         >
-                            {showHidden ? (
-                                <Eye className="size-[15px]" aria-hidden="true" />
-                            ) : (
-                                <EyeOff className="size-[15px]" aria-hidden="true" />
-                            )}
+                            <AnimatePresence mode="wait" initial={false}>
+                                {showHidden ? (
+                                    <motion.span
+                                        key="eye"
+                                        className="inline-flex"
+                                        initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.75 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.75 }}
+                                        transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE }}
+                                    >
+                                        <Eye className="size-[15px]" aria-hidden="true" />
+                                    </motion.span>
+                                ) : (
+                                    <motion.span
+                                        key="eye-off"
+                                        className="inline-flex"
+                                        initial={{ opacity: 0, scale: reduceMotion ? 1 : 0.75 }}
+                                        animate={{ opacity: 1, scale: 1 }}
+                                        exit={{ opacity: 0, scale: reduceMotion ? 1 : 0.75 }}
+                                        transition={{ duration: reduceMotion ? 0 : 0.16, ease: EASE }}
+                                    >
+                                        <EyeOff className="size-[15px]" aria-hidden="true" />
+                                    </motion.span>
+                                )}
+                            </AnimatePresence>
                             <span className="hidden sm:inline">Ocultos</span>
-                        </button>
-                        <button
+                        </motion.button>
+                        <motion.button
                             type="button"
                             className={styles.coastButton}
                             onClick={() => setIsDrawerOpen(true)}
                             title="Gerenciar grupos comerciais"
+                            whileHover={hoverLift}
+                            whileTap={tapMotion}
+                            transition={pressTransition}
                         >
                             <FolderTree className="size-[15px]" aria-hidden="true" />
                             <span className="hidden sm:inline">Grupos</span>
-                        </button>
+                        </motion.button>
                     </div>
                 </div>
             </header>
 
             <div className={styles.opsBody}>
                 {isLoading ? (
-                    <div className="flex min-h-[320px] flex-col items-center justify-center gap-3 py-16">
+                    <motion.div
+                        initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.34, ease: EASE }}
+                        className="flex min-h-[320px] flex-col items-center justify-center gap-3 py-16"
+                    >
                         <Spinner size="lg" variant="primary" />
                         <p className="text-sm text-muted-foreground">Sincronizando inventário…</p>
-                    </div>
+                    </motion.div>
                 ) : error ? (
-                    <div className="flex min-h-[280px] flex-col items-center justify-center gap-4 py-16 text-center text-destructive">
+                    <motion.div
+                        initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: reduceMotion ? 0 : 0.34, ease: EASE }}
+                        className="flex min-h-[280px] flex-col items-center justify-center gap-4 py-16 text-center text-destructive"
+                    >
                         <AlertCircle className="size-8" aria-hidden="true" />
                         <div className="space-y-1">
                             <p className="text-sm font-medium">Erro ao carregar inventário.</p>
@@ -679,33 +780,41 @@ export default function InventoryPage() {
                                 Não foi possível consultar o estoque e o catálogo agora.
                             </p>
                         </div>
-                        <button
+                        <motion.button
                             type="button"
                             className={styles.plainButton}
                             onClick={handleRefresh}
                             disabled={isRefreshing}
+                            whileHover={isRefreshing ? undefined : hoverLift}
+                            whileTap={isRefreshing ? undefined : tapMotion}
+                            transition={pressTransition}
                         >
                             <RefreshCw
-                                className={cn("size-3.5", isRefreshing && "animate-spin")}
+                                className={cn("size-3.5", isRefreshing && "animate-spin motion-reduce:animate-none")}
                                 aria-hidden="true"
                             />
                             Tentar novamente
-                        </button>
-                    </div>
+                        </motion.button>
+                    </motion.div>
                 ) : (
                     <>
-                        <div className={styles.kpiStrip}>
-                            <div className={styles.kpiItem}>
+                        <motion.div
+                            className={styles.kpiStrip}
+                            initial="hidden"
+                            animate="show"
+                            variants={revealGroup}
+                        >
+                            <motion.div className={styles.kpiItem} variants={revealItem}>
                                 <span>Estoque físico</span>
                                 <strong>{formatNumber(totalStockUnits)} un.</strong>
                                 <small>{formatNumber(totalSkus)} SKUs físicos</small>
-                            </div>
-                            <div className={styles.kpiItem}>
+                            </motion.div>
+                            <motion.div className={styles.kpiItem} variants={revealItem}>
                                 <span>Disponível</span>
                                 <strong>{formatNumber(totalAvailable)} un.</strong>
                                 <small>+ {formatNumber(totalReserved)} reservados</small>
-                            </div>
-                            <div className={styles.kpiItem}>
+                            </motion.div>
+                            <motion.div className={styles.kpiItem} variants={revealItem}>
                                 {hasTransit ? (
                                     <>
                                         <span>A receber / Em trânsito</span>
@@ -719,24 +828,29 @@ export default function InventoryPage() {
                                         <small>Custo total em estoque</small>
                                     </>
                                 )}
-                            </div>
-                            <button
+                            </motion.div>
+                            <motion.button
                                 type="button"
                                 className={styles.kpiItem}
                                 onClick={() => setActiveTab("count")}
                                 title="Abrir contagem física"
+                                variants={revealItem}
+                                whileHover={reduceMotion ? undefined : { y: -2 }}
+                                whileTap={tapMotion}
+                                transition={pressTransition}
                             >
                                 <span>Contagem física</span>
                                 <strong>
                                     {formatNumber(countedPhysicalSkus)} de {formatNumber(totalSkus)}
                                 </strong>
                                 <small>SKUs conferidos</small>
-                            </button>
-                        </div>
+                            </motion.button>
+                        </motion.div>
 
                         {isCapped && (
-                            <div
+                            <motion.div
                                 role="status"
+                                {...sectionReveal(0.24)}
                                 className="mb-4 flex items-start gap-2.5 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3.5 py-2.5 text-xs text-foreground"
                             >
                                 <AlertCircle className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -746,28 +860,34 @@ export default function InventoryPage() {
                                         {" "}— refine a busca para ver mais
                                     </span>
                                 </p>
-                            </div>
+                            </motion.div>
                         )}
 
-                        <InventoryWarehouseMap
-                            families={familyMetrics}
-                            selectedFamily={effectiveSelectedFamily}
-                            onSelectFamily={setSelectedFamily}
-                            panelTitle="Estoque por família"
-                        />
+                        <motion.div {...sectionReveal(0.16)}>
+                            <InventoryWarehouseMap
+                                families={familyMetrics}
+                                selectedFamily={effectiveSelectedFamily}
+                                onSelectFamily={setSelectedFamily}
+                                panelTitle="Estoque por família"
+                            />
+                        </motion.div>
 
-                        <InventoryTabsSection
-                            items={auroraItems}
-                            activeTab={activeTab}
-                            onTabChange={setActiveTab}
-                            search={searchTerm}
-                            onSearchChange={setSearchTerm}
-                            onOpenProduct={openProduct}
-                            onOpenProductSheet={() => router.push(PRODUCT_HREF)}
-                            onOpenShipments={() => router.push(SHIPMENTS_HREF)}
-                            onQuickAdjustStock={openCountDialog}
-                            isLoading={isLoading}
-                        />
+                        <motion.div {...sectionReveal(0.22)}>
+                            <motion.div animate={tabsControls} className="min-w-0">
+                                <InventoryTabsSection
+                                    items={auroraItems}
+                                    activeTab={activeTab}
+                                    onTabChange={setActiveTab}
+                                    search={searchTerm}
+                                    onSearchChange={setSearchTerm}
+                                    onOpenProduct={openProduct}
+                                    onOpenProductSheet={() => router.push(PRODUCT_HREF)}
+                                    onOpenShipments={() => router.push(SHIPMENTS_HREF)}
+                                    onQuickAdjustStock={openCountDialog}
+                                    isLoading={isLoading}
+                                />
+                            </motion.div>
+                        </motion.div>
                     </>
                 )}
             </div>
@@ -787,19 +907,24 @@ export default function InventoryPage() {
                     <div className={styles.auroraModalInner}>
                         <div className={styles.auroraModalHeader}>
                             <DialogTitle className={styles.auroraModalTitle}>Contagem física</DialogTitle>
-                            <button
+                            <motion.button
                                 type="button"
-                                className={styles.auroraModalClose}
+                                className={cn(styles.auroraModalClose, "group")}
                                 onClick={() => setCountItem(null)}
                                 aria-label="Fechar"
+                                whileTap={tapMotion}
+                                transition={pressTransition}
                             >
-                                <X className="size-4" aria-hidden="true" />
-                            </button>
+                                <X
+                                    className="size-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90 motion-reduce:transform-none motion-reduce:group-hover:rotate-0"
+                                    aria-hidden="true"
+                                />
+                            </motion.button>
                         </div>
 
                         {countItem ? (
                             <>
-                                <div className={styles.itemSummary}>
+                                <motion.div className={styles.itemSummary} {...modalReveal(0.04)}>
                                     <div className="flex min-w-0 items-center gap-3">
                                         <ProductThumbnail src={countItem.imageUrl} alt={countItem.name} size="sm" />
                                         <div className="min-w-0">
@@ -810,9 +935,9 @@ export default function InventoryPage() {
                                         </div>
                                     </div>
                                     <span className={cn(styles.hubTag, styles.hubTagPlum)}>{countItem.family}</span>
-                                </div>
+                                </motion.div>
 
-                                <div className={styles.countEntry}>
+                                <motion.div className={styles.countEntry} {...modalReveal(0.08)}>
                                     <Label htmlFor="inventory-count-input" className="font-normal">
                                         Unidades no depósito
                                     </Label>
@@ -823,7 +948,7 @@ export default function InventoryPage() {
                                         autoComplete="off"
                                         autoFocus
                                         placeholder="—"
-                                        className="w-32 text-right tabular-nums"
+                                        className="w-32 text-right tabular-nums transition-shadow duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                                         value={countInput}
                                         onChange={(event) => setCountInput(event.target.value)}
                                         aria-invalid={countInput.trim() !== "" && !isCountInputValid}
@@ -834,9 +959,9 @@ export default function InventoryPage() {
                                             }
                                         }}
                                     />
-                                </div>
+                                </motion.div>
 
-                                <p className={styles.hubNote}>
+                                <motion.p className={styles.hubNote} {...modalReveal(0.12)}>
                                     <Info className="size-3.5" aria-hidden="true" />
                                     <span>
                                         Saldo no sistema: {formatNumber(countItem.quantity)} un.
@@ -845,25 +970,28 @@ export default function InventoryPage() {
                                             : ""}{" "}
                                         A contagem fica salva localmente neste navegador e não altera o saldo do servidor.
                                     </span>
-                                </p>
+                                </motion.p>
                             </>
                         ) : null}
 
-                        <div className={styles.auroraModalActions}>
+                        <motion.div className={styles.auroraModalActions} {...modalReveal(0.16)}>
                             {countItem ? (
-                                <button
+                                <motion.button
                                     type="button"
                                     className={styles.plainButton}
                                     onClick={() => {
                                         setManifestItem(countItem)
                                         setCountItem(null)
                                     }}
+                                    whileHover={hoverLift}
+                                    whileTap={tapMotion}
+                                    transition={pressTransition}
                                 >
                                     Ver manifestos
-                                </button>
+                                </motion.button>
                             ) : null}
                             {countItem ? (
-                                <button
+                                <motion.button
                                     type="button"
                                     className={styles.plainButton}
                                     onClick={() => {
@@ -871,20 +999,26 @@ export default function InventoryPage() {
                                         setCountItem(null)
                                         openProduct(sku)
                                     }}
+                                    whileHover={hoverLift}
+                                    whileTap={tapMotion}
+                                    transition={pressTransition}
                                 >
                                     Ver ficha
-                                </button>
+                                </motion.button>
                             ) : null}
                             <span className={styles.push} aria-hidden="true" />
-                            <button
+                            <motion.button
                                 type="button"
                                 className={styles.primaryButton}
                                 onClick={handleSaveCount}
                                 disabled={!isCountInputValid}
+                                whileHover={isCountInputValid ? hoverLift : undefined}
+                                whileTap={isCountInputValid ? tapMotion : undefined}
+                                transition={pressTransition}
                             >
                                 Guardar contagem
-                            </button>
-                        </div>
+                            </motion.button>
+                        </motion.div>
                     </div>
                 </DialogContent>
             </Dialog>
@@ -904,19 +1038,24 @@ export default function InventoryPage() {
                     <div className={styles.auroraModalInner}>
                         <div className={styles.auroraModalHeader}>
                             <DialogTitle className={styles.auroraModalTitle}>Ficha do produto</DialogTitle>
-                            <button
+                            <motion.button
                                 type="button"
-                                className={styles.auroraModalClose}
+                                className={cn(styles.auroraModalClose, "group")}
                                 onClick={() => setManifestItem(null)}
                                 aria-label="Fechar"
+                                whileTap={tapMotion}
+                                transition={pressTransition}
                             >
-                                <X className="size-4" aria-hidden="true" />
-                            </button>
+                                <X
+                                    className="size-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90 motion-reduce:transform-none motion-reduce:group-hover:rotate-0"
+                                    aria-hidden="true"
+                                />
+                            </motion.button>
                         </div>
 
                         {manifestItem ? (
                             <>
-                                <div className={styles.itemSummary}>
+                                <motion.div className={styles.itemSummary} {...modalReveal(0.04)}>
                                     <div className="flex min-w-0 items-center gap-3">
                                         <ProductThumbnail
                                             src={manifestItem.imageUrl}
@@ -935,50 +1074,98 @@ export default function InventoryPage() {
                                     <span className={cn(styles.hubTag, styles.hubTagPlum)}>
                                         {manifestItem.family}
                                     </span>
-                                </div>
+                                </motion.div>
 
-                                <div className={styles.manifestStats}>
-                                    <div className={styles.manifestStat}>
+                                <motion.div
+                                    className={styles.manifestStats}
+                                    initial="hidden"
+                                    animate="show"
+                                    variants={{
+                                        hidden: {},
+                                        show: {
+                                            transition: {
+                                                staggerChildren: reduceMotion ? 0 : 0.05,
+                                                delayChildren: reduceMotion ? 0 : 0.06,
+                                            },
+                                        },
+                                    }}
+                                >
+                                    <motion.div className={styles.manifestStat} variants={revealItem}>
                                         <span>Manifestos</span>
                                         <strong>{formatNumber(activeManifests.length)}</strong>
-                                    </div>
-                                    <div className={styles.manifestStat}>
+                                    </motion.div>
+                                    <motion.div className={styles.manifestStat} variants={revealItem}>
                                         <span>Unidades</span>
                                         <strong>{formatNumber(manifestItem.quantity)}</strong>
-                                    </div>
-                                    <div className={styles.manifestStat}>
+                                    </motion.div>
+                                    <motion.div className={styles.manifestStat} variants={revealItem}>
                                         <span>A receber</span>
                                         <strong>{formatNumber(manifestItem.incoming)}</strong>
-                                    </div>
-                                </div>
+                                    </motion.div>
+                                </motion.div>
 
-                                <button
+                                <motion.button
                                     type="button"
-                                    className={styles.manifestLinkRow}
+                                    className={cn(styles.manifestLinkRow, "group")}
                                     onClick={() => {
                                         const sku = manifestItem.sku
                                         setManifestItem(null)
                                         openProduct(sku)
                                     }}
+                                    initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
+                                    animate={{
+                                        opacity: 1,
+                                        y: 0,
+                                        transition: {
+                                            duration: reduceMotion ? 0 : 0.32,
+                                            ease: EASE,
+                                            delay: reduceMotion ? 0 : 0.12,
+                                        },
+                                    }}
+                                    whileHover={reduceMotion ? undefined : { x: 2 }}
+                                    whileTap={tapMotion}
+                                    transition={pressTransition}
                                 >
                                     <PackageSearch className="size-4 text-muted-foreground" aria-hidden="true" />
                                     <span>Ficha completa no inventário</span>
                                     <span className={styles.push} aria-hidden="true" />
-                                    <ChevronRight className={cn("size-4", styles.hubChevron)} aria-hidden="true" />
-                                </button>
+                                    <ChevronRight
+                                        className={cn(
+                                            "size-4 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:translate-x-0.5 motion-reduce:transform-none motion-reduce:group-hover:translate-x-0",
+                                            styles.hubChevron,
+                                        )}
+                                        aria-hidden="true"
+                                    />
+                                </motion.button>
 
                                 {activeManifests.length === 0 ? (
-                                    <p className={styles.hubNote}>
+                                    <motion.p className={styles.hubNote} {...modalReveal(0.14)}>
                                         <Info className="size-3.5" aria-hidden="true" />
                                         <span>Nenhum manifesto de importação previsto para este SKU.</span>
-                                    </p>
+                                    </motion.p>
                                 ) : (
-                                    <div className={styles.manifestList}>
+                                    <motion.div
+                                        className={styles.manifestList}
+                                        initial="hidden"
+                                        animate="show"
+                                        variants={{
+                                            hidden: {},
+                                            show: {
+                                                transition: {
+                                                    staggerChildren: reduceMotion ? 0 : 0.035,
+                                                    delayChildren: reduceMotion ? 0 : 0.12,
+                                                },
+                                            },
+                                        }}
+                                    >
                                         {activeManifests.map((manifest, index) => (
-                                            <button
+                                            <motion.button
                                                 key={`${manifest.operationId}-${manifest.cargoLabel}-${index}`}
                                                 type="button"
                                                 className={styles.manifestRow}
+                                                variants={revealItem}
+                                                whileTap={reduceMotion ? undefined : { scale: 0.99 }}
+                                                transition={pressTransition}
                                                 onClick={() => {
                                                     setManifestItem(null)
                                                     router.push(SHIPMENTS_HREF)
@@ -1005,26 +1192,32 @@ export default function InventoryPage() {
                                                         aria-hidden="true"
                                                     />
                                                 </span>
-                                            </button>
+                                            </motion.button>
                                         ))}
-                                    </div>
+                                    </motion.div>
                                 )}
                             </>
                         ) : null}
 
-                        <div className={cn(styles.auroraModalActions, styles.manifestModalActions)}>
-                            <button
+                        <motion.div
+                            className={cn(styles.auroraModalActions, styles.manifestModalActions)}
+                            {...modalReveal(0.18)}
+                        >
+                            <motion.button
                                 type="button"
                                 className={styles.plainButton}
                                 onClick={() => {
                                     setManifestItem(null)
                                     router.push("/compras/impostos")
                                 }}
+                                whileHover={hoverLift}
+                                whileTap={tapMotion}
+                                transition={pressTransition}
                             >
                                 Tributos e NCMs
-                            </button>
+                            </motion.button>
                             <span className={styles.push} aria-hidden="true" />
-                            <button
+                            <motion.button
                                 type="button"
                                 className={styles.primaryButton}
                                 onClick={() => {
@@ -1033,11 +1226,14 @@ export default function InventoryPage() {
                                     setManifestItem(null)
                                     openCountDialog(item)
                                 }}
+                                whileHover={hoverLift}
+                                whileTap={tapMotion}
+                                transition={pressTransition}
                             >
                                 <ClipboardList className="size-3.5" aria-hidden="true" />
                                 Contagem física
-                            </button>
-                        </div>
+                            </motion.button>
+                        </motion.div>
                     </div>
                 </DialogContent>
             </Dialog>

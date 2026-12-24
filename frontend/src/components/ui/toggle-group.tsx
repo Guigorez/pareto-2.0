@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import * as ToggleGroupPrimitive from "@radix-ui/react-toggle-group"
+import { motion, useReducedMotion } from "framer-motion"
 import { VariantProps } from "class-variance-authority"
 
 import { cn } from "@/lib/utils"
@@ -35,12 +36,14 @@ const ToggleGroupItem = React.forwardRef<
     { variant?: "default" | "outline", size?: "default" | "sm" | "lg" }
 >(({ className, children, variant, size, ...props }, ref) => {
     const context = React.useContext(ToggleGroupContext)
+    const shouldReduceMotion = useReducedMotion()
 
     return (
         <ToggleGroupPrimitive.Item
             ref={ref}
+            asChild
             className={cn(
-                "inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors hover:bg-muted hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground",
+                "inline-flex select-none items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-[background-color,color,border-color,box-shadow] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none hover:bg-muted hover:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-accent data-[state=on]:text-accent-foreground",
                 size === "default" && "h-10 px-3",
                 size === "sm" && "h-9 px-2.5",
                 size === "lg" && "h-11 px-5",
@@ -48,7 +51,13 @@ const ToggleGroupItem = React.forwardRef<
             )}
             {...props}
         >
-            {children}
+            <motion.button
+                type="button"
+                whileTap={shouldReduceMotion ? undefined : { scale: 0.96 }}
+                transition={{ type: "spring", stiffness: 520, damping: 32, mass: 0.6 }}
+            >
+                {children}
+            </motion.button>
         </ToggleGroupPrimitive.Item>
     )
 })

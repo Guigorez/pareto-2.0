@@ -125,7 +125,7 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-3xl h-[85vh] p-0 overflow-hidden flex flex-col bg-card text-foreground border-border">
+            <DialogContent className="max-w-3xl h-[85vh] p-0 overflow-hidden flex flex-col bg-card text-foreground border-border duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0">
                 <DialogHeader className="p-4 pb-4 sm:p-6 sm:pb-4 border-b border-border bg-muted/20">
                     <DialogTitle className="text-base font-semibold tracking-tight text-foreground font-display flex items-center gap-2">
                         <Factory className="w-4 h-4 text-primary" />
@@ -137,8 +137,9 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                     <Form {...form}>
                         <form id="factory-form" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 pb-6">
                             
+                            <section className="motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "40ms" }}>
                             <SectionTitle title="1. Identificação Geral & Signatários" icon={Building2} />
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                 <FormField control={form.control} name="name" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Nome Principal (Alias Interno)</FormLabel>
@@ -169,8 +170,11 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                                 )} />
                             </div>
 
+                            </section>
+
+                            <section className="motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "90ms" }}>
                             <SectionTitle title="2. Despachante & Porto de Origem" icon={Ship} />
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                 <FormField control={form.control} name="shipper_name" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Shipper Name</FormLabel>
@@ -208,8 +212,11 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                                 )} />
                             </div>
 
+                            </section>
+
+                            <section className="motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "140ms" }}>
                             <SectionTitle title="3. Fabricante Físico (Manufacturer)" icon={Factory} />
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                 <FormField control={form.control} name="factory_name" render={({ field }) => (
                                     <FormItem>
                                         <FormLabel className="text-[11px] font-medium text-foreground">Nome da Fábrica / Manufacturer</FormLabel>
@@ -233,8 +240,11 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                                 )} />
                             </div>
 
+                            </section>
+
+                            <section className="motion-safe:animate-enter-smooth motion-reduce:animate-none" style={{ animationDelay: "190ms" }}>
                             <SectionTitle title="4. Dados Bancários Internacionais" icon={Landmark} />
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 bg-muted/10 p-3.5 rounded-lg border border-border transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                 <FormField control={form.control} name="beneficiary_name" render={({ field }) => (
                                     <FormItem className="sm:col-span-2">
                                         <FormLabel className="text-[11px] font-medium text-foreground">Nome do Beneficiário (Beneficiary Name)</FormLabel>
@@ -278,12 +288,13 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                                     </FormItem>
                                 )} />
                             </div>
+                            </section>
                         </form>
                     </Form>
                 </ScrollArea>
                 
                 <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] border-t border-border flex justify-end gap-2 bg-muted/20">
-                    <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 max-sm:h-10 text-xs bg-card border-border hover:bg-muted text-foreground cursor-pointer">
+                    <Button variant="outline" size="sm" onClick={() => onOpenChange(false)} className="h-8 max-sm:h-10 text-xs bg-card border-border hover:bg-muted text-foreground cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none">
                         Cancelar
                     </Button>
                     <Button 
@@ -291,7 +302,7 @@ export function FactoryFormDialog({ open, onOpenChange, factory }: FactoryFormDi
                         size="sm"
                         form="factory-form" 
                         disabled={mutation.isPending}
-                        className="h-8 max-sm:h-10 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 cursor-pointer"
+                        className="h-8 max-sm:h-10 px-4 text-xs font-semibold bg-zinc-900 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 cursor-pointer transition-[transform,background-color,color,border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none motion-reduce:transition-none"
                     >
                         {mutation.isPending ? 'Salvando...' : isEdit ? 'Salvar Alterações' : 'Cadastrar Fábrica'}
                     </Button>

@@ -20,6 +20,8 @@
   --cc-type-hash: #a5746c;
   --cc-gap: clamp(20px, 2.1cqw, 35px);
   --cc-side-pad: clamp(18px, 2.1cqw, 28px);
+  --cc-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cc-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 :global(.dark) .shell,
@@ -167,6 +169,7 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 180ms var(--cc-ease), transform 180ms var(--cc-ease);
 }
 
 .peopleButton:hover {
@@ -339,7 +342,7 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition: color 180ms var(--cc-ease), transform 180ms var(--cc-ease);
 }
 
 .tab:hover,
@@ -354,6 +357,7 @@
   height: 2px;
   border-radius: 3px;
   background: var(--cc-purple);
+  transform-origin: left center;
 }
 
 .tabBadge {
@@ -392,7 +396,7 @@
   background: transparent;
   color: var(--cc-muted);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 160ms var(--cc-ease), color 160ms var(--cc-ease), transform 180ms var(--cc-ease);
 }
 
 .toolButton:hover,
@@ -420,6 +424,7 @@
   border-radius: 8px;
   background: var(--cc-panel);
   color: var(--cc-muted);
+  transition: border-color 180ms var(--cc-ease), box-shadow 180ms var(--cc-ease);
 }
 
 .searchBox:focus-within {
@@ -467,10 +472,12 @@
 
 .menuLeft {
   left: 0;
+  transform-origin: top left;
 }
 
 .menuRight {
   right: 0;
+  transform-origin: top right;
 }
 
 .menuHeader {
@@ -516,6 +523,7 @@
   font-weight: 460;
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms var(--cc-ease), color 150ms var(--cc-ease), transform 160ms var(--cc-ease);
 }
 
 .menuRow:hover {
@@ -594,6 +602,7 @@
   background: var(--cc-canvas);
   color: var(--cc-ink);
   font-size: 12px;
+  transition: border-color 180ms var(--cc-ease), box-shadow 180ms var(--cc-ease);
 }
 
 .field:focus {
@@ -620,6 +629,7 @@
   font-size: 12px;
   font-weight: 530;
   cursor: pointer;
+  transition: background-color 160ms var(--cc-ease), border-color 160ms var(--cc-ease), transform 160ms var(--cc-ease);
 }
 
 .smallButton:hover {
@@ -657,6 +667,7 @@
   font-size: 11.5px;
   font-weight: 530;
   cursor: pointer;
+  transition: background-color 160ms var(--cc-ease), transform 160ms var(--cc-ease);
 }
 
 .ghostLink:hover {
@@ -854,7 +865,8 @@
   font-size: 12.5px;
   line-height: 1;
   cursor: pointer;
-  transition: background-color 130ms ease, border-color 130ms ease;
+  transition: background-color 160ms var(--cc-ease), border-color 160ms var(--cc-ease), color 160ms var(--cc-ease),
+    transform 180ms var(--cc-ease), box-shadow 180ms var(--cc-ease);
 }
 
 .reaction:hover {
@@ -884,6 +896,7 @@
   background: var(--cc-canvas);
   color: var(--cc-muted);
   cursor: pointer;
+  transition: background-color 160ms var(--cc-ease), color 160ms var(--cc-ease), transform 180ms var(--cc-spring);
 }
 
 .reactionAdd:hover {
@@ -909,6 +922,7 @@
   border-radius: 10px;
   background: var(--cc-canvas);
   box-shadow: 0 12px 26px rgba(24, 18, 48, 0.16);
+  transform-origin: top right;
 }
 
 .emojiOption {
@@ -923,6 +937,7 @@
   background: transparent;
   font-size: 15px;
   cursor: pointer;
+  transition: background-color 150ms var(--cc-ease), transform 180ms var(--cc-spring);
 }
 
 .emojiOption:hover,
@@ -943,6 +958,7 @@
   font-size: 12.5px;
   font-weight: 535;
   cursor: pointer;
+  transition: background-color 160ms var(--cc-ease), transform 160ms var(--cc-ease);
 }
 
 .threadLink:hover {
@@ -979,6 +995,7 @@
   font-weight: 535;
   text-align: left;
   cursor: pointer;
+  transition: background-color 160ms var(--cc-ease), box-shadow 160ms var(--cc-ease), transform 160ms var(--cc-ease);
 }
 
 .linkChip:hover {
@@ -1007,7 +1024,8 @@
   box-shadow: 0 3px 12px #37245813;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 130ms ease;
+  transform-origin: top right;
+  transition: opacity 180ms var(--cc-ease), transform 200ms var(--cc-ease);
 }
 
 .letter:hover .tools,
@@ -1028,6 +1046,7 @@
   background: transparent;
   color: var(--cc-muted);
   cursor: pointer;
+  transition: background-color 150ms var(--cc-ease), color 150ms var(--cc-ease), transform 160ms var(--cc-ease);
 }
 
 .tool:hover {
@@ -1084,6 +1103,7 @@
   font-size: 12.5px;
   font-weight: 530;
   cursor: pointer;
+  transition: background-color 160ms var(--cc-ease), transform 160ms var(--cc-ease);
 }
 
 .blankAction:hover {
@@ -1107,7 +1127,7 @@
   border-radius: 13px;
   background: var(--cc-canvas);
   box-shadow: 0 3px 8px #2b194808;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 180ms var(--cc-ease), box-shadow 180ms var(--cc-ease);
 }
 
 .compose:focus-within {
@@ -1156,6 +1176,7 @@
   background: transparent;
   color: var(--cc-muted);
   cursor: pointer;
+  transition: background-color 150ms var(--cc-ease), color 150ms var(--cc-ease), transform 160ms var(--cc-ease);
 }
 
 .composeTool:hover,
@@ -1196,7 +1217,12 @@
   background: #7651d2;
   color: #fff;
   cursor: pointer;
-  transition: background-color 140ms ease, opacity 140ms ease;
+  transition: background-color 160ms var(--cc-ease), opacity 160ms var(--cc-ease), transform 180ms var(--cc-ease),
+    box-shadow 200ms var(--cc-ease);
+}
+
+.sendButton svg {
+  transition: transform 220ms var(--cc-ease);
 }
 
 .sendButton:hover:not(:disabled) {
@@ -1231,6 +1257,7 @@
   background: var(--cc-canvas);
   box-shadow: 0 12px 28px rgba(24, 18, 48, 0.18);
   scrollbar-width: thin;
+  transform-origin: bottom left;
 }
 
 .mentionMenu {
@@ -1260,6 +1287,7 @@
   color: var(--cc-ink);
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms var(--cc-ease), transform 150ms var(--cc-ease);
 }
 
 .mentionRow:hover {
@@ -1297,6 +1325,7 @@
   font-size: 12px;
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms var(--cc-ease), transform 150ms var(--cc-ease);
 }
 
 .composeMenuItem:hover {
@@ -1530,12 +1559,14 @@
   line-height: 1.45;
   text-align: left;
   cursor: pointer;
+  transition: color 160ms var(--cc-ease), transform 160ms var(--cc-ease);
 }
 
 .checkItem svg {
   flex: none;
   margin-top: 2px;
   color: var(--cc-soft);
+  transition: color 160ms var(--cc-ease), transform 180ms var(--cc-ease);
 }
 
 .checkItem:hover,
@@ -1641,6 +1672,8 @@
   font-weight: 510;
   white-space: nowrap;
   cursor: pointer;
+  transition: background-color 160ms var(--cc-ease), border-color 160ms var(--cc-ease), transform 160ms var(--cc-ease),
+    box-shadow 160ms var(--cc-ease);
 }
 
 .paperButton:hover {
@@ -1838,6 +1871,7 @@
   font-size: 12.5px;
   font-weight: 540;
   cursor: pointer;
+  transition: background-color 160ms var(--cc-ease), transform 180ms var(--cc-ease), box-shadow 180ms var(--cc-ease);
 }
 
 .newDocButton:hover {
@@ -1910,7 +1944,7 @@
   text-align: left;
   box-shadow: 0 3px 6px #2c233206;
   cursor: pointer;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 180ms var(--cc-ease), box-shadow 200ms var(--cc-ease), transform 200ms var(--cc-ease);
 }
 
 :global(.dark) .docCard {
@@ -2044,7 +2078,7 @@
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 180ms var(--cc-ease), box-shadow 200ms var(--cc-ease), transform 200ms var(--cc-ease);
 }
 
 .docLinkRow:hover {
@@ -2280,11 +2314,253 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .vistaNight {
-    transition: opacity 300ms ease;
+    transition: opacity 420ms var(--cc-ease);
+  }
+
+  .tabActive::after {
+    animation: tabUnderline 260ms var(--cc-ease) backwards;
+  }
+
+  .menu {
+    animation: menuIn 180ms var(--cc-ease) backwards;
+  }
+
+  .emojiMenu {
+    animation: popIn 170ms var(--cc-ease) backwards;
+  }
+
+  .composeMenu {
+    animation: menuUp 180ms var(--cc-ease) backwards;
   }
 
   .letterActive {
-    animation: letterPulse 900ms ease-out;
+    animation: letterPulse 900ms var(--cc-ease);
+  }
+
+  .stream .letterWrap,
+  .pinsPane .letterWrap {
+    animation: letterIn 360ms var(--cc-ease) backwards;
+  }
+
+  .stream .letterWrap:nth-last-child(2) {
+    animation-delay: 35ms;
+  }
+
+  .stream .letterWrap:nth-last-child(3) {
+    animation-delay: 70ms;
+  }
+
+  .stream .letterWrap:nth-last-child(4) {
+    animation-delay: 105ms;
+  }
+
+  .stream .letterWrap:nth-last-child(5) {
+    animation-delay: 140ms;
+  }
+
+  .threadRoot {
+    animation: letterIn 320ms var(--cc-ease) backwards;
+  }
+
+  .threadReplies .reply {
+    animation: replyIn 300ms var(--cc-ease) backwards;
+  }
+
+  .threadReplies .reply:nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .threadReplies .reply:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .threadReplies .reply:nth-child(4) {
+    animation-delay: 120ms;
+  }
+
+  .reply {
+    transition: transform 180ms var(--cc-ease);
+  }
+
+  .reactionMine {
+    animation: reactionPop 260ms var(--cc-spring);
+  }
+
+  .reaction:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--cc-purple) 14%, transparent);
+  }
+
+  .reactionAdd:hover {
+    transform: scale(1.05);
+  }
+
+  .emojiOption:hover {
+    transform: scale(1.1);
+  }
+
+  .tool:hover,
+  .toolButton:hover {
+    transform: translateY(-1px);
+  }
+
+  .linkChip:hover,
+  .threadLink:hover,
+  .paperButton:hover {
+    transform: translateY(-1px);
+  }
+
+  .checkItem:hover svg {
+    transform: scale(1.08);
+  }
+
+  .docCard:hover {
+    transform: translateY(-2px);
+  }
+
+  .docCard:active {
+    transform: scale(0.99);
+  }
+
+  .docLinkRow:hover {
+    transform: translateY(-1px);
+  }
+
+  .docLinkRow:active {
+    transform: scale(0.99);
+  }
+
+  .newDocButton:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--cc-purple) 28%, transparent);
+  }
+
+  .sendButton:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--cc-purple) 28%, transparent);
+  }
+
+  .sendButton:hover:not(:disabled) svg {
+    transform: translateX(2px);
+  }
+
+  /* Pressionar: resposta tátil imediata */
+  .toolButton:active,
+  .tool:active,
+  .composeTool:active,
+  .reaction:active,
+  .reactionAdd:active,
+  .emojiOption:active,
+  .sendButton:active:not(:disabled),
+  .paperButton:active,
+  .smallButton:active,
+  .newDocButton:active,
+  .ghostLink:active,
+  .tab:active {
+    transform: scale(0.94);
+  }
+
+  .peopleButton:active,
+  .blankAction:active,
+  .threadLink:active,
+  .linkChip:active {
+    transform: scale(0.97);
+  }
+
+  .menuRow:active,
+  .mentionRow:active,
+  .composeMenuItem:active,
+  .checkItem:active {
+    transform: scale(0.985);
+  }
+
+  @media (hover: hover) {
+    .tools {
+      transform: translateY(4px) scale(0.97);
+    }
+
+    .letter:hover .tools,
+    .letter:focus-within .tools {
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes tabUnderline {
+    from {
+      opacity: 0.4;
+      transform: scaleX(0.2);
+    }
+    to {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+
+  @keyframes menuIn {
+    from {
+      opacity: 0;
+      transform: translateY(-6px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes menuUp {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes popIn {
+    from {
+      opacity: 0;
+      transform: translateY(-4px) scale(0.92);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes letterIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.992);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes replyIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes reactionPop {
+    0% {
+      transform: scale(0.92);
+    }
+    55% {
+      transform: scale(1.08);
+    }
+    100% {
+      transform: scale(1);
+    }
   }
 
   @keyframes letterPulse {
@@ -3188,5 +3464,22 @@
 
   .graphPane > div {
     padding: 14px 18px 22px;
+  }
+}
+
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .side {
+    animation: sideIn 320ms var(--cc-ease) backwards;
+  }
+
+  @keyframes sideIn {
+    from {
+      opacity: 0.4;
+      transform: translateX(22px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
   }
 }

@@ -56,13 +56,15 @@ function buildOfficeModel() {
     polygon('#48335722', [x, y, z], [x + w, y, z], [x + w + 3, y + d, z], [x - 3, y + d, z])
 
   function plant(x: number, y: number, z: number, k: number) {
-    return `<g transform="translate(${project(x, y, z)}) scale(${k})">
+    const [px, py] = project(x, y, z).split(' ').map(Number)
+    const swayDelay = (-((Math.abs(x * 7 + y * 3 + z) % 52) / 10)).toFixed(2)
+    return `<g class="office-plant-sway" style="transform-origin:${px}px ${py}px;animation-delay:${swayDelay}s"><g transform="translate(${px} ${py}) scale(${k})">
       <ellipse cx="-1" cy="1" rx="18" ry="6.5" fill="#41284428"/>
       <path d="M-12-20L-9 0Q0 6 9 0L12-20Z" fill="#e19368"/><path d="M3-17L1 3L9 0L12-20Z" fill="#b76657"/>
       <ellipse cy="-20" rx="12" ry="4.6" fill="#9e5551"/>
       ${[-65, -42, -20, 7, 32, 56, 72].map((angle, i) => `<g transform="translate(0 -19) rotate(${angle}) scale(${i % 2 ? 0.83 : 1})">
         <path d="M0 1Q-15 -22 0 -39Q15 -24 0 1" fill="${['#419876', '#266e70', '#52a88a', '#347d70'][i % 4]}"/>
-        <path d="M0 1L0 -30" stroke="#b5d681" stroke-width="1.2"/></g>`).join('')}</g>`
+        <path d="M0 1L0 -30" stroke="#b5d681" stroke-width="1.2"/></g>`).join('')}</g></g>`
   }
 
   const floor =
@@ -88,8 +90,8 @@ function buildOfficeModel() {
       <rect x="8" y="0" width="255" height="61" fill="url(#glass-office)"/>
       <path d="M8 43L21 34L37 35L65 19L92 42L108 34L127 42L146 34L166 39L192 22L202 26L220 16L244 37L263 40V59H8Z" fill="#6b548c" opacity=".55"/>
       <path d="M8 54L40 39L58 46L87 34L113 55L142 43L168 49L187 41L210 52L247 29L263 33V62H8Z" fill="#473f6a" opacity=".8"/>
-      <circle cx="113" cy="25" r="12" fill="#fff8ce"/>
-      ${rep(7, (i) => `<rect x="${9 + i * 36}" width="36" height="61" fill="none" stroke="#483e64" stroke-width="3.3"/><path d="M${12 + i * 36} 28l29-20v8l-29 20" fill="#ffffff30"/>`)}
+      <circle class="office-sun-disc" cx="113" cy="25" r="12" fill="#fff8ce"/>
+      ${rep(7, (i) => `<rect x="${9 + i * 36}" width="36" height="61" fill="none" stroke="#483e64" stroke-width="3.3"/><path class="office-glass-glint" style="animation-delay:${(i * 0.65).toFixed(2)}s" d="M${12 + i * 36} 28l29-20v8l-29 20" fill="#ffffff30"/>`)}
       <path d="M9 13H261" stroke="#514367" stroke-width="2.3"/></g>` +
     block(7, 8, 17, 8, 256, 4, cream) +
     block(7, 6, 1, 342, 5, 6, wood) +
@@ -168,9 +170,105 @@ function buildOfficeModel() {
     plant(31, 251, 1, 1.07) + plant(127, 248, 1, 0.8) +
     block(300, 198, 1, 32, 70, 23, wood) + block(297, 196, 24, 38, 74, 4, cream) +
     plant(315, 214, 28, 0.56) + block(309, 231, 28, 18, 12, 4, leaf) + block(307, 231, 32, 17, 12, 3, white) +
-    block(311, 252, 28, 9, 8, 8, ember)
+    block(311, 252, 28, 9, 8, 8, ember) +
+    `<g class="office-motes" pointer-events="none">${rep(14, (i) => {
+      const mx = 34 + ((i * 149) % 600)
+      const my = 54 + ((i * 97) % 276)
+      const radius = i % 4 === 0 ? 1.6 : 1
+      const delay = ((i * 1.7) % 7).toFixed(1)
+      const duration = (7 + (i % 5) * 1.4).toFixed(1)
+      return `<circle class="office-mote" cx="${mx}" cy="${my}" r="${radius}" fill="#fff4d8" style="animation-delay:${delay}s;animation-duration:${duration}s"/>`
+    })}</g>`
   )
 }
+
+/**
+ * Movimento orgânico da ilustração: plantas balançam, a luz do sol e os reflexos
+ * do vidro respiram, e partículas de poeira flutuam. Tudo confinado a
+ * `prefers-reduced-motion: no-preference` para permanecer estático quando o
+ * usuário pede menos movimento.
+ */
+const OFFICE_MOTION_CSS = `
+  .office-plant-sway,
+  .office-sunlight,
+  .office-glass-glint,
+  .office-sun-disc {
+    transform-box: view-box;
+  }
+  .office-motes {
+    display: none;
+  }
+  .office-mote {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .office-motes {
+      display: inline;
+    }
+    .office-mote {
+      animation: office-mote-float 8s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+    }
+    .office-plant-sway {
+      animation: office-plant-sway 6.8s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+    }
+    .office-sunlight {
+      animation: office-sunlight-drift 13s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+    }
+    .office-glass-glint {
+      animation: office-glass-glint 9s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+    }
+    .office-sun-disc {
+      animation: office-sun-disc 7.5s cubic-bezier(0.37, 0, 0.63, 1) infinite alternate;
+    }
+  }
+  @keyframes office-mote-float {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 6px, 0);
+    }
+    45% {
+      opacity: 0.55;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(4px, -8px, 0);
+    }
+  }
+  @keyframes office-plant-sway {
+    from {
+      transform: rotate(-1.4deg);
+    }
+    to {
+      transform: rotate(1.6deg);
+    }
+  }
+  @keyframes office-sunlight-drift {
+    from {
+      opacity: 0.72;
+      transform: translateX(-5px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(5px);
+    }
+  }
+  @keyframes office-glass-glint {
+    from {
+      opacity: 0.25;
+    }
+    to {
+      opacity: 0.85;
+    }
+  }
+  @keyframes office-sun-disc {
+    from {
+      opacity: 0.78;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+`
 
 const OFFICE_MODEL_SVG = buildOfficeModel()
 
@@ -250,9 +348,10 @@ export function VirtualOfficeSvg({
       <div className={cn('relative aspect-[670/366] w-[min(100%,695px)] [container-type:inline-size]', mobile.officeScene)}>
         <svg
           viewBox="0 0 670 366"
-          className="block h-auto w-full drop-shadow-[0_8px_6px_#64445a24] dark:brightness-[.85] dark:saturate-[.83] dark:drop-shadow-[0_6px_6px_#20142b44]"
+          className="block h-auto w-full drop-shadow-[0_8px_6px_#64445a24] motion-safe:animate-enter-smooth dark:brightness-[.85] dark:saturate-[.83] dark:drop-shadow-[0_6px_6px_#20142b44]"
           aria-hidden="true"
         >
+          <style>{OFFICE_MOTION_CSS}</style>
           <g dangerouslySetInnerHTML={{ __html: OFFICE_MODEL_SVG }} />
         </svg>
 
@@ -268,9 +367,9 @@ export function VirtualOfficeSvg({
               aria-pressed={selected}
               aria-label={member.role ? `${member.name} · ${member.role}` : member.name}
               className={cn(
-                'group absolute z-[2] flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-[clamp(2px,.5cqw,4px)] border-white bg-white p-0 transition-[translate] duration-150 ease-out',
-                'hover:z-[5] hover:-translate-y-[calc(50%+3px)] focus-visible:z-[5] focus-visible:-translate-y-[calc(50%+3px)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]',
-                selected && 'z-[4] -translate-y-[calc(50%+3px)]',
+                'group absolute z-[2] flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-[clamp(2px,.5cqw,4px)] border-white bg-white p-0 transition-[translate,box-shadow,scale] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                'hover:z-[5] hover:-translate-y-[calc(50%+4px)] focus-visible:z-[5] focus-visible:-translate-y-[calc(50%+4px)] focus-visible:scale-[1.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] active:scale-95',
+                selected && 'z-[4] -translate-y-[calc(50%+4px)]',
                 mobile.officeSeat,
               )}
               style={{
@@ -291,7 +390,7 @@ export function VirtualOfficeSvg({
 
               {member.online && (
                 <span
-                  className="absolute bottom-0 right-0 size-[clamp(7px,.9cqw,10px)] rounded-full bg-[var(--aurora-green)] ring-2 ring-white"
+                  className="absolute bottom-0 right-0 size-[clamp(7px,.9cqw,10px)] rounded-full bg-[var(--aurora-green)] ring-2 ring-white motion-safe:animate-pulse-soft"
                   title="Online agora"
                 />
               )}
@@ -299,7 +398,7 @@ export function VirtualOfficeSvg({
               <span
                 aria-hidden="true"
                 className={cn(
-                  'pointer-events-none absolute left-1/2 -translate-x-1/2 border-[clamp(5px,1.25cqw,10px)] border-transparent border-t-white transition-[top]',
+                  'pointer-events-none absolute left-1/2 -translate-x-1/2 border-[clamp(5px,1.25cqw,10px)] border-transparent border-t-white transition-[border-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                   selected
                     ? 'top-[103%] border-t-[var(--aurora-purple)]'
                     : 'top-[97%] group-hover:top-[103%] group-hover:border-t-[var(--aurora-purple)] group-focus-visible:top-[103%] group-focus-visible:border-t-[var(--aurora-purple)]',
@@ -307,11 +406,11 @@ export function VirtualOfficeSvg({
               />
               <span
                 className={cn(
-                  'pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-lg bg-[#37304e] px-2.5 py-[5px] text-[clamp(11px,2.2cqw,13.5px)] font-medium leading-tight text-white shadow-[0_3px_7px_#3f2e5633] transition-opacity duration-150',
+                  'pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 origin-bottom whitespace-nowrap rounded-lg bg-[#37304e] px-2.5 py-[5px] text-[clamp(11px,2.2cqw,13.5px)] font-medium leading-tight text-white shadow-[0_3px_7px_#3f2e5633] transition-[opacity,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
                   frontSeat ? 'top-[calc(100%+13px)]' : 'bottom-[calc(100%+9px)]',
                   selected
-                    ? 'visible opacity-100'
-                    : 'invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100',
+                    ? 'visible scale-100 opacity-100'
+                    : 'invisible scale-95 opacity-0 group-hover:visible group-hover:scale-100 group-hover:opacity-100 group-focus-visible:visible group-focus-visible:scale-100 group-focus-visible:opacity-100',
                   mobile.officeSeatLabel,
                 )}
               >
@@ -324,7 +423,7 @@ export function VirtualOfficeSvg({
         {overflowMembers.length > 0 && (
           <div
             className={cn(
-              'absolute bottom-2 left-1/2 z-[6] flex max-w-[92%] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full border border-[var(--aurora-line)] px-2.5 py-1.5 shadow-sm backdrop-blur',
+              'absolute bottom-2 left-1/2 z-[6] flex max-w-[92%] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-full border border-[var(--aurora-line)] px-2.5 py-1.5 shadow-sm backdrop-blur motion-safe:animate-enter-smooth',
               mobile.officeOverflow
             )}
             style={{ backgroundColor: 'color-mix(in srgb, var(--aurora-canvas) 88%, transparent)' }}
@@ -340,8 +439,8 @@ export function VirtualOfficeSvg({
                   aria-label={member.name}
                   title={member.name}
                   className={cn(
-                    'relative flex size-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[var(--aurora-neutral)] font-mono text-[9px] font-semibold text-[var(--aurora-ink)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]',
-                    selected && 'ring-2 ring-[var(--aurora-purple)]',
+                    'relative flex size-7 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-white bg-[var(--aurora-neutral)] font-mono text-[9px] font-semibold text-[var(--aurora-ink)] transition-[translate,scale,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] active:scale-95 motion-reduce:transition-none',
+                    selected && 'scale-105 ring-2 ring-[var(--aurora-purple)]',
                     mobile.officeOverflowMember,
                   )}
                 >
@@ -358,7 +457,7 @@ export function VirtualOfficeSvg({
 
         {members.length === 0 && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <span className="rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--aurora-muted)] shadow-xs">
+            <span className="rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--aurora-muted)] shadow-xs motion-safe:animate-enter-smooth">
               Nenhuma pessoa cadastrada
             </span>
           </div>

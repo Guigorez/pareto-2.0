@@ -38,7 +38,7 @@ interface PackagingPresetDialogProps {
 const fieldLabelClass = "text-[11px] font-medium text-[var(--aurora-muted)]"
 
 const fieldControlClass =
-  "h-8 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-xs text-[var(--aurora-ink)] shadow-none outline-none transition-[border-color,box-shadow] placeholder:text-[var(--aurora-soft)] focus-visible:border-[var(--aurora-purple)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-tint)] disabled:cursor-not-allowed disabled:bg-[var(--aurora-hover)] disabled:text-[var(--aurora-muted)] disabled:opacity-60"
+  "h-8 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-xs text-[var(--aurora-ink)] shadow-none outline-none transition-[border-color,box-shadow,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] placeholder:text-[var(--aurora-soft)] focus-visible:border-[var(--aurora-purple)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-tint)] disabled:cursor-not-allowed disabled:bg-[var(--aurora-hover)] disabled:text-[var(--aurora-muted)] disabled:opacity-60 motion-reduce:transition-none"
 
 export function PackagingPresetDialog({
   open,
@@ -116,7 +116,7 @@ export function PackagingPresetDialog({
       <DialogContent className="gap-5 rounded-2xl border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-5 text-[var(--aurora-ink)] shadow-xl sm:max-w-lg sm:p-6">
         <DialogHeader className="gap-1.5 pr-8">
           <div
-            className="mb-1 flex size-9 items-center justify-center rounded-full bg-[var(--aurora-tint)] text-[var(--aurora-purple)]"
+            className="mb-1 flex size-9 items-center justify-center rounded-full bg-[var(--aurora-tint)] text-[var(--aurora-purple)] transition-[background-color,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-rotate-3 motion-safe:hover:scale-105 motion-reduce:transition-none"
             aria-hidden="true"
           >
             <PackagePlus className="size-4" strokeWidth={1.75} />
@@ -227,7 +227,7 @@ export function PackagingPresetDialog({
               type="submit"
               size="sm"
               disabled={isSaving}
-              className="h-9 max-sm:h-10 rounded-lg bg-[var(--aurora-purple)] px-3.5 text-xs font-medium text-[var(--aurora-canvas)] shadow-none transition-colors hover:bg-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] disabled:opacity-50"
+              className="h-9 max-sm:h-10 rounded-lg bg-[var(--aurora-purple)] px-3.5 text-xs font-medium text-[var(--aurora-canvas)] shadow-none transition-[background-color,color,box-shadow,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-deep)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.97] motion-reduce:transition-none disabled:opacity-50"
             >
               {isSaving ? "Salvando..." : "Salvar embalagem"}
             </Button>
@@ -239,16 +239,17 @@ export function PackagingPresetDialog({
             Cadastrados ({presets.length})
           </div>
           {presets.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[var(--aurora-line)] bg-[var(--aurora-panel)] px-4 py-6 text-center text-xs text-[var(--aurora-muted)]">
+            <div className="animate-enter-smooth rounded-xl border border-dashed border-[var(--aurora-line)] bg-[var(--aurora-panel)] px-4 py-6 text-center text-xs text-[var(--aurora-muted)] motion-reduce:animate-none">
               Nenhuma embalagem cadastrada ainda.
             </div>
           ) : (
             <div className="max-h-56 overflow-y-auto rounded-xl border border-[var(--aurora-line)] bg-[var(--aurora-panel)]">
               <div className="divide-y divide-[var(--aurora-line)]">
-                {presets.map((p) => (
+                {presets.map((p, index) => (
                   <div
                     key={p.id}
-                    className="flex items-center justify-between gap-3 px-3 py-2 text-xs transition-colors hover:bg-[var(--aurora-hover)]"
+                    style={{ animationDelay: `${Math.min(index, 6) * 30}ms` }}
+                    className="flex animate-enter-smooth items-center justify-between gap-3 px-3 py-2 text-xs transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] motion-reduce:animate-none motion-reduce:transition-none"
                   >
                     <div className="min-w-0 text-[var(--aurora-ink)]">
                       <strong className="font-medium text-[var(--aurora-ink)]">{p.nome}</strong>{" "}
@@ -267,10 +268,10 @@ export function PackagingPresetDialog({
                       size="sm"
                       disabled={isDeleting}
                       onClick={() => handleDelete(p)}
-                      className="h-7 w-7 shrink-0 rounded-lg p-0 text-[var(--aurora-muted)] shadow-none hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
+                      className="group h-7 w-7 shrink-0 rounded-lg p-0 text-[var(--aurora-muted)] shadow-none transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-rose-500/10 hover:text-rose-600 motion-safe:hover:scale-105 motion-safe:active:scale-90 motion-reduce:transition-none dark:hover:text-rose-400"
                       title="Remover embalagem"
                     >
-                      <Trash2 className="size-3.5" />
+                      <Trash2 className="size-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-6 motion-reduce:transition-none" />
                     </Button>
                   </div>
                 ))}
@@ -285,7 +286,7 @@ export function PackagingPresetDialog({
             variant="outline"
             size="sm"
             onClick={() => onOpenChange(false)}
-            className="h-9 max-sm:h-10 rounded-lg border border-[var(--aurora-line)] bg-transparent px-3.5 text-xs font-medium text-[var(--aurora-ink)] shadow-none hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] dark:border-[var(--aurora-line)] dark:bg-transparent dark:text-[var(--aurora-ink)] dark:hover:bg-[var(--aurora-hover)]"
+            className="h-9 max-sm:h-10 rounded-lg border border-[var(--aurora-line)] bg-transparent px-3.5 text-xs font-medium text-[var(--aurora-ink)] shadow-none transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] motion-safe:active:scale-[0.97] motion-reduce:transition-none dark:border-[var(--aurora-line)] dark:bg-transparent dark:text-[var(--aurora-ink)] dark:hover:bg-[var(--aurora-hover)]"
           >
             Fechar
           </Button>

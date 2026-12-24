@@ -113,8 +113,11 @@ export function QuickMarginBreakdownDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        overlayClassName="bg-[#1c1828]/35 backdrop-blur-[4px] dark:bg-black/55"
-        className="max-w-[440px] gap-3 rounded-[18px] border-border/70 p-4 shadow-xl shadow-black/10 md:max-w-[440px] md:px-6 md:py-5 [&_[data-slot=dialog-close]]:top-3 [&_[data-slot=dialog-close]]:right-3 [&_[data-slot=dialog-close]]:border-0 [&_[data-slot=dialog-close]]:bg-transparent [&_[data-slot=dialog-close]]:hover:bg-muted/60 [&_[data-slot=dialog-close]]:hover:text-foreground"
+        overlayClassName="bg-[#1c1828]/35 backdrop-blur-[4px] dark:bg-black/55 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0"
+        className={cn(
+          styles.breakdownDialog,
+          "max-w-[440px] gap-3 rounded-[18px] border-border/70 p-4 shadow-xl shadow-black/10 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0 md:max-w-[440px] md:px-6 md:py-5 [&_[data-slot=dialog-close]]:top-3 [&_[data-slot=dialog-close]]:right-3 [&_[data-slot=dialog-close]]:border-0 [&_[data-slot=dialog-close]]:bg-transparent [&_[data-slot=dialog-close]]:hover:bg-muted/60 [&_[data-slot=dialog-close]]:hover:text-foreground"
+        )}
       >
         <DialogHeader>
           <DialogTitle className="text-[17px]">Resultado mensal</DialogTitle>
@@ -206,6 +209,7 @@ export function QuickMarginBreakdownDialog({
               <div className={cn(styles.ledgerRow, styles.ledgerTotal)}>
                 <span>Lucro mensal</span>
                 <b
+                  className={styles.ledgerTotalValue}
                   style={{
                     color: isNegative
                       ? 'var(--loss, #ca4d43)'

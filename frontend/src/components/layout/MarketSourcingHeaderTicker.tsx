@@ -180,22 +180,22 @@ export function MarketSourcingHeaderTicker() {
     }, [dollarQuote])
 
     return (
-        <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 px-2 py-1 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-colors shrink-0 cursor-default select-none">
+        <div className="group/ticker flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 px-2 py-1 rounded-lg hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-[background-color,color] duration-200 ease-[var(--aurora-ease)] motion-reduce:transition-none shrink-0 cursor-default select-none">
             
             {/* ── 1. USD / BRL Ticker ── */}
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="flex items-center gap-1 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors cursor-default select-none text-left">
-                        <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">USD</span>
-                        <span className="text-[12px] font-medium font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
+                    <div className="flex items-center gap-1 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors duration-200 ease-[var(--aurora-ease)] cursor-default select-none text-left">
+                        <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500 transition-colors duration-200">USD</span>
+                        <span className="text-[12px] font-medium font-mono text-zinc-900 dark:text-zinc-100 tabular-nums transition-colors duration-300 ease-[var(--aurora-ease)]">
                             {dollarInfo ? dollarInfo.shortBid : (isLoadingDollar ? '---' : '5.60')}
                         </span>
                         {dollarInfo && (
                             <span className={cn(
-                                "text-[11px] font-medium font-mono tabular-nums inline-flex items-center",
+                                "text-[11px] font-medium font-mono tabular-nums inline-flex items-center transition-colors duration-300 ease-[var(--aurora-ease)]",
                                 dollarInfo.wentUp ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
                             )}>
-                                {dollarInfo.wentUp ? <ArrowUpRight className="w-2.5 h-2.5 mr-0.5 inline" /> : <ArrowDownRight className="w-2.5 h-2.5 mr-0.5 inline" />}
+                                {dollarInfo.wentUp ? <ArrowUpRight className="w-2.5 h-2.5 mr-0.5 inline transition-transform duration-300 ease-[var(--aurora-ease)] motion-safe:group-hover/ticker:-translate-y-px" /> : <ArrowDownRight className="w-2.5 h-2.5 mr-0.5 inline transition-transform duration-300 ease-[var(--aurora-ease)] motion-safe:group-hover/ticker:translate-y-px" />}
                                 {dollarInfo.pctChange}
                             </span>
                         )}
@@ -249,16 +249,25 @@ export function MarketSourcingHeaderTicker() {
             {chinaTimeInfo && (
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <div className="flex items-center gap-1.5 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors cursor-default select-none text-left">
-                            <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500">CN</span>
-                            <span className="text-[12px] font-medium font-mono text-zinc-900 dark:text-zinc-100 tabular-nums">
+                        <div className="flex items-center gap-1.5 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors duration-200 ease-[var(--aurora-ease)] cursor-default select-none text-left">
+                            <span className="text-[11px] font-medium text-zinc-400 dark:text-zinc-500 transition-colors duration-200">CN</span>
+                            <span className="text-[12px] font-medium font-mono text-zinc-900 dark:text-zinc-100 tabular-nums transition-colors duration-300 ease-[var(--aurora-ease)]">
                                 {chinaTimeInfo.shortTimeStr}
                             </span>
                             <span
-                                className={cn("size-1.5 rounded-full shrink-0", chinaTimeInfo.statusDotColor)}
+                                className="relative inline-flex size-1.5 shrink-0 items-center justify-center"
                                 title={chinaTimeInfo.statusLabel}
                                 aria-label={chinaTimeInfo.statusLabel}
-                            />
+                            >
+                                <span
+                                    className={cn(
+                                        "absolute inline-flex size-full rounded-full opacity-60 pointer-events-none motion-safe:animate-ping motion-safe:[animation-duration:2.4s] group-hover/ticker:[animation-play-state:paused] motion-reduce:hidden",
+                                        chinaTimeInfo.statusDotColor
+                                    )}
+                                    aria-hidden="true"
+                                />
+                                <span className={cn("relative inline-flex size-1.5 rounded-full", chinaTimeInfo.statusDotColor)} aria-hidden="true" />
+                            </span>
                         </div>
                     </TooltipTrigger>
                     <TooltipContent side="bottom" align="center" sideOffset={6} className="p-3.5 w-76 space-y-2.5 bg-white dark:bg-[#18181b] text-popover-foreground border border-black/[0.08] dark:border-white/[0.10] rounded-xl shadow-lg cursor-default select-none">

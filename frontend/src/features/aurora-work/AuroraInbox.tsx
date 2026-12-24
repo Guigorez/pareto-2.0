@@ -1,6 +1,14 @@
 "use client"
 
-import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react"
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type ReactNode,
+} from "react"
 import dynamic from "next/dynamic"
 import Link from "next/link"
 import {
@@ -364,6 +372,102 @@ function KindIcon({ kind, className }: { kind: InboxItemKind; className?: string
   }
 }
 
+function InboxRowContent({ entry }: { entry: InboxEntry }) {
+  return (
+    <>
+      <PersonAvatar initials={entry.authorInitials} color={entry.authorColor} size={37} />
+      <span className={styles.rowLines}>
+        <span className={styles.rowAuthorLine}>
+          <span className={styles.rowAuthor}>{entry.authorName}</span>
+          {entry.saved ? (
+            <BookmarkCheck className={styles.rowSavedIcon} aria-hidden="true" />
+          ) : null}
+          <time className={styles.rowTime}>{rowTimestamp(entry.createdAt)}</time>
+        </span>
+
+        <strong className={styles.rowTitle} title={entry.title}>{entry.title}</strong>
+
+        <small className={styles.rowPreview}>
+          <KindIcon kind={entry.kind} className={styles.rowPreviewIcon} />
+          <span className={styles.rowPreviewText}>{entry.actionLabel}</span>
+        </small>
+      </span>
+
+      {entry.unread ? (
+        <span className={styles.unreadDot} aria-label="Não lida" />
+      ) : (
+        <span className={cn(styles.unreadDot, styles.unreadDotHidden)} aria-hidden="true" />
+      )}
+    </>
+  )
+}
+
+/**
+ * Mantém itens removidos montados por alguns instantes para animar a saída.
+ * A lista visível continua sendo a fonte da verdade; os itens em saída são
+ * apenas fantasmas não interativos.
+ */
+function usePresenceList<T extends { id: string }>(items: T[], resetKey: string, exitMs = 190): T[] {
+  const [exiting, setExiting] = useState<{ resetKey: string; entries: T[] }>({
+    resetKey,
+    entries: [],
+  })
+  const previousRef = useRef<T[]>(items)
+  const previousResetRef = useRef(resetKey)
+  const timersRef = useRef(new Map<string, number>())
+
+  useEffect(() => {
+    const previous = previousRef.current
+    previousRef.current = items
+    if (previousResetRef.current !== resetKey) {
+      previousResetRef.current = resetKey
+      timersRef.current.forEach((timer) => window.clearTimeout(timer))
+      timersRef.current.clear()
+      return
+    }
+    const liveIds = new Set(items.map((entry) => entry.id))
+    const removed = previous.filter((entry) => !liveIds.has(entry.id))
+    if (removed.length === 0) return
+    const removedIds = new Set(removed.map((entry) => entry.id))
+    setExiting((current) => {
+      const base = current.resetKey === resetKey ? current.entries : []
+      return {
+        resetKey,
+        entries: [...base.filter((entry) => !removedIds.has(entry.id)), ...removed],
+      }
+    })
+    for (const entry of removed) {
+      const existingTimer = timersRef.current.get(entry.id)
+      if (existingTimer !== undefined) window.clearTimeout(existingTimer)
+      const timer = window.setTimeout(() => {
+        timersRef.current.delete(entry.id)
+        setExiting((current) => ({
+          resetKey: current.resetKey,
+          entries: current.entries.filter((item) => item.id !== entry.id),
+        }))
+      }, exitMs)
+      timersRef.current.set(entry.id, timer)
+    }
+  }, [exitMs, items, resetKey])
+
+  useEffect(() => {
+    const timers = timersRef.current
+    return () => {
+      timers.forEach((timer) => window.clearTimeout(timer))
+      timers.clear()
+    }
+  }, [])
+
+  const liveIds = useMemo(() => new Set(items.map((entry) => entry.id)), [items])
+  return useMemo(
+    () =>
+      (exiting.resetKey === resetKey ? exiting.entries : []).filter(
+        (entry) => !liveIds.has(entry.id),
+      ),
+    [exiting, liveIds, resetKey],
+  )
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Component                                                                 */
 /* -------------------------------------------------------------------------- */
@@ -569,6 +673,8 @@ export function AuroraInboxWorkspace({
         return allEntries
     }
   }, [allEntries, filter])
+
+  const exitingEntries = usePresenceList(visibleEntries, filter)
 
   const activeEntry = useMemo(() => {
     if (visibleEntries.length === 0) return null
@@ -875,7 +981,7 @@ export function AuroraInboxWorkspace({
           <div className={styles.columns} data-mobile-detail={mobileDetailOpen ? "true" : "false"}>
             {/* Left — Notification List */}
             <section aria-label="Lista de notificações" className={styles.listColumn}>
-              {visibleEntries.map((entry) => {
+              {visibleEntries.map((entry, index) => {
                 const selected = activeEntry?.id === entry.id
                 return (
                   <button
@@ -883,39 +989,32 @@ export function AuroraInboxWorkspace({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => selectEntry(entry)}
+                    style={{ "--ai-row-index": Math.min(index, 8) } as CSSProperties}
                     className={cn(
                       styles.row,
                       selected && styles.rowSelected,
                       !entry.unread && styles.rowRead,
                     )}
                   >
-                    <PersonAvatar initials={entry.authorInitials} color={entry.authorColor} size={37} />
-                    <span className={styles.rowLines}>
-                      <span className={styles.rowAuthorLine}>
-                        <span className={styles.rowAuthor}>{entry.authorName}</span>
-                        {entry.saved ? (
-                          <BookmarkCheck className={styles.rowSavedIcon} aria-hidden="true" />
-                        ) : null}
-                        <time className={styles.rowTime}>{rowTimestamp(entry.createdAt)}</time>
-                      </span>
-
-                      <strong className={styles.rowTitle} title={entry.title}>{entry.title}</strong>
-
-                      <small className={styles.rowPreview}>
-                        <KindIcon kind={entry.kind} className={styles.rowPreviewIcon} />
-                        <span className={styles.rowPreviewText}>{entry.actionLabel}</span>
-                      </small>
-                    </span>
-
-                    {entry.unread ? <span className={styles.unreadDot} aria-label="Não lida" /> : null}
+                    <InboxRowContent entry={entry} />
                   </button>
                 )
               })}
+              {exitingEntries.map((entry) => (
+                <div
+                  key={`exit:${entry.id}`}
+                  className={cn(styles.row, styles.rowExit, !entry.unread && styles.rowRead)}
+                  aria-hidden="true"
+                >
+                  <InboxRowContent entry={entry} />
+                </div>
+              ))}
             </section>
 
             {/* Right — Detail Preview Pane */}
             {activeEntry ? (
               <section
+                key={activeEntry.id}
                 aria-label="Visualização da mensagem"
                 className={styles.detailPane}
                 data-reply-open={replyOpen ? "true" : "false"}

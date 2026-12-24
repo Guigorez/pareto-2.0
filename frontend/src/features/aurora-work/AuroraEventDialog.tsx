@@ -63,8 +63,10 @@ export interface AuroraEventDetailDialogProps {
   onDelete: () => void
 }
 
-const MODAL_OVERLAY_CLASS =
-  "bg-[#160f2b]/[0.34] backdrop-blur-[3px] dark:bg-[#0b0814]/60"
+const MODAL_OVERLAY_CLASS = cn(
+  "bg-[#160f2b]/[0.34] backdrop-blur-[3px] dark:bg-[#0b0814]/60",
+  styles.overlay,
+)
 
 const MODAL_CONTENT_CLASS = cn(
   styles.dialog,
@@ -365,7 +367,11 @@ function AuroraEventForm({
         <span className={styles.push} />
         <button type="submit" className={styles.primary}>
           Guardar na agenda
-          <ArrowRight size={15} aria-hidden="true" />
+          <ArrowRight
+            className={styles.arrowIcon}
+            size={15}
+            aria-hidden="true"
+          />
         </button>
       </div>
     </form>

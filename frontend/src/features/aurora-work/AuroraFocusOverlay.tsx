@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { ArrowLeft, Check, Maximize2, Pause, Play, RotateCcw, Timer } from "lucide-react"
 
 import { AuroraBrand } from "@/components/aurora/AuroraBrand"
@@ -9,6 +9,39 @@ import { cn } from "@/lib/utils"
 import { FocusPortNightScene } from "./AuroraWorkVisuals"
 import { useAuroraFocusSession, useAuroraFocusTimer } from "./focus-session-store"
 import styles from "./AuroraFocusOverlay.module.css"
+
+const DIAL_TICK_COUNT = 64
+const DIAL_ANIMATION_MS = 520
+const OVERLAY_EXIT_MS = 240
+
+const DIAL_TICKS = Array.from({ length: DIAL_TICK_COUNT }, (_, index) => {
+  const angle = (index / DIAL_TICK_COUNT) * Math.PI * 2 - Math.PI / 2
+  const major = index % 8 === 0
+  const outer = 90
+  const inner = major ? 77 : 82
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  return {
+    x1: Number((100 + cos * outer).toFixed(2)),
+    y1: Number((100 + sin * outer).toFixed(2)),
+    x2: Number((100 + cos * inner).toFixed(2)),
+    y2: Number((100 + sin * inner).toFixed(2)),
+    major,
+  }
+})
+
+function clampFraction(value: number): number {
+  if (!Number.isFinite(value)) return 0
+  return Math.min(1, Math.max(0, value))
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+}
 
 function FocusPillTime() {
   const { formattedTime } = useAuroraFocusTimer()
@@ -19,17 +52,135 @@ function FocusPillTime() {
   )
 }
 
-function FocusCountdown() {
-  const { formattedTime } = useAuroraFocusTimer()
+function FocusDial({
+  durationSeconds,
+  isRunning,
+  isCompleted,
+}: {
+  durationSeconds: number
+  isRunning: boolean
+  isCompleted: boolean
+}) {
+  const { remainingSeconds } = useAuroraFocusTimer()
+  const target = isCompleted
+    ? 1
+    : durationSeconds > 0
+      ? clampFraction(1 - remainingSeconds / durationSeconds)
+      : 0
+
+  const reduced = prefersReducedMotion()
+  const [fraction, setFraction] = useState(target)
+  const fractionRef = useRef(fraction)
+  const frameRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    const from = fractionRef.current
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current)
+      frameRef.current = null
+    }
+
+    if (reduced || Math.abs(target - from) < 0.0001) {
+      fractionRef.current = target
+      return
+    }
+
+    const start = performance.now()
+    const step = (now: number) => {
+      const elapsed = Math.min(1, (now - start) / DIAL_ANIMATION_MS)
+      if (elapsed >= 1) {
+        fractionRef.current = target
+        setFraction(target)
+        frameRef.current = null
+        return
+      }
+      // Saída orgânica do GoalDial: cubic ease-out.
+      const eased = 1 - Math.pow(1 - elapsed, 3)
+      const next = from + (target - from) * eased
+      fractionRef.current = next
+      setFraction(next)
+      frameRef.current = requestAnimationFrame(step)
+    }
+
+    frameRef.current = requestAnimationFrame(step)
+
+    return () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current)
+        frameRef.current = null
+      }
+    }
+  }, [reduced, target])
+
+  const displayedFraction = reduced ? target : fraction
+  const litCount = Math.round(displayedFraction * DIAL_TICK_COUNT)
+
   return (
-    <div
+    <svg
       className={cn(
-        "text-7xl font-light tracking-tight tabular-nums sm:text-8xl",
-        styles.countdown,
+        styles.dial,
+        isRunning && styles.dialRunning,
+        !isRunning && !isCompleted && styles.dialPaused,
+        isCompleted && styles.dialCompleted,
       )}
-      aria-live="off"
+      viewBox="0 0 200 200"
+      aria-hidden="true"
     >
-      {formattedTime}
+      <circle className={styles.dialTrack} cx="100" cy="100" r="68" />
+      {DIAL_TICKS.map((tick, index) => {
+        const lit = index < litCount
+        const head = lit && index === litCount - 1
+        return (
+          <line
+            key={index}
+            x1={tick.x1}
+            y1={tick.y1}
+            x2={tick.x2}
+            y2={tick.y2}
+            className={cn(
+              styles.dialTick,
+              tick.major && styles.dialTickMajor,
+              lit && styles.dialTickLit,
+              head && styles.dialTickHead,
+            )}
+          />
+        )
+      })}
+    </svg>
+  )
+}
+
+function FocusCountdown({
+  durationSeconds,
+  isRunning,
+  isCompleted,
+}: {
+  durationSeconds: number
+  isRunning: boolean
+  isCompleted: boolean
+}) {
+  const { formattedTime } = useAuroraFocusTimer()
+  const isPaused = !isRunning && !isCompleted
+
+  return (
+    <div className={styles.timerStage}>
+      <FocusDial
+        durationSeconds={durationSeconds}
+        isRunning={isRunning}
+        isCompleted={isCompleted}
+      />
+      <div
+        className={cn(
+          "text-7xl font-light tracking-tight tabular-nums sm:text-8xl",
+          styles.countdown,
+          isRunning && styles.countdownRunning,
+          isPaused && styles.countdownPaused,
+          isCompleted && styles.countdownCompleted,
+        )}
+        aria-live="off"
+      >
+        {formattedTime}
+      </div>
     </div>
   )
 }
@@ -62,6 +213,8 @@ export function AuroraFocusOverlay() {
   } = useAuroraFocusSession()
 
   const overlayRef = useRef<HTMLDivElement>(null)
+  const exitTimeoutRef = useRef<number | null>(null)
+  const [isLeaving, setIsLeaving] = useState(false)
   const activeTaskId = session?.taskId ?? null
 
   useEffect(() => {
@@ -70,9 +223,19 @@ export function AuroraFocusOverlay() {
   }, [isFullscreen, activeTaskId])
 
   useEffect(() => {
+    return () => {
+      if (exitTimeoutRef.current !== null) {
+        window.clearTimeout(exitTimeoutRef.current)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
     if (!isFullscreen || !session) return
 
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isLeaving) return
+
       if (event.key === "Escape") {
         event.preventDefault()
         minimizeFocus()
@@ -88,10 +251,24 @@ export function AuroraFocusOverlay() {
 
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [isFullscreen, session, minimizeFocus, togglePause])
+  }, [isFullscreen, session, isLeaving, minimizeFocus, togglePause])
 
   if (!session) {
     return null
+  }
+
+  const requestClose = (action: () => void) => {
+    if (isLeaving) return
+    if (prefersReducedMotion()) {
+      action()
+      return
+    }
+    setIsLeaving(true)
+    exitTimeoutRef.current = window.setTimeout(() => {
+      exitTimeoutRef.current = null
+      setIsLeaving(false)
+      action()
+    }, OVERLAY_EXIT_MS)
   }
 
   if (!isFullscreen) {
@@ -113,6 +290,7 @@ export function AuroraFocusOverlay() {
             className={cn(
               "size-3.5 shrink-0",
               session.isRunning ? "text-[#fbe3b5]" : "text-[#d6c2ec]/80",
+              session.isRunning && styles.pillIconLive,
             )}
             aria-hidden="true"
           />
@@ -164,7 +342,11 @@ export function AuroraFocusOverlay() {
       role="dialog"
       aria-modal="true"
       aria-label={`Modo Foco: ${session.title}`}
-      className={cn("fixed inset-0 z-[100] flex flex-col", styles.overlay)}
+      className={cn(
+        "fixed inset-0 z-[100] flex flex-col",
+        styles.overlay,
+        isLeaving && styles.overlayLeaving,
+      )}
     >
       <header
         className={cn(
@@ -200,14 +382,19 @@ export function AuroraFocusOverlay() {
         <div className={styles.vignette} aria-hidden="true" />
 
         <main className={styles.hero}>
-          <div className={styles.eyebrow}>
-            <Timer className="size-[17px]" aria-hidden="true" />
-            <span>
-              {statusLabel} · {session.areaLabel}
-            </span>
+          <div className={cn(styles.eyebrow, session.isRunning && styles.eyebrowLive)}>
+            <Timer
+              className={cn("size-[17px]", session.isRunning && styles.eyebrowIconLive)}
+              aria-hidden="true"
+            />
+            <span>{statusLabel} · {session.areaLabel}</span>
           </div>
 
-          <FocusCountdown />
+          <FocusCountdown
+            durationSeconds={session.durationSeconds}
+            isRunning={session.isRunning}
+            isCompleted={isCompleted}
+          />
 
           <h1
             className={cn(
@@ -229,7 +416,7 @@ export function AuroraFocusOverlay() {
               aria-label="Reiniciar contador"
               title="Reiniciar"
             >
-              <RotateCcw className="size-[18px]" aria-hidden="true" />
+              <RotateCcw className={cn("size-[18px]", styles.resetIcon)} aria-hidden="true" />
             </button>
 
             <button
@@ -255,7 +442,7 @@ export function AuroraFocusOverlay() {
 
             <button
               type="button"
-              onClick={completeFocus}
+              onClick={() => requestClose(completeFocus)}
               className={cn(
                 styles.roundButton,
                 "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fbe3b5]",
@@ -269,7 +456,7 @@ export function AuroraFocusOverlay() {
 
           <button
             type="button"
-            onClick={endFocus}
+            onClick={() => requestClose(endFocus)}
             className={cn(
               styles.endButton,
               "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#fbe3b5]",

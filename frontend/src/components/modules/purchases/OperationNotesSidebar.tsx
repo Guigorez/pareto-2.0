@@ -871,7 +871,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
 
     return (
         <section className={cn(
-            "flex h-full min-h-[560px] w-full flex-col overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground shadow-xs font-sans",
+            "flex h-full min-h-[420px] sm:min-h-[560px] w-full flex-col overflow-hidden rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground shadow-xs font-sans motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-right-4 motion-safe:duration-300 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none",
             className
         )}>
             {/* Header: V2 Linear Editorial Clean */}
@@ -885,7 +885,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                     </h2>
                     <span className="text-zinc-300 dark:text-zinc-700 text-xs hidden sm:inline">•</span>
                     <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-zinc-500 dark:text-zinc-400 font-mono">
-                        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full', connectionCopy.dotClassName)} />
+                        <span className={cn('h-1.5 w-1.5 shrink-0 rounded-full transition-colors duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none', connectionCopy.dotClassName)} />
                         <span>{connectionCopy.label}</span>
                     </div>
                 </div>
@@ -894,7 +894,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                     {status !== 'connected' ? (
                         <BareButton
                             aria-label="Tentar reconectar"
-                            className="inline-flex h-6 w-6 touch-manipulation items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 transition-colors hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100"
+                            className="inline-flex h-6 w-6 touch-manipulation items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-zinc-100 dark:hover:bg-zinc-800 hover:text-zinc-900 dark:hover:text-zinc-100 motion-safe:active:scale-90 motion-reduce:transform-none"
                             onClick={() => {
                                 reconnect();
                                 void loadNotes();
@@ -905,7 +905,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                             {status === 'offline' ? (
                                 <WifiOff className="h-3 w-3" />
                             ) : (
-                                <RefreshCw className="h-3 w-3 animate-spin" />
+                                <RefreshCw className="h-3 w-3 animate-spin motion-reduce:animate-none" />
                             )}
                         </BareButton>
                     ) : null}
@@ -917,7 +917,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
 
             {/* V2 Linear Editorial Feed with Vertical Guide Thread */}
             <div
-                className="relative min-h-0 flex-1 overscroll-contain overflow-y-auto px-4 py-4 before:absolute before:left-7 before:top-4 before:bottom-4 before:w-px before:bg-zinc-200/70 dark:before:bg-zinc-800/70 bg-white dark:bg-[#131316]"
+                className="relative min-h-0 flex-1 overscroll-contain overflow-y-auto px-4 py-4 before:absolute before:left-7 before:top-4 before:bottom-4 before:w-px before:bg-zinc-200/70 dark:before:bg-zinc-800/70 bg-white dark:bg-[#131316] scroll-smooth motion-reduce:scroll-auto"
                 onScroll={handleFeedScroll}
                 ref={feedRef}
             >
@@ -933,7 +933,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                         >
                             {isLoadingOlder ? (
                                 <>
-                                    <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />
+                                    <Loader2 className="mr-1.5 h-3 w-3 animate-spin motion-reduce:animate-none" />
                                     Carregando notas anteriores…
                                 </>
                             ) : (
@@ -944,12 +944,12 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                 ) : null}
 
                 {loading ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-500 dark:text-zinc-400">
-                        <Loader2 className="h-5 w-5 animate-spin text-zinc-500 dark:text-zinc-400" />
+                    <div className="flex h-full flex-col items-center justify-center gap-2 text-zinc-500 dark:text-zinc-400 motion-safe:animate-enter-smooth motion-reduce:animate-none">
+                        <Loader2 className="h-5 w-5 animate-spin text-zinc-500 dark:text-zinc-400 motion-reduce:animate-none" />
                         <span className="text-xs font-medium">Carregando notas da operação…</span>
                     </div>
                 ) : notes.length === 0 ? (
-                    <div className="flex h-full flex-col items-center justify-center px-6 py-10 text-center">
+                    <div className="flex h-full flex-col items-center justify-center px-6 py-10 text-center motion-safe:animate-enter-smooth motion-reduce:animate-none">
                         <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50 dark:bg-zinc-900">
                             <MessageSquare className="h-4 w-4 text-zinc-400 dark:text-zinc-500" />
                         </div>
@@ -987,7 +987,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                     ) : null}
 
                                     <li
-                                        className="group relative z-10 flex items-start gap-3 pl-1"
+                                        className="group relative z-10 flex items-start gap-3 pl-1 motion-safe:animate-enter-smooth motion-reduce:animate-none"
                                         data-note-id={note.id}
                                     >
                                         {/* Avatar on vertical thread */}
@@ -1012,7 +1012,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                         {/* Comment Body */}
                                         <div className="flex-1 min-w-0">
                                             {editing ? (
-                                                <div className="card-surface-elevated w-full space-y-2 rounded-xl border border-primary/50 bg-card p-2.5 shadow-xs">
+                                                <div className="card-surface-elevated w-full space-y-2 rounded-xl border border-primary/50 bg-card p-2.5 shadow-xs origin-top motion-safe:animate-enter-smooth motion-reduce:animate-none">
                                                     <div className="flex items-center justify-between gap-2 text-[11px]">
                                                         <span className="inline-flex items-center gap-1 font-semibold text-primary">
                                                             <Pencil className="h-3 w-3" />
@@ -1025,7 +1025,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                     </div>
                                                     <Textarea
                                                         aria-label="Editar mensagem"
-                                                        className="min-h-16 resize-none text-xs"
+                                                        className="min-h-16 resize-none text-xs transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
                                                         maxLength={MESSAGE_LIMIT}
                                                         onChange={(event) => setEditContent(event.target.value)}
                                                         onKeyDown={(event) => {
@@ -1042,7 +1042,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                         <span className="text-[10px] text-muted-foreground">Esc cancela · Enter salva</span>
                                                         <div className="flex gap-1">
                                                             <Button
-                                                                className="h-6 px-2 text-[10px]"
+                                                                className="h-6 px-2 text-[10px] transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.96] motion-reduce:transform-none"
                                                                 onClick={() => setEditingNoteId(null)}
                                                                 size="sm"
                                                                 type="button"
@@ -1051,20 +1051,20 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                                 Cancelar
                                                             </Button>
                                                             <Button
-                                                                className="h-6 px-2 text-[10px]"
+                                                                className="h-6 px-2 text-[10px] transition-[transform,background-color,color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.96] motion-reduce:transform-none"
                                                                 disabled={isUpdating || !editContent.trim()}
                                                                 onClick={() => void saveEdit()}
                                                                 size="sm"
                                                                 type="button"
                                                             >
-                                                                {isUpdating ? <Loader2 className="h-3 w-3 animate-spin" /> : <Check className="h-3 w-3" />}
+                                                                {isUpdating ? <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" /> : <Check className="h-3 w-3" />}
                                                                 Salvar
                                                             </Button>
                                                         </div>
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <div className="rounded-lg p-1.5 -ml-1.5 hover:bg-muted/30 transition-colors">
+                                                <div className="rounded-lg p-1.5 -ml-1.5 hover:bg-muted/30 transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                                     <div className="flex items-center gap-1.5 mb-0.5">
                                                         <span className="text-xs font-semibold text-foreground tracking-tight">
                                                             {mine ? 'Você' : authorName}
@@ -1078,11 +1078,11 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                     <MessageContent content={note.content} />
 
                                                     {/* Hover Action Bar */}
-                                                    <div className="mt-1 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <div className="mt-1 flex items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none">
                                                         {canEdit && (
                                                             <BareButton
                                                                 aria-label="Editar nota"
-                                                                className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                                                                className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-90 motion-reduce:transform-none"
                                                                 onClick={() => startEditing(note)}
                                                                 title="Editar"
                                                                 type="button"
@@ -1092,7 +1092,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                         )}
                                                         <BareButton
                                                             aria-label="Copiar nota"
-                                                            className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                                                            className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-90 motion-reduce:transform-none"
                                                             onClick={() => void copyMessage(note)}
                                                             title="Copiar"
                                                             type="button"
@@ -1106,7 +1106,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                                                         {mine && (
                                                             <BareButton
                                                                 aria-label="Excluir nota"
-                                                                className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 cursor-pointer"
+                                                                className="inline-flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40 cursor-pointer transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-90 motion-reduce:transform-none"
                                                                 onClick={() => {
                                                                     setNoteToDelete(note.id);
                                                                     setIsDeleteDialogOpen(true);
@@ -1135,13 +1135,13 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                 {mentionSearch !== null ? (
                     <div
                         aria-label="Pessoas que podem ser mencionadas"
-                        className="absolute bottom-full left-3 z-40 mb-2 max-h-48 w-64 overflow-y-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-popover p-1 text-popover-foreground shadow-lg"
+                        className="absolute bottom-full left-3 z-40 mb-2 max-h-48 w-64 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-popover p-1 text-popover-foreground shadow-lg origin-bottom-left motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none"
                         role="listbox"
                     >
                         <div className="flex items-center justify-between px-2 py-1 text-[11px] font-medium text-zinc-500 dark:text-zinc-400">
                             <span>Mencionar</span>
                             <BareButton
-                                className="inline-flex h-5 w-5 items-center justify-center rounded hover:bg-muted"
+                                className="inline-flex h-5 w-5 items-center justify-center rounded hover:bg-muted transition-[background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-90 motion-reduce:transform-none"
                                 onClick={() => setMentionSearch(null)}
                                 type="button"
                             >
@@ -1150,7 +1150,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                         </div>
                         {filteredUsers.length > 0 ? filteredUsers.map((user) => (
                             <BareButton
-                                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted transition-colors cursor-pointer"
+                                className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-muted transition-colors duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer motion-safe:active:scale-[0.99] motion-reduce:transform-none"
                                 key={user.id}
                                 onClick={() => selectMention(user)}
                                 type="button"
@@ -1172,7 +1172,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                     </div>
                 ) : null}
 
-                <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition-colors shadow-2xs">
+                <div className="card-surface-elevated rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2 focus-within:border-zinc-400 dark:focus-within:border-zinc-600 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none shadow-2xs">
                     <Textarea
                         aria-label="Nota para a equipe"
                         autoComplete="off"
@@ -1193,7 +1193,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
 
                     <div className="flex items-center justify-between pt-2 border-t border-zinc-200/60 dark:border-zinc-800/60 px-0.5">
                         <BareButton
-                            className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer"
+                            className="inline-flex items-center gap-1 text-[11px] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 p-1 rounded hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-[color,background-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer motion-safe:active:scale-95 motion-reduce:transform-none"
                             onClick={openMentions}
                             type="button"
                         >
@@ -1203,14 +1203,14 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
 
                         <Button
                             size="sm"
-                            className="h-7 px-3 text-xs gap-1.5 font-medium"
+                            className="group h-7 px-3 text-xs gap-1.5 font-medium transition-[transform,background-color,color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none"
                             disabled={isSubmitting || !inputValue.trim()}
                             type="submit"
                         >
                             {isSubmitting ? (
-                                <Loader2 className="h-3 w-3 animate-spin" />
+                                <Loader2 className="h-3 w-3 animate-spin motion-reduce:animate-none" />
                             ) : (
-                                <Send className="h-3 w-3" />
+                                <Send className="h-3 w-3 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-x-0.5 motion-reduce:transform-none" />
                             )}
                             <span>Comentar</span>
                         </Button>
@@ -1219,7 +1219,7 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
             </form>
 
             <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
-                <AlertDialogContent className="sm:max-w-sm">
+                <AlertDialogContent className="sm:max-w-sm duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0">
                     <AlertDialogHeader>
                         <AlertDialogTitle className="text-sm font-semibold tracking-tight">Excluir Nota</AlertDialogTitle>
                         <AlertDialogDescription className="text-xs">
@@ -1227,9 +1227,9 @@ export function OperationNotesSidebar({ operationId, className }: OperationNotes
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel className="h-8 text-xs" disabled={isDeleting}>Cancelar</AlertDialogCancel>
+                        <AlertDialogCancel className="h-8 text-xs transition-[transform,background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none" disabled={isDeleting}>Cancelar</AlertDialogCancel>
                         <AlertDialogAction
-                            className="h-8 text-xs bg-rose-600 text-white hover:bg-rose-700"
+                            className="h-8 text-xs bg-rose-600 text-white hover:bg-rose-700 transition-[transform,background-color,color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.97] motion-reduce:transform-none"
                             disabled={isDeleting}
                             onClick={() => void confirmDelete()}
                         >

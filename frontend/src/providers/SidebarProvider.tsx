@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useCallback, useContext, useState, useSyncExternalStore } from 'react'
+import React, { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore } from 'react'
 
 export const SIDEBAR_STORAGE_KEY = 'pareto_sidebar_collapsed'
 export const SIDEBAR_EVENT = 'pareto-sidebar-change'
@@ -62,14 +62,23 @@ export function SidebarProvider({ children }: { children: React.ReactNode }) {
         getSidebarSnapshot,
         getSidebarServerSnapshot
     )
-    const [isMobileOpen, setMobileOpen] = useState(false)
+    const [isMobileOpen, setIsMobileOpen] = useState(false)
 
     const toggleSidebar = useCallback(() => {
         toggleSidebarState()
     }, [])
 
+    const setMobileOpen = useCallback((open: boolean) => {
+        setIsMobileOpen(open)
+    }, [])
+
+    const value = useMemo(
+        () => ({ isCollapsed, toggleSidebar, isMobileOpen, setMobileOpen }),
+        [isCollapsed, toggleSidebar, isMobileOpen, setMobileOpen]
+    )
+
     return (
-        <SidebarContext.Provider value={{ isCollapsed, toggleSidebar, isMobileOpen, setMobileOpen }}>
+        <SidebarContext.Provider value={value}>
             {children}
         </SidebarContext.Provider>
     )

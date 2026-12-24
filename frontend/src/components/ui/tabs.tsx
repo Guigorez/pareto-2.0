@@ -62,13 +62,17 @@ function TabsList({
 
 function TabsTrigger({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
+  const shouldReduceMotion = useReducedMotion()
+
   return (
     <TabsPrimitive.Trigger
+      asChild
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex items-center justify-center gap-2 text-xs font-medium whitespace-nowrap transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "relative inline-flex items-center justify-center gap-2 text-xs font-medium whitespace-nowrap select-none transition-[color,border-color,background-color,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         // Default / Line (Planejamento Underline Tab Bar)
         "group-data-[variant=default]/tabs-list:border-b-2 group-data-[variant=default]/tabs-list:border-transparent group-data-[variant=default]/tabs-list:py-3 group-data-[variant=default]/tabs-list:px-1 group-data-[variant=default]/tabs-list:text-muted-foreground group-data-[variant=default]/tabs-list:hover:text-foreground group-data-[variant=default]/tabs-list:hover:border-border/60 group-data-[variant=default]/tabs-list:data-[state=active]:border-primary group-data-[variant=default]/tabs-list:data-[state=active]:text-primary group-data-[variant=default]/tabs-list:data-[state=active]:font-semibold group-data-[variant=default]/tabs-list:-mb-px",
         "group-data-[variant=line]/tabs-list:border-b-2 group-data-[variant=line]/tabs-list:border-transparent group-data-[variant=line]/tabs-list:py-3 group-data-[variant=line]/tabs-list:px-1 group-data-[variant=line]/tabs-list:text-muted-foreground group-data-[variant=line]/tabs-list:hover:text-foreground group-data-[variant=line]/tabs-list:hover:border-border/60 group-data-[variant=line]/tabs-list:data-[state=active]:border-primary group-data-[variant=line]/tabs-list:data-[state=active]:text-primary group-data-[variant=line]/tabs-list:data-[state=active]:font-semibold group-data-[variant=line]/tabs-list:-mb-px",
@@ -77,23 +81,44 @@ function TabsTrigger({
         className
       )}
       {...props}
-    />
+    >
+      <motion.button
+        type="button"
+        whileTap={shouldReduceMotion ? undefined : { scale: 0.97 }}
+        transition={{ type: "spring", stiffness: 520, damping: 34, mass: 0.6 }}
+      >
+        {children}
+      </motion.button>
+    </TabsPrimitive.Trigger>
   )
 }
 
 function TabsContent({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof TabsPrimitive.Content>) {
+  const shouldReduceMotion = useReducedMotion()
+
   return (
     <TabsPrimitive.Content
+      asChild
       data-slot="tabs-content"
-      className={cn(
-        "flex-1 outline-none data-[state=active]:animate-in data-[state=active]:fade-in-50 data-[state=active]:duration-200",
-        className
-      )}
+      className={cn("flex-1 outline-none", className)}
       {...props}
-    />
+    >
+      <motion.div
+        initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          shouldReduceMotion
+            ? { duration: 0 }
+            : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }
+        }
+      >
+        {children}
+      </motion.div>
+    </TabsPrimitive.Content>
   )
 }
 
@@ -162,11 +187,13 @@ export function UnderlineTabs({
               {isActive && (
                 <motion.div
                   layoutId={activeLayoutId}
-                  className={cn("absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-full z-10", indicatorClassName)}
+                  initial={false}
+                  aria-hidden="true"
+                  className={cn("pointer-events-none absolute bottom-0 left-0 right-0 h-0.5 bg-primary rounded-full z-10", indicatorClassName)}
                   transition={
                     shouldReduceMotion
                       ? { duration: 0 }
-                      : { type: "spring", stiffness: 450, damping: 35 }
+                      : { type: "spring", stiffness: 520, damping: 38, mass: 0.7 }
                   }
                 />
               )}
@@ -174,7 +201,7 @@ export function UnderlineTabs({
           )
 
           const tabClasses = cn(
-            "relative flex items-center gap-2 py-3 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap",
+            "relative flex items-center gap-2 py-3 text-xs font-medium select-none transition-[color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer whitespace-nowrap",
             isActive
               ? cn("font-semibold", activeColorClass || "text-primary")
               : "text-muted-foreground hover:text-foreground"

@@ -2,6 +2,7 @@
 
 .page {
   --gap: clamp(18px, 2.5cqw, 32px);
+  --settings-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   min-width: 0;
   width: 100%;
@@ -145,7 +146,14 @@
 
 .teamButton {
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 220ms var(--settings-ease),
+    color 220ms var(--settings-ease),
+    transform 220ms var(--settings-ease);
+}
+
+.teamButton:active {
+  transform: scale(0.97);
 }
 
 .teamButton span,
@@ -197,7 +205,12 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 220ms var(--settings-ease),
+    border-color 220ms var(--settings-ease),
+    color 220ms var(--settings-ease),
+    box-shadow 220ms var(--settings-ease),
+    transform 220ms var(--settings-ease);
 }
 
 :global(.dark) .coastButton,
@@ -209,6 +222,13 @@
 .coastButton:hover {
   background: var(--aurora-canvas, #ffffff);
   color: var(--aurora-deep, #6842c2);
+  box-shadow: 0 6px 16px -10px rgba(88, 55, 80, 0.45);
+  transform: translateY(-1px);
+}
+
+.coastButton:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 90ms;
 }
 
 .coastButton:focus-visible {
@@ -229,6 +249,7 @@
 }
 
 .planTabs {
+  position: relative;
   display: flex;
   align-items: center;
   gap: clamp(18px, 2.7cqw, 40px);
@@ -258,17 +279,34 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition:
+    color 220ms var(--settings-ease),
+    background-color 220ms var(--settings-ease),
+    border-color 220ms var(--settings-ease),
+    transform 180ms var(--settings-ease);
 }
 
 .planTab svg {
   flex: none;
   width: 16px;
   height: 16px;
+  transition: transform 260ms var(--settings-ease);
 }
 
 .planTab:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.planTab:hover svg {
+  transform: translateY(-1px);
+}
+
+.planTab:active {
+  transform: scale(0.97);
+}
+
+.planTab:active svg {
+  transform: scale(0.92);
 }
 
 .planTabActive,
@@ -277,13 +315,30 @@
   font-weight: 600;
 }
 
-.planTabActive::after {
-  content: "";
+.planTabIndicator {
   position: absolute;
-  inset: auto 0 -1px;
+  left: 0;
+  bottom: 0;
+  z-index: 1;
+  width: 0;
   height: 2px;
   border-radius: 3px;
   background: var(--aurora-purple, #7753d9);
+  pointer-events: none;
+  transform: translate3d(0, 0, 0);
+  transition:
+    transform 360ms var(--settings-ease),
+    width 360ms var(--settings-ease),
+    opacity 200ms ease;
+}
+
+.planTabIndicator[data-ready="false"] {
+  opacity: 0;
+  transition: none;
+}
+
+.planTabIndicator[data-ready="true"] {
+  opacity: 1;
 }
 
 .planTab:focus-visible {
@@ -295,6 +350,47 @@
 .content {
   min-width: 0;
   padding-top: clamp(20px, 2.2cqw, 28px);
+}
+
+.tabPanel {
+  min-width: 0;
+  animation: settingsPanelEnter 420ms var(--settings-ease) both;
+}
+
+@keyframes settingsPanelEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.gateCard {
+  transition:
+    border-color 240ms var(--settings-ease),
+    box-shadow 240ms var(--settings-ease);
+}
+
+.gateAction {
+  transition:
+    background-color 200ms var(--settings-ease),
+    border-color 200ms var(--settings-ease),
+    color 200ms var(--settings-ease),
+    box-shadow 200ms var(--settings-ease),
+    transform 180ms var(--settings-ease);
+}
+
+.gateAction:hover {
+  transform: translateY(-1px);
+}
+
+.gateAction:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 90ms;
 }
 
 .scopeLine {
@@ -483,7 +579,7 @@
     background: var(--aurora-tint);
   }
 
-  .planTabActive::after {
+  .planTabIndicator {
     display: none;
   }
 
@@ -516,7 +612,28 @@
   .coastVista > :last-child,
   .coastButton,
   .teamButton,
-  .planTab {
+  .planTab,
+  .planTab svg,
+  .planTabIndicator,
+  .gateCard,
+  .gateAction {
     transition: none;
+  }
+
+  .tabPanel {
+    animation: none;
+  }
+
+  .coastButton:hover,
+  .coastButton:active,
+  .teamButton:hover,
+  .teamButton:active,
+  .planTab:hover,
+  .planTab:active,
+  .planTab:hover svg,
+  .planTab:active svg,
+  .gateAction:hover,
+  .gateAction:active {
+    transform: none;
   }
 }

@@ -93,7 +93,12 @@ export function QuickMarginCompareTable({
                   )}
                 </span>
                 {channel.label}
-                {isActive ? <Check className="size-3.5" aria-hidden="true" /> : null}
+                {isActive ? (
+                  <Check
+                    className={cn('size-3.5', styles.activeCheck)}
+                    aria-hidden="true"
+                  />
+                ) : null}
               </span>
 
               <span>{formatPct1(commissionRate)}</span>
@@ -109,7 +114,9 @@ export function QuickMarginCompareTable({
                 <span className={styles.barTrack} aria-hidden="true">
                   <span className={styles.barFill} style={{ width: `${barPercent}%` }} />
                 </span>
-                <span>{formatPct1(simulation.marginPct)}</span>
+                <span key={simulation.marginPct} className={styles.marginValue}>
+                  {formatPct1(simulation.marginPct)}
+                </span>
               </span>
             </BareButton>
           )

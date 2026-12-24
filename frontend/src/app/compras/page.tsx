@@ -10,5 +10,12 @@ export default function PurchasesPage() {
     router.replace("/compras/embarques");
   }, [router]);
 
-  return null;
+  return (
+    <div
+      aria-hidden="true"
+      className="flex min-h-[50vh] items-center justify-center motion-safe:animate-page-enter"
+    >
+      <span className="h-1.5 w-16 rounded-full bg-muted motion-safe:animate-pulse-soft" />
+    </div>
+  );
 }

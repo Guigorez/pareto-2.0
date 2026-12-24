@@ -111,8 +111,10 @@ const COMPOSITION_COLORS = {
   tax: '#e88390',
 } as const
 
-const AURORA_INPUT_CLASS =
-  'h-8 rounded-[9px] border-[var(--aurora-line)] bg-[var(--aurora-canvas)] font-mono text-xs tabular-nums text-[var(--aurora-ink)] shadow-none focus-visible:border-[var(--aurora-purple)] focus-visible:ring-[var(--aurora-purple)]/20'
+const AURORA_INPUT_CLASS = cn(
+  'h-8 rounded-[9px] border-[var(--aurora-line)] bg-[var(--aurora-canvas)] font-mono text-xs tabular-nums text-[var(--aurora-ink)] shadow-none focus-visible:border-[var(--aurora-purple)] focus-visible:ring-[var(--aurora-purple)]/20',
+  mobile.field
+)
 
 const brlFormatter = new Intl.NumberFormat('pt-BR', {
   minimumFractionDigits: 2,
@@ -629,7 +631,7 @@ export function ConfigSettings() {
   return (
     <div className={cn("space-y-8 text-[var(--aurora-ink)]", mobile.root)}>
       <div className="grid gap-x-10 gap-y-8 lg:grid-cols-2">
-        <section className="min-w-0">
+        <section className={cn('min-w-0', mobile.sectionEnter)}>
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--aurora-ink)]">
               Taxas por canal
@@ -641,7 +643,8 @@ export function ConfigSettings() {
               onClick={resetSelectedChannel}
               className={cn(
                 'h-8 gap-1.5 rounded-[9px] border border-[color-mix(in_srgb,var(--aurora-purple)_28%,transparent)] bg-[var(--aurora-tint)] px-2.5 text-xs font-medium text-[var(--aurora-deep)] hover:bg-[color-mix(in_srgb,var(--aurora-purple)_16%,var(--aurora-canvas))]',
-                mobile.actionButton
+                mobile.actionButton,
+                mobile.interactive
               )}
             >
               <RotateCcw className="h-3.5 w-3.5" />
@@ -659,11 +662,12 @@ export function ConfigSettings() {
                   aria-pressed={isSelected}
                   onClick={() => setSelectedChannel(channel.key)}
                   className={cn(
-                    'flex items-center gap-2.5 rounded-[10px] border px-3 py-2.5 text-left text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--aurora-canvas)]',
+                    'flex items-center gap-2.5 rounded-[10px] border px-3 py-2.5 text-left text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--aurora-canvas)]',
                     isSelected
                       ? 'border-[var(--aurora-purple)] bg-[var(--aurora-tint)] font-medium text-[var(--aurora-deep)]'
                       : 'border-[var(--aurora-line)] bg-[var(--aurora-panel)] text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)]',
-                    mobile.channelButton
+                    mobile.channelButton,
+                    mobile.lift
                   )}
                 >
                   <ChannelLogo channel={channel} />
@@ -708,8 +712,9 @@ export function ConfigSettings() {
               aria-expanded={advancedOpen}
               onClick={() => setAdvancedOpen((prev) => !prev)}
               className={cn(
-                'flex w-full items-center justify-between gap-3 rounded-[9px] px-1 py-1.5 text-left outline-none transition-colors hover:bg-[var(--aurora-hover)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]',
-                mobile.disclosureButton
+                'flex w-full items-center justify-between gap-3 rounded-[9px] px-1 py-1.5 text-left outline-none hover:bg-[var(--aurora-hover)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]',
+                mobile.disclosureButton,
+                mobile.interactive
               )}
             >
               <span>
@@ -722,14 +727,15 @@ export function ConfigSettings() {
               </span>
               <ChevronDown
                 className={cn(
-                  'h-4 w-4 shrink-0 text-[var(--aurora-muted)] transition-transform',
+                  'h-4 w-4 shrink-0 text-[var(--aurora-muted)]',
+                  mobile.chevron,
                   advancedOpen && 'rotate-180'
                 )}
               />
             </button>
 
             {advancedOpen && (
-              <div className="mt-3 space-y-3">
+              <div className={cn('mt-3 space-y-3', mobile.panelReveal)}>
                 <div className="flex items-center justify-between gap-3 border-b border-[var(--aurora-line)] py-2 text-[13px]">
                   <div className="min-w-0">
                     <Label
@@ -778,7 +784,8 @@ export function ConfigSettings() {
                           variant="unstyled"
                           className={cn(
                             'h-8 gap-1 rounded-[9px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-xs text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)]',
-                            mobile.actionButton
+                            mobile.actionButton,
+                            mobile.interactive
                           )}
                           onClick={() => addMarketplaceRule(selectedChannel)}
                         >
@@ -797,7 +804,8 @@ export function ConfigSettings() {
                         {selectedRules.map((rule, index) => (
                           <div
                             key={rule.id}
-                            className="space-y-3 rounded-[10px] border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-3"
+                            className={cn('space-y-3 rounded-[10px] border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-3', mobile.rowEnter)}
+                            style={{ animationDelay: `${Math.min(index, 4) * 45}ms` }}
                           >
                             <div className="flex items-center justify-between">
                               <p className="font-mono text-xs font-medium tabular-nums text-[var(--aurora-muted)]">
@@ -809,7 +817,8 @@ export function ConfigSettings() {
                                 variant="ghost"
                                 className={cn(
                                   'h-7 w-7 rounded-[8px] text-[var(--aurora-muted)] hover:bg-[var(--aurora-hover)] hover:text-rose-600 dark:hover:text-rose-400',
-                                  mobile.iconButton
+                                  mobile.iconButton,
+                                  mobile.interactive
                                 )}
                                 onClick={() => removeMarketplaceRule(selectedChannel, rule.id)}
                               >
@@ -954,8 +963,9 @@ export function ConfigSettings() {
                           }
                         }}
                         className={cn(
-                          'flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--aurora-hover)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]',
-                          mobile.disclosureRow
+                          'flex cursor-pointer flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-left hover:bg-[var(--aurora-hover)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)]',
+                          mobile.disclosureRow,
+                          mobile.interactive
                         )}
                       >
                         <div className="space-y-0.5">
@@ -981,7 +991,8 @@ export function ConfigSettings() {
                             variant="unstyled"
                             className={cn(
                               'h-7 gap-1 rounded-[8px] px-2 text-[11px] text-[var(--aurora-deep)] hover:bg-[var(--aurora-tint)]',
-                              mobile.actionButton
+                              mobile.actionButton,
+                              mobile.interactive
                             )}
                             onClick={resetDefaultMlFreightRules}
                           >
@@ -996,7 +1007,8 @@ export function ConfigSettings() {
                               }))
                             }
                             className={cn(
-                              'h-4 w-4 cursor-pointer text-[var(--aurora-muted)] transition-transform',
+                              'h-4 w-4 cursor-pointer text-[var(--aurora-muted)]',
+                              mobile.chevron,
                               isFreightExpanded && 'rotate-180'
                             )}
                           />
@@ -1004,7 +1016,7 @@ export function ConfigSettings() {
                       </div>
 
                       {isFreightExpanded && (
-                        <div className={cn('overflow-x-auto border-t border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-3', mobile.dataTableScroll)}>
+                        <div className={cn('overflow-x-auto border-t border-[var(--aurora-line)] bg-[var(--aurora-canvas)] p-3', mobile.dataTableScroll, mobile.panelReveal)}>
                           <p className={mobile.scrollHint}>Deslize para ver a tabela</p>
                           <table className={cn('w-full border-collapse text-xs', mobile.freightTable)}>
                             <thead>
@@ -1072,7 +1084,8 @@ export function ConfigSettings() {
               className={cn(
                 'h-9 gap-1.5 rounded-[10px] bg-[var(--aurora-purple)] px-3.5 text-[12.5px] font-semibold text-white shadow-none hover:brightness-105 disabled:opacity-50 dark:text-[#221a3a]',
                 mobile.actionButton,
-                mobile.fullWidth
+                mobile.fullWidth,
+                mobile.lift
               )}
             >
               {updateConfigsBatch.isPending ? (
@@ -1085,7 +1098,7 @@ export function ConfigSettings() {
           </div>
         </section>
 
-        <section className="min-w-0">
+        <section className={cn('min-w-0', mobile.sectionEnter)} style={{ animationDelay: '90ms' }}>
           <h2 className="mb-4 text-[15px] font-semibold tracking-[-0.02em] text-[var(--aurora-ink)]">
             Composição da venda
           </h2>
@@ -1111,7 +1124,7 @@ export function ConfigSettings() {
               {compositionLines.map((line) => (
                 <span
                   key={line.label}
-                  className="block h-full"
+                  className={cn('block h-full', mobile.compositionSegment)}
                   style={{
                     width: `${(Math.max(0, line.value) * 100) / compositionBasis}%`,
                     backgroundColor: line.color,
@@ -1119,7 +1132,7 @@ export function ConfigSettings() {
                 />
               ))}
               <span
-                className="block h-full"
+                className={cn('block h-full', mobile.compositionSegment)}
                 style={{
                   width: `${(Math.max(0, resultValue) * 100) / compositionBasis}%`,
                   backgroundColor: 'var(--aurora-green)',
@@ -1164,7 +1177,7 @@ export function ConfigSettings() {
         </section>
       </div>
 
-      <section className="border-t border-[var(--aurora-line)] pt-6">
+      <section className={cn('border-t border-[var(--aurora-line)] pt-6', mobile.sectionEnter)}>
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--aurora-ink)]">
@@ -1190,7 +1203,7 @@ export function ConfigSettings() {
         </div>
 
         {isAutoCalculate && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-3.5">
+          <div className={cn('mb-4 flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[var(--aurora-line)] bg-[var(--aurora-panel)] p-3.5', mobile.panelReveal)}>
             <div className="space-y-0.5">
               <p className="text-xs font-semibold text-[var(--aurora-ink)]">
                 {t('settingsModules.config.weightedAvgActive')}
@@ -1205,7 +1218,8 @@ export function ConfigSettings() {
               variant="unstyled"
               className={cn(
                 'h-8 gap-1.5 rounded-[9px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-2.5 text-xs font-medium text-[var(--aurora-ink)] hover:bg-[var(--aurora-hover)]',
-                mobile.actionButton
+                mobile.actionButton,
+                mobile.interactive
               )}
               onClick={handleRecalculate}
               disabled={isRecalculating}
@@ -1283,7 +1297,8 @@ export function ConfigSettings() {
                     aria-label={`Salvar ${item.label}`}
                     className={cn(
                       'h-8 w-8 rounded-[9px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] text-[var(--aurora-muted)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-deep)]',
-                      mobile.iconButton
+                      mobile.iconButton,
+                      mobile.interactive
                     )}
                     onClick={() => handleSave(item.key)}
                     disabled={updateConfig.isPending || isAutoControlled}
@@ -1297,7 +1312,7 @@ export function ConfigSettings() {
         </div>
       </section>
 
-      <Card className="rounded-[14px] border border-[var(--aurora-line)] bg-[var(--aurora-panel)] shadow-none">
+      <Card className={cn('rounded-[14px] border border-[var(--aurora-line)] bg-[var(--aurora-panel)] shadow-none', mobile.sectionEnter)}>
         <CardHeader className="pb-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -1314,7 +1329,7 @@ export function ConfigSettings() {
                 type="button"
                 size="sm"
                 variant="outline"
-                className={cn('h-8 gap-1.5 text-xs', mobile.actionButton)}
+                className={cn('h-8 gap-1.5 text-xs', mobile.actionButton, mobile.interactive)}
                 onClick={handleSyncWeightsFromErp}
                 disabled={syncWeightsFromErp.isPending}
               >
@@ -1328,7 +1343,7 @@ export function ConfigSettings() {
               <Button
                 type="button"
                 size="sm"
-                className={cn('h-8 gap-1.5 text-xs', mobile.actionButton)}
+                className={cn('h-8 gap-1.5 text-xs', mobile.actionButton, mobile.lift)}
                 onClick={handleSaveWeights}
                 disabled={dirtySkus.size === 0 || bulkUpdateWeights.isPending}
               >
@@ -1351,7 +1366,7 @@ export function ConfigSettings() {
                 value={weightSearch}
                 onChange={(e) => setWeightSearch(e.target.value)}
                 placeholder="Buscar por SKU ou nome do produto..."
-                className="h-8 pl-8 text-xs"
+                className={cn('h-8 pl-8 text-xs', mobile.field)}
               />
             </div>
             <div className={cn('flex items-center gap-3', mobile.weightFilters)}>
@@ -1411,7 +1426,7 @@ export function ConfigSettings() {
                         <tr
                           key={sku}
                           className={cn(
-                            'border-b border-zinc-100 dark:border-zinc-800/60 last:border-b-0 hover:bg-zinc-50/60 dark:hover:bg-zinc-900/30',
+                            'border-b border-zinc-100 transition-colors duration-200 dark:border-zinc-800/60 last:border-b-0 hover:bg-zinc-50/60 dark:hover:bg-zinc-900/30',
                             isDirty && 'bg-indigo-50/40 dark:bg-indigo-950/20'
                           )}
                         >
@@ -1433,7 +1448,7 @@ export function ConfigSettings() {
                               step="0.001"
                               min="0"
                               placeholder="0.000"
-                              className="h-7 w-22 ml-auto text-right text-xs font-mono tabular-nums"
+                              className={cn('h-7 w-22 ml-auto text-right text-xs font-mono tabular-nums', mobile.field)}
                               value={draft.weight_kg}
                               onChange={(e) => handleWeightFieldChange(sku, 'weight_kg', e.target.value)}
                             />
@@ -1444,7 +1459,7 @@ export function ConfigSettings() {
                               step="0.1"
                               min="0"
                               placeholder="0"
-                              className="h-7 w-18 ml-auto text-right text-xs font-mono tabular-nums"
+                              className={cn('h-7 w-18 ml-auto text-right text-xs font-mono tabular-nums', mobile.field)}
                               value={draft.length_cm}
                               onChange={(e) => handleWeightFieldChange(sku, 'length_cm', e.target.value)}
                             />
@@ -1455,7 +1470,7 @@ export function ConfigSettings() {
                               step="0.1"
                               min="0"
                               placeholder="0"
-                              className="h-7 w-18 ml-auto text-right text-xs font-mono tabular-nums"
+                              className={cn('h-7 w-18 ml-auto text-right text-xs font-mono tabular-nums', mobile.field)}
                               value={draft.width_cm}
                               onChange={(e) => handleWeightFieldChange(sku, 'width_cm', e.target.value)}
                             />
@@ -1466,7 +1481,7 @@ export function ConfigSettings() {
                               step="0.1"
                               min="0"
                               placeholder="0"
-                              className="h-7 w-18 ml-auto text-right text-xs font-mono tabular-nums"
+                              className={cn('h-7 w-18 ml-auto text-right text-xs font-mono tabular-nums', mobile.field)}
                               value={draft.height_cm}
                               onChange={(e) => handleWeightFieldChange(sku, 'height_cm', e.target.value)}
                             />

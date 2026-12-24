@@ -41,8 +41,14 @@ function MobileInbox() {
   const { channels } = useAuroraWorkspace();
   const unread = channels.reduce((total, channel) => total + channel.unreadCount, 0);
   return (
-    <Link href={buildTarefasHref({ tab: "entrada" })} className={styles.inbox}
-      aria-label={unread ? `Caixa de entrada, ${unread} nos canais sem ler` : "Caixa de entrada"}>
+    <Link
+      href={buildTarefasHref({ tab: "entrada" })}
+      className={cn(
+        styles.inbox,
+        "transition-transform duration-150 ease-[var(--aurora-ease)] motion-safe:active:scale-90 motion-reduce:transition-none"
+      )}
+      aria-label={unread ? `Caixa de entrada, ${unread} nos canais sem ler` : "Caixa de entrada"}
+    >
       <Inbox aria-hidden="true" />
       {unread > 0 && <span className={styles.count}>{unread > 99 ? "99+" : unread}</span>}
     </Link>
@@ -84,13 +90,20 @@ export function Header({ desktopTabs, windowControls }: { desktopTabs?: ReactNod
       data-tauri-drag-region={desktopTabs ? "" : undefined}
       className={cn(
         styles.topBar,
-        "sticky top-0 z-30 min-h-[calc(3.5rem+env(safe-area-inset-top))] md:h-14 md:min-h-14 w-full shrink-0 rounded-t-[inherit] px-3 sm:px-5 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] transition-[background-color,box-shadow] duration-200 pt-[env(safe-area-inset-top)]",
+        "sticky top-0 z-30 min-h-[calc(3.5rem+env(safe-area-inset-top))] md:h-14 md:min-h-14 w-full shrink-0 rounded-t-[inherit] px-3 sm:px-5 flex items-center justify-between border-b border-black/[0.08] dark:border-white/[0.08] transition-[background-color,box-shadow,border-color,backdrop-filter] duration-300 ease-[var(--aurora-ease)] motion-reduce:transition-none pt-[env(safe-area-inset-top)]",
         isScrolled
-          ? "bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md"
-          : "bg-white dark:bg-[#09090b]",
+          ? "bg-white/95 dark:bg-[#09090b]/95 backdrop-blur-md shadow-[0_1px_0_0_rgba(0,0,0,0.04),0_10px_28px_-18px_rgba(0,0,0,0.22)] dark:shadow-[0_1px_0_0_rgba(255,255,255,0.04),0_10px_28px_-18px_rgba(0,0,0,0.65)]"
+          : "bg-white dark:bg-[#09090b] shadow-none",
       )}
     >
-      <Link href="/home" className={styles.brand} aria-label="Pareto · Início">
+      <Link
+        href="/home"
+        className={cn(
+          styles.brand,
+          "transition-[opacity,transform] duration-200 ease-[var(--aurora-ease)] motion-safe:hover:opacity-90 motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+        )}
+        aria-label="Pareto · Início"
+      >
         <AuroraBrand product="aurora" surface="dark" height={21} decorative />
       </Link>
       <div className="hidden md:flex flex-1 items-center gap-1.5 sm:gap-2 min-w-0 pr-2">
@@ -99,11 +112,11 @@ export function Header({ desktopTabs, windowControls }: { desktopTabs?: ReactNod
           <BareButton
             type="button"
             onClick={toggleSidebar}
-            className="hidden md:flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+            className="group hidden md:flex h-7 w-7 items-center justify-center rounded-md text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-[color,background-color,transform] duration-200 ease-[var(--aurora-ease)] motion-safe:active:scale-90 motion-reduce:transition-none cursor-pointer shrink-0"
             title="Expandir menu lateral"
             aria-label="Expandir menu lateral"
           >
-            <PanelLeftOpen className="size-4 stroke-[1.6]" />
+            <PanelLeftOpen className="size-4 stroke-[1.6] transition-transform duration-300 ease-[var(--aurora-ease)] motion-safe:group-hover:scale-110 motion-safe:group-active:scale-95 motion-reduce:transform-none" />
           </BareButton>
         )}
 
@@ -111,7 +124,7 @@ export function Header({ desktopTabs, windowControls }: { desktopTabs?: ReactNod
         <nav data-pareto-breadcrumb hidden={Boolean(desktopTabs)} aria-label="Navegação estrutural" className="flex items-center gap-1.5 min-w-0">
           <Link
             href="/vendas"
-            className="hidden sm:inline text-[13px] font-normal text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors truncate max-w-[150px]"
+            className="hidden sm:inline text-[13px] font-normal text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors duration-200 ease-[var(--aurora-ease)] truncate max-w-[150px]"
           >
             {activeCompanyName}
           </Link>
@@ -129,7 +142,7 @@ export function Header({ desktopTabs, windowControls }: { desktopTabs?: ReactNod
                   {breadcrumb.sectionHref ? (
                     <Link
                       href={breadcrumb.sectionHref}
-                      className="hidden lg:inline text-[13px] font-normal text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors truncate max-w-[170px]"
+                      className="hidden lg:inline text-[13px] font-normal text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 transition-colors duration-200 ease-[var(--aurora-ease)] truncate max-w-[170px]"
                     >
                       {breadcrumb.section}
                     </Link>
@@ -179,22 +192,22 @@ export function Header({ desktopTabs, windowControls }: { desktopTabs?: ReactNod
         <BareButton
           type="button"
           onClick={openCommandPalette}
-          className="flex md:hidden h-9 w-9 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+          className="group flex md:hidden h-9 w-9 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-[color,background-color,transform] duration-200 ease-[var(--aurora-ease)] motion-safe:active:scale-90 motion-reduce:transition-none cursor-pointer shrink-0"
           title="Abrir busca rápida"
           aria-label="Abrir busca rápida"
         >
-          <Search className="size-4 stroke-[1.6]" />
+          <Search className="size-4 stroke-[1.6] transition-transform duration-200 ease-[var(--aurora-ease)] motion-safe:group-active:scale-90 motion-reduce:transform-none" />
         </BareButton>
 
         <BareButton
           type="button"
           onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-          className="hidden md:flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-colors cursor-pointer shrink-0"
+          className="group hidden md:flex h-9 w-9 md:h-8 md:w-8 items-center justify-center rounded-lg text-zinc-500 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 hover:bg-black/[0.05] dark:hover:bg-white/[0.06] transition-[color,background-color,transform] duration-200 ease-[var(--aurora-ease)] motion-safe:active:scale-90 motion-reduce:transition-none cursor-pointer shrink-0"
           title="Alternar entre tema claro e escuro"
           aria-label="Alternar entre tema claro e escuro"
         >
-          <Sun className="hidden size-4 stroke-[1.6] dark:block" />
-          <Moon className="block size-4 stroke-[1.6] dark:hidden" />
+          <Sun className="hidden size-4 stroke-[1.6] dark:block transition-transform duration-300 ease-[var(--aurora-ease)] motion-safe:group-hover:rotate-[18deg] motion-safe:group-active:scale-90 motion-reduce:transform-none" />
+          <Moon className="block size-4 stroke-[1.6] dark:hidden transition-transform duration-300 ease-[var(--aurora-ease)] motion-safe:group-hover:-rotate-12 motion-safe:group-active:scale-90 motion-reduce:transform-none" />
         </BareButton>
 
         {mobile && activeCompanySlug && hasPermission(PERMISSIONS.PAGE_TASKS) && <MobileInbox />}

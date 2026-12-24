@@ -4,6 +4,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { motion, useReducedMotion, type MotionProps } from "framer-motion"
 import {
   Check,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   Store,
 } from "lucide-react"
 import { BareButton } from "@/components/ui/button"
+import { AURORA_EASE } from "@/components/aurora/AuroraMotion"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Spinner } from "@/components/ui/spinner"
 import { cn } from "@/lib/utils"
@@ -78,7 +80,7 @@ export default function RevenueCalculatorPage() {
     <Suspense
       fallback={
         <div className={styles.page} data-aurora-full-bleed="true">
-          <div className="flex min-h-[320px] items-center justify-center py-16">
+          <div className="flex min-h-[320px] items-center justify-center py-16 motion-safe:animate-enter-smooth">
             <Spinner size="lg" />
           </div>
         </div>
@@ -91,6 +93,12 @@ export default function RevenueCalculatorPage() {
 
 function RevenueCalculatorContent() {
   const searchParams = useSearchParams()
+  const reducedMotion = useReducedMotion() ?? false
+  const enterMotion = (delay = 0): MotionProps => ({
+    initial: reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 },
+    animate: { opacity: 1, y: 0 },
+    transition: reducedMotion ? { duration: 0 } : { duration: 0.42, ease: AURORA_EASE, delay },
+  })
   const requestedSku = (searchParams.get("sku") || "").trim()
   const requestedChannel = (searchParams.get("channel") || "").trim()
 
@@ -427,39 +435,59 @@ function RevenueCalculatorContent() {
   return (
     <div className={styles.page} data-aurora-full-bleed="true">
       <header className={styles.coast}>
-        <div className={styles.coastVista} aria-hidden="true">
+        <motion.div
+          className={styles.coastVista}
+          aria-hidden="true"
+          initial={{ opacity: 0, scale: reducedMotion ? 1 : 1.03 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={reducedMotion ? { duration: 0 } : { duration: 0.76, ease: AURORA_EASE }}
+        >
           <div style={{ backgroundImage: "url(/aurora/paisagens/porto-claro.svg)" }} />
           <div style={{ backgroundImage: "url(/aurora/paisagens/porto-escuro.svg)" }} />
-        </div>
+        </motion.div>
         <div className={styles.coastScrim} aria-hidden="true" />
 
         <div className={styles.coastCopy}>
-          <div className={styles.coastTitle}>
+          <motion.div
+            className={styles.coastTitle}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: AURORA_EASE, delay: 0.04 }}
+          >
             <h1>Margem rápida</h1>
             <span className={styles.coastDivider} aria-hidden="true" />
             <Link
               href="/tarefas?tab=colaboracao&canal=comercial"
-              className={styles.teamButton}
+              className={`${styles.teamButton} group`}
               title="Conversar em #comercial"
             >
-              <MessageSquare className="size-3.5" aria-hidden="true" />
+              <MessageSquare
+                className="size-3.5 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-6 group-active:scale-90 motion-reduce:transition-none motion-reduce:transform-none"
+                aria-hidden="true"
+              />
               <span>comercial</span>
             </Link>
-          </div>
+          </motion.div>
 
-          <div className={styles.coastTools}>
+          <motion.div
+            className={styles.coastTools}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.38, ease: AURORA_EASE, delay: 0.1 }}
+          >
             <Popover open={channelMenuOpen} onOpenChange={setChannelMenuOpen}>
               <PopoverTrigger asChild>
                 <BareButton
                   type="button"
-                  className={cn(styles.coastButton, styles.shopButton)}
+                  className={cn(styles.coastButton, styles.shopButton, "group")}
                   title="Selecionar canal de venda"
                   aria-label={`Canal de venda: ${activeChannel.label}`}
                 >
                   <span
                     className={cn(
                       styles.marketMark,
-                      activeChannel.darkBg && styles.marketMarkDark
+                      activeChannel.darkBg && styles.marketMarkDark,
+                      "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none motion-reduce:transform-none"
                     )}
                     style={
                       activeChannel.logo
@@ -483,8 +511,8 @@ function RevenueCalculatorContent() {
                   <span>{activeChannel.label}</span>
                   <ChevronDown
                     className={cn(
-                      "size-3.5 shrink-0 transition-transform",
-                      channelMenuOpen && "rotate-180"
+                      "size-3.5 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+                      channelMenuOpen ? "rotate-180 motion-reduce:rotate-0" : "rotate-0"
                     )}
                     aria-hidden="true"
                   />
@@ -509,7 +537,7 @@ function RevenueCalculatorContent() {
                           setChannelMenuOpen(false)
                         }}
                         className={cn(
-                          "w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-left cursor-pointer transition-colors",
+                          "group w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-left cursor-pointer transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.98] motion-reduce:transition-none motion-reduce:transform-none",
                           isSelected
                             ? "bg-[var(--aurora-hover)] text-[var(--aurora-ink)] font-semibold"
                             : "text-[var(--aurora-muted)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)]"
@@ -518,7 +546,8 @@ function RevenueCalculatorContent() {
                         <span
                           className={cn(
                             styles.marketMark,
-                            channel.darkBg && styles.marketMarkDark
+                            channel.darkBg && styles.marketMarkDark,
+                            "transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-105 group-active:scale-95 motion-reduce:transition-none motion-reduce:transform-none"
                           )}
                           style={
                             channel.logo
@@ -540,7 +569,12 @@ function RevenueCalculatorContent() {
                           )}
                         </span>
                         <span className="flex-1 truncate">{channel.label}</span>
-                        {isSelected && <Check className="size-3.5 shrink-0" aria-hidden="true" />}
+                        {isSelected && (
+                          <Check
+                            className="size-3.5 shrink-0 motion-safe:animate-pop-in"
+                            aria-hidden="true"
+                          />
+                        )}
                       </BareButton>
                     )
                   })}
@@ -550,19 +584,22 @@ function RevenueCalculatorContent() {
 
             <BareButton
               type="button"
-              className={styles.coastButton}
+              className={cn(styles.coastButton, "group")}
               onClick={handleResetDefaults}
               title="Restaurar valores de exemplo"
               aria-label="Restaurar valores de exemplo"
             >
-              <RotateCcw className="size-[15px]" aria-hidden="true" />
+              <RotateCcw
+                className="size-[15px] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-45 group-active:-rotate-90 motion-reduce:transition-none motion-reduce:transform-none"
+                aria-hidden="true"
+              />
             </BareButton>
-          </div>
+          </motion.div>
         </div>
       </header>
 
       <div className={styles.marginBody}>
-        <div className={styles.lab}>
+        <motion.div className={styles.lab} {...enterMotion(0.06)}>
           <QuickMarginSimulator
             inputMode={inputMode}
             onInputModeChange={handleInputModeChange}
@@ -604,22 +641,29 @@ function RevenueCalculatorContent() {
             requestedSku={requestedSku}
           />
 
-          <div className={styles.marginOutput}>
+          <motion.div
+            className={styles.marginOutput}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={reducedMotion ? { duration: 0 } : { duration: 0.42, ease: AURORA_EASE, delay: 0.12 }}
+          >
             <QuickMarginFlow
               simulation={simulation}
               basis={basis}
               onBasisChange={setBasis}
               onOpenBreakdown={() => setBreakdownOpen(true)}
             />
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
 
-        <QuickMarginCompareTable
-          price={calculatedPrice}
-          rows={compareRows}
-          activeMarketplace={marketplace}
-          onSelectMarketplace={setMarketplace}
-        />
+        <motion.div {...enterMotion(0.18)}>
+          <QuickMarginCompareTable
+            price={calculatedPrice}
+            rows={compareRows}
+            activeMarketplace={marketplace}
+            onSelectMarketplace={setMarketplace}
+          />
+        </motion.div>
       </div>
 
       <QuickMarginBreakdownDialog

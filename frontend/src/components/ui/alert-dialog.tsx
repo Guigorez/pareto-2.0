@@ -36,7 +36,7 @@ function AlertDialogOverlay({
     <AlertDialogPrimitive.Overlay
       data-slot="alert-dialog-overlay"
       className={cn(
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 fixed inset-0 z-50 bg-black/50",
+        "motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:fade-in-0 data-[state=open]:duration-300 data-[state=closed]:duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none fixed inset-0 z-50 bg-black/50",
         className
       )}
       {...props}
@@ -62,7 +62,7 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 [&.max-w-7xl]:sm:max-w-7xl [&.max-w-6xl]:sm:max-w-6xl [&.max-w-5xl]:sm:max-w-5xl [&.max-w-4xl]:sm:max-w-4xl [&.max-w-3xl]:sm:max-w-3xl [&.max-w-2xl]:sm:max-w-2xl [&.max-w-xl]:sm:max-w-xl [&.max-w-lg]:sm:max-w-lg [&.max-w-md]:sm:max-w-md [&.max-w-sm]:sm:max-w-sm [&.max-w-xs]:sm:max-w-xs [&.max-w-2xs]:sm:max-w-2xs [&.max-w-3xs]:sm:max-w-3xs [&.max-w-full]:sm:max-w-full",
+          "bg-background motion-safe:data-[state=open]:animate-in motion-safe:data-[state=closed]:animate-out motion-safe:data-[state=closed]:fade-out-0 motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=closed]:zoom-out-95 motion-safe:data-[state=open]:zoom-in-95 data-[state=closed]:duration-200 data-[state=open]:duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg [&.max-w-7xl]:sm:max-w-7xl [&.max-w-6xl]:sm:max-w-6xl [&.max-w-5xl]:sm:max-w-5xl [&.max-w-4xl]:sm:max-w-4xl [&.max-w-3xl]:sm:max-w-3xl [&.max-w-2xl]:sm:max-w-2xl [&.max-w-xl]:sm:max-w-xl [&.max-w-lg]:sm:max-w-lg [&.max-w-md]:sm:max-w-md [&.max-w-sm]:sm:max-w-sm [&.max-w-xs]:sm:max-w-xs [&.max-w-2xs]:sm:max-w-2xs [&.max-w-3xs]:sm:max-w-3xs [&.max-w-full]:sm:max-w-full",
           !hasCustomMaxWidth && (size === "sm" ? "max-w-xs" : "sm:max-w-lg"),
           className
         )}

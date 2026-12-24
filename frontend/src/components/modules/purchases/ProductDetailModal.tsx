@@ -476,7 +476,7 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange }: Omit<P
                             value="marketplaces"
                             id="product-tabpanel-marketplaces"
                             aria-labelledby="product-tab-marketplaces"
-                            className="mt-4 space-y-4 outline-none"
+                            className={cn(styles.tabPanel, "mt-4 space-y-4 outline-none")}
                         >
                             {item.channel_metrics && Object.keys(item.channel_metrics).length > 0 ? (
                                 <div className={cn(styles.panel, "overflow-hidden")}>
@@ -611,7 +611,10 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange }: Omit<P
                                                 href={link.url}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--aurora-ink)] transition-colors hover:bg-[var(--aurora-hover)]"
+                                                className={cn(
+                                                    styles.linkChip,
+                                                    "inline-flex items-center gap-1.5 rounded-lg border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--aurora-ink)] transition-colors hover:bg-[var(--aurora-hover)]"
+                                                )}
                                             >
                                                 <span>{link.label}</span>
                                                 <ArrowUpRight size={12} className="text-[var(--aurora-muted)]" />
@@ -630,7 +633,7 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange }: Omit<P
                             value="impostos"
                             id="product-tabpanel-impostos"
                             aria-labelledby="product-tab-impostos"
-                            className="mt-4 space-y-4 outline-none"
+                            className={cn(styles.tabPanel, "mt-4 space-y-4 outline-none")}
                         >
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
 
@@ -759,7 +762,7 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange }: Omit<P
                             value="logistica"
                             id="product-tabpanel-logistica"
                             aria-labelledby="product-tab-logistica"
-                            className="mt-4 space-y-4 outline-none"
+                            className={cn(styles.tabPanel, "mt-4 space-y-4 outline-none")}
                         >
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
@@ -877,7 +880,7 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange }: Omit<P
                             value="auditoria"
                             id="product-tabpanel-auditoria"
                             aria-labelledby="product-tab-auditoria"
-                            className="mt-4 space-y-3 outline-none"
+                            className={cn(styles.tabPanel, "mt-4 space-y-3 outline-none")}
                         >
                             {/* Marketplace Channel Selector for Audit */}
                             <div className={cn(styles.panel, "flex flex-col items-start justify-between gap-2 px-3.5 py-2.5 text-xs sm:flex-row sm:items-center")}>
@@ -968,7 +971,7 @@ function ProductDetailContent({ item, exchangeRate, open, onOpenChange }: Omit<P
                                                     if (row.type === 'link' && row.val) {
                                                         const hrefStr = String(row.val);
                                                         displayVal = (
-                                                            <a href={hrefStr} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[var(--aurora-purple)] hover:underline">
+                                                            <a href={hrefStr} target="_blank" rel="noopener noreferrer" className={cn(styles.inlineLink, "inline-flex items-center gap-1 text-[var(--aurora-purple)] hover:underline")}>
                                                                 <span className="max-w-[200px] truncate">{hrefStr}</span>
                                                                 <ExternalLink className="h-3 w-3 shrink-0" />
                                                             </a>

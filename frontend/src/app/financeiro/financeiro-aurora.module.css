@@ -4,6 +4,7 @@
   --gap: 32px;
   --fin-positive: var(--aurora-green, #118366);
   --fin-negative: #ca4d43;
+  --fin-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   position: relative;
   min-width: 0;
   width: 100%;
@@ -33,6 +34,26 @@
   --fin-negative: #ff9e91;
   background: var(--aurora-canvas, #242132);
   color: var(--aurora-ink, #f1edf9);
+}
+
+@keyframes finRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes finFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -109,6 +130,7 @@
   min-width: 0;
   margin-inline: auto;
   padding-inline: var(--gap, 32px);
+  animation: finRise 520ms var(--fin-ease) both;
 }
 
 .coastTitle {
@@ -203,10 +225,11 @@
   cursor: pointer;
   user-select: none;
   transition:
-    background-color 140ms ease,
-    border-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
+    background-color 180ms var(--fin-ease),
+    border-color 180ms var(--fin-ease),
+    color 180ms var(--fin-ease),
+    box-shadow 180ms var(--fin-ease),
+    transform 160ms var(--fin-ease);
 }
 
 :global(.dark) .coastButton,
@@ -228,6 +251,7 @@
 
 .coastButton:active {
   opacity: 0.83;
+  transform: translateY(1px);
 }
 
 .coastButton:focus-visible {
@@ -281,6 +305,23 @@
   line-height: 1.28;
   text-align: left;
   font-variant-numeric: tabular-nums;
+  animation: finRise 520ms var(--fin-ease) both;
+}
+
+.kpiItem:nth-child(1) {
+  animation-delay: 60ms;
+}
+
+.kpiItem:nth-child(2) {
+  animation-delay: 115ms;
+}
+
+.kpiItem:nth-child(3) {
+  animation-delay: 170ms;
+}
+
+.kpiItem:nth-child(4) {
+  animation-delay: 225ms;
 }
 
 .kpiItem:first-child {
@@ -307,7 +348,7 @@
   font-weight: 595;
   letter-spacing: -0.044em;
   line-height: 1.25;
-  transition: color 140ms ease;
+  transition: color 200ms var(--fin-ease);
 }
 
 .kpiItem small {
@@ -375,6 +416,18 @@
   min-width: 0;
 }
 
+.hubSplit > section {
+  animation: finRise 560ms var(--fin-ease) both;
+}
+
+.hubSplit > section:nth-child(1) {
+  animation-delay: 160ms;
+}
+
+.hubSplit > section:nth-child(2) {
+  animation-delay: 240ms;
+}
+
 .hubSplit > section + section {
   padding-left: var(--h-space);
   border-left: 1px solid var(--aurora-line, #eae8ee);
@@ -434,13 +487,18 @@
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    box-shadow 140ms ease;
+    background-color 180ms var(--fin-ease),
+    color 180ms var(--fin-ease),
+    box-shadow 200ms var(--fin-ease),
+    transform 160ms var(--fin-ease);
 }
 
 .choice button:hover {
   color: var(--aurora-deep, #6842c2);
+}
+
+.choice button:active {
+  transform: scale(0.96);
 }
 
 .choice button:focus-visible {
@@ -718,6 +776,7 @@
   margin-top: var(--body-pad);
   padding-top: var(--body-pad);
   border-top: 1px solid var(--aurora-line, #eae8ee);
+  animation: finRise 560ms var(--fin-ease) 320ms both;
 }
 
 :global(.dark) .planRanking,
@@ -793,7 +852,9 @@
   color: var(--aurora-ink, #24212e);
   font-size: 13px;
   text-decoration: none;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--fin-ease),
+    border-color 180ms var(--fin-ease);
 }
 
 .entryRow:hover {
@@ -1338,6 +1399,7 @@
   color: var(--aurora-muted, #736f7e);
   font-size: 12.5px;
   text-align: center;
+  animation: finFade 320ms var(--fin-ease) both;
 }
 
 .stateBox strong {
@@ -1397,6 +1459,7 @@
   color: var(--aurora-muted, #736f7e);
   font-size: 12px;
   line-height: 1.5;
+  animation: finRise 520ms var(--fin-ease) 360ms both;
 }
 
 .notice svg {
@@ -2123,10 +2186,25 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .coastCopy,
+  .kpiItem,
+  .hubSplit > section,
+  .planRanking,
+  .notice,
+  .stateBox {
+    animation: none;
+  }
+
+  .coastButton:active,
+  .choice button:active {
+    transform: none;
+  }
+
   .coastVista > :last-child,
   .coastButton,
   .teamButton,
   .choice button,
+  .kpiItem strong,
   .balanceColumn,
   .shiftBtn,
   .entryRow,

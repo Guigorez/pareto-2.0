@@ -12,6 +12,7 @@
   font: 14px/1.45 var(--font-geist, "Geist", "Segoe UI", sans-serif);
   letter-spacing: -0.012em;
   font-synthesis: none;
+  --ads-ease: cubic-bezier(0.22, 1, 0.36, 1);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -62,7 +63,7 @@
 
 .coastVista > :last-child {
   opacity: 0;
-  transition: opacity 300ms ease;
+  transition: opacity 300ms var(--ads-ease);
 }
 
 :global(.dark) .coastVista > :last-child,
@@ -129,7 +130,7 @@
   font-weight: 500;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .teamButton:hover {
@@ -176,7 +177,7 @@
   white-space: nowrap;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition: background-color 180ms var(--ads-ease), border-color 180ms var(--ads-ease), color 180ms var(--ads-ease), box-shadow 240ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 :global(.dark) .coastButton,
@@ -304,7 +305,7 @@
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: color 140ms ease;
+  transition: color 180ms var(--ads-ease);
 }
 
 .sectionTitleButton:hover {
@@ -372,7 +373,7 @@
   line-height: 1.35;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), box-shadow 240ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .choiceButton:hover:not(:disabled) {
@@ -419,7 +420,7 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition: background-color 180ms var(--ads-ease), border-color 180ms var(--ads-ease), color 180ms var(--ads-ease), box-shadow 240ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .plainButton:hover,
@@ -493,7 +494,7 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), box-shadow 240ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .primaryButton:hover {
@@ -544,7 +545,7 @@
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .linkAction:hover {
@@ -600,6 +601,7 @@
   height: 100%;
   border-radius: inherit;
   background: var(--aurora-purple, #7753d9);
+  transition: background-color 320ms var(--ads-ease), width 520ms var(--ads-ease);
 }
 
 .rankBarExceeded .rankBarFill,
@@ -658,7 +660,7 @@
   letter-spacing: -0.039em;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
-  transition: color 140ms ease;
+  transition: color 180ms var(--ads-ease);
 }
 
 .detailKpis .adKpi strong {
@@ -705,6 +707,7 @@ button.adKpi:focus-visible {
   height: 100%;
   border-radius: inherit;
   background: var(--aurora-purple, #7753d9);
+  transition: background-color 320ms var(--ads-ease);
 }
 
 .adDelta {
@@ -764,7 +767,7 @@ button.adKpi:focus-visible {
   background: transparent;
   color: var(--aurora-soft, #8a8696);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .chartAbout:hover {
@@ -819,6 +822,7 @@ button.adKpi:focus-visible {
   font-weight: 460;
   text-align: left;
   cursor: pointer;
+  transition: background-color 180ms var(--ads-ease), box-shadow 240ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .adStage span {
@@ -855,6 +859,7 @@ button.adKpi:focus-visible {
   font-weight: 595;
   letter-spacing: -0.038em;
   line-height: 1.2;
+  transition: color 180ms var(--ads-ease);
 }
 
 .adStageHovered strong {
@@ -989,6 +994,7 @@ button.adKpi:focus-visible {
   text-align: left;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), box-shadow 240ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .adRank span:nth-child(2) {
@@ -1047,7 +1053,7 @@ button.adKpi:focus-visible {
   font-size: 14px;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), border-color 180ms var(--ads-ease), box-shadow 240ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .adStageOption:last-child {
@@ -1097,11 +1103,16 @@ button.adKpi:focus-visible {
   font-family: inherit;
   text-align: left;
   cursor: pointer;
-  transition: transform 200ms ease;
+  transition: transform 320ms var(--ads-ease), box-shadow 320ms var(--ads-ease), filter 320ms var(--ads-ease);
 }
 
 .adTicket:hover {
   transform: translateY(-2px);
+  box-shadow: 0 12px 26px -14px #462b5c66;
+}
+
+.adTicket:active {
+  transform: translateY(0) scale(0.995);
 }
 
 .adTicket:focus-visible {
@@ -1245,6 +1256,8 @@ button.adKpi:focus-visible {
   width: 43%;
   height: 100%;
   pointer-events: none;
+  transform-origin: 70% 70%;
+  transition: transform 320ms var(--ads-ease);
 }
 
 .adStores {
@@ -1292,6 +1305,7 @@ button.adKpi:focus-visible {
   font-size: 13px;
   text-align: left;
   cursor: pointer;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease);
 }
 
 .adAgenda {
@@ -1339,6 +1353,7 @@ button.adKpi:focus-visible {
   background: var(--aurora-hover, #f6f5fa);
   font-weight: 480;
   line-height: 1.1;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), box-shadow 240ms var(--ads-ease);
 }
 
 .dayStamp b {
@@ -1463,7 +1478,7 @@ button.adKpi:focus-visible {
   font-variant-numeric: tabular-nums;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, box-shadow 140ms ease;
+  transition: background-color 180ms var(--ads-ease), box-shadow 180ms var(--ads-ease), color 180ms var(--ads-ease);
 }
 
 .adDay:nth-child(7n) {
@@ -1600,6 +1615,7 @@ button.adKpi:focus-visible {
   font-size: 12.5px;
   text-align: left;
   cursor: pointer;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease);
 }
 
 .scheduledRow span:nth-child(2) {
@@ -1778,7 +1794,7 @@ button.adKpi:focus-visible {
   padding: 8px 0;
   font-family: inherit;
   cursor: pointer;
-  transition: box-shadow 140ms ease, color 140ms ease, background-color 140ms ease, opacity 140ms ease;
+  transition: box-shadow 180ms var(--ads-ease), color 180ms var(--ads-ease), background-color 180ms var(--ads-ease), opacity 180ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .unplannedCell {
@@ -1876,7 +1892,7 @@ button.adKpi:focus-visible {
   font: inherit;
   font-size: 12.5px;
   outline: none;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 180ms var(--ads-ease), box-shadow 240ms var(--ads-ease), background-color 180ms var(--ads-ease);
 }
 
 .searchInput::placeholder {
@@ -1909,7 +1925,7 @@ button.adKpi:focus-visible {
   background: transparent;
   color: var(--aurora-ink, #24212e);
   font-family: inherit;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), box-shadow 180ms var(--ads-ease);
 }
 
 .campaignRow[data-record] {
@@ -1958,6 +1974,7 @@ button.adKpi:focus-visible {
   font-weight: inherit;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 180ms var(--ads-ease);
 }
 
 .adTableHeader button:first-child {
@@ -2037,7 +2054,7 @@ button.adKpi:focus-visible {
   border-radius: 8px;
   background: transparent;
   cursor: pointer;
-  transition: box-shadow 140ms ease;
+  transition: box-shadow 180ms var(--ads-ease), background-color 180ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .adChannelBtn:hover {
@@ -2093,7 +2110,7 @@ button.adKpi:focus-visible {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: box-shadow 140ms ease, background-color 140ms ease, color 140ms ease;
+  transition: box-shadow 180ms var(--ads-ease), background-color 180ms var(--ads-ease), color 180ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .adAction:hover {
@@ -2138,7 +2155,7 @@ button.adKpi:focus-visible {
   background: transparent;
   color: var(--aurora-soft, #8a8696);
   cursor: pointer;
-  transition: color 140ms ease, background-color 140ms ease;
+  transition: color 180ms var(--ads-ease), background-color 180ms var(--ads-ease), transform 180ms var(--ads-ease);
 }
 
 .adOpen:hover {
@@ -2335,6 +2352,63 @@ button.adKpi:focus-visible {
   }
 }
 
+@keyframes adsRise {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes adsPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes dialogRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes dialogPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  62% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes importSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(340%);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .river .wind,
   .wind {
@@ -2343,7 +2417,156 @@ button.adKpi:focus-visible {
 
   .adTicket:hover .giftArt {
     transform: rotate(4deg);
-    transition: transform 230ms ease;
+  }
+
+  .adKpis {
+    animation: adsRise 440ms var(--ads-ease) backwards;
+  }
+
+  .teamButton:active,
+  .coastButton:active:not(:disabled),
+  .choiceButton:active:not(:disabled),
+  .plainButton:active:not(:disabled),
+  .squareButton:active:not(:disabled),
+  .markedButton:active:not(:disabled),
+  .primaryButton:active:not(:disabled),
+  .linkAction:active,
+  .chartAbout:active,
+  .adStageOption:active,
+  .adAction:active,
+  .adOpen:active,
+  .adChannelBtn:active,
+  .adTableHeader button:active {
+    transform: scale(0.96);
+  }
+
+  .plainButton:hover,
+  .squareButton:hover,
+  .markedButton:hover,
+  .primaryButton:hover,
+  .coastButton:hover {
+    transform: translateY(-1px);
+  }
+
+  .adStage:hover,
+  .adStageOption:hover,
+  .agendaRow:hover,
+  .scheduledRow:hover,
+  .adRank:hover,
+  .plannedCell:hover,
+  .unplannedCell:hover {
+    transform: translateY(-1px);
+  }
+
+  .adTicket:active {
+    transform: scale(0.995);
+  }
+
+  .adStage:active,
+  .agendaRow:active,
+  .adRank:active,
+  .plannedCell:active,
+  .unplannedCell:active {
+    transform: scale(0.99);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Diálogos de importação e formulário — feedback tátil e transições suaves
+   --------------------------------------------------------------------------- */
+.dialogRise {
+  animation: dialogRise 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.dialogPop {
+  animation: dialogPop 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.dialogBusyBar {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.dialogBusyBar::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 42%;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0.85;
+  animation: importSweep 1.15s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.importDropzone {
+  position: relative;
+  overflow: hidden;
+  transition:
+    border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.importDropIcon {
+  transition:
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.importDropzone:hover,
+.importDropzoneActive {
+  transform: translateY(-2px);
+}
+
+.importDropzone:active {
+  transform: translateY(0) scale(0.995);
+}
+
+.importDropzoneActive {
+  box-shadow: 0 18px 40px -24px rgb(0 0 0 / 0.35);
+}
+
+.importDropzone:hover .importDropIcon,
+.importDropzoneActive .importDropIcon {
+  transform: translateY(-3px) scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after,
+  .dialogRise,
+  .dialogPop,
+  .importDropzone,
+  .importDropIcon {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .dialogBusyBar::after {
+    animation: none;
+    width: 100%;
+    transform: none;
+    opacity: 0.45;
+  }
+
+  .adTicket:hover,
+  .adTicket:active,
+  .adTicket:hover .giftArt,
+  .importDropzone:hover,
+  .importDropzone:active,
+  .importDropzoneActive,
+  .importDropzone:hover .importDropIcon,
+  .importDropzoneActive .importDropIcon {
+    transform: none;
   }
 }
 

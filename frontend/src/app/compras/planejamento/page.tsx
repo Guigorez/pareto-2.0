@@ -3,6 +3,7 @@
 import { Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     getOperations,
@@ -96,6 +97,8 @@ const STATUS_TONE_CLASS: Record<ImportFleetStatus, string> = {
     past: styles.statusPast,
 };
 
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
+
 function normalizePlanningTab(raw: string | null): PlanningTabId {
     const value = (raw || 'overview').toLowerCase();
     if (value === 'premissas') return 'premissas';
@@ -127,6 +130,8 @@ function PlanningContent() {
     const { activeCompanySlug } = useUserContext();
     const queryClient = useQueryClient();
     const auroraScale = useAuroraViewportScale();
+    const reducedMotion = useReducedMotion() ?? false;
+    const tapMotion = reducedMotion ? undefined : { scale: 0.97 };
 
     const opParam = searchParams.get('op');
     const operationIdParam = searchParams.get('operationId');
@@ -531,7 +536,12 @@ function PlanningContent() {
                 </div>
                 <div className={styles.coastScrim} aria-hidden="true" />
 
-                <div className={styles.coastCopy}>
+                <motion.div
+                    className={styles.coastCopy}
+                    initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.45, ease: EASE_OUT }}
+                >
                     <div className={styles.coastTitle}>
                         <h1>Planejamento</h1>
                         <span className={styles.coastDivider} aria-hidden="true" />
@@ -548,15 +558,16 @@ function PlanningContent() {
                     <div className={styles.coastTools}>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <button
+                                <motion.button
                                     type="button"
+                                    whileTap={tapMotion}
                                     className={styles.coastButton}
                                     aria-label="Selecionar operação de importação"
                                 >
                                     <Ship className="size-[15px]" aria-hidden="true" />
                                     <span>{activeOperation ? `Contêiner #${activeOperation.id}` : 'Contêiner'}</span>
                                     <ChevronDown className="size-3.5" aria-hidden="true" />
-                                </button>
+                                </motion.button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" className="w-64 text-xs">
                                 {operationsList.length === 0 ? (
@@ -607,14 +618,15 @@ function PlanningContent() {
 
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <button
+                                <motion.button
                                     type="button"
+                                    whileTap={tapMotion}
                                     className={styles.coastButton}
                                     aria-label="Ações administrativas da operação"
                                     title="Ações administrativas"
                                 >
                                     <MoreHorizontal className="size-[15px]" aria-hidden="true" />
-                                </button>
+                                </motion.button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end" className="w-64 text-xs">
                                 <DropdownMenuLabel className="text-[11px] font-medium text-muted-foreground">
@@ -721,7 +733,7 @@ function PlanningContent() {
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
-                </div>
+                </motion.div>
             </header>
 
             <div className={styles.impBody}>
@@ -735,57 +747,89 @@ function PlanningContent() {
                             const Icon = tab.icon;
                             const isActive = currentTab === tab.id;
                             return (
-                                <button
+                                <motion.button
                                     key={tab.id}
                                     type="button"
                                     role="tab"
                                     id={`planning-tab-${tab.id}`}
                                     aria-selected={isActive}
                                     aria-controls={`planning-panel-${tab.id}`}
+                                    whileTap={tapMotion}
                                     className={cn(styles.inlineTab, isActive && styles.inlineTabActive)}
                                     onClick={() => handleTabChange(tab.id)}
                                 >
                                     <Icon className="size-4 shrink-0" aria-hidden="true" />
                                     <span>{tab.label}</span>
-                                </button>
+                                </motion.button>
                             );
                         })}
                     </div>
 
                     {activeOperation ? (
-                        <span className={cn(styles.statusPill, STATUS_TONE_CLASS[statusBucket])}>
+                        <motion.span
+                            key={`${activeOperation.id}-${statusLabel}`}
+                            className={cn(styles.statusPill, STATUS_TONE_CLASS[statusBucket])}
+                            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ duration: reducedMotion ? 0 : 0.28, ease: EASE_OUT }}
+                        >
                             {statusLabel}
-                        </span>
+                        </motion.span>
                     ) : null}
                 </div>
 
                 {loading && !activeOperation ? (
-                    <div className="flex min-h-[320px] items-center justify-center">
+                    <motion.div
+                        className="flex min-h-[320px] items-center justify-center"
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ duration: reducedMotion ? 0 : 0.3, ease: EASE_OUT }}
+                    >
                         <div className="text-center space-y-3 text-muted-foreground">
                             <Spinner size="lg" className="mx-auto" />
                             <p className="text-xs font-medium">Carregando planejamento da operação...</p>
                         </div>
-                    </div>
+                    </motion.div>
                 ) : !activeOperation ? (
-                    <EmptyState
-                        icon={<Package className="size-6" />}
-                        title="Nenhuma operação de importação encontrada"
-                        description="Crie uma nova operação para começar o planejamento de compras e embarques."
-                        action={
-                            <Button type="button" size="sm" onClick={() => setIsCreateOperationOpen(true)} className="gap-1.5">
-                                <Plus className="size-3.5" />
-                                Nova operação
-                            </Button>
-                        }
-                    />
+                    <motion.div
+                        className="min-w-0"
+                        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: reducedMotion ? 0 : 0.42, ease: EASE_OUT }}
+                    >
+                        <EmptyState
+                            icon={<Package className="size-6" />}
+                            title="Nenhuma operação de importação encontrada"
+                            description="Crie uma nova operação para começar o planejamento de compras e embarques."
+                            action={
+                                <Button type="button" size="sm" onClick={() => setIsCreateOperationOpen(true)} className="gap-1.5">
+                                    <Plus className="size-3.5" />
+                                    Nova operação
+                                </Button>
+                            }
+                        />
+                    </motion.div>
                 ) : (
-                    <>
+                    <AnimatePresence mode="wait" initial={false}>
                         {currentTab === 'overview' && (
-                            <div
+                            <motion.div
+                                key="overview"
                                 role="tabpanel"
                                 id="planning-panel-overview"
                                 aria-labelledby="planning-tab-overview"
-                                className="animate-page-enter min-w-0"
+                                className="min-w-0"
+                                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={
+                                    reducedMotion
+                                        ? { opacity: 0, transition: { duration: 0 } }
+                                        : {
+                                              opacity: 0,
+                                              y: -6,
+                                              transition: { duration: 0.14, ease: EASE_OUT },
+                                          }
+                                }
+                                transition={{ duration: reducedMotion ? 0 : 0.36, ease: EASE_OUT }}
                             >
                                 <ImportPlanningOverview
                                     operation={activeOperation}
@@ -802,15 +846,28 @@ function PlanningContent() {
                                     onOpenVolumeView={() => router.push(`/compras/embarques?op=${activeOperation.id}`)}
                                     onViewVoyage={() => router.push(`/compras/embarques?op=${activeOperation.id}&vista=detalhe`)}
                                 />
-                            </div>
+                            </motion.div>
                         )}
 
                         {currentTab === 'premissas' && (
-                            <div
+                            <motion.div
+                                key="premissas"
                                 role="tabpanel"
                                 id="planning-panel-premissas"
                                 aria-labelledby="planning-tab-premissas"
-                                className="animate-page-enter min-w-0 pt-5"
+                                className="min-w-0 pt-5"
+                                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={
+                                    reducedMotion
+                                        ? { opacity: 0, transition: { duration: 0 } }
+                                        : {
+                                              opacity: 0,
+                                              y: -6,
+                                              transition: { duration: 0.14, ease: EASE_OUT },
+                                          }
+                                }
+                                transition={{ duration: reducedMotion ? 0 : 0.36, ease: EASE_OUT }}
                             >
                                 <OperationDynamicPremissas
                                     key={activeOperation.id}
@@ -826,15 +883,28 @@ function PlanningContent() {
                                     onOpenClosing={() => setActiveTab('preco_definitivo')}
                                     onOpenTaxes={() => router.push('/compras/catalogo?tab=tributos')}
                                 />
-                            </div>
+                            </motion.div>
                         )}
 
                         {currentTab === 'preco_definitivo' && (
-                            <div
+                            <motion.div
+                                key="preco_definitivo"
                                 role="tabpanel"
                                 id="planning-panel-preco_definitivo"
                                 aria-labelledby="planning-tab-preco_definitivo"
-                                className="animate-page-enter min-w-0 pt-5"
+                                className="min-w-0 pt-5"
+                                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={
+                                    reducedMotion
+                                        ? { opacity: 0, transition: { duration: 0 } }
+                                        : {
+                                              opacity: 0,
+                                              y: -6,
+                                              transition: { duration: 0.14, ease: EASE_OUT },
+                                          }
+                                }
+                                transition={{ duration: reducedMotion ? 0 : 0.36, ease: EASE_OUT }}
                             >
                                 <OperationPrecoDefinitivo
                                     key={activeOperation.id}
@@ -849,15 +919,28 @@ function PlanningContent() {
                                     onOpenPremissas={() => setActiveTab('premissas')}
                                     onOpenFinanceiro={() => setActiveTab('financeiro')}
                                 />
-                            </div>
+                            </motion.div>
                         )}
 
                         {currentTab === 'financeiro' && (
-                            <div
+                            <motion.div
+                                key="financeiro"
                                 role="tabpanel"
                                 id="planning-panel-financeiro"
                                 aria-labelledby="planning-tab-financeiro"
-                                className="animate-page-enter min-w-0 pt-5"
+                                className="min-w-0 pt-5"
+                                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={
+                                    reducedMotion
+                                        ? { opacity: 0, transition: { duration: 0 } }
+                                        : {
+                                              opacity: 0,
+                                              y: -6,
+                                              transition: { duration: 0.14, ease: EASE_OUT },
+                                          }
+                                }
+                                transition={{ duration: reducedMotion ? 0 : 0.36, ease: EASE_OUT }}
                             >
                                 <OperationFinanceiro
                                     key={activeOperation.id}
@@ -868,9 +951,9 @@ function PlanningContent() {
                                     onOpenVoyage={() => router.push(`/compras/embarques?op=${activeOperation.id}&vista=detalhe`)}
                                     onOpenClosing={() => setActiveTab('preco_definitivo')}
                                 />
-                            </div>
+                            </motion.div>
                         )}
-                    </>
+                    </AnimatePresence>
                 )}
             </div>
 

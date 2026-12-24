@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useRef, useState, type ReactNode } from "react"
+import { useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react"
 import {
   ArrowUpRight,
   AtSign,
@@ -409,7 +409,11 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
         }
         channelSlot={
           activeEntry ? (
-            <span className={styles.bannerChannel} title="Canal do cenário local">
+            <span
+              key={activeEntry.channel.id}
+              className={styles.bannerChannel}
+              title="Canal do cenário local"
+            >
               <span className={styles.bannerAvatarStack} aria-hidden="true">
                 {bannerAvatars.map((person, index) => (
                   <span
@@ -469,6 +473,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                   }}
                   className={cn(
                     inboxStyles.segmentButton,
+                    styles.filterTab,
                     active && inboxStyles.segmentButtonActive,
                   )}
                 >
@@ -484,7 +489,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
               <span className={styles.localDot} aria-hidden="true" />
               Dados locais
             </span>
-            <span className="tabular-nums">
+            <span key={model.unread} className={cn("tabular-nums", styles.tallyValue)}>
               {model.unread > 0
                 ? `${model.unread} ${model.unread === 1 ? "não lida" : "não lidas"}`
                 : "Tudo lido"}
@@ -493,14 +498,14 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
         </div>
 
         {statusMessage ? (
-          <p className={styles.statusNote} role="status" aria-live="polite">
+          <p key={statusMessage} className={styles.statusNote} role="status" aria-live="polite">
             <Info className="size-3.5" aria-hidden="true" />
             <span>{statusMessage}</span>
           </p>
         ) : null}
 
         {model.visible.length === 0 ? (
-          <div className={inboxStyles.emptyState}>
+          <div key={filter} className={cn(inboxStyles.emptyState, styles.simEmpty)}>
             {filter === "saved" ? (
               <Bookmark className={inboxStyles.emptyIcon} aria-hidden="true" />
             ) : (
@@ -524,7 +529,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
               <button
                 type="button"
                 onClick={() => setFilter("all")}
-                className={cn(inboxStyles.secondaryCta, "mt-2")}
+                className={cn(inboxStyles.secondaryCta, styles.simCta, "mt-2")}
               >
                 Voltar à simulação
               </button>
@@ -535,8 +540,12 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
             className={inboxStyles.columns}
             data-mobile-detail={mobileDetailOpen ? "true" : "false"}
           >
-            <section aria-label="Lista de avisos simulados" className={inboxStyles.listColumn}>
-              {model.visible.map((entry) => {
+            <section
+              key={`list-${filter}`}
+              aria-label="Lista de avisos simulados"
+              className={inboxStyles.listColumn}
+            >
+              {model.visible.map((entry, index) => {
                 const selected = activeEntry?.id === entry.id
                 return (
                   <button
@@ -544,8 +553,10 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                     type="button"
                     aria-pressed={selected}
                     onClick={() => selectEntry(entry)}
+                    style={{ "--sim-index": index } as CSSProperties}
                     className={cn(
                       inboxStyles.row,
+                      styles.simRow,
                       selected && inboxStyles.rowSelected,
                       !entry.unread && inboxStyles.rowRead,
                     )}
@@ -578,7 +589,10 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                     </span>
 
                     {entry.unread ? (
-                      <span className={inboxStyles.unreadDot} aria-label="Não lida" />
+                      <span
+                        className={cn(inboxStyles.unreadDot, styles.unreadDot)}
+                        aria-label="Não lida"
+                      />
                     ) : null}
                   </button>
                 )
@@ -587,8 +601,9 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
 
             {activeEntry ? (
               <section
+                key={`detail-${activeEntry.id}`}
                 aria-label="Visualização do aviso simulado"
-                className={inboxStyles.detailPane}
+                className={cn(inboxStyles.detailPane, styles.simDetailPane)}
                 data-reply-open={replyOpen ? "true" : "false"}
               >
                 <div className={inboxStyles.readerTools}>
@@ -615,7 +630,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                     <button
                       type="button"
                       onClick={() => handleToggleRead(activeEntry)}
-                      className={inboxStyles.iconAction}
+                      className={cn(inboxStyles.iconAction, styles.readerAction)}
                       title={activeEntry.unread ? "Marcar como lida" : "Marcar como não lida"}
                       aria-label={activeEntry.unread ? "Marcar como lida" : "Marcar como não lida"}
                     >
@@ -630,7 +645,9 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                       onClick={() => handleToggleSaved(activeEntry)}
                       className={cn(
                         inboxStyles.iconAction,
+                        styles.readerAction,
                         activeEntry.saved && inboxStyles.iconActionActive,
+                        activeEntry.saved && styles.actionPop,
                       )}
                       title={activeEntry.saved ? "Remover dos salvos" : "Salvar para depois"}
                       aria-label={activeEntry.saved ? "Remover dos salvos" : "Salvar para depois"}
@@ -675,7 +692,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                     <button
                       type="button"
                       onClick={() => toggleThread(activeEntry.message.id)}
-                      className={inboxStyles.threadLink}
+                      className={cn(inboxStyles.threadLink, styles.threadLink)}
                       aria-expanded={expandedThreadIds.has(activeEntry.message.id)}
                     >
                       <span className="flex -space-x-1.5">
@@ -685,7 +702,10 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                           return (
                             <span
                               key={reply.id}
-                              className="inline-flex size-6 items-center justify-center rounded-full border-2 border-card text-[9px] font-semibold text-white"
+                              className={cn(
+                                "inline-flex size-6 items-center justify-center rounded-full border-2 border-card text-[9px] font-semibold text-white",
+                                styles.threadAvatar,
+                              )}
                               style={{ backgroundColor: person?.color || "#7753d9" }}
                               aria-hidden="true"
                             >
@@ -702,8 +722,10 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                       </span>
                       <ChevronDown
                         className={cn(
-                          "size-3.5 transition-transform",
-                          expandedThreadIds.has(activeEntry.message.id) && "rotate-180",
+                          "size-3.5",
+                          styles.threadChevron,
+                          expandedThreadIds.has(activeEntry.message.id) &&
+                            styles.threadChevronOpen,
                         )}
                         aria-hidden="true"
                       />
@@ -711,11 +733,15 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
 
                     {expandedThreadIds.has(activeEntry.message.id) ? (
                       <ul className={styles.threadReplies}>
-                        {activeEntry.replies.map((reply) => {
+                        {activeEntry.replies.map((reply, index) => {
                           const person = peopleById.get(reply.authorId)
                           const name = person?.name || reply.authorName || "Colega"
                           return (
-                            <li key={reply.id} className={styles.threadReply}>
+                            <li
+                              key={reply.id}
+                              className={styles.threadReply}
+                              style={{ "--sim-index": index } as CSSProperties}
+                            >
                               <PersonAvatar
                                 initials={person?.initials || initialsOf(name)}
                                 color={person?.color || "#7753d9"}
@@ -742,7 +768,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                 ) : null}
 
                 {replyOpen ? (
-                  <div className={inboxStyles.replyBox}>
+                  <div className={cn(inboxStyles.replyBox, styles.replyBox)}>
                     <textarea
                       ref={replyInputRef}
                       value={replyDraft}
@@ -768,7 +794,10 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                             setReplyOpen(false)
                             setReplyDraft("")
                           }}
-                          className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+                          className={cn(
+                            "rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground",
+                            styles.ghostButton,
+                          )}
                         >
                           Cancelar
                         </button>
@@ -778,6 +807,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                           disabled={!replyDraft.trim()}
                           className={cn(
                             inboxStyles.primaryCta,
+                            styles.simCta,
                             "h-8 px-3 text-xs disabled:pointer-events-none disabled:opacity-45",
                           )}
                         >
@@ -794,7 +824,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                     <button
                       type="button"
                       onClick={handleOpenReply}
-                      className={inboxStyles.primaryCta}
+                      className={cn(inboxStyles.primaryCta, styles.simCta)}
                     >
                       <Reply className="size-4" aria-hidden="true" />
                       <span>Responder na simulação</span>
@@ -805,7 +835,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                     <button
                       type="button"
                       onClick={() => setTaskPreviewId(activeEntry.linkedTask?.id ?? null)}
-                      className={inboxStyles.secondaryCta}
+                      className={cn(inboxStyles.secondaryCta, styles.simCta)}
                     >
                       <SquareCheckBig className="size-[15px]" aria-hidden="true" />
                       <span>Ver prévia da tarefa</span>
@@ -815,7 +845,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
                       type="button"
                       disabled
                       title="A simulação não cria tarefas reais."
-                      className={cn(inboxStyles.secondaryCta, styles.disabledAction)}
+                      className={cn(inboxStyles.secondaryCta, styles.simCta, styles.disabledAction)}
                     >
                       <Plus className="size-4" aria-hidden="true" />
                       <span>Criar tarefa</span>
@@ -836,7 +866,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
           if (!open) setTaskPreviewId(null)
         }}
       >
-        <DialogContent className={cn(inboxStyles.taskDialog, "sm:max-w-md")}>
+        <DialogContent className={cn(inboxStyles.taskDialog, styles.taskDialog, "sm:max-w-md")}>
           <DialogHeader>
             <DialogTitle>Prévia da tarefa</DialogTitle>
             <DialogDescription>
@@ -849,7 +879,7 @@ export function AuroraInboxSimulation({ onExit, className }: AuroraInboxSimulati
           <DialogFooter>
             <button
               type="button"
-              className={inboxStyles.secondaryCta}
+              className={cn(inboxStyles.secondaryCta, styles.simCta)}
               onClick={() => setTaskPreviewId(null)}
             >
               Fechar prévia
@@ -900,7 +930,10 @@ function SimulationTaskCard({
             />
             <span>{area.label}</span>
           </span>
-          <ArrowUpRight className={inboxStyles.taskAreaArrow} aria-hidden="true" />
+          <ArrowUpRight
+            className={cn(inboxStyles.taskAreaArrow, styles.taskCardArrow)}
+            aria-hidden="true"
+          />
         </span>
 
         <strong className={inboxStyles.taskTitle}>{task.title}</strong>

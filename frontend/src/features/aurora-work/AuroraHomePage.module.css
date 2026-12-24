@@ -4,6 +4,8 @@
  */
 
 .page {
+  --aurora-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --aurora-ease-soft: cubic-bezier(0.34, 1.4, 0.64, 1);
   min-height: 100%;
   background: var(--aurora-canvas, #ffffff);
   color: var(--aurora-ink, #24212e);
@@ -31,11 +33,13 @@
 .summary {
   padding-bottom: 25px;
   border-bottom: 1px solid var(--aurora-line, #eae8ee);
+  animation: auroraRise 560ms var(--aurora-ease) backwards;
 }
 
 .priorities {
   padding-top: 21px;
   padding-bottom: 12px;
+  animation: auroraRise 620ms var(--aurora-ease) 120ms backwards;
 }
 
 .sectionHead {
@@ -60,12 +64,18 @@
   line-height: 1.25;
   color: var(--aurora-ink, #24212e);
   text-decoration: none;
-  transition: color 140ms ease;
+  transition: color 180ms var(--aurora-ease), transform 220ms var(--aurora-ease);
+}
+
+.sectionTitle:active {
+  transform: scale(0.98);
 }
 
 .sectionTitleIcon {
   color: var(--aurora-soft, #8a8696);
-  transition: color 140ms ease, transform 140ms ease;
+  transition:
+    color 180ms var(--aurora-ease),
+    transform 320ms var(--aurora-ease);
 }
 
 .sectionTitle:hover {
@@ -74,7 +84,7 @@
 
 .sectionTitle:hover .sectionTitleIcon {
   color: var(--aurora-deep, #6842c2);
-  transform: translate(1px, -1px);
+  transform: translate(2px, -2px);
 }
 
 .sectionControls {
@@ -127,13 +137,29 @@
   box-shadow: 0 1px 2px rgb(33 30 48 / 6%);
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transform-origin: center;
+  transition:
+    background-color 180ms var(--aurora-ease),
+    color 180ms var(--aurora-ease),
+    border-color 180ms var(--aurora-ease),
+    box-shadow 240ms var(--aurora-ease),
+    transform 220ms var(--aurora-ease);
 }
 
 .filterButton:hover,
 .filterButton[aria-expanded="true"] {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+}
+
+.filterButton:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgb(33 30 48 / 8%);
+}
+
+.filterButton:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 90ms;
 }
 
 .filterButton:focus-visible {
@@ -160,6 +186,8 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  transform-origin: top right;
+  animation: auroraMenuIn 240ms var(--aurora-ease) backwards;
 }
 
 .monthMenuHeader {
@@ -190,12 +218,22 @@
   background: transparent;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease;
+  transition:
+    background-color 160ms var(--aurora-ease),
+    color 160ms var(--aurora-ease),
+    opacity 160ms var(--aurora-ease),
+    transform 180ms var(--aurora-ease);
 }
 
 .yearNavButton:hover:not(:disabled) {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+}
+
+.yearNavButton:active:not(:disabled) {
+  transform: scale(0.92);
+  transition-duration: 80ms;
 }
 
 .yearNavButton:focus-visible {
@@ -227,12 +265,21 @@
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 120ms ease, color 120ms ease, opacity 120ms ease;
+  transition:
+    background-color 160ms var(--aurora-ease),
+    color 160ms var(--aurora-ease),
+    opacity 160ms var(--aurora-ease),
+    transform 180ms var(--aurora-ease);
 }
 
 .monthOption:hover:not(:disabled) {
   background: var(--aurora-hover, #f6f5fa);
   color: var(--aurora-deep, #6842c2);
+}
+
+.monthOption:active:not(:disabled) {
+  transform: scale(0.95);
+  transition-duration: 80ms;
 }
 
 .monthOption:focus-visible {
@@ -275,11 +322,27 @@
   text-align: left;
   cursor: pointer;
   position: relative;
+  transform-origin: left center;
+  animation: auroraRise 520ms var(--aurora-ease) backwards;
+  animation-delay: calc(80ms + var(--stagger, 0) * 70ms);
 }
 
 .metric:not(:first-child) {
   padding-left: clamp(16px, 3.6vw, 42px);
   border-left: 1px solid var(--aurora-line, #eae8ee);
+}
+
+button.metric {
+  transition: transform 260ms var(--aurora-ease);
+}
+
+button.metric:hover {
+  transform: translateY(-2px);
+}
+
+button.metric:active {
+  transform: translateY(0) scale(0.985);
+  transition-duration: 90ms;
 }
 
 .metricLabel {
@@ -289,7 +352,7 @@
   color: var(--aurora-muted, #736f7e);
   font-weight: 470;
   font-size: 13px;
-  transition: color 140ms ease;
+  transition: color 180ms var(--aurora-ease);
 }
 
 .metricDot {
@@ -298,6 +361,7 @@
   border-radius: 50%;
   background: var(--aurora-purple, #7753d9);
   flex: none;
+  animation: auroraDotIn 360ms var(--aurora-ease-soft) backwards;
 }
 
 .metric[aria-pressed="false"]:hover .metricLabel {
@@ -373,6 +437,7 @@
   display: flex;
   align-items: stretch;
   position: relative;
+  animation: auroraChartIn 620ms var(--aurora-ease) backwards;
 }
 
 .labels {
@@ -435,6 +500,9 @@
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: auroraDraw 1100ms var(--aurora-ease) 160ms forwards;
 }
 
 .hoverGuide {
@@ -455,6 +523,7 @@
   border-radius: 50%;
   box-shadow: 0 0 0 5px color-mix(in srgb, var(--aurora-purple, #7753d9) 14%, transparent);
   pointer-events: none;
+  animation: auroraPointIn 420ms var(--aurora-ease-soft) 360ms backwards;
 }
 
 .hoverPoint {
@@ -485,6 +554,7 @@
   line-height: 1.35;
   white-space: nowrap;
   box-shadow: 0 8px 20px rgb(20 12 40 / 26%);
+  animation: auroraTooltipIn 180ms var(--aurora-ease) backwards;
 }
 
 :global(.dark) .tooltip,
@@ -622,12 +692,21 @@
   font-size: 12.5px;
   font-weight: 540;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 180ms var(--aurora-ease),
+    border-color 180ms var(--aurora-ease),
+    transform 200ms var(--aurora-ease);
 }
 
 .retryButton:hover:not(:disabled) {
   background: var(--aurora-hover, #f6f5fa);
   border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 34%, var(--aurora-line, #eae8ee));
+  transform: translateY(-1px);
+}
+
+.retryButton:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 80ms;
 }
 
 .retryButton:focus-visible {
@@ -684,11 +763,20 @@
   font-size: 13px;
   font-weight: 530;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms var(--aurora-ease),
+    color 180ms var(--aurora-ease),
+    transform 200ms var(--aurora-ease);
 }
 
 .addTaskButton:hover {
   background: var(--aurora-hover, #f6f5fa);
+  transform: translateY(-1px);
+}
+
+.addTaskButton:active {
+  transform: translateY(0) scale(0.96);
+  transition-duration: 80ms;
 }
 
 .quickAddForm {
@@ -701,6 +789,7 @@
   border-radius: 10px;
   border: 1px solid color-mix(in srgb, var(--aurora-purple, #7753d9) 34%, var(--aurora-line, #eae8ee));
   background: var(--aurora-panel, #fcfbfd);
+  animation: auroraRise 360ms var(--aurora-ease) backwards;
 }
 
 .quickAddInput {
@@ -741,11 +830,20 @@
   font-size: 12.5px;
   font-weight: 540;
   cursor: pointer;
-  transition: background-color 140ms ease, opacity 140ms ease;
+  transition:
+    background-color 180ms var(--aurora-ease),
+    opacity 180ms var(--aurora-ease),
+    transform 200ms var(--aurora-ease);
 }
 
 .quickAddSubmit:hover:not(:disabled) {
   background: var(--aurora-deep, #6842c2);
+  transform: translateY(-1px);
+}
+
+.quickAddSubmit:active:not(:disabled) {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 80ms;
 }
 
 .quickAddSubmit:disabled {
@@ -783,7 +881,16 @@
   gap: 12px;
   font-size: 14px;
   border-bottom: 1px solid var(--aurora-line, #eae8ee);
-  transition: background-color 120ms ease;
+  transition:
+    background-color 180ms var(--aurora-ease),
+    border-color 180ms var(--aurora-ease);
+  animation: auroraRise 480ms var(--aurora-ease) backwards;
+  animation-delay: calc(140ms + var(--stagger, 0) * 45ms);
+}
+
+.taskRow:hover {
+  background: color-mix(in srgb, var(--aurora-hover, #f6f5fa) 72%, transparent);
+  border-radius: 8px;
 }
 
 .taskRow:last-child {
@@ -802,12 +909,21 @@
   color: #ffffff;
   flex: none;
   cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 180ms var(--aurora-ease),
+    background-color 180ms var(--aurora-ease),
+    transform 200ms var(--aurora-ease-soft);
 }
 
 .checkButton:hover {
   border-color: var(--aurora-deep, #6842c2);
   background: var(--aurora-tint, #f0ebff);
+  transform: scale(1.08);
+}
+
+.checkButton:active {
+  transform: scale(0.88);
+  transition-duration: 80ms;
 }
 
 .taskRowDone .checkButton {
@@ -828,7 +944,7 @@
   color: var(--aurora-ink, #24212e);
   text-decoration: none;
   overflow-wrap: anywhere;
-  transition: color 140ms ease;
+  transition: color 180ms var(--aurora-ease);
 }
 
 .taskTitle:hover {
@@ -900,7 +1016,11 @@
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+  transition:
+    opacity 180ms var(--aurora-ease),
+    background-color 180ms var(--aurora-ease),
+    color 180ms var(--aurora-ease),
+    transform 200ms var(--aurora-ease-soft);
   flex: none;
 }
 
@@ -912,6 +1032,12 @@
 .taskFocusBtn:hover {
   background: var(--aurora-tint, #f0ebff);
   color: var(--aurora-deep, #6842c2);
+  transform: scale(1.08);
+}
+
+.taskFocusBtn:active {
+  transform: scale(0.9);
+  transition-duration: 80ms;
 }
 
 .emptyTasks {
@@ -1069,5 +1195,142 @@
   }
   50% {
     opacity: 0.9;
+  }
+}
+
+@keyframes auroraRise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes auroraMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes auroraChartIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes auroraDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes auroraPointIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+@keyframes auroraTooltipIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 4px)) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, calc(-100% - 10px)) scale(1);
+  }
+}
+
+@keyframes auroraDotIn {
+  from {
+    opacity: 0;
+    transform: scale(0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .summary,
+  .priorities,
+  .metric,
+  .metricDot,
+  .plot,
+  .monthMenu,
+  .quickAddForm,
+  .taskRow {
+    animation: none;
+  }
+
+  .trendLine {
+    stroke-dasharray: none;
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+
+  .lastPoint,
+  .tooltip {
+    animation: none;
+  }
+
+  .skeletonValue,
+  .skeletonPlot {
+    animation: none;
+    opacity: 0.7;
+  }
+
+  .page *,
+  .page *::before,
+  .page *::after {
+    transition-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  .sectionTitle:hover,
+  .sectionTitle:active,
+  .sectionTitle:hover .sectionTitleIcon,
+  .filterButton:hover,
+  .filterButton:active,
+  .yearNavButton:hover:not(:disabled),
+  .yearNavButton:active:not(:disabled),
+  .monthOption:active:not(:disabled),
+  button.metric:hover,
+  button.metric:active,
+  .retryButton:hover:not(:disabled),
+  .retryButton:active:not(:disabled),
+  .addTaskButton:hover,
+  .addTaskButton:active,
+  .quickAddSubmit:hover:not(:disabled),
+  .quickAddSubmit:active:not(:disabled),
+  .checkButton:hover,
+  .checkButton:active,
+  .taskFocusBtn:hover,
+  .taskFocusBtn:active {
+    transform: none;
   }
 }

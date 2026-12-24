@@ -85,7 +85,10 @@
   font-size: 12.5px;
   line-height: 1.3;
   box-shadow: 0 1px 2px #211e3009;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .searchInput::placeholder {
@@ -113,7 +116,7 @@
   padding: 2px;
   color: var(--aurora-muted);
   cursor: pointer;
-  transition: color 140ms ease;
+  transition: color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .clearSearch:hover {
@@ -141,11 +144,19 @@
   color: var(--aurora-muted);
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease, background-color 140ms ease;
+  transition:
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .choiceButton:hover {
   color: var(--aurora-deep);
+}
+
+.choiceButton:active {
+  transform: scale(0.97);
 }
 
 .chosen {
@@ -183,11 +194,20 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .plainButton:hover {
   background: var(--aurora-hover);
+  border-color: color-mix(in srgb, var(--aurora-line) 55%, var(--aurora-muted));
+}
+
+.plainButton:active {
+  transform: translateY(1px);
 }
 
 .plainButton:focus-visible {
@@ -258,7 +278,7 @@
 .th button {
   color: inherit;
   font-weight: inherit;
-  transition: color 140ms ease;
+  transition: color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .th button:hover {
@@ -268,6 +288,7 @@
 .row {
   background: transparent !important;
   border: 0 !important;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .row:hover {
@@ -289,6 +310,16 @@
   color: var(--aurora-ink);
   font-size: 13px;
   vertical-align: middle;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.row:hover > .td {
+  background: var(--aurora-hover);
+}
+
+.rowExpanded > .td,
+.rowExpanded:hover > .td {
+  background: color-mix(in srgb, var(--aurora-tint) 30%, var(--aurora-canvas));
 }
 
 .td:first-child {
@@ -337,11 +368,17 @@
   margin: -3px -4px;
   border-radius: 8px;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .productCellAction:hover {
   background: var(--aurora-hover);
+}
+
+.productCellAction:active {
+  transform: scale(0.985);
 }
 
 .productCellAction:focus-visible {
@@ -364,7 +401,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  transition: color 140ms ease;
+  transition: color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .productCellAction:hover .productMeta b,
@@ -632,7 +669,7 @@
 .subBody > tr {
   border: 0 !important;
   background: transparent;
-  transition: background-color 140ms ease;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .subBody > tr:hover {
@@ -652,6 +689,15 @@
   color: var(--aurora-ink);
   font-size: 12.5px;
   vertical-align: middle;
+  transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.subBody > tr:hover > .subTd {
+  background: var(--aurora-hover);
+}
+
+.subBody > tr.subRowCurrent > .subTd {
+  background: color-mix(in srgb, var(--aurora-tint) 55%, var(--aurora-canvas));
 }
 
 .subTd:first-child {
@@ -683,7 +729,9 @@
 }
 
 .subMarketButton {
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .subMarketButton:hover {
@@ -706,7 +754,10 @@
   box-shadow: 0 1px 2px rgba(37, 22, 64, 0.04);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .numberBox:hover {
@@ -787,7 +838,10 @@
   background: var(--aurora-canvas);
   color: var(--aurora-ink);
   font-variant-numeric: tabular-nums;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .input::placeholder {
@@ -822,12 +876,21 @@
   background: var(--aurora-neutral);
   color: var(--aurora-muted);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .expandToggle:hover {
   background: var(--aurora-hover);
+  border-color: color-mix(in srgb, var(--aurora-line) 55%, var(--aurora-muted));
   color: var(--aurora-ink);
+}
+
+.expandToggle:active {
+  transform: scale(0.94);
 }
 
 .expandToggle:focus-visible {
@@ -878,13 +941,18 @@
   height: 7px;
   border-radius: 9px;
   background: var(--aurora-neutral);
+  box-shadow: inset 0 1px 1px #211e300d;
   overflow: hidden;
+  transition: background-color 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .progressFill {
   height: 100%;
+  min-width: 0;
   border-radius: 9px;
-  transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition:
+    width 460ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .fillComplete {
@@ -920,12 +988,19 @@
   border: 1px solid var(--aurora-line);
   background: var(--aurora-canvas);
   color: var(--aurora-ink);
-  transition: border-color 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .mobileMarketButton:hover {
   border-color: var(--aurora-purple);
   background: var(--aurora-hover);
+}
+
+.mobileMarketButton:active {
+  transform: scale(0.985);
 }
 
 .popover {
@@ -1029,7 +1104,10 @@
   background: transparent;
   color: var(--aurora-muted);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tagDialogClose:hover {
@@ -1084,7 +1162,10 @@
   font-weight: 480;
   line-height: 1.3;
   box-shadow: 0 1px 2px rgba(37, 22, 64, 0.03);
-  transition: border-color 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+  transition:
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tagInput::placeholder {
@@ -1125,7 +1206,10 @@
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.18),
     0 1px 2px rgba(20, 15, 35, 0.12);
-  transition: transform 160ms cubic-bezier(0.22, 0.61, 0.36, 1), box-shadow 170ms ease, opacity 140ms ease;
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tagSwatch:hover {
@@ -1168,7 +1252,7 @@
   border: 1px solid var(--aurora-line);
   border-radius: 14px;
   background: var(--aurora-panel);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tagProductPicker:focus-within {
@@ -1225,7 +1309,9 @@
   background: transparent;
   color: var(--aurora-muted);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tagSearchClear:hover {
@@ -1264,7 +1350,9 @@
   color: var(--aurora-ink);
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tagProductRow:hover {
@@ -1320,7 +1408,11 @@
   border-radius: 5px;
   background: var(--aurora-canvas);
   color: transparent;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tagProductRow:hover .tagCheckbox {
@@ -1366,12 +1458,20 @@
   font-weight: 520;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tagCancelButton:hover {
   background: var(--aurora-hover);
   border-color: color-mix(in srgb, var(--aurora-line) 55%, var(--aurora-muted));
+}
+
+.tagCancelButton:active {
+  transform: translateY(1px);
 }
 
 .tagSubmitButton {
@@ -1393,7 +1493,12 @@
   box-shadow:
     0 8px 18px -10px color-mix(in srgb, var(--aurora-purple) 70%, transparent),
     inset 0 1px 0 rgba(255, 255, 255, 0.16);
-  transition: background-color 140ms ease, box-shadow 160ms ease, color 140ms ease, transform 120ms ease, border-color 140ms ease;
+  transition:
+    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 140ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tagSubmitButton:hover:not(:disabled) {
@@ -1500,7 +1605,26 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .searchInput,
+  .clearSearch,
+  .choiceButton,
+  .plainButton,
+  .th button,
+  .row,
+  .td,
+  .productCellAction,
+  .productMeta b,
+  .subBody > tr,
+  .subTd,
+  .subMarketButton,
+  .numberBox,
+  .input,
+  .expandToggle,
+  .progressTrack,
+  .progressFill,
+  .mobileMarketButton,
   .expandedAllocationSlice,
+  .expandedPanel,
   .tagInput,
   .tagSwatch,
   .tagProductPicker,
@@ -1509,7 +1633,19 @@
   .tagDialogClose,
   .tagCancelButton,
   .tagSubmitButton {
-    transition: none;
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .choiceButton:active,
+  .plainButton:active,
+  .productCellAction:active,
+  .expandToggle:active,
+  .mobileMarketButton:active,
+  .tagCancelButton:active,
+  .tagSwatch:hover,
+  .tagSubmitButton:active:not(:disabled) {
+    transform: none !important;
   }
 }
 

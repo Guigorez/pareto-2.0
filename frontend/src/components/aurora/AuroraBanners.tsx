@@ -242,19 +242,23 @@ export function AuroraBanners({
         <rect width="1160" height="300" fill={`url(#${id("sky")})`} />
 
         <g className={styles.starlight}>
-          {stars.map((star, index) => (
-            <circle key={index} cx={star.x} cy={star.y} r={star.r} fill="#fff5e5" opacity={star.o} />
-          ))}
+          <g className={styles.starfield}>
+            {stars.map((star, index) => (
+              <circle key={index} cx={star.x} cy={star.y} r={star.r} fill="#fff5e5" opacity={star.o} />
+            ))}
+          </g>
         </g>
 
         <g className={styles.daylight}>
-          <ellipse cx="737" cy="151" rx="365" ry="230" fill={`url(#${id("aureole")})`} />
+          <ellipse className={styles.sunGlow} cx="737" cy="151" rx="365" ry="230" fill={`url(#${id("aureole")})`} />
           <circle cx="737" cy="141" r="50" fill="#fff5bf" />
         </g>
 
         <g className={styles.starlight}>
-          <circle cx="738" cy="104" r="155" fill={`url(#${id("moonlight")})`} />
-          <path d="M747 57a39 39 0 1 0 29 59 42 42 0 0 1-29-59Z" fill="#fff3cb" />
+          <g className={styles.moon}>
+            <circle cx="738" cy="104" r="155" fill={`url(#${id("moonlight")})`} />
+            <path d="M747 57a39 39 0 1 0 29 59 42 42 0 0 1-29-59Z" fill="#fff3cb" />
+          </g>
         </g>
 
         {/* Nuvens altas */}
@@ -297,7 +301,9 @@ export function AuroraBanners({
         {variant === "marketing" && <MarketingScene />}
         {variant === "colaboracao" && <ColaboracaoScene rand={rand} />}
 
-        <Birds />
+        <g className={styles.birds}>
+          <Birds />
+        </g>
 
         <rect width="1160" height="300" fill={`url(#${id("mist")})`} opacity={0.35} />
         {grain && (
@@ -351,7 +357,9 @@ function PortoScene() {
         d="M946 211h33v-12h15v10h15v-14h17v12h7v-11h21v-16h10v8h23v13h7v-18h43v14h43v37H970l-8-13h-16Z"
         fill={ink}
       />
-      <Ship x={598} y={236} scale={0.92} />
+      <g className={styles.ship}>
+        <Ship x={598} y={236} scale={0.92} />
+      </g>
       {Array.from({ length: 18 }, (_, index) => (
         <rect key={index} x={968 + index * 10} y={213 + (index % 3) * 3} width={4} height={2} fill={amber} opacity={0.7} />
       ))}
@@ -408,10 +416,18 @@ function SopScene({ rand }: { rand: () => number }) {
         ))}
       </g>
       <path d="M322 205 442 186 455 192 555 176 615 162 680 130 760 113V300H322Z" fill="#302940" />
-      <CableCar x={427} y={103} scale={0.58} />
-      <CableCar x={548} y={78} scale={0.77} />
-      <CableCar x={629} y={49} scale={1.05} />
-      <CableCar x={756} y={14} scale={0.9} />
+      <g className={styles.cableCar}>
+        <CableCar x={427} y={103} scale={0.58} />
+      </g>
+      <g className={styles.cableCar}>
+        <CableCar x={548} y={78} scale={0.77} />
+      </g>
+      <g className={styles.cableCar}>
+        <CableCar x={629} y={49} scale={1.05} />
+      </g>
+      <g className={styles.cableCar}>
+        <CableCar x={756} y={14} scale={0.9} />
+      </g>
     </g>
   );
 }
@@ -422,7 +438,9 @@ function OperacoesScene({ rand }: { rand: () => number }) {
     <g>
       <Crane x={720} y={120} scale={0.85} color="#553957" />
       <Crane x={782} y={112} scale={1.1} color="#4a3453" />
-      <Ship x={300} y={210} scale={0.85} />
+      <g className={styles.ship}>
+        <Ship x={300} y={210} scale={0.85} />
+      </g>
       <g>
         {Array.from({ length: 20 }, (_, index) => (
           <rect
@@ -496,7 +514,9 @@ function MarketingScene() {
           opacity={0.9}
         />
       ))}
-      <Ship x={640} y={232} scale={0.6} />
+      <g className={styles.ship}>
+        <Ship x={640} y={232} scale={0.6} />
+      </g>
       <path d="M250 226H1100" stroke="#c08a84" strokeWidth={2} strokeDasharray="30 22" opacity={0.55} />
     </g>
   );

@@ -4,6 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import {
   ArrowLeft,
   ClipboardList,
@@ -51,6 +52,7 @@ type OperationWithExtras = ImportOperation & {
 
 const DEFAULT_ORIGIN_PORT = "Origem";
 const DEFAULT_DESTINATION_PORT = "Destino";
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
 
 function finiteNumber(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
@@ -171,6 +173,32 @@ function ImportacoesContent() {
   const searchParams = useSearchParams();
   const { activeCompanySlug } = useUserContext();
   const auroraScale = useAuroraViewportScale();
+  const reducedMotion = useReducedMotion() ?? false;
+  const tapMotion = reducedMotion ? undefined : { scale: 0.97 };
+
+  const rise = (delay = 0) => ({
+    initial: reducedMotion ? { opacity: 0 } : { opacity: 0, y: 12 },
+    animate: { opacity: 1, y: 0 },
+    transition: {
+      duration: reducedMotion ? 0 : 0.42,
+      ease: EASE_OUT,
+      delay: reducedMotion ? 0 : delay,
+    },
+  });
+
+  const staggerContainer: Variants = reducedMotion
+    ? { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { duration: 0 } } }
+    : {
+        hidden: {},
+        visible: { transition: { staggerChildren: 0.06, delayChildren: 0.06 } },
+      };
+
+  const staggerItem: Variants = reducedMotion
+    ? { hidden: { opacity: 0 }, visible: { opacity: 1, transition: { duration: 0 } } }
+    : {
+        hidden: { opacity: 0, y: 12 },
+        visible: { opacity: 1, y: 0, transition: { duration: 0.42, ease: EASE_OUT } },
+      };
 
   const {
     data: operations = [],
@@ -274,22 +302,24 @@ function ImportacoesContent() {
       return (
         <>
           <div className={styles.currencySwitch} role="group" aria-label="Moeda">
-            <button
+            <motion.button
               type="button"
+              whileTap={tapMotion}
               className={cn(styles.currencyBtn, currency === "BRL" && styles.currencyBtnActive)}
               aria-pressed={currency === "BRL"}
               onClick={() => setCurrency("BRL")}
             >
               R$
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileTap={tapMotion}
               className={cn(styles.currencyBtn, currency === "USD" && styles.currencyBtnActive)}
               aria-pressed={currency === "USD"}
               onClick={() => setCurrency("USD")}
             >
               US$
-            </button>
+            </motion.button>
           </div>
 
           <BareButton
@@ -354,7 +384,12 @@ function ImportacoesContent() {
           </div>
           <div className={styles.coastScrim} aria-hidden="true" />
 
-          <div className={styles.coastCopy}>
+          <motion.div
+            className={styles.coastCopy}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reducedMotion ? 0 : 0.45, ease: EASE_OUT }}
+          >
             <div className={styles.coastTitle}>
               <h1>Importações</h1>
               <span className={styles.coastDivider} aria-hidden="true" />
@@ -369,14 +404,14 @@ function ImportacoesContent() {
             </div>
 
             <div className={styles.coastTools}>{renderHeaderTools()}</div>
-          </div>
+          </motion.div>
         </header>
 
         {isLoading ? (
           <ImportsSkeleton />
         ) : operations.length === 0 ? (
           <div id="importacoes" className={styles.impBody}>
-            <div className={styles.emptyBlock}>
+            <motion.div className={styles.emptyBlock} {...rise(0.08)}>
               <Ship size={34} aria-hidden="true" />
               <b>Nenhum embarque cadastrado</b>
               <p>
@@ -391,76 +426,104 @@ function ImportacoesContent() {
                 <Plus className="size-[15px]" aria-hidden="true" />
                 <span>Novo embarque</span>
               </BareButton>
-            </div>
+            </motion.div>
           </div>
         ) : (
           <div id="importacoes" className={styles.impBody}>
             {isFleetMode ? (
-              <ImportFleetView
-                operations={operations}
-                currency={currency}
-                onSelectOperation={handleSelectOperation}
-              />
+              <motion.div {...rise(0.04)}>
+                <ImportFleetView
+                  operations={operations}
+                  currency={currency}
+                  onSelectOperation={handleSelectOperation}
+                />
+              </motion.div>
             ) : detail ? (
               <>
-                <div className={styles.kpiStrip} aria-label="Resumo do embarque">
-                  <div className={styles.kpiItem}>
+                <motion.div
+                  key={detail.operation.id}
+                  className={styles.kpiStrip}
+                  aria-label="Resumo do embarque"
+                  variants={staggerContainer}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  <motion.div className={styles.kpiItem} variants={staggerItem}>
                     <span>Fábrica</span>
                     <strong>{detail.factoryName}</strong>
                     <small>{detail.factoryCode}</small>
-                  </div>
-                  <div className={styles.kpiItem}>
+                  </motion.div>
+                  <motion.div className={styles.kpiItem} variants={staggerItem}>
                     <span>Unidades</span>
                     <strong>{formatUnits(detail.totalQty)}</strong>
                     <small>
                       {detail.segments.length} SKU{detail.segments.length === 1 ? "" : "s"}
                     </small>
-                  </div>
-                  <div className={styles.kpiItem}>
+                  </motion.div>
+                  <motion.div className={styles.kpiItem} variants={staggerItem}>
                     <span>Volume</span>
                     <strong>{formatCbm(detail.totalCbm)}</strong>
                     <small>Volume declarado</small>
-                  </div>
-                  <div className={styles.kpiItem}>
+                  </motion.div>
+                  <motion.div className={styles.kpiItem} variants={staggerItem}>
                     <span>Custo total</span>
                     <strong>{formatBrl(detail.costs.brl)}</strong>
                     <small>{formatUsd(detail.costs.usd)}</small>
-                  </div>
-                </div>
+                  </motion.div>
+                </motion.div>
 
-                <div className={styles.hubSplit}>
-                  <ImportRouteMapSvg
-                    originPort={detail.operation.dispatch_port || DEFAULT_ORIGIN_PORT}
-                    destinationPort={
-                      detail.operation.dispatch_destination || DEFAULT_DESTINATION_PORT
-                    }
-                    etdLabel={detail.etdLabel}
-                    etaLabel={detail.etaLabel}
-                    transitDays={detail.transitDays}
-                    statusLabel={detail.statusLabel}
-                    statusTone={detail.bucket}
-                  />
-                  <ImportContainerLoadSvg
+                <motion.div
+                  key={`hub-${detail.operation.id}`}
+                  className={styles.hubSplit}
+                  variants={{
+                    hidden: {},
+                    visible: {
+                      transition: reducedMotion
+                        ? { staggerChildren: 0, delayChildren: 0 }
+                        : { staggerChildren: 0.08, delayChildren: 0.12 },
+                    },
+                  }}
+                  initial="hidden"
+                  animate="visible"
+                >
+                  <motion.div variants={staggerItem} className="min-w-0">
+                    <ImportRouteMapSvg
+                      originPort={detail.operation.dispatch_port || DEFAULT_ORIGIN_PORT}
+                      destinationPort={
+                        detail.operation.dispatch_destination || DEFAULT_DESTINATION_PORT
+                      }
+                      etdLabel={detail.etdLabel}
+                      etaLabel={detail.etaLabel}
+                      transitDays={detail.transitDays}
+                      statusLabel={detail.statusLabel}
+                      statusTone={detail.bucket}
+                    />
+                  </motion.div>
+                  <motion.div variants={staggerItem} className="min-w-0">
+                    <ImportContainerLoadSvg
+                      segments={detail.segments}
+                      totalCbm={detail.totalCbm}
+                      selectedSku={selectedSku}
+                      onSelectSku={handleSelectSku}
+                    />
+                  </motion.div>
+                </motion.div>
+
+                <motion.div key={`voyage-${detail.operation.id}`} {...rise(0.24)}>
+                  <ImportVoyageTabs
+                    operation={detail.operation}
                     segments={detail.segments}
-                    totalCbm={detail.totalCbm}
+                    currency={currency}
                     selectedSku={selectedSku}
-                    onSelectSku={handleSelectSku}
+                    onOpenProduct={(sku) =>
+                      router.push(`/operacoes/ficha-produto?sku=${encodeURIComponent(sku)}`)
+                    }
+                    onOpenInventory={() => router.push("/operacoes/inventario")}
+                    onOpenPlanningTab={(tab) =>
+                      router.push(`/compras/planejamento?op=${detail.operation.id}&tab=${tab}`)
+                    }
                   />
-                </div>
-
-                <ImportVoyageTabs
-                  operation={detail.operation}
-                  segments={detail.segments}
-                  currency={currency}
-                  selectedSku={selectedSku}
-                  onOpenProduct={(sku) =>
-                    router.push(`/operacoes/ficha-produto?sku=${encodeURIComponent(sku)}`)
-                  }
-                  onOpenInventory={() => router.push("/operacoes/inventario")}
-                  onOpenPlanningTab={(tab) =>
-                    router.push(`/compras/planejamento?op=${detail.operation.id}&tab=${tab}`)
-                  }
-                />
+                </motion.div>
               </>
             ) : null}
           </div>

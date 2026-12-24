@@ -56,3 +56,81 @@
 @media (max-width: 520px) {
   .sheet :global(.grid-cols-2) { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Movimento orgânico do sheet: curva cubic-bezier(0.22, 1, 0.36, 1). */
+.sheet {
+  --sheet-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tw-ease: var(--sheet-ease);
+}
+
+.sheet[data-state="open"][data-state="open"] {
+  animation-duration: 420ms;
+  animation-timing-function: var(--sheet-ease);
+}
+
+.sheet[data-state="closed"][data-state="closed"] {
+  animation-duration: 240ms;
+  animation-timing-function: var(--sheet-ease);
+}
+
+.chevron {
+  transition: transform 280ms var(--sheet-ease);
+}
+
+.accordionCard {
+  transition:
+    border-color 240ms var(--sheet-ease),
+    background-color 240ms var(--sheet-ease),
+    box-shadow 240ms var(--sheet-ease);
+}
+
+.approvalRow {
+  transition:
+    opacity 240ms var(--sheet-ease),
+    background-color 240ms var(--sheet-ease),
+    transform 240ms var(--sheet-ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sheet button:not(:disabled) {
+    transition-timing-function: var(--sheet-ease);
+  }
+
+  .footer button,
+  .top button,
+  .extractButton {
+    transition-property: transform, background-color, border-color, color, box-shadow;
+    transition-duration: 200ms;
+    transition-timing-function: var(--sheet-ease);
+  }
+
+  .footer button:not(:disabled):active,
+  .top button:active,
+  .extractButton:not(:disabled):active {
+    transform: scale(0.96);
+    transition-duration: 90ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet[data-state="open"][data-state="open"],
+  .sheet[data-state="closed"][data-state="closed"] {
+    animation-duration: 0.01ms;
+    animation-timing-function: linear;
+  }
+
+  .chevron,
+  .accordionCard,
+  .approvalRow,
+  .footer button,
+  .top button,
+  .extractButton {
+    transition: none;
+  }
+
+  .footer button:active,
+  .top button:active,
+  .extractButton:active {
+    transform: none;
+  }
+}

@@ -134,6 +134,14 @@ const ALL_STATUSES: AuroraTaskStatus[] = ["todo", "doing", "waiting", "done"]
 /** A click only becomes a drag after this many pixels, so taps still open the card. */
 const CARD_DRAG_THRESHOLD = 6
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  )
+}
+
 interface CardDragSession {
   task: AuroraTask
   areaKey: TaskAreaKey
@@ -737,7 +745,10 @@ export function AuroraTasksWorkspace({
     const escaped = initialTaskId.replace(/["\\]/g, "\\$&")
     const node = document.querySelector(`[data-task-id="${escaped}"]`)
     if (node instanceof HTMLElement) {
-      node.scrollIntoView({ behavior: "smooth", block: "center" })
+      node.scrollIntoView({
+        behavior: prefersReducedMotion() ? "auto" : "smooth",
+        block: "center",
+      })
     }
   }, [initialTaskId, view])
 
@@ -759,7 +770,10 @@ export function AuroraTasksWorkspace({
     const activeTab = nav.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
     if (!activeTab) return
     const targetLeft = activeTab.offsetLeft - nav.clientWidth / 2 + activeTab.offsetWidth / 2
-    nav.scrollTo({ left: Math.max(0, targetLeft), behavior: "smooth" })
+    nav.scrollTo({
+      left: Math.max(0, targetLeft),
+      behavior: prefersReducedMotion() ? "auto" : "smooth",
+    })
   }, [activeLane, view])
 
   useEffect(() => {
@@ -1455,7 +1469,7 @@ export function AuroraTasksWorkspace({
                   .join(" "),
               }}
             >
-            {laneStatuses.map((status) => {
+            {laneStatuses.map((status, laneIndex) => {
               const meta = STATUS_META[status]
               const StageIcon = meta.icon
               const columnTasks = filteredTasks.filter(
@@ -1468,6 +1482,7 @@ export function AuroraTasksWorkspace({
               return (
                 <section
                   key={status}
+                  style={{ animationDelay: `${Math.min(laneIndex * 55, 220)}ms` }}
                   className={cn(
                     styles.lane,
                     meta.laneClass,
@@ -1528,7 +1543,7 @@ export function AuroraTasksWorkspace({
                         tabIndex={0}
                         data-lane-cards
                       >
-                        {columnTasks.map((task) => {
+                        {columnTasks.map((task, cardIndex) => {
                           const assignee = task.assigneeId
                             ? peopleMap.get(task.assigneeId)
                             : undefined
@@ -1546,6 +1561,7 @@ export function AuroraTasksWorkspace({
                           return (
                             <article
                               key={task.id}
+                              style={{ animationDelay: `${Math.min(cardIndex * 18, 144)}ms` }}
                               data-task-id={task.id}
                               onPointerDownCapture={() => {
                                 suppressCardClickRef.current = false
@@ -1686,7 +1702,7 @@ export function AuroraTasksWorkspace({
               <span>Etapa</span>
               <span />
             </div>
-            {filteredTasks.map((task) => {
+            {filteredTasks.map((task, rowIndex) => {
               const assignee = task.assigneeId
                 ? peopleMap.get(task.assigneeId)
                 : undefined
@@ -1705,6 +1721,7 @@ export function AuroraTasksWorkspace({
               return (
                 <div
                   key={task.id}
+                  style={{ animationDelay: `${Math.min(rowIndex * 18, 216)}ms` }}
                   data-task-id={task.id}
                   className={cn(
                     styles.tableRow,
@@ -1810,7 +1827,7 @@ export function AuroraTasksWorkspace({
             })}
           </div>
         ) : (
-          laneStatuses.map((status) => {
+          laneStatuses.map((status, groupIndex) => {
             const meta = STATUS_META[status]
             const groupTasks = filteredTasks.filter(
               (task) => task.status === status,
@@ -1818,7 +1835,11 @@ export function AuroraTasksWorkspace({
             if (groupTasks.length === 0 && status === "waiting") return null
 
             return (
-              <section key={status} className={styles.listGroup}>
+              <section
+                key={status}
+                style={{ animationDelay: `${Math.min(groupIndex * 60, 180)}ms` }}
+                className={styles.listGroup}
+              >
                 <div className={styles.sectionHead}>
                   <h2 className={styles.sectionTitle}>
                     {meta.label}
@@ -1834,7 +1855,7 @@ export function AuroraTasksWorkspace({
                     Adicionar
                   </button>
                 </div>
-                {groupTasks.map((task) => {
+                {groupTasks.map((task, itemIndex) => {
                   const assignee = task.assigneeId
                     ? peopleMap.get(task.assigneeId)
                     : undefined
@@ -1846,6 +1867,7 @@ export function AuroraTasksWorkspace({
                   return (
                     <div
                       key={task.id}
+                      style={{ animationDelay: `${Math.min(itemIndex * 18, 144)}ms` }}
                       data-task-id={task.id}
                       className={cn(
                         styles.listRow,

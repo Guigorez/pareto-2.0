@@ -1,13 +1,14 @@
 "use client"
 
 import { memo, useState } from "react"
+import { useReducedMotion } from "framer-motion"
 import { Area, Bar, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import type { DotItemDotProps } from "recharts"
 import { BarChart3, Info, LineChart } from "lucide-react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog"
 import { EmptyState } from "@/components/ui/empty-state"
 import { Spinner } from "@/components/ui/spinner"
-import { formatCurrencyWithCents, formatNumber } from "@/lib/utils"
+import { cn, formatCurrencyWithCents, formatNumber } from "@/lib/utils"
 import type {
     SalesChartGranularity,
     SalesChartMetric,
@@ -87,7 +88,15 @@ function createTailDot(total: number) {
 
         return (
             <g>
-                <circle cx={cx} cy={cy} r={9} fill="var(--aurora-purple, #7753d9)" fillOpacity={0.16} />
+                <circle
+                    className="animate-pulse-soft motion-reduce:animate-none"
+                    style={{ transformBox: "fill-box", transformOrigin: "center" }}
+                    cx={cx}
+                    cy={cy}
+                    r={9}
+                    fill="var(--aurora-purple, #7753d9)"
+                    fillOpacity={0.16}
+                />
                 <circle cx={cx} cy={cy} r={5} fill="var(--aurora-purple, #7753d9)" stroke="var(--aurora-canvas, #fff)" strokeWidth={2} />
             </g>
         )
@@ -177,6 +186,8 @@ export const SalesTrendChart = memo(function SalesTrendChart({
 }: SalesTrendChartProps) {
     const [chartMode, setChartMode] = useState<SalesChartMode>("line")
     const [infoOpen, setInfoOpen] = useState(false)
+    const prefersReducedMotion = useReducedMotion() ?? false
+    const animateChart = !prefersReducedMotion
 
     const metricLabel = SALES_CHART_METRIC_LABELS[metric]
     const isOrders = metric === "orders"
@@ -214,7 +225,7 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                     <DialogTrigger asChild>
                         <button
                             type="button"
-                            className={styles.about}
+                            className={cn(styles.about, "transition-transform duration-150 ease-out active:scale-90 motion-reduce:active:scale-100")}
                             title={`${metricLabel} ${granularityCopy.byLabel} · ${formattedDateRange}`}
                             aria-label={`Sobre o recorte de ${metricLabel.toLowerCase()} ${granularityCopy.byLabel} · ${formattedDateRange}`}
                         >
@@ -255,7 +266,7 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                     <div className={styles.choice} role="group" aria-label="Modo do gráfico">
                         <button
                             type="button"
-                            className={styles.choiceButton}
+                            className={cn(styles.choiceButton, "transition-[color,background-color,transform,box-shadow] duration-150 ease-out active:scale-90 motion-reduce:active:scale-100")}
                             aria-pressed={chartMode === "line"}
                             title="Gráfico de linha"
                             aria-label="Gráfico de linha"
@@ -265,7 +276,7 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                         </button>
                         <button
                             type="button"
-                            className={styles.choiceButton}
+                            className={cn(styles.choiceButton, "transition-[color,background-color,transform,box-shadow] duration-150 ease-out active:scale-90 motion-reduce:active:scale-100")}
                             aria-pressed={chartMode === "bars"}
                             title="Gráfico de barras"
                             aria-label="Gráfico de barras"
@@ -277,7 +288,7 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                 </div>
             </div>
 
-            <div className={styles.plot}>
+            <div className={cn(styles.plot, "animate-enter-smooth motion-reduce:animate-none")}>
                 {hourlyBlocked ? (
                     <EmptyState
                         size="sm"
@@ -332,6 +343,9 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                                 cursor={{ stroke: "var(--aurora-line, #eae8ee)", strokeDasharray: "4 4" }}
                                 trigger={isMobileViewport ? "click" : "hover"}
                                 wrapperStyle={{ outline: "none" }}
+                                isAnimationActive={animateChart}
+                                animationDuration={180}
+                                animationEasing="ease-out"
                             />
 
                             {chartMode === "line" ? (
@@ -347,7 +361,10 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                                             strokeDasharray="5 5"
                                             dot={false}
                                             activeDot={false}
-                                            isAnimationActive={false}
+                                            isAnimationActive={animateChart}
+                                            animationBegin={0}
+                                            animationDuration={640}
+                                            animationEasing="ease-out"
                                             className={styles.compareLine}
                                         />
                                     )}
@@ -361,7 +378,10 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                                         fill="url(#auroraSalesShade)"
                                         dot={tailDot}
                                         activeDot={{ r: 5, fill: "var(--aurora-canvas, #fff)", stroke: "var(--aurora-purple, #7753d9)", strokeWidth: 2 }}
-                                        isAnimationActive={false}
+                                        isAnimationActive={animateChart}
+                                        animationBegin={40}
+                                        animationDuration={680}
+                                        animationEasing="ease-out"
                                     />
                                 </>
                             ) : (
@@ -374,7 +394,10 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                                             fill="var(--sales-prev-bar, #e3e0ec)"
                                             radius={[4, 4, 2, 2]}
                                             maxBarSize={isComparing ? 10 : 14}
-                                            isAnimationActive={false}
+                                            isAnimationActive={animateChart}
+                                            animationBegin={0}
+                                            animationDuration={520}
+                                            animationEasing="ease-out"
                                         />
                                     )}
                                     <Bar
@@ -384,7 +407,10 @@ export const SalesTrendChart = memo(function SalesTrendChart({
                                         fill="var(--aurora-purple, #7753d9)"
                                         radius={[4, 4, 2, 2]}
                                         maxBarSize={isComparing ? 10 : 14}
-                                        isAnimationActive={false}
+                                        isAnimationActive={animateChart}
+                                        animationBegin={40}
+                                        animationDuration={560}
+                                        animationEasing="ease-out"
                                     />
                                 </>
                             )}

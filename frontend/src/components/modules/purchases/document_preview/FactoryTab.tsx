@@ -97,7 +97,7 @@ export function FactoryTab({
     handleSaveFactoryTemplate,
 }: FactoryTabProps) {
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 motion-safe:animate-enter-smooth">
             {/* Mold Factory Selector from Catalog */}
             {docType === 'mold' ? (
                 <div className="space-y-2 pb-3 border-b">
@@ -121,10 +121,10 @@ export function FactoryTab({
                                         type="button"
                                         onClick={() => applyMoldFactory(mf)}
                                         className={cn(
-                                            "p-2 rounded-lg border text-left transition-all cursor-pointer flex items-center justify-between gap-2.5",
+                                            "p-2 rounded-lg border text-left cursor-pointer flex items-center justify-between gap-2.5 motion-safe:transition-[background-color,border-color,color,box-shadow,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]",
                                             isSelected
                                                 ? "border-purple-500 bg-purple-50/60 dark:bg-purple-950/40 text-purple-950 dark:text-purple-100 ring-1 ring-purple-500 shadow-xs"
-                                                : "border-border bg-card hover:bg-muted text-muted-foreground"
+                                                : "border-border bg-card hover:bg-muted hover:border-foreground/20 text-muted-foreground"
                                         )}
                                     >
                                         <div className="flex items-center gap-2.5 min-w-0">
@@ -169,7 +169,7 @@ export function FactoryTab({
                             href="/compras/fabricas?tab=moldes"
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-purple-600 hover:text-purple-700 dark:text-purple-400 hover:underline flex items-center gap-1 font-medium"
+                            className="group text-purple-600 hover:text-purple-700 dark:text-purple-400 hover:underline flex items-center gap-1 font-medium motion-safe:transition-colors motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]"
                         >
                             <ExternalLink className="w-3 h-3" />
                             Gerenciar ou cadastrar ferramentarias na página de Moldes
@@ -198,10 +198,10 @@ export function FactoryTab({
                                         type="button"
                                         onClick={() => applySupplierFactory(f)}
                                         className={cn(
-                                            "p-2.5 rounded-lg border text-left transition-all cursor-pointer flex flex-col justify-between",
+                                            "p-2.5 rounded-lg border text-left cursor-pointer flex flex-col justify-between motion-safe:transition-[background-color,border-color,color,box-shadow,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98]",
                                             isSelected
                                                 ? "border-blue-500 bg-blue-50/60 dark:bg-blue-950/40 text-blue-950 dark:text-blue-100 ring-1 ring-blue-500 shadow-xs"
-                                                : "border-border bg-card hover:bg-muted text-muted-foreground"
+                                                : "border-border bg-card hover:bg-muted hover:border-foreground/20 text-muted-foreground"
                                         )}
                                     >
                                         <div className="font-bold text-[11px] truncate flex items-center justify-between">
@@ -437,7 +437,7 @@ export function FactoryTab({
                         variant="outline"
                         size="sm"
                         onClick={handleSaveFactoryTemplate}
-                        className="w-full text-xs gap-1.5 border-dashed hover:bg-muted font-medium cursor-pointer"
+                        className="w-full text-xs gap-1.5 border-dashed hover:bg-muted font-medium cursor-pointer motion-safe:transition-[background-color,border-color,transform] motion-safe:duration-200 motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.99]"
                     >
                         <Factory className="w-3.5 h-3.5 text-primary" />
                         {docType === 'mold' ? 'Salvar Dados como Template do Molde' : 'Salvar Dados como Template da Fábrica'}

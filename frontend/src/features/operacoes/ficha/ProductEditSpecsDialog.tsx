@@ -7,6 +7,8 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import fichaStyles from "@/features/operacoes/ficha/product-ficha.module.css";
+import { cn } from "@/lib/utils";
 
 export interface ProductEditFormValues {
   displayName: string;
@@ -37,10 +39,10 @@ export interface ProductEditSpecsDialogProps {
 }
 
 const FIELD_LABEL_CLASS =
-  "whitespace-nowrap text-[12px] leading-[1.3] font-[500] tracking-[-0.005em] text-[var(--aurora-muted)]";
+  "whitespace-nowrap text-[12px] leading-[1.3] font-[500] tracking-[-0.005em] text-[var(--aurora-muted)] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-focus-within:text-[var(--aurora-deep)] motion-reduce:transition-none";
 
 const FIELD_CONTROL_CLASS =
-  "h-[38px] min-w-0 rounded-[9px] border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 text-[13px] font-[465] text-[var(--aurora-ink)] shadow-none placeholder:text-[var(--aurora-soft)] transition-colors focus-visible:border-[var(--aurora-purple)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-tint)]";
+  "h-[38px] min-w-0 rounded-[9px] border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 text-[13px] font-[465] text-[var(--aurora-ink)] shadow-none placeholder:text-[var(--aurora-soft)] transition-[border-color,background-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--aurora-purple)]/45 focus-visible:border-[var(--aurora-purple)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-tint)] motion-reduce:transition-none";
 
 type FieldKey = keyof ProductEditFormValues;
 
@@ -64,7 +66,7 @@ function Field({
   placeholder = "—",
 }: FieldProps) {
   return (
-    <div className="grid min-w-0 grid-cols-1 content-end gap-1.5">
+    <div className="group grid min-w-0 grid-cols-1 content-end gap-1.5">
       <Label htmlFor={id} className={FIELD_LABEL_CLASS}>
         {label}
       </Label>
@@ -112,14 +114,19 @@ export function ProductEditSpecsDialog({
           auroraZoom && auroraZoom !== 1 ? { zoom: auroraZoom } : undefined
         }
       >
-        <div className="max-h-[90vh] min-w-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7 sm:py-6">
+        <div
+          className={cn(
+            "max-h-[90vh] min-w-0 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7 sm:py-6",
+            fichaStyles.dialogMotion,
+          )}
+        >
           <div className="mb-5 flex items-center justify-between gap-3">
             <DialogTitle className="text-[19px] leading-tight font-[620] tracking-[-0.025em] text-[var(--aurora-ink)]">
               Ficha técnica · {sku}
             </DialogTitle>
             <button
               type="button"
-              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--aurora-muted)] transition-colors hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:outline-none"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-[var(--aurora-muted)] transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:outline-none motion-safe:active:scale-95 motion-reduce:transition-none"
               onClick={() => onOpenChange(false)}
               aria-label="Fechar"
             >
@@ -129,7 +136,10 @@ export function ProductEditSpecsDialog({
 
           <form
             id={`${idPrefix}-specs-form`}
-            className="flex min-w-0 flex-col gap-3.5"
+            className={cn(
+              "flex min-w-0 flex-col gap-3.5",
+              fichaStyles.dialogStagger,
+            )}
             onSubmit={handleSubmit}
           >
             <Field
@@ -248,7 +258,7 @@ export function ProductEditSpecsDialog({
               />
             </div>
 
-            <div className="grid min-w-0 grid-cols-1 gap-1.5">
+            <div className="group grid min-w-0 grid-cols-1 gap-1.5">
               <Label
                 htmlFor={fieldId("notes")}
                 className={FIELD_LABEL_CLASS}
@@ -264,7 +274,7 @@ export function ProductEditSpecsDialog({
                 onChange={(event) =>
                   onChange({ notes: event.target.value })
                 }
-                className="min-h-[84px] resize-y rounded-[9px] border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 py-2.5 text-[13px] leading-relaxed font-[425] text-[var(--aurora-ink)] shadow-none placeholder:text-[var(--aurora-soft)] transition-colors focus-visible:border-[var(--aurora-purple)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-tint)]"
+                className="min-h-[84px] resize-y rounded-[9px] border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 py-2.5 text-[13px] leading-relaxed font-[425] text-[var(--aurora-ink)] shadow-none placeholder:text-[var(--aurora-soft)] transition-[border-color,background-color,color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--aurora-purple)]/45 focus-visible:border-[var(--aurora-purple)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-tint)] motion-reduce:transition-none"
               />
             </div>
 
@@ -279,14 +289,14 @@ export function ProductEditSpecsDialog({
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <button
                 type="button"
-                className="inline-flex h-9 items-center justify-center rounded-[9px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3.5 text-[12.5px] font-[500] text-[var(--aurora-ink)] transition-colors hover:bg-[var(--aurora-hover)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:outline-none"
+                className="inline-flex h-9 items-center justify-center rounded-[9px] border border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3.5 text-[12.5px] font-[500] text-[var(--aurora-ink)] transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--aurora-purple)]/35 hover:bg-[var(--aurora-hover)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:outline-none motion-safe:active:scale-[0.97] motion-reduce:transition-none"
                 onClick={() => onOpenChange(false)}
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[var(--aurora-purple)] px-4 text-[13px] font-[560] text-white transition-colors hover:bg-[var(--aurora-deep)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--aurora-canvas)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 dark:text-[#221a3a]"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[9px] bg-[var(--aurora-purple)] px-4 text-[13px] font-[560] text-white transition-[background-color,border-color,color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-deep)] focus-visible:ring-2 focus-visible:ring-[var(--aurora-purple)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--aurora-canvas)] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 motion-safe:active:scale-[0.97] motion-reduce:transition-none dark:text-[#221a3a]"
                 disabled={isSaving}
                 aria-busy={isSaving || undefined}
               >

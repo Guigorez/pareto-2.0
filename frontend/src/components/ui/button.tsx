@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 import { Spinner } from "@/components/ui/spinner"
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 dark:focus-visible:ring-indigo-400/30 aria-invalid:ring-rose-500/20 dark:aria-invalid:ring-rose-400/20 aria-invalid:border-rose-500 cursor-pointer select-none",
+  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg text-xs font-medium transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-3.5 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/30 dark:focus-visible:ring-indigo-400/30 aria-invalid:ring-rose-500/20 dark:aria-invalid:ring-rose-400/20 aria-invalid:border-rose-500 cursor-pointer select-none",
   {
     variants: {
       variant: {
@@ -25,7 +25,8 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-zinc-100 dark:hover:bg-white/[0.06] text-zinc-600 dark:text-zinc-400 hover:text-zinc-950 dark:hover:text-zinc-50 data-[state=open]:bg-zinc-100 dark:data-[state=open]:bg-white/[0.08] data-[state=open]:text-zinc-950 dark:data-[state=open]:text-zinc-50",
         link: "text-zinc-950 dark:text-zinc-50 underline-offset-4 hover:underline",
-        unstyled: "bg-transparent p-0 text-inherit shadow-none hover:bg-transparent dark:hover:bg-transparent",
+        unstyled:
+          "bg-transparent p-0 text-inherit shadow-none hover:bg-transparent dark:hover:bg-transparent active:scale-100",
       },
       size: {
         // Standard desktop action height is 36px (h-9 / min-h-9) and 40px touch on mobile.

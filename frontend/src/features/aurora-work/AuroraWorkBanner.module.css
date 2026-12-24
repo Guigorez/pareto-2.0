@@ -269,7 +269,9 @@
   font-size: 12px;
   font-weight: 500;
   line-height: 1;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .channelButton:hover,
@@ -300,6 +302,7 @@
   background: #7753d9;
   box-shadow: 0 0 0 2px var(--aw-shore);
   flex: none;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .avatar img {
@@ -348,7 +351,12 @@
   line-height: 1;
   white-space: nowrap;
   box-shadow: var(--aw-btn-shadow);
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .coastButton:hover {
@@ -378,12 +386,19 @@
   line-height: 1.2;
   white-space: nowrap;
   box-shadow: 0 1px 2px rgb(57 39 46 / 14%);
-  transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+  transition:
+    background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.focusPillButton > svg {
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .focusPillButton:hover {
   background: var(--aw-focus-hover);
-  box-shadow: 0 2px 6px rgb(57 39 46 / 17%);
+  box-shadow: 0 4px 12px rgb(57 39 46 / 20%);
 }
 
 @container (max-width: 720px) {
@@ -422,11 +437,108 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .root {
-    transition: background-color 300ms ease, color 300ms ease;
+    transition:
+      background-color 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .bleed {
+    animation: awSceneVeil 900ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .bleedLayer {
+    will-change: transform;
+    animation: awSceneFloat 24s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
   }
 
   .bleedNight {
-    transition: opacity 300ms ease;
+    transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .scrim {
+    animation: awScrimIn 1000ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .eyebrow {
+    animation: awRiseIn 480ms cubic-bezier(0.22, 1, 0.36, 1) 30ms backwards;
+  }
+
+  .eyebrowIcon svg {
+    transform-origin: center;
+    animation: awIconSway 5.8s cubic-bezier(0.45, 0.05, 0.65, 0.35) infinite alternate;
+  }
+
+  .homeTitle {
+    animation: awRiseIn 580ms cubic-bezier(0.22, 1, 0.36, 1) 90ms backwards;
+  }
+
+  .subtitle {
+    animation: awRiseIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 160ms backwards;
+  }
+
+  .homeActions {
+    animation: awRiseIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 220ms backwards;
+  }
+
+  .workspaceTopRow {
+    animation: awRiseIn 540ms cubic-bezier(0.22, 1, 0.36, 1) 40ms backwards;
+  }
+
+  .badge {
+    animation: awBadgeIn 460ms cubic-bezier(0.22, 1, 0.36, 1) 130ms backwards;
+  }
+
+  .toolsRow {
+    animation: awRiseIn 520ms cubic-bezier(0.22, 1, 0.36, 1) 170ms backwards;
+  }
+
+  .channelButton:hover {
+    transform: translateY(-1px);
+  }
+
+  .channelButton:active {
+    transform: scale(0.97);
+  }
+
+  .channelButton:hover .avatar {
+    transform: translateY(-1.5px);
+  }
+
+  .channelButton:hover .avatar:nth-child(2) {
+    transition-delay: 30ms;
+  }
+
+  .channelButton:hover .avatar:nth-child(3) {
+    transition-delay: 60ms;
+  }
+
+  .channelLabel svg {
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .channelButton:hover .channelLabel svg {
+    transform: scale(1.06) rotate(-4deg);
+  }
+
+  .coastButton:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 3px 8px rgb(88 55 80 / 10%);
+  }
+
+  .coastButton:active {
+    transform: translateY(0) scale(0.97);
+  }
+
+  .focusPillButton:hover {
+    transform: translateY(-1px);
+  }
+
+  .focusPillButton:hover > svg {
+    transform: translateX(2px) scale(1.08);
+  }
+
+  .focusPillButton:active {
+    transform: translateY(0) scale(0.97);
   }
 }
 
@@ -482,4 +594,382 @@
   .homeTitle em { display: inline; }
   .layoutHome { min-height: 138px; }
   .bleedHome .bleedLayer { background-size: 100% 100%; }
+}
+
+/* ---------------------------------------------------------------------------
+   Movimento orgânico do banner e dos SVGs da Aurora Work.
+   Curva principal: cubic-bezier(0.22, 1, 0.36, 1).
+   Toda animação vive sob prefers-reduced-motion: no-preference.
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .deskScene,
+  .coverScene,
+  .portScene {
+    transform-origin: center;
+    animation: awVisualIn 700ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .deskSunGlow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: awSunGlow 7.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .deskClouds {
+    animation: awCloudDrift 18s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .deskStar {
+    animation: awTwinkle 3.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .deskStar:nth-child(3n) {
+    animation-duration: 4.8s;
+    animation-delay: -1.4s;
+  }
+
+  .deskStar:nth-child(3n + 1) {
+    animation-duration: 5.9s;
+    animation-delay: -2.6s;
+  }
+
+  .deskStar:nth-child(4n) {
+    animation-delay: -0.8s;
+  }
+
+  .deskBirds {
+    animation: awBirdFloat 7s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .deskWater {
+    animation: awWaterShimmer 6.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .deskLeaf {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: awLeafSway 5.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .deskSteam {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: awSteamRise 4.6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .deskRunning .deskSteam {
+    animation-duration: 3.1s;
+  }
+
+  .deskColonLive {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: awColonPulse 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite alternate;
+  }
+
+  .coverBar {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: awBarGrow 680ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .coverBob {
+    animation: awCoverBob 6s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .coverSway {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: awCoverSway 7s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .coverPulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: awCoverPulse 5.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .portStarField {
+    animation: awPortTwinkle 5.4s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .portMoonGlow {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: awMoonGlow 8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .portClouds {
+    animation: awCloudDrift 30s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .portRipples {
+    animation: awPortRippleShimmer 7.5s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .portLights {
+    animation: awPortLights 4.2s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+
+  .portShip {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: awShipBob 9s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite alternate;
+  }
+}
+
+@keyframes awSceneVeil {
+  from {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes awSceneFloat {
+  from {
+    transform: scale(1.035) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.075) translate3d(-0.8%, -0.6%, 0);
+  }
+}
+
+@keyframes awScrimIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes awRiseIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes awBadgeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes awIconSway {
+  from { transform: rotate(-7deg) scale(0.97); }
+  to { transform: rotate(7deg) scale(1.04); }
+}
+
+@keyframes awVisualIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes awSunGlow {
+  from {
+    opacity: 0.8;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.04);
+  }
+}
+
+@keyframes awCloudDrift {
+  from { transform: translateX(-9px); }
+  to { transform: translateX(11px); }
+}
+
+@keyframes awTwinkle {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+@keyframes awBirdFloat {
+  from { transform: translate(0, 0); }
+  to { transform: translate(4px, -2px); }
+}
+
+@keyframes awWaterShimmer {
+  from {
+    opacity: 0.42;
+    transform: translateX(-3px);
+  }
+  to {
+    opacity: 0.7;
+    transform: translateX(3px);
+  }
+}
+
+@keyframes awLeafSway {
+  from { transform: rotate(-1.4deg); }
+  to { transform: rotate(1.6deg); }
+}
+
+@keyframes awSteamRise {
+  from { transform: translateY(1px) scale(0.98); }
+  to { transform: translateY(-3px) scale(1.02); }
+}
+
+@keyframes awColonPulse {
+  from {
+    opacity: 0.55;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.05);
+  }
+}
+
+@keyframes awBarGrow {
+  from {
+    opacity: 0;
+    transform: scaleY(0.35);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes awCoverBob {
+  from { transform: translateY(0); }
+  to { transform: translateY(-2.4px); }
+}
+
+@keyframes awCoverSway {
+  from { transform: rotate(-1.2deg); }
+  to { transform: rotate(1.2deg); }
+}
+
+@keyframes awCoverPulse {
+  from {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.045);
+  }
+}
+
+@keyframes awPortTwinkle {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+@keyframes awMoonGlow {
+  from {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes awPortRippleShimmer {
+  from {
+    opacity: 0.28;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 0.5;
+    transform: translateX(4px);
+  }
+}
+
+@keyframes awPortLights {
+  from { opacity: 0.6; }
+  to { opacity: 1; }
+}
+
+@keyframes awShipBob {
+  from {
+    transform: translateY(0) rotate(0deg);
+  }
+  to {
+    transform: translateY(-2.2px) rotate(0.35deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root,
+  .bleed,
+  .bleedLayer,
+  .scrim,
+  .bleedNight,
+  .eyebrow,
+  .eyebrowIcon svg,
+  .homeTitle,
+  .subtitle,
+  .homeActions,
+  .workspaceTopRow,
+  .badge,
+  .toolsRow,
+  .deskScene,
+  .coverScene,
+  .portScene,
+  .deskSunGlow,
+  .deskClouds,
+  .deskStar,
+  .deskBirds,
+  .deskWater,
+  .deskLeaf,
+  .deskSteam,
+  .deskColonLive,
+  .coverBar,
+  .coverBob,
+  .coverSway,
+  .coverPulse,
+  .portStarField,
+  .portMoonGlow,
+  .portClouds,
+  .portRipples,
+  .portLights,
+  .portShip {
+    animation: none !important;
+  }
+
+  .root,
+  .bleedNight,
+  .channelButton,
+  .avatar,
+  .coastButton,
+  .focusPillButton,
+  .focusPillButton > svg,
+  .channelLabel svg {
+    transition: none !important;
+  }
+
+  .channelButton:hover,
+  .channelButton:active,
+  .channelButton:hover .avatar,
+  .channelButton:hover .channelLabel svg,
+  .coastButton:hover,
+  .coastButton:active,
+  .focusPillButton:hover,
+  .focusPillButton:active,
+  .focusPillButton:hover > svg {
+    transform: none;
+  }
 }

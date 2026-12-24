@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { AnimatePresence, motion, useReducedMotion, type Transition } from "framer-motion"
 import { Link2, ListChecks, PencilLine, Plus, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -39,6 +40,8 @@ interface FocusPlanFormProps extends FocusPlanEditorProps {
   onSaved: () => void
 }
 
+const PARETO_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
+
 function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID()}`
 }
@@ -49,6 +52,19 @@ function FocusPlanForm({ date, plan, onSaved }: FocusPlanFormProps) {
   const [criteria, setCriteria] = useState<FocusCompletionCriterion[]>(plan.completion_criteria)
   const [evidence, setEvidence] = useState<FocusEvidence[]>(plan.evidence)
   const mutation = useUpdateFocusPlan(date)
+  const shouldReduceMotion = useReducedMotion()
+
+  const itemTransition: Transition = shouldReduceMotion
+    ? { duration: 0 }
+    : { duration: 0.32, ease: PARETO_EASE }
+  const itemEnter = shouldReduceMotion ? false : { opacity: 0, y: 10, scale: 0.985 }
+  const itemExit = shouldReduceMotion
+    ? { opacity: 0, transition: { duration: 0 } }
+    : { opacity: 0, y: -6, scale: 0.985, transition: { duration: 0.16, ease: PARETO_EASE } }
+  const emptyEnter = shouldReduceMotion ? false : { opacity: 0, y: -4 }
+  const emptyExit = shouldReduceMotion
+    ? { opacity: 0, transition: { duration: 0 } }
+    : { opacity: 0, y: -4, transition: { duration: 0.14, ease: PARETO_EASE } }
 
   const updateCriterion = (id: string, patch: Partial<FocusCompletionCriterion>) => {
     setCriteria((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item))
@@ -143,32 +159,55 @@ function FocusPlanForm({ date, plan, onSaved }: FocusPlanFormProps) {
                 ...current,
                 { id: newId("criterion"), title: "", completed: false, required: true },
               ])}
-              className="h-8 gap-1.5 text-[11px]"
+              className="group h-8 gap-1.5 text-[11px] transition-[background-color,border-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none"
             >
-              <Plus className="size-3.5" /> Critério
+              <Plus className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90 motion-reduce:transform-none" /> Critério
             </Button>
           </div>
-          <div className="space-y-2">
-            {criteria.map((criterion) => (
-              <div key={criterion.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2.5">
-                <Checkbox
-                  checked={criterion.completed}
-                  onCheckedChange={(checked) => updateCriterion(criterion.id, { completed: checked === true })}
-                  aria-label={`Verificar ${criterion.title || "critério"}`}
-                />
-                <Input
-                  value={criterion.title}
-                  onChange={(event) => updateCriterion(criterion.id, { title: event.target.value })}
-                  placeholder="O que comprova que esta entrega está pronta?"
-                  className="h-8 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
-                  maxLength={255}
-                />
-                <Button type="button" size="icon-xs" variant="ghost" onClick={() => setCriteria((current) => current.filter((item) => item.id !== criterion.id))} aria-label="Remover critério">
-                  <Trash2 className="size-3.5 text-muted-foreground" />
-                </Button>
-              </div>
-            ))}
-            {criteria.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Nenhum critério definido.</p> : null}
+          <div className="flex flex-col gap-2">
+            <AnimatePresence mode="popLayout">
+              {criteria.map((criterion) => (
+                <motion.div
+                  key={criterion.id}
+                  layout={!shouldReduceMotion}
+                  initial={itemEnter}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={itemExit}
+                  transition={itemTransition}
+                  className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-2.5 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300/90 focus-within:border-indigo-500/35 focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.08)] motion-reduce:transition-none dark:hover:border-zinc-700/80"
+                >
+                  <Checkbox
+                    checked={criterion.completed}
+                    onCheckedChange={(checked) => updateCriterion(criterion.id, { completed: checked === true })}
+                    aria-label={`Verificar ${criterion.title || "critério"}`}
+                  />
+                  <Input
+                    value={criterion.title}
+                    onChange={(event) => updateCriterion(criterion.id, { title: event.target.value })}
+                    placeholder="O que comprova que esta entrega está pronta?"
+                    className="h-8 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
+                    maxLength={255}
+                  />
+                  <Button type="button" size="icon-xs" variant="ghost" onClick={() => setCriteria((current) => current.filter((item) => item.id !== criterion.id))} aria-label="Remover critério" className="group/remove transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-rose-500/10 active:scale-90 motion-reduce:transition-none motion-reduce:transform-none">
+                    <Trash2 className="size-3.5 text-muted-foreground transition-[color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/remove:-rotate-6 group-hover/remove:text-rose-600 group-active/remove:scale-90 motion-reduce:transition-none motion-reduce:transform-none dark:group-hover/remove:text-rose-400" />
+                  </Button>
+                </motion.div>
+              ))}
+            </AnimatePresence>
+            <AnimatePresence initial={false}>
+              {criteria.length === 0 ? (
+                <motion.p
+                  key="criteria-empty"
+                  initial={emptyEnter}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={emptyExit}
+                  transition={itemTransition}
+                  className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground"
+                >
+                  Nenhum critério definido.
+                </motion.p>
+              ) : null}
+            </AnimatePresence>
           </div>
         </section>
 
@@ -186,25 +225,48 @@ function FocusPlanForm({ date, plan, onSaved }: FocusPlanFormProps) {
                 ...current,
                 { id: newId("evidence"), title: "", created_at: new Date().toISOString() },
               ])}
-              className="h-8 gap-1.5 text-[11px]"
+              className="group h-8 gap-1.5 text-[11px] transition-[background-color,border-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none"
             >
-              <Plus className="size-3.5" /> Evidência
+              <Plus className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:rotate-90 motion-reduce:transform-none" /> Evidência
             </Button>
           </div>
-          <div className="space-y-2">
-            {evidence.map((item) => (
-              <div key={item.id} className="space-y-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3">
-                <div className="flex items-center gap-2">
-                  <Input value={item.title} onChange={(event) => updateEvidence(item.id, { title: event.target.value })} placeholder="Título da evidência" className="h-8" maxLength={255} />
-                  <Button type="button" size="icon-xs" variant="ghost" onClick={() => setEvidence((current) => current.filter((entry) => entry.id !== item.id))} aria-label="Remover evidência">
-                    <Trash2 className="size-3.5 text-muted-foreground" />
-                  </Button>
-                </div>
-                <Input value={item.url ?? ""} onChange={(event) => updateEvidence(item.id, { url: event.target.value })} placeholder="Link opcional" className="h-8" maxLength={2000} />
-                <Textarea value={item.note ?? ""} onChange={(event) => updateEvidence(item.id, { note: event.target.value })} placeholder="Nota ou decisão registrada" className="min-h-16 resize-y" maxLength={2000} />
-              </div>
-            ))}
-            {evidence.length === 0 ? <p className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">Nenhuma evidência registrada.</p> : null}
+          <div className="flex flex-col gap-2">
+            <AnimatePresence mode="popLayout">
+              {evidence.map((item) => (
+                <motion.div
+                  key={item.id}
+                  layout={!shouldReduceMotion}
+                  initial={itemEnter}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={itemExit}
+                  transition={itemTransition}
+                  className="space-y-2 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] p-3 transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-zinc-300/90 focus-within:border-indigo-500/35 focus-within:shadow-[0_0_0_3px_rgba(99,102,241,0.08)] motion-reduce:transition-none dark:hover:border-zinc-700/80"
+                >
+                  <div className="flex items-center gap-2">
+                    <Input value={item.title} onChange={(event) => updateEvidence(item.id, { title: event.target.value })} placeholder="Título da evidência" className="h-8" maxLength={255} />
+                    <Button type="button" size="icon-xs" variant="ghost" onClick={() => setEvidence((current) => current.filter((entry) => entry.id !== item.id))} aria-label="Remover evidência" className="group/remove transition-[background-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-rose-500/10 active:scale-90 motion-reduce:transition-none motion-reduce:transform-none">
+                      <Trash2 className="size-3.5 text-muted-foreground transition-[color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover/remove:-rotate-6 group-hover/remove:text-rose-600 group-active/remove:scale-90 motion-reduce:transition-none motion-reduce:transform-none dark:group-hover/remove:text-rose-400" />
+                    </Button>
+                  </div>
+                  <Input value={item.url ?? ""} onChange={(event) => updateEvidence(item.id, { url: event.target.value })} placeholder="Link opcional" className="h-8" maxLength={2000} />
+                  <Textarea value={item.note ?? ""} onChange={(event) => updateEvidence(item.id, { note: event.target.value })} placeholder="Nota ou decisão registrada" className="min-h-16 resize-y" maxLength={2000} />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+            <AnimatePresence initial={false}>
+              {evidence.length === 0 ? (
+                <motion.p
+                  key="evidence-empty"
+                  initial={emptyEnter}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={emptyExit}
+                  transition={itemTransition}
+                  className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground"
+                >
+                  Nenhuma evidência registrada.
+                </motion.p>
+              ) : null}
+            </AnimatePresence>
           </div>
         </section>
       </div>
@@ -226,15 +288,15 @@ export function FocusPlanEditor({ date, plan, dark = true }: FocusPlanEditorProp
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button type="button" size="sm" variant="ghost" className={cn(
-          "h-8 gap-1.5 border text-[11px]",
+          "group h-8 gap-1.5 border text-[11px] transition-[background-color,border-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:transform-none",
           dark
             ? "border-white/10 bg-white/5 text-white hover:bg-white/10 hover:text-white"
             : "border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] text-foreground hover:bg-zinc-50 dark:hover:bg-zinc-900 hover:text-foreground",
         )}>
-          <PencilLine className="size-3.5" /> Ajustar plano
+          <PencilLine className="size-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-rotate-6 motion-reduce:transform-none" /> Ajustar plano
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-2xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316]">
+      <DialogContent className="sm:max-w-2xl border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:duration-0">
         <DialogHeader>
           <DialogTitle>Plano de execução</DialogTitle>
           <DialogDescription>Defina o caminho e as provas necessárias para concluir esta atividade.</DialogDescription>

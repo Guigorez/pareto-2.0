@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type KeyboardEvent } from 'react'
+import { useMemo, useState, type CSSProperties, type KeyboardEvent } from 'react'
 import {
     Check,
     CircleMinus,
@@ -381,8 +381,11 @@ export function ManageGroupsDrawer({ open, onOpenChange, auroraZoom }: Props) {
             <DialogContent
                 showCloseButton={false}
                 aria-describedby={undefined}
-                className="max-w-[880px] overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-xl"
-                overlayClassName="bg-[#1b1627]/45 backdrop-blur-[2px]"
+                className={cn(
+                    'max-w-[880px] overflow-hidden rounded-2xl border border-border bg-card p-0 shadow-xl',
+                    styles.dialogContent
+                )}
+                overlayClassName={cn('bg-[#1b1627]/45 backdrop-blur-[2px]', styles.dialogOverlay)}
                 style={auroraZoom && auroraZoom !== 1 ? { zoom: auroraZoom } : undefined}
             >
                 <div className={styles.modalShell}>
@@ -442,7 +445,7 @@ export function ManageGroupsDrawer({ open, onOpenChange, auroraZoom }: Props) {
                             )}
 
                             <div className={styles.groupList}>
-                                {filteredGroups.map((group) => {
+                                {filteredGroups.map((group, index) => {
                                     const skuCount = skuCountByGroup.get(group.id) ?? 0
                                     return (
                                         <button
@@ -452,6 +455,9 @@ export function ManageGroupsDrawer({ open, onOpenChange, auroraZoom }: Props) {
                                                 styles.groupRow,
                                                 group.id === effectiveSelectedGroupId && styles.groupRowActive
                                             )}
+                                            style={
+                                                { '--mg-index': Math.min(index, 10) } as CSSProperties
+                                            }
                                             onClick={() => {
                                                 setIsEditingName(false)
                                                 setSelectedGroupId(group.id)
@@ -486,7 +492,7 @@ export function ManageGroupsDrawer({ open, onOpenChange, auroraZoom }: Props) {
                                 </div>
                             ) : (
                                 <>
-                                    <div className={styles.detailHeader}>
+                                    <div key={`header-${selectedGroup.id}`} className={styles.detailHeader}>
                                         {isEditingName ? (
                                             <div className={styles.nameEditRow}>
                                                 <Input
@@ -571,7 +577,7 @@ export function ManageGroupsDrawer({ open, onOpenChange, auroraZoom }: Props) {
                                         }
                                     />
 
-                                    <section className={styles.section}>
+                                    <section key={`skus-${selectedGroup.id}`} className={styles.section}>
                                         <div className={styles.sectionHead}>
                                             <div className={styles.sectionTitleWrap}>
                                                 <h4 className={styles.sectionTitle}>SKUs vinculados</h4>
@@ -619,14 +625,22 @@ export function ManageGroupsDrawer({ open, onOpenChange, auroraZoom }: Props) {
                                         </div>
 
                                         <div className={styles.skuList}>
-                                            {selectedGroupItems.map((item) => {
+                                            {selectedGroupItems.map((item, index) => {
                                                 const product = catalog.find(
                                                     (catalogItem) => catalogItem.product_sku === item.product_sku
                                                 )
                                                 const productName =
                                                     product?.display_name || product?.erp_name || item.product_sku
                                                 return (
-                                                    <div key={item.id} className={styles.skuRow}>
+                                                    <div
+                                                        key={item.id}
+                                                        className={styles.skuRow}
+                                                        style={
+                                                            {
+                                                                '--mg-row-index': Math.min(index, 12),
+                                                            } as CSSProperties
+                                                        }
+                                                    >
                                                         <div className={styles.skuInfo}>
                                                             <ProductThumbnail
                                                                 src={product?.image_url}

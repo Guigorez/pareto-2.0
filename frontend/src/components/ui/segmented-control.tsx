@@ -112,7 +112,7 @@ export function SegmentedControl<T extends string = string>({
                 }
               }}
               className={cn(
-                "relative z-10 inline-flex min-w-0 items-center justify-center font-medium transition-colors cursor-pointer outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 whitespace-nowrap rounded-md",
+                "relative z-10 inline-flex min-w-0 items-center justify-center font-medium select-none transition-[color,transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.97] motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer outline-hidden focus-visible:ring-2 focus-visible:ring-ring/40 whitespace-nowrap rounded-md",
                 fullWidth && "flex-1",
                 isSelected
                   ? "text-foreground"
@@ -127,10 +127,12 @@ export function SegmentedControl<T extends string = string>({
               {isSelected && (
                 <motion.div
                   layoutId={activeLayoutId}
+                  initial={false}
+                  aria-hidden="true"
                   transition={
                     shouldReduceMotion
                       ? { duration: 0 }
-                      : { type: "spring", stiffness: 450, damping: 35, mass: 0.8 }
+                      : { type: "spring", stiffness: 500, damping: 38, mass: 0.7 }
                   }
                   className={cn(
                     "absolute inset-0 z-[-1] rounded-[inherit] bg-white dark:bg-zinc-700 shadow-xs ring-1 ring-inset ring-zinc-200/80 dark:ring-zinc-600",

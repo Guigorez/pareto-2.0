@@ -27,7 +27,7 @@ interface PartyFormCardProps {
 }
 
 const fieldClass =
-  "h-9 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 text-[13px] text-[var(--aurora-ink)] shadow-none transition-colors placeholder:text-[var(--aurora-soft)] focus-visible:border-[var(--aurora-purple)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--aurora-purple)_20%,transparent)] dark:border-[var(--aurora-line)] dark:bg-[var(--aurora-canvas)] dark:text-[var(--aurora-ink)]"
+  "h-9 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 text-[13px] text-[var(--aurora-ink)] shadow-none transition-[border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] placeholder:text-[var(--aurora-soft)] focus-visible:border-[var(--aurora-purple)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--aurora-purple)_20%,transparent)] motion-reduce:transition-none dark:border-[var(--aurora-line)] dark:bg-[var(--aurora-canvas)] dark:text-[var(--aurora-ink)]"
 const labelClass = "text-[12px] font-medium text-[var(--aurora-muted)]"
 
 export function PartyFormCard({
@@ -86,7 +86,7 @@ export function PartyFormCard({
   }
 
   return (
-    <section className="flex flex-col gap-4 bg-transparent text-[var(--aurora-ink)]">
+    <section className="flex animate-enter-smooth flex-col gap-4 bg-transparent text-[var(--aurora-ink)] motion-reduce:animate-none">
       <header className="flex flex-row flex-wrap items-start justify-between gap-2">
         <div>
           <h2 className="text-[15px] leading-tight font-semibold tracking-tight text-[var(--aurora-ink)]">
@@ -105,9 +105,9 @@ export function PartyFormCard({
                 variant="ghost"
                 size="sm"
                 onClick={preset.onSelect}
-                className="h-7 max-sm:h-9 gap-1.5 rounded-lg border-0 bg-[var(--aurora-tint)] px-2.5 text-xs font-medium text-[var(--aurora-deep)] shadow-none transition-colors hover:bg-[color-mix(in_srgb,var(--aurora-purple)_14%,var(--aurora-tint))] hover:text-[var(--aurora-deep)] dark:bg-[var(--aurora-tint)] dark:text-[var(--aurora-deep)]"
+                className="group h-7 max-sm:h-9 gap-1.5 rounded-lg border-0 bg-[var(--aurora-tint)] px-2.5 text-xs font-medium text-[var(--aurora-deep)] shadow-none transition-[background-color,color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[color-mix(in_srgb,var(--aurora-purple)_14%,var(--aurora-tint))] hover:text-[var(--aurora-deep)] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.97] motion-reduce:transition-none dark:bg-[var(--aurora-tint)] dark:text-[var(--aurora-deep)]"
               >
-                <Building2 className="w-3.5 h-3.5" />
+                <Building2 className="w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:transition-none" />
                 {preset.label}
               </Button>
             ))}
@@ -199,11 +199,15 @@ export function PartyFormCard({
                 size="sm"
                 onClick={handleCepLookup}
                 disabled={cepLoading}
-                className="h-9 max-sm:h-10 max-sm:w-10 shrink-0 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 text-[var(--aurora-purple)] shadow-none transition-colors hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-purple)] dark:border-[var(--aurora-line)] dark:bg-[var(--aurora-canvas)] dark:text-[var(--aurora-purple)] dark:hover:bg-[var(--aurora-hover)]"
+                className="group h-9 max-sm:h-10 max-sm:w-10 shrink-0 rounded-lg border-[var(--aurora-line)] bg-[var(--aurora-canvas)] px-3 text-[var(--aurora-purple)] shadow-none transition-[background-color,color,border-color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-purple)] motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.94] motion-reduce:transition-none dark:border-[var(--aurora-line)] dark:bg-[var(--aurora-canvas)] dark:text-[var(--aurora-purple)] dark:hover:bg-[var(--aurora-hover)]"
                 title="Buscar endereço pelo CEP"
                 aria-label="Buscar endereço pelo CEP"
               >
-                {cepLoading ? <Spinner className="w-3.5 h-3.5" /> : <Search className="w-3.5 h-3.5" />}
+                {cepLoading ? (
+                  <Spinner className="w-3.5 h-3.5" />
+                ) : (
+                  <Search className="w-3.5 h-3.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110 motion-reduce:transition-none" />
+                )}
               </Button>
             </div>
           </div>

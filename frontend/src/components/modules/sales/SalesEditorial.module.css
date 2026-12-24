@@ -68,6 +68,10 @@
   color: var(--aurora-deep, #6842c2);
 }
 
+.metricAction:not(.selected):hover .number {
+  color: var(--aurora-deep, #6842c2);
+}
+
 .dot {
   width: 8px;
   height: 8px;
@@ -321,9 +325,175 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .label,
+  .number,
   .choiceButton,
   .about {
     transition: color 140ms ease, background-color 140ms ease;
+  }
+
+  /* Entrada escalonada dos KPIs + micro-reações ao selecionar métrica. */
+  .metric {
+    animation: kpiEnter 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--kpi-index, 0) * 70ms);
+  }
+
+  .selected .dot {
+    animation: kpiDotIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .badge {
+    animation: badgeIn 320ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+  }
+}
+
+@keyframes kpiEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes kpiDotIn {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes badgeIn {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Breakdown por canal — entrada de linhas, painel e proporções animadas.
+   Aplicado via ProductChannelBreakdown sobre o CSS do sales-dashboard.
+   --------------------------------------------------------------------------- */
+
+@media (prefers-reduced-motion: no-preference) {
+  .channelRowEnter {
+    animation: channelRowEnter 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--channel-index, 0) * 55ms);
+  }
+
+  .panelLedgerEnter {
+    animation: panelRiseIn 460ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
+  }
+
+  .panelAsideEnter {
+    animation: panelRiseIn 460ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+  }
+
+  .panelResultEnter {
+    animation: panelResultIn 460ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+  }
+
+  .cardDreEnter {
+    animation: cardDreIn 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .distRowEnter {
+    animation: distRowIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--dist-index, 0) * 65ms + 140ms);
+  }
+
+  .distFillEnter {
+    transform-origin: left center;
+    animation: distFillIn 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(var(--dist-index, 0) * 65ms + 180ms);
+  }
+}
+
+@keyframes channelRowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes panelRiseIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes panelResultIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cardDreIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes distRowIn {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes distFillIn {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .metric,
+  .badge,
+  .dot,
+  .channelRowEnter,
+  .panelLedgerEnter,
+  .panelAsideEnter,
+  .panelResultEnter,
+  .cardDreEnter,
+  .distRowEnter,
+  .distFillEnter {
+    animation: none;
   }
 }
 

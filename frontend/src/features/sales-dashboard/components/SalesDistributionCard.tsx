@@ -2,7 +2,7 @@
 
 import Image from "next/image"
 import { Store } from "lucide-react"
-import { memo, useMemo, useState, type CSSProperties } from "react"
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties } from "react"
 import { Spinner } from "@/components/ui/spinner"
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog"
 import { cn, formatCurrencyWithCents, formatNumber, formatPercent } from "@/lib/utils"
@@ -57,6 +57,77 @@ const MIN_STRENGTH = 24
 const STRENGTH_RANGE = 76
 const STATES_IN_RANK = 5
 const MAX_LIST_ROWS = 8
+const VALUE_ANIMATION_MS = 520
+
+function useReducedMotionPreference(): boolean {
+    const [reduced, setReduced] = useState(false)
+
+    useEffect(() => {
+        if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
+        const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
+        const update = () => setReduced(mediaQuery.matches)
+        update()
+        if (typeof mediaQuery.addEventListener === "function") {
+            mediaQuery.addEventListener("change", update)
+            return () => mediaQuery.removeEventListener("change", update)
+        }
+        return undefined
+    }, [])
+
+    return reduced
+}
+
+/**
+ * Interpola números em cubic ease-out (520 ms), no mesmo ritmo do GoalDial.
+ * Mudanças no meio da animação partem do valor intermediário atual.
+ */
+function useAnimatedNumber(value: number, reduced: boolean, duration = VALUE_ANIMATION_MS): number {
+    const safeTarget = Number.isFinite(value) ? value : 0
+    const [display, setDisplay] = useState(safeTarget)
+    const displayRef = useRef(safeTarget)
+    const frameRef = useRef<number | null>(null)
+
+    useEffect(() => {
+        const target = Number.isFinite(value) ? value : 0
+        if (frameRef.current !== null) {
+            cancelAnimationFrame(frameRef.current)
+            frameRef.current = null
+        }
+
+        const from = displayRef.current
+        if (reduced || from === target) {
+            displayRef.current = target
+            return
+        }
+
+        const start = performance.now()
+        const step = (now: number) => {
+            const elapsed = Math.min(1, Math.max(0, (now - start) / duration))
+            if (elapsed >= 1) {
+                displayRef.current = target
+                setDisplay(target)
+                frameRef.current = null
+                return
+            }
+            const eased = 1 - Math.pow(1 - elapsed, 3)
+            const next = from + (target - from) * eased
+            displayRef.current = next
+            setDisplay(next)
+            frameRef.current = requestAnimationFrame(step)
+        }
+
+        frameRef.current = requestAnimationFrame(step)
+
+        return () => {
+            if (frameRef.current !== null) {
+                cancelAnimationFrame(frameRef.current)
+                frameRef.current = null
+            }
+        }
+    }, [value, duration, reduced])
+
+    return reduced ? safeTarget : display
+}
 
 /** Preposições que permanecem minúsculas no Title Case em português. */
 const PT_LOWERCASE_WORDS = new Set(["de", "da", "do", "das", "dos", "e"])
@@ -134,10 +205,94 @@ function cityLabel(name: string, uf?: string): string {
     return toTitleCase(base)
 }
 
+interface DistributionRankItemProps {
+    row: RankRow
+    strength: number
+    reduced: boolean
+    index?: number
+    active?: boolean
+    hovered?: boolean
+    isChannel?: boolean
+    showBar?: boolean
+    barPct?: number
+    disabled?: boolean
+    title: string
+    onSelect: () => void
+    onPointerEnter?: () => void
+    onPointerLeave?: () => void
+}
+
+/** Linha do ranking com números, largura da barra e intensidade interpolados em 520 ms. */
+function DistributionRankItem({
+    row,
+    strength,
+    reduced,
+    index = 0,
+    active = false,
+    hovered = false,
+    isChannel = false,
+    showBar = false,
+    barPct = 0,
+    disabled = false,
+    title,
+    onSelect,
+    onPointerEnter,
+    onPointerLeave,
+}: DistributionRankItemProps) {
+    const animatedRevenue = useAnimatedNumber(row.revenue, reduced)
+    const animatedShare = useAnimatedNumber(row.share, reduced)
+    const animatedStrength = useAnimatedNumber(strength, reduced)
+    const animatedBarPct = useAnimatedNumber(showBar ? barPct : 0, reduced)
+    const safeBarPct = Math.max(0, Math.min(100, animatedBarPct))
+    const revenueText = formatCurrencyWithCents(animatedRevenue)
+    const shareText = formatPercent(animatedShare)
+
+    return (
+        <li className={styles.rankRow} style={{ "--row-index": index } as CSSProperties}>
+            <button
+                type="button"
+                className={cn(
+                    styles.rankItem,
+                    active && styles.rankItemActive,
+                    hovered && styles.rankItemHovered,
+                )}
+                title={title}
+                aria-pressed={isChannel ? active : undefined}
+                onClick={onSelect}
+                disabled={disabled || undefined}
+                onPointerEnter={onPointerEnter}
+                onPointerLeave={onPointerLeave}
+            >
+                {isChannel ? (
+                    <ChannelMark brand={row.brand} />
+                ) : (
+                    <span
+                        className={styles.rankDot}
+                        style={{ "--strength": `${animatedStrength}%` } as CSSProperties}
+                        aria-hidden="true"
+                    />
+                )}
+                <span className={cn(styles.rankName, showBar && styles.rankNameFixed)}>{row.name}</span>
+                {showBar ? (
+                    <>
+                        <span className={styles.rankBar} aria-hidden="true">
+                            <span className={styles.rankBarFill} style={{ width: `${safeBarPct}%` }} />
+                        </span>
+                        <span className={styles.rankValue}>{revenueText}</span>
+                    </>
+                ) : null}
+                <b className={styles.rankShare}>{shareText}</b>
+            </button>
+        </li>
+    )
+}
+
 interface StatesPanelProps {
     stateByUf: Map<string, RankRow>
     stateMaxRevenue: number
     rankedStates: RankRow[]
+    selectedUf: string | null
+    reducedMotion: boolean
     onSelectState: (uf: string) => void
 }
 
@@ -145,6 +300,8 @@ const StatesPanel = memo(function StatesPanel({
     stateByUf,
     stateMaxRevenue,
     rankedStates,
+    selectedUf,
+    reducedMotion,
     onSelectState,
 }: StatesPanelProps) {
     const [hoveredUf, setHoveredUf] = useState<string | null>(null)
@@ -178,16 +335,21 @@ const StatesPanel = memo(function StatesPanel({
                 role="group"
                 aria-label="Mapa do Brasil com o faturamento por estado"
             >
-                {mapStates.map((state) => {
+                {mapStates.map((state, index) => {
                     const item = state.item
                     const isHovered = hoveredUf === state.uf
+                    const isSelected = selectedUf === state.uf
                     return (
                         <path
                             key={state.uf}
                             d={state.d}
                             data-uf={state.uf}
-                            className={cn(styles.mapState, isHovered && styles.hovered)}
-                            style={{ "--strength": `${state.strength}%` } as CSSProperties}
+                            className={cn(
+                                styles.mapState,
+                                isHovered && styles.hovered,
+                                isSelected && styles.mapStateSelected,
+                            )}
+                            style={{ "--strength": `${state.strength}%`, "--state-index": index } as CSSProperties}
                             tabIndex={item ? 0 : undefined}
                             role={item ? "button" : undefined}
                             aria-label={state.ariaLabel}
@@ -216,29 +378,25 @@ const StatesPanel = memo(function StatesPanel({
                 <p className={styles.empty}>Dados consolidados por estado indisponíveis neste recorte.</p>
             ) : (
                 <ul className={styles.ranking} aria-label="Top 5 estados por faturamento">
-                    {rankedStates.map((row) => {
-                        const isHovered = row.uf ? hoveredUf === row.uf : false
-                        return (
-                            <li key={row.key}>
-                                <button
-                                    type="button"
-                                    className={cn(styles.rankItem, isHovered && styles.rankItemHovered)}
-                                    title={`${row.name} · ${row.revenueLabel} · ${row.ordersLabel}`}
-                                    onClick={() => row.uf && onSelectState(row.uf)}
-                                    onPointerEnter={() => row.uf && setHoveredUf(row.uf)}
-                                    onPointerLeave={() => setHoveredUf(null)}
-                                >
-                                    <span
-                                        className={styles.rankDot}
-                                        style={{ "--strength": `${row.strength}%` } as CSSProperties}
-                                        aria-hidden="true"
-                                    />
-                                    <span className={styles.rankName}>{row.name}</span>
-                                    <b className={styles.rankShare}>{row.shareLabel}</b>
-                                </button>
-                            </li>
-                        )
-                    })}
+                    {rankedStates.map((row, index) => (
+                        <DistributionRankItem
+                            key={row.key}
+                            row={row}
+                            strength={row.strength}
+                            reduced={reducedMotion}
+                            index={index}
+                            hovered={row.uf ? hoveredUf === row.uf : false}
+                            active={row.uf ? selectedUf === row.uf : false}
+                            title={`${row.name} · ${row.revenueLabel} · ${row.ordersLabel}`}
+                            onSelect={() => {
+                                if (row.uf) onSelectState(row.uf)
+                            }}
+                            onPointerEnter={() => {
+                                if (row.uf) setHoveredUf(row.uf)
+                            }}
+                            onPointerLeave={() => setHoveredUf(null)}
+                        />
+                    ))}
                 </ul>
             )}
         </div>
@@ -277,6 +435,7 @@ export function SalesDistributionCard({
     onSelectChannel,
 }: SalesDistributionCardProps) {
     const hasStates = location.hasStateData !== false && location.stateSegments.length > 0
+    const reducedMotion = useReducedMotionPreference()
     const [selectedView, setSelectedView] = useState<DistributionView | null>(null)
     const [selectedStateUf, setSelectedStateUf] = useState<string | null>(null)
 
@@ -454,6 +613,8 @@ export function SalesDistributionCard({
                     stateByUf={stateByUf}
                     stateMaxRevenue={stateMaxRevenue}
                     rankedStates={rankedStates}
+                    selectedUf={selectedStateUf}
+                    reducedMotion={reducedMotion}
                     onSelectState={setSelectedStateUf}
                 />
             ) : (
@@ -462,42 +623,29 @@ export function SalesDistributionCard({
                         <p className={styles.empty}>Sem dados neste recorte.</p>
                     ) : (
                         <ul className={cn(styles.ranking, styles.rankingScroll)} aria-label={`${effectiveView === "channels" ? "Canais" : "Cidades"} por faturamento`}>
-                            {activeRowEntries.map(({ row, sharePct, strength, channelRawName, isChannelActive }) => {
+                            {activeRowEntries.map(({ row, sharePct, strength, channelRawName, isChannelActive }, index) => {
                                 const isChannel = effectiveView === "channels"
                                 const handleClick = isChannel
                                     ? () => onSelectChannel?.(channelRawName)
-                                    : () => row.uf && setSelectedStateUf(row.uf)
+                                    : () => {
+                                        if (row.uf) setSelectedStateUf(row.uf)
+                                    }
                                 const isCitiesView = effectiveView === "cities"
                                 return (
-                                    <li key={row.key}>
-                                        <button
-                                            type="button"
-                                            className={cn(
-                                                styles.rankItem,
-                                                isChannel && isChannelActive && styles.rankItemActive,
-                                            )}
-                                            title={`${row.tooltip} · ${row.revenueLabel} · ${row.ordersLabel}`}
-                                            aria-pressed={isChannel ? isChannelActive : undefined}
-                                            onClick={handleClick}
-                                            disabled={isCitiesView && !row.uf ? true : undefined}
-                                        >
-                                            {isChannel ? (
-                                                <ChannelMark brand={row.brand} />
-                                            ) : (
-                                                <span
-                                                    className={styles.rankDot}
-                                                    style={{ "--strength": `${strength}%` } as CSSProperties}
-                                                    aria-hidden="true"
-                                                />
-                                            )}
-                                            <span className={cn(styles.rankName, styles.rankNameFixed)}>{row.name}</span>
-                                            <span className={styles.rankBar} aria-hidden="true">
-                                                <span className={styles.rankBarFill} style={{ width: `${sharePct}%` }} />
-                                            </span>
-                                            <span className={styles.rankValue}>{row.revenueLabel}</span>
-                                            <b className={styles.rankShare}>{row.shareLabel}</b>
-                                        </button>
-                                    </li>
+                                    <DistributionRankItem
+                                        key={`${effectiveView}-${row.key}`}
+                                        row={row}
+                                        strength={strength}
+                                        reduced={reducedMotion}
+                                        index={index}
+                                        active={isChannel && isChannelActive}
+                                        isChannel={isChannel}
+                                        showBar
+                                        barPct={sharePct}
+                                        disabled={isCitiesView && !row.uf}
+                                        title={`${row.tooltip} · ${row.revenueLabel} · ${row.ordersLabel}`}
+                                        onSelect={handleClick}
+                                    />
                                 )
                             })}
                         </ul>
@@ -523,8 +671,12 @@ export function SalesDistributionCard({
                     </DialogDescription>
                     <div className={styles.cityList}>
                         {selectedStateCities.length > 0 ? (
-                            selectedStateCities.map((city) => (
-                                <div key={city.key} className={styles.cityRow}>
+                            selectedStateCities.map((city, index) => (
+                                <div
+                                    key={city.key}
+                                    className={styles.cityRow}
+                                    style={{ "--city-index": index } as CSSProperties}
+                                >
                                     <b className={styles.cityName}>{city.name}</b>
                                     <span className={styles.cityOrders}>{city.ordersLabel}</span>
                                     <strong className={styles.cityRevenue}>{city.revenueLabel}</strong>

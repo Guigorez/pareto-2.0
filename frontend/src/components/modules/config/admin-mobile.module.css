@@ -6,6 +6,155 @@
   display: none;
 }
 
+/* Movimento: curva compartilhada, entradas suaves e resposta tátil.
+   Classes opt-in usadas por ConfigSettings/GeneralSettings; respeitam
+   prefers-reduced-motion. */
+.root {
+  --cfg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cfg-dur-fast: 160ms;
+  --cfg-dur-base: 260ms;
+}
+
+.sectionEnter {
+  animation: cfgSectionEnter 440ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.panelReveal {
+  animation: cfgPanelReveal 300ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  transform-origin: top center;
+}
+
+.rowEnter {
+  animation: cfgRowEnter 260ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+.fadeIn {
+  animation: cfgFadeIn 320ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+@keyframes cfgSectionEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cfgPanelReveal {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cfgRowEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cfgFadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+.interactive {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 200ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 200ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color var(--cfg-dur-fast, 160ms) var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 220ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform var(--cfg-dur-fast, 160ms) var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.interactive:active {
+  transform: scale(0.97);
+  transition-duration: 90ms;
+}
+
+.lift {
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 200ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 200ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color var(--cfg-dur-fast, 160ms) var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 240ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 200ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.lift:hover {
+  transform: translateY(-1px);
+}
+
+.lift:active {
+  transform: translateY(0) scale(0.97);
+  transition-duration: 90ms;
+}
+
+.field {
+  transition:
+    border-color 200ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 200ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 220ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color var(--cfg-dur-fast, 160ms) var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.chevron {
+  transition:
+    transform var(--cfg-dur-base, 260ms) var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color var(--cfg-dur-fast, 160ms) var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.compositionSegment {
+  transition:
+    width 460ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 240ms var(--cfg-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sectionEnter,
+  .panelReveal,
+  .rowEnter,
+  .fadeIn {
+    animation: none !important;
+  }
+
+  .interactive,
+  .lift,
+  .field,
+  .chevron,
+  .compositionSegment {
+    transition: none !important;
+  }
+
+  .interactive:active,
+  .lift:hover,
+  .lift:active {
+    transform: none !important;
+  }
+}
+
 @media (max-width: 767px) {
   .root {
     min-width: 0;

@@ -43,7 +43,10 @@
   justify-content: center;
   cursor: pointer;
   backdrop-filter: blur(6px);
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 160ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuExpandBtn:hover {
@@ -74,7 +77,10 @@
   overflow: hidden;
   cursor: pointer;
   padding: 0;
-  transition: outline-color 140ms ease;
+  transition:
+    outline-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 160ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuThumbActive {
@@ -108,9 +114,10 @@
   justify-content: center;
   cursor: pointer;
   transition:
-    border-color 140ms ease,
-    color 140ms ease,
-    background-color 140ms ease;
+    border-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 160ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuAddThumb:hover {
@@ -160,7 +167,10 @@
   color: var(--aurora-deep, #6842c2);
   text-decoration: none;
   white-space: nowrap;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 160ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuChannelLink:hover {
@@ -197,7 +207,9 @@
   font-size: 13px;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuStat + .skuStat {
@@ -221,6 +233,9 @@
   color: var(--aurora-ink, #24212e);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
+  transition:
+    color 200ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    translate 240ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuStat:hover .skuStatValue {
@@ -234,6 +249,9 @@
   line-height: 1.45;
   color: var(--aurora-ink, #24212e);
   overflow-wrap: anywhere;
+  transition:
+    color 200ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    translate 240ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuTransit {
@@ -254,8 +272,9 @@
   text-align: left;
   cursor: pointer;
   transition:
-    box-shadow 140ms ease,
-    background-color 140ms ease;
+    box-shadow 220ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuTransit:hover {
@@ -349,7 +368,11 @@
   justify-content: center;
   gap: 7px;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 200ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 160ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuActionPrimary:hover {
@@ -374,7 +397,12 @@
   justify-content: center;
   gap: 7px;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 200ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 160ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuActionPlain:hover {
@@ -394,7 +422,12 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 140ms ease;
+  transition:
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 200ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 160ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .skuActionMore:hover {
@@ -460,8 +493,10 @@
   font-weight: 520;
   cursor: pointer;
   transition:
-    background-color 140ms ease,
-    color 140ms ease;
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 200ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    scale 160ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .ledgerFilterBtnActive {
@@ -516,6 +551,7 @@
   font-weight: 560;
   color: var(--aurora-ink, #24212e);
   font-variant-numeric: tabular-nums;
+  transition: color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .specLink {
@@ -527,6 +563,12 @@
   font-weight: 540;
   color: var(--aurora-deep, #6842c2);
   text-decoration: none;
+  transition: color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.specLink span {
+  display: inline-block;
+  transition: translate 220ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .specDescriptionWrap {
@@ -551,10 +593,23 @@
   line-height: 1.55;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  transition: color 140ms ease;
+  transition:
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.specNote svg {
+  flex: none;
+  transition:
+    color 180ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    translate 220ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .specNote:hover {
+  color: var(--aurora-deep, #6842c2);
+}
+
+.specNote:hover svg {
   color: var(--aurora-deep, #6842c2);
 }
 
@@ -563,6 +618,225 @@
   border: 1px solid var(--aurora-line, #eae8ee);
   border-radius: 10px;
   padding: 4px 15px;
+  transition:
+    background-color 220ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 220ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 220ms var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+/* ---------------------------------------------------------------------------
+   Diálogos da ficha — campo, valores e entrada em cena
+   --------------------------------------------------------------------------- */
+.dialogMotion {
+  --ficha-dialog-ease: var(--ease-pareto-out, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.dialogMotion button {
+  transition:
+    background-color 180ms var(--ficha-dialog-ease),
+    border-color 180ms var(--ficha-dialog-ease),
+    color 180ms var(--ficha-dialog-ease),
+    box-shadow 200ms var(--ficha-dialog-ease),
+    opacity 180ms var(--ficha-dialog-ease),
+    scale 160ms var(--ficha-dialog-ease);
+}
+
+.dialogMotion input,
+.dialogMotion textarea {
+  transition:
+    border-color 200ms var(--ficha-dialog-ease),
+    background-color 200ms var(--ficha-dialog-ease),
+    color 180ms var(--ficha-dialog-ease),
+    box-shadow 200ms var(--ficha-dialog-ease);
+}
+
+.dialogMotion button svg,
+.valueSwap {
+  transition: translate 220ms var(--ficha-dialog-ease);
+}
+
+.valueSwap {
+  display: inline-block;
+}
+
+@keyframes fichaRise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes fichaDialogItemIn {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@keyframes fichaValueIn {
+  from {
+    opacity: 0.45;
+    translate: 0 3px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skuGallery {
+    animation: fichaRise 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .skuDetails > * {
+    animation: fichaRise 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .skuDetails > :nth-child(2) {
+    animation-delay: 55ms;
+  }
+
+  .skuDetails > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+
+  .skuDetails > :nth-child(4) {
+    animation-delay: 145ms;
+  }
+
+  .skuDetails > :nth-child(5) {
+    animation-delay: 185ms;
+  }
+
+  .specSection,
+  .specDescriptionWrap {
+    animation: fichaRise 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .specSection:nth-child(2),
+  .specDescriptionWrap {
+    animation-delay: 70ms;
+  }
+
+  .skuExpandBtn:active,
+  .skuAddThumb:active,
+  .skuActionMore:active {
+    scale: 0.94;
+  }
+
+  .skuThumb:hover {
+    scale: 1.02;
+  }
+
+  .skuThumb:active,
+  .skuActionPrimary:active,
+  .skuActionPlain:active,
+  .ledgerFilterBtn:active {
+    scale: 0.97;
+  }
+
+  .skuTransit:active {
+    scale: 0.985;
+  }
+
+  .skuChannelLink:active {
+    scale: 0.96;
+  }
+
+  .skuExpandBtn:hover,
+  .skuActionPrimary:hover,
+  .skuActionPlain:hover,
+  .skuActionMore:hover {
+    box-shadow: 0 4px 12px -6px rgba(36, 27, 50, 0.35);
+  }
+
+  .skuStat:hover .skuStatValue,
+  .skuStat:hover .skuStatUnknown {
+    translate: 0 -1px;
+  }
+
+  .specLink:hover span {
+    translate: 2px -2px;
+  }
+
+  .specNote:hover svg {
+    translate: 2px -2px;
+  }
+
+  .dialogMotion button:not(:disabled):active {
+    scale: 0.97;
+  }
+
+  .dialogMotion button[type="submit"]:not(:disabled):hover svg {
+    translate: 2px 0;
+  }
+
+  .dialogStagger > * {
+    animation: fichaDialogItemIn 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .dialogStagger > :nth-child(1) {
+    animation-delay: 20ms;
+  }
+
+  .dialogStagger > :nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  .dialogStagger > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+
+  .dialogStagger > :nth-child(4) {
+    animation-delay: 140ms;
+  }
+
+  .dialogStagger > :nth-child(5) {
+    animation-delay: 180ms;
+  }
+
+  .dialogStagger > :nth-child(6) {
+    animation-delay: 220ms;
+  }
+
+  .dialogStagger > :nth-child(n + 7) {
+    animation-delay: 250ms;
+  }
+
+  .dialogStagger > :nth-child(n)[role="alert"] {
+    animation-delay: 0ms;
+  }
+
+  .valueSwap {
+    animation: fichaValueIn 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skuTop,
+  .skuTop *,
+  .specLayout,
+  .specLayout *,
+  .specDescriptionWrap,
+  .specDescriptionWrap *,
+  .entryPreview,
+  .entryPreview *,
+  .dialogMotion,
+  .dialogMotion * {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 /* ---------------------------------------------------------------------------

@@ -1,6 +1,59 @@
 /* Expedição e etiquetas · acabamento editorial Pareto Aurora.
    Todas as cores de superfície, texto e estados usam os tokens --aurora-*. */
 
+/* Movimento orgânico: mesma curva do GoalDial. */
+@keyframes lisalogRise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lisalogFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes lisalogScaleIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes lisalogPop {
+  0% {
+    transform: scale(0.82);
+  }
+  60% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes lisalogBarGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
 /* ---------------------------------------------------------------------------
    Faixa de 4 KPIs editoriais — mesmo ritmo do Financeiro
    --------------------------------------------------------------------------- */
@@ -160,7 +213,6 @@
   text-align: center;
   cursor: pointer;
   outline: none;
-  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .dropzone:hover,
@@ -289,11 +341,12 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, opacity 140ms ease;
+  box-shadow: 0 6px 16px -10px color-mix(in srgb, var(--aurora-purple) 75%, transparent);
 }
 
 .primaryAction:hover:not(:disabled) {
   background: color-mix(in srgb, var(--aurora-purple) 88%, #000000);
+  box-shadow: 0 10px 22px -12px color-mix(in srgb, var(--aurora-purple) 85%, transparent);
 }
 
 .primaryAction:focus-visible {
@@ -328,7 +381,6 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .ghostAction:hover:not(:disabled) {
@@ -572,7 +624,7 @@
 .metricFillRepeat {
   height: 100%;
   border-radius: inherit;
-  transition: width 220ms ease;
+  transform-origin: left center;
 }
 
 .metricFillMatch {
@@ -644,7 +696,6 @@
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .sideLink:hover:not(:disabled) {
@@ -766,11 +817,30 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease, border-color 140ms ease;
+}
+
+.tab::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--aurora-purple);
+  opacity: 0;
+  transform: scaleX(0.2);
+  transform-origin: center;
+  pointer-events: none;
 }
 
 .tab:hover {
   color: var(--aurora-deep);
+}
+
+.tab:hover::after {
+  opacity: 0.32;
+  transform: scaleX(0.5);
 }
 
 .tab:focus-visible {
@@ -778,10 +848,17 @@
   outline-offset: -2px;
 }
 
-.tabActive {
-  border-bottom-color: var(--aurora-purple);
+.tabActive,
+.tabActive:hover {
+  border-bottom-color: transparent;
   color: var(--aurora-ink);
   font-weight: 600;
+}
+
+.tabActive::after,
+.tabActive:hover::after {
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 .tabCount {
@@ -832,7 +909,6 @@
   font-family: inherit;
   font-size: 12.5px;
   outline: none;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
 }
 
 .searchInput::placeholder {
@@ -860,7 +936,6 @@
   color: var(--aurora-muted);
   transform: translateY(-50%);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
 }
 
 .searchClear:hover {
@@ -936,10 +1011,6 @@
   border-bottom: 1px solid var(--aurora-line);
   color: var(--aurora-ink);
   vertical-align: middle;
-}
-
-.table tbody tr {
-  transition: background-color 140ms ease;
 }
 
 .table tbody tr:hover {
@@ -1355,5 +1426,316 @@
 
   .table tbody td {
     padding: 12px 10px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Movimento orgânico — curva cubic-bezier(0.22, 1, 0.36, 1) do GoalDial.
+   Toda animação/transição vive aqui, sob prefers-reduced-motion: no-preference.
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  /* Entradas escalonadas */
+  .kpiItem {
+    animation: lisalogRise 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .kpiItem:nth-child(2) {
+    animation-delay: 60ms;
+  }
+
+  .kpiItem:nth-child(3) {
+    animation-delay: 120ms;
+  }
+
+  .kpiItem:nth-child(4) {
+    animation-delay: 180ms;
+  }
+
+  .setupGrid > *,
+  .workspace > * {
+    animation: lisalogRise 460ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .setupGrid > :nth-child(2),
+  .workspace > :nth-child(2) {
+    animation-delay: 80ms;
+  }
+
+  .guideStep {
+    animation: lisalogRise 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .guideStep:nth-child(2) {
+    animation-delay: 70ms;
+  }
+
+  .guideStep:nth-child(3) {
+    animation-delay: 140ms;
+  }
+
+  .fileCard {
+    animation: lisalogScaleIn 380ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .notice,
+  .errorAlert {
+    animation: lisalogRise 320ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .sidePanel > .sideSection {
+    animation: lisalogRise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .sidePanel > .sideSection:nth-child(2) {
+    animation-delay: 80ms;
+  }
+
+  .detailList {
+    animation: lisalogFade 240ms ease backwards;
+  }
+
+  .detailList > .detailRow {
+    animation: lisalogRise 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .detailList > .detailRow:nth-child(2) {
+    animation-delay: 40ms;
+  }
+
+  .detailList > .detailRow:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .detailList > .detailRow:nth-child(4) {
+    animation-delay: 120ms;
+  }
+
+  .detailList > .detailRow:nth-child(5) {
+    animation-delay: 160ms;
+  }
+
+  .detailList > .detailRow:nth-child(6) {
+    animation-delay: 200ms;
+  }
+
+  .detailList > .detailRow:nth-child(7) {
+    animation-delay: 240ms;
+  }
+
+  .detailHint {
+    animation: lisalogFade 300ms ease backwards;
+  }
+
+  .searchWrap {
+    animation: lisalogRise 340ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .emptyWrap {
+    animation: lisalogFade 320ms ease backwards;
+  }
+
+  .table thead th {
+    animation: lisalogFade 300ms ease backwards;
+  }
+
+  .table tbody tr {
+    animation: lisalogRise 400ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .table tbody tr:nth-child(1) {
+    animation-delay: 20ms;
+  }
+
+  .table tbody tr:nth-child(2) {
+    animation-delay: 50ms;
+  }
+
+  .table tbody tr:nth-child(3) {
+    animation-delay: 80ms;
+  }
+
+  .table tbody tr:nth-child(4) {
+    animation-delay: 110ms;
+  }
+
+  .table tbody tr:nth-child(5) {
+    animation-delay: 140ms;
+  }
+
+  .table tbody tr:nth-child(6) {
+    animation-delay: 170ms;
+  }
+
+  .table tbody tr:nth-child(7) {
+    animation-delay: 200ms;
+  }
+
+  .table tbody tr:nth-child(8) {
+    animation-delay: 230ms;
+  }
+
+  .table tbody tr:nth-child(n + 9) {
+    animation-delay: 250ms;
+  }
+
+  /* Micro-interações táteis */
+  .dropzone {
+    transition:
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dropzone:hover,
+  .dropzone:focus-visible {
+    transform: translateY(-1px);
+    box-shadow: 0 16px 32px -28px color-mix(in srgb, var(--aurora-purple) 45%, transparent);
+  }
+
+  .dropzone:active {
+    transform: translateY(0) scale(0.996);
+  }
+
+  .dropzoneActive,
+  .dropzoneActive:hover {
+    transform: translateY(-1px) scale(1.004);
+  }
+
+  .dropzoneBusy:active {
+    transform: none;
+  }
+
+  .dropzoneIcon {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      background-color 180ms ease;
+  }
+
+  .dropzone:hover .dropzoneIcon,
+  .dropzone:focus-visible .dropzoneIcon,
+  .dropzoneActive .dropzoneIcon {
+    transform: translateY(-2px) scale(1.05);
+  }
+
+  .fileCard {
+    transition:
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .fileCard:hover {
+    border-color: color-mix(in srgb, var(--aurora-purple) 22%, var(--aurora-line));
+  }
+
+  .primaryAction {
+    transition:
+      background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 160ms ease,
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .primaryAction:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .primaryAction:active:not(:disabled) {
+    transform: translateY(0) scale(0.97);
+  }
+
+  .ghostAction,
+  .sideLink {
+    transition:
+      background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ghostAction:hover:not(:disabled),
+  .sideLink:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+
+  .ghostAction:active:not(:disabled),
+  .sideLink:active:not(:disabled) {
+    transform: translateY(0) scale(0.97);
+  }
+
+  .guideNum {
+    transition:
+      background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .guideStepDone .guideNum,
+  .guideStepActive .guideNum {
+    animation: lisalogPop 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .remessaPill {
+    animation: lisalogPop 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .metricFillMatch,
+  .metricFillRepeat {
+    transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1);
+    animation: lisalogBarGrow 560ms cubic-bezier(0.22, 1, 0.36, 1) 120ms backwards;
+  }
+
+  .tab {
+    transition: color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .tab::after {
+    transition:
+      transform 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease;
+  }
+
+  .tabCount {
+    transition:
+      transform 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .tabActive .tabCount {
+    transform: scale(1.06);
+  }
+
+  .searchInput {
+    transition:
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .searchClear {
+    transition:
+      background-color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .searchClear:hover {
+    transform: translateY(-50%) scale(1.06);
+  }
+
+  .searchClear:active {
+    transform: translateY(-50%) scale(0.92);
+  }
+
+  .table tbody tr {
+    transition: background-color 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .clickableRow:active {
+    background: color-mix(in srgb, var(--aurora-tint) 65%, var(--aurora-hover));
+  }
+
+  .clickableRow td:first-child {
+    transition: box-shadow 280ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 }

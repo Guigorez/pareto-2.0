@@ -410,9 +410,22 @@ export function SpreadsheetWorkbench({
     }
   }, [activeRowId]);
 
-  const panelInitial = reduced ? { opacity: 0 } : { opacity: 0, y: 18, scale: 0.988 };
+  const panelInitial = reduced ? { opacity: 0 } : { opacity: 0, y: 24, scale: 0.97 };
   const panelAnimate = reduced ? { opacity: 1 } : { opacity: 1, y: 0, scale: 1 };
-  const panelExit = reduced ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.992 };
+  const panelExit = reduced
+    ? { opacity: 0, transition: { duration: 0 } }
+    : {
+        opacity: 0,
+        y: 14,
+        scale: 0.98,
+        transition: { duration: 0.22, ease: AURORA_EASE },
+      };
+  const panelTransition = reduced
+    ? { duration: 0 }
+    : { type: "spring" as const, stiffness: 360, damping: 34, mass: 0.9 };
+  const swapTransition = reduced
+    ? { duration: 0 }
+    : { duration: 0.22, ease: AURORA_EASE };
 
   return (
     <AnimatePresence>
@@ -424,7 +437,10 @@ export function SpreadsheetWorkbench({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            transition={{ duration: reduced ? 0 : 0.18 }}
+            transition={{
+              duration: reduced ? 0 : 0.24,
+              ease: AURORA_EASE,
+            }}
             style={{ background: "color-mix(in srgb, var(--aurora-edge, #191725) 48%, transparent)" }}
           />
 
@@ -439,7 +455,7 @@ export function SpreadsheetWorkbench({
             initial={panelInitial}
             animate={panelAnimate}
             exit={panelExit}
-            transition={{ duration: reduced ? 0 : 0.32, ease: AURORA_EASE }}
+            transition={panelTransition}
             className="relative z-10 m-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-[20px] border shadow-[0_30px_80px_-30px_rgba(23,18,40,0.55)] outline-none sm:m-4 lg:m-6"
             style={{
               background: "var(--aurora-canvas)",
@@ -490,7 +506,7 @@ export function SpreadsheetWorkbench({
                   type="button"
                   onClick={onClose}
                   aria-label="Fechar mesa de planilhas"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[var(--aurora-muted)] transition-colors hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-[var(--aurora-muted)] transition-[color,background-color,border-color,transform] duration-200 ease-out hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)] motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]"
                   style={{ borderColor: "var(--aurora-line)" }}
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
@@ -544,8 +560,8 @@ export function SpreadsheetWorkbench({
                       <span
                         aria-current={state === "current" ? "step" : undefined}
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
-                          state === "current" && "border-[var(--aurora-purple)] text-[var(--aurora-purple)]",
+                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-[border-color,background-color,color,box-shadow] duration-300 ease-out",
+                          state === "current" && "border-[var(--aurora-purple)] text-[var(--aurora-purple)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--aurora-purple)_10%,transparent)]",
                           state === "done" && "text-[var(--aurora-green)]",
                           state === "upcoming" && "text-[var(--aurora-soft)]",
                         )}
@@ -583,99 +599,134 @@ export function SpreadsheetWorkbench({
               </ol>
 
               <div
-                className={cn("mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs", TONE_CLASS[stageCopy.tone])}
+                className={cn(
+                  "mt-2 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs transition-colors duration-300 ease-out",
+                  TONE_CLASS[stageCopy.tone],
+                )}
                 role="status"
                 aria-live="polite"
               >
-                <span className={TONE_ICON_CLASS[stageCopy.tone]}>
-                  <StageIcon tone={stageCopy.tone} stage={stage} />
-                </span>
-                <p className="leading-relaxed">{stageCopy.message}</p>
-                {stage === "unconfirmed" && onRecheckResult ? (
-                  <button
-                    type="button"
-                    onClick={onRecheckResult}
-                    className="ml-auto shrink-0 rounded-full border px-2.5 py-0.5 font-medium transition-colors hover:bg-[var(--aurora-hover)]"
-                    style={{ borderColor: "color-mix(in srgb, #c07a1a 40%, transparent)" }}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={stage}
+                    className="flex min-w-0 flex-1 items-start gap-2"
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                    transition={swapTransition}
                   >
-                    Consultar resultado
-                  </button>
-                ) : null}
+                    <span className={TONE_ICON_CLASS[stageCopy.tone]}>
+                      <StageIcon tone={stageCopy.tone} stage={stage} />
+                    </span>
+                    <p className="leading-relaxed">{stageCopy.message}</p>
+                    {stage === "unconfirmed" && onRecheckResult ? (
+                      <button
+                        type="button"
+                        onClick={onRecheckResult}
+                        className="ml-auto shrink-0 rounded-full border px-2.5 py-0.5 font-medium transition-[background-color,transform] duration-200 ease-out hover:bg-[var(--aurora-hover)] motion-safe:active:scale-95"
+                        style={{ borderColor: "color-mix(in srgb, #c07a1a 40%, transparent)" }}
+                      >
+                        Consultar resultado
+                      </button>
+                    ) : null}
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
 
             <div className="shrink-0 px-4 pt-3 sm:px-5">
-              {showDropzone ? (
-                <label
-                  htmlFor={fileInputId}
-                  onDragOver={(event) => {
-                    event.preventDefault();
-                    if (!dropzoneDisabled) setIsDragging(true);
-                  }}
-                  onDragLeave={() => setIsDragging(false)}
-                  onDrop={handleDrop}
-                  className={cn(
-                    "flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-dashed px-5 py-7 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--aurora-purple)]",
-                    dropzoneDisabled && "cursor-progress opacity-80",
-                    isDragging
-                      ? "border-[var(--aurora-purple)] bg-[color-mix(in_srgb,var(--aurora-purple)_12%,transparent)]"
-                      : "border-[color-mix(in_srgb,var(--aurora-purple)_38%,transparent)] hover:bg-[color-mix(in_srgb,var(--aurora-purple)_6%,transparent)]",
-                  )}
-                >
-                  {stage === "local_reading" ? (
-                    <Loader2 className="h-6 w-6 animate-spin text-[var(--aurora-purple)]" aria-hidden="true" />
-                  ) : (
-                    <Upload className="h-6 w-6 text-[var(--aurora-purple)]" aria-hidden="true" />
-                  )}
-                  <span className="text-sm font-medium">
-                    {stage === "local_reading"
-                      ? "Lendo o arquivo no seu dispositivo…"
-                      : "Arraste a planilha aqui ou selecione o arquivo"}
-                  </span>
-                  <span className="text-xs text-[var(--aurora-muted)]">
-                    {multiple ? "CSV, XLSX ou XLS · vários arquivos aceitos" : "CSV, XLSX ou XLS · um arquivo por vez"}
-                  </span>
-                  <span className="text-[11px] text-[var(--aurora-soft)]">
-                    Enter ou Espaço abre o seletor · a leitura acontece no dispositivo
-                  </span>
-                  <input
-                    id={fileInputId}
-                    type="file"
-                    accept={accept}
-                    multiple={multiple}
-                    disabled={dropzoneDisabled}
-                    onChange={(event) => {
-                      handleFiles(event.target.files);
-                      event.target.value = "";
-                    }}
-                    className="sr-only"
-                  />
-                </label>
-              ) : null}
+              <AnimatePresence mode="wait" initial={false}>
+                {showDropzone ? (
+                  <motion.div
+                    key="dropzone"
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                    transition={swapTransition}
+                  >
+                    <motion.label
+                      htmlFor={fileInputId}
+                      onDragOver={(event) => {
+                        event.preventDefault();
+                        if (!dropzoneDisabled) setIsDragging(true);
+                      }}
+                      onDragLeave={() => setIsDragging(false)}
+                      onDrop={handleDrop}
+                      animate={{ scale: isDragging && !reduced ? 1.012 : 1 }}
+                      transition={
+                        reduced
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 420, damping: 30, mass: 0.7 }
+                      }
+                      className={cn(
+                        "flex cursor-pointer flex-col items-center gap-1.5 rounded-2xl border border-dashed px-5 py-7 text-center transition-[border-color,background-color,opacity,box-shadow] duration-200 ease-out focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[var(--aurora-purple)]",
+                        dropzoneDisabled && "cursor-progress opacity-80",
+                        isDragging
+                          ? "border-[var(--aurora-purple)] bg-[color-mix(in_srgb,var(--aurora-purple)_12%,transparent)] shadow-[0_0_0_4px_color-mix(in_srgb,var(--aurora-purple)_10%,transparent)]"
+                          : "border-[color-mix(in_srgb,var(--aurora-purple)_38%,transparent)] hover:bg-[color-mix(in_srgb,var(--aurora-purple)_6%,transparent)]",
+                      )}
+                    >
+                      {stage === "local_reading" ? (
+                        <Loader2 className="h-6 w-6 animate-spin text-[var(--aurora-purple)]" aria-hidden="true" />
+                      ) : (
+                        <Upload className="h-6 w-6 text-[var(--aurora-purple)]" aria-hidden="true" />
+                      )}
+                      <span className="text-sm font-medium">
+                        {stage === "local_reading"
+                          ? "Lendo o arquivo no seu dispositivo…"
+                          : "Arraste a planilha aqui ou selecione o arquivo"}
+                      </span>
+                      <span className="text-xs text-[var(--aurora-muted)]">
+                        {multiple ? "CSV, XLSX ou XLS · vários arquivos aceitos" : "CSV, XLSX ou XLS · um arquivo por vez"}
+                      </span>
+                      <span className="text-[11px] text-[var(--aurora-soft)]">
+                        Enter ou Espaço abre o seletor · a leitura acontece no dispositivo
+                      </span>
+                      <input
+                        id={fileInputId}
+                        type="file"
+                        accept={accept}
+                        multiple={multiple}
+                        disabled={dropzoneDisabled}
+                        onChange={(event) => {
+                          handleFiles(event.target.files);
+                          event.target.value = "";
+                        }}
+                        className="sr-only"
+                      />
+                    </motion.label>
+                  </motion.div>
+                ) : null}
 
-              {showSessionBar ? (
-                <div
-                  className="flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 text-xs"
-                  style={{ borderColor: "var(--aurora-line)", background: "var(--aurora-panel)" }}
-                >
-                  <FileSpreadsheet className="h-4 w-4 text-[var(--aurora-purple)]" aria-hidden="true" />
-                  <span className="max-w-[38ch] truncate font-medium" title={fileName}>
-                    {fileName ?? "Arquivo do lote"}
-                  </span>
-                  {serverBatchId ? (
-                    <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px]" style={{ background: "var(--aurora-mint)" }}>
-                      <Server className="h-3 w-3" aria-hidden="true" />
-                      lote {serverBatchId}
+                {showSessionBar ? (
+                  <motion.div
+                    key="session-bar"
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={reduced ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                    transition={swapTransition}
+                    className="flex flex-wrap items-center gap-2 rounded-2xl border px-3 py-2 text-xs"
+                    style={{ borderColor: "var(--aurora-line)", background: "var(--aurora-panel)" }}
+                  >
+                    <FileSpreadsheet className="h-4 w-4 text-[var(--aurora-purple)]" aria-hidden="true" />
+                    <span className="max-w-[38ch] truncate font-medium" title={fileName}>
+                      {fileName ?? "Arquivo do lote"}
                     </span>
-                  ) : (
-                    <span className="text-[var(--aurora-muted)]">lote sem identificador</span>
-                  )}
-                  <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-[var(--aurora-green)]">
-                    <Server className="h-3.5 w-3.5" aria-hidden="true" />
-                    no servidor
-                  </span>
-                </div>
-              ) : null}
+                    {serverBatchId ? (
+                      <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[11px]" style={{ background: "var(--aurora-mint)" }}>
+                        <Server className="h-3 w-3" aria-hidden="true" />
+                        lote {serverBatchId}
+                      </span>
+                    ) : (
+                      <span className="text-[var(--aurora-muted)]">lote sem identificador</span>
+                    )}
+                    <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-[var(--aurora-green)]">
+                      <Server className="h-3.5 w-3.5" aria-hidden="true" />
+                      no servidor
+                    </span>
+                  </motion.div>
+                ) : null}
+              </AnimatePresence>
             </div>
 
             <div className="mt-3 flex min-h-0 flex-1 flex-col px-4 pb-3 sm:px-5">
@@ -686,7 +737,7 @@ export function SpreadsheetWorkbench({
                   aria-pressed={onlyPending}
                   aria-label={`Só pendências, ${pendingCount} ${pendingCount === 1 ? "pendência" : "pendências"}`}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]",
+                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-[color,background-color,border-color,transform] duration-200 ease-out motion-safe:active:scale-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]",
                     onlyPending
                       ? "border-[var(--aurora-purple)] bg-[color-mix(in_srgb,var(--aurora-purple)_12%,transparent)] text-[var(--aurora-purple)]"
                       : "text-[var(--aurora-muted)] hover:bg-[var(--aurora-hover)]",
@@ -696,7 +747,7 @@ export function SpreadsheetWorkbench({
                   <ListFilter className="h-3.5 w-3.5" aria-hidden="true" />
                   Só pendências
                   <span
-                    className="rounded-full px-1.5 font-mono text-[11px]"
+                    className="rounded-full px-1.5 font-mono text-[11px] transition-colors duration-200 ease-out"
                     style={{
                       background: onlyPending
                         ? "color-mix(in srgb, var(--aurora-purple) 18%, transparent)"
@@ -805,10 +856,13 @@ export function SpreadsheetWorkbench({
                             }}
                             data-active={active || undefined}
                             data-pending={pending || undefined}
-                            className="align-top transition-colors"
+                            className="align-top transition-[background-color,box-shadow] duration-200 ease-out"
                             style={{
                               background: active
                                 ? "color-mix(in srgb, var(--aurora-purple) 10%, transparent)"
+                                : undefined,
+                              boxShadow: active
+                                ? "inset 3px 0 0 var(--aurora-purple)"
                                 : undefined,
                             }}
                           >
@@ -819,7 +873,7 @@ export function SpreadsheetWorkbench({
                               {formatSourceLine(row.sourceLine)}
                             </td>
                             <td
-                              className="sticky left-[64px] z-10 border-b px-3 py-2"
+                              className="sticky left-[64px] z-10 border-b px-3 py-2 transition-colors duration-200 ease-out"
                               style={{
                                 borderColor: "var(--aurora-line)",
                                 background: active
@@ -924,8 +978,10 @@ export function SpreadsheetWorkbench({
                     disabled={!gate.enabled}
                     title={!gate.enabled ? permissionReason : undefined}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]",
-                      gate.enabled ? "opacity-100 hover:opacity-90" : "cursor-not-allowed opacity-55",
+                      "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition-[opacity,transform,box-shadow,background-color] duration-200 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--aurora-purple)]",
+                      gate.enabled
+                        ? "opacity-100 hover:opacity-90 hover:shadow-[0_8px_22px_-10px_color-mix(in_srgb,var(--aurora-purple)_75%,transparent)] motion-safe:active:scale-[0.97]"
+                        : "cursor-not-allowed opacity-55",
                     )}
                     style={{
                       background:
@@ -936,13 +992,34 @@ export function SpreadsheetWorkbench({
                         gate.reason === "permission" ? "var(--aurora-muted)" : "#fff",
                     }}
                   >
-                    {stage === "applying" ? (
-                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                    ) : gate.reason === "permission" ? (
-                      <Lock className="h-4 w-4" aria-hidden="true" />
-                    ) : (
-                      <Check className="h-4 w-4" aria-hidden="true" />
-                    )}
+                    <AnimatePresence mode="wait" initial={false}>
+                      <motion.span
+                        key={
+                          stage === "applying"
+                            ? "applying"
+                            : gate.reason === "permission"
+                              ? "locked"
+                              : "ready"
+                        }
+                        className="inline-flex items-center"
+                        initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+                        transition={
+                          reduced
+                            ? { duration: 0 }
+                            : { duration: 0.16, ease: AURORA_EASE }
+                        }
+                      >
+                        {stage === "applying" ? (
+                          <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        ) : gate.reason === "permission" ? (
+                          <Lock className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        )}
+                      </motion.span>
+                    </AnimatePresence>
                     <span>{confirmLabel}</span>
                   </button>
                 </div>

@@ -355,7 +355,11 @@ function AuroraTaskDetailContent({
             >
               <CurrentStatusIcon size={14} aria-hidden="true" />
               <span>{currentStatus.label}</span>
-              <ChevronDown size={13} aria-hidden="true" />
+              <ChevronDown
+                size={13}
+                aria-hidden="true"
+                className={styles.statusChevron}
+              />
             </button>
 
             {statusOpen ? (

@@ -337,7 +337,10 @@ export function AdsInvestmentConferenceDialog({
               </p>
             </div>
           ) : (
-            <div className={styles.tableWrap}>
+            <div
+              className={styles.tableWrap}
+              key={onlyPending ? "only-pending" : "all-rows"}
+            >
               <table className={styles.table}>
                 <caption className="sr-only">
                   Linhas de investimento em Ads por produto, semana e canal, com o atalho

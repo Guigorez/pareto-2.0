@@ -1,8 +1,8 @@
 'use client'
 
-import React, { useState, useMemo, useEffect } from "react"
+import React, { useState, useMemo, useEffect, useRef } from "react"
 import Image from "next/image"
-import { motion } from "framer-motion"
+import { AnimatePresence, motion } from "framer-motion"
 import {
     DollarSign,
     Package,
@@ -30,6 +30,211 @@ import styles from "./GoalMarginSimulator.module.css"
 
 const currencyFormatter = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const formatCurrency = (val: number) => currencyFormatter.format(val)
+
+const SIM_EASE: [number, number, number, number] = [0.22, 1, 0.36, 1]
+const SIM_TWEEN_MS = 420
+
+function prefersReducedMotionNow() {
+    return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+function usePrefersReducedMotion() {
+    const [reduced, setReduced] = useState(prefersReducedMotionNow)
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+        const query = window.matchMedia('(prefers-reduced-motion: reduce)')
+        const sync = () => setReduced(query.matches)
+        sync()
+        query.addEventListener?.('change', sync)
+        return () => query.removeEventListener?.('change', sync)
+    }, [])
+    return reduced
+}
+
+/** Resolve a curva cubic-bezier(0.22, 1, 0.36, 1) para um progresso linear em [0, 1]. */
+function solveSimEase(x: number) {
+    if (x <= 0) return 0
+    if (x >= 1) return 1
+    const x1 = 0.22
+    const y1 = 1
+    const x2 = 0.36
+    const y2 = 1
+    let low = 0
+    let high = 1
+    for (let i = 0; i < 14; i += 1) {
+        const mid = (low + high) / 2
+        const inv = 1 - mid
+        const bx = 3 * inv * inv * mid * x1 + 3 * inv * mid * mid * x2 + mid * mid * mid
+        if (bx < x) low = mid
+        else high = mid
+    }
+    const t = (low + high) / 2
+    const inv = 1 - t
+    return 3 * inv * inv * t * y1 + 3 * inv * t * t * y2 + t * t * t
+}
+
+function useAnimatedNumber(target: number, reduced: boolean, duration = SIM_TWEEN_MS) {
+    const safeTarget = Number.isFinite(target) ? target : 0
+    const [display, setDisplay] = useState(safeTarget)
+    const displayRef = useRef(safeTarget)
+    const frameRef = useRef<number | null>(null)
+
+    useEffect(() => {
+        if (frameRef.current !== null) {
+            cancelAnimationFrame(frameRef.current)
+            frameRef.current = null
+        }
+        const from = displayRef.current
+        if (reduced || from === safeTarget) {
+            displayRef.current = safeTarget
+            setDisplay(safeTarget)
+            return
+        }
+        const start = performance.now()
+        const step = (now: number) => {
+            const elapsed = Math.min(1, (now - start) / duration)
+            if (elapsed >= 1) {
+                displayRef.current = safeTarget
+                setDisplay(safeTarget)
+                frameRef.current = null
+                return
+            }
+            const next = from + (safeTarget - from) * solveSimEase(elapsed)
+            displayRef.current = next
+            setDisplay(next)
+            frameRef.current = requestAnimationFrame(step)
+        }
+        frameRef.current = requestAnimationFrame(step)
+        return () => {
+            if (frameRef.current !== null) {
+                cancelAnimationFrame(frameRef.current)
+                frameRef.current = null
+            }
+        }
+    }, [safeTarget, reduced, duration])
+
+    return reduced ? safeTarget : display
+}
+
+function AnimatedValue({
+    value,
+    reduced,
+    format,
+}: {
+    value: number
+    reduced: boolean
+    format: (value: number) => React.ReactNode
+}) {
+    const display = useAnimatedNumber(value, reduced)
+    return <>{format(display)}</>
+}
+
+function CompareCell({
+    mkt,
+    simulation,
+    active,
+    reduced,
+}: {
+    mkt: string
+    simulation: ReturnType<typeof simulateChannelEconomics>
+    active: boolean
+    reduced: boolean
+}) {
+    const mktComm = simulation.resolvedComm
+    const mktFreight = simulation.resolvedFreight
+    const nProfit = simulation.netProfit
+    const mPct = simulation.marginPct
+
+    return (
+        <div className={cn(styles.compareCell, active && styles.compareCellActive)}>
+            <div className={styles.compareTop}>
+                <span>{mkt}</span>
+                <span className={cn(
+                    styles.comparePct,
+                    mPct >= 15
+                        ? styles.comparePctGood
+                        : mPct >= 0
+                            ? styles.comparePctMid
+                            : styles.comparePctBad
+                )}>
+                    <AnimatedValue value={mPct} reduced={reduced} format={(v) => `${v.toFixed(1)}%`} />
+                </span>
+            </div>
+            <div className={cn(
+                styles.compareProfit,
+                nProfit >= 0 ? styles.compareProfitPositive : styles.compareProfitNegative
+            )}>
+                <AnimatedValue value={nProfit} reduced={reduced} format={(v) => formatCurrency(v)} />
+            </div>
+            <div className={styles.compareTax}>
+                Taxas: {(mktComm.effectiveRatePercent + mktFreight.effectivePercent).toFixed(0)}%
+            </div>
+        </div>
+    )
+}
+
+function BreakdownRow({
+    label,
+    value,
+    fillClassName,
+    isCredit,
+    grossRevenue,
+    reduced,
+}: {
+    label: string
+    value: number
+    fillClassName: string
+    isCredit?: boolean
+    grossRevenue: number
+    reduced: boolean
+}) {
+    const percentOfRevenue = grossRevenue > 0 ? (Math.abs(value) / grossRevenue) * 100 : 0
+
+    return (
+        <div className={styles.breakdownRow}>
+            <div className={styles.breakdownRowTop}>
+                <span className={cn(
+                    styles.breakdownLabel,
+                    isCredit && styles.breakdownLabelCredit
+                )}>
+                    {label}
+                </span>
+                <div className={styles.breakdownFigures}>
+                    <span className={styles.breakdownPct}>
+                        <AnimatedValue
+                            value={percentOfRevenue}
+                            reduced={reduced}
+                            format={(v) => `(${v.toFixed(1)}%)`}
+                        />
+                    </span>
+                    <span className={cn(
+                        styles.breakdownValue,
+                        isCredit && styles.breakdownValueCredit
+                    )}>
+                        <AnimatedValue
+                            value={value}
+                            reduced={reduced}
+                            format={(v) => `${isCredit ? "+" : "-"}${formatCurrency(v)}`}
+                        />
+                    </span>
+                </div>
+            </div>
+
+            {!isCredit && (
+                <div className={styles.progressTrack}>
+                    <motion.div
+                        initial={reduced ? false : { width: 0 }}
+                        animate={{ width: `${Math.min(100, percentOfRevenue)}%` }}
+                        transition={reduced ? { duration: 0 } : { duration: 0.52, ease: SIM_EASE }}
+                        className={cn(styles.progressFill, fillClassName)}
+                    />
+                </div>
+            )}
+        </div>
+    )
+}
 
 const MARKETPLACE_OPTIONS = [
     { id: 'GERAL', label: 'Geral / ERP', logo: undefined },
@@ -60,7 +265,25 @@ interface GoalMarginSimulatorProps {
     initialInputType?: 'price' | 'margin'
 }
 
-export function GoalMarginSimulator({
+export function GoalMarginSimulator(props: GoalMarginSimulatorProps) {
+    const resetKey = props.isOpen
+        ? JSON.stringify([
+            props.productName,
+            props.sku,
+            props.volumeGoal,
+            props.cost,
+            props.taxCredit,
+            props.currentMargin,
+            props.initialMarketplaceId ?? 'mgl',
+            props.initialPrice ?? null,
+            props.initialInputType ?? 'margin',
+        ])
+        : 'closed'
+
+    return <GoalMarginSimulatorContent key={resetKey} {...props} />
+}
+
+function GoalMarginSimulatorContent({
     isOpen,
     onOpenChange,
     productName: initialProductName,
@@ -88,8 +311,12 @@ export function GoalMarginSimulator({
     }, [initialMarketplaceId])
 
     // Estado do formulário
-    const [price, setPrice] = useState<number>(0)
-    const [volume, setVolume] = useState<number>(volumeGoal || 100)
+    const [price, setPrice] = useState<number>(
+        initialInputType === 'price' && initialPrice !== undefined && initialPrice > 0
+            ? initialPrice
+            : 0
+    )
+    const [volume, setVolume] = useState<number>(volumeGoal > 0 ? volumeGoal : 100)
     const [cmv, setCmv] = useState<number>(initialCost || 0)
     const [taxCredit, setTaxCredit] = useState<number>(initialTaxCredit || 0)
     const [taxCreditOverride, setTaxCreditOverride] = useState<number | null>(null)
@@ -97,38 +324,18 @@ export function GoalMarginSimulator({
     const [otherCosts, setOtherCosts] = useState<number>(0)
     const [marketplace, setMarketplace] = useState<'GERAL' | 'ML' | 'SHOPEE' | 'AMAZON' | 'MAGALU' | 'SITE' | 'TIKTOK'>(initialMkt)
     const [isCompareMode, setIsCompareMode] = useState(false)
-    const [inputType, setInputType] = useState<'price' | 'margin'>('margin')
-    const [marginInput, setMarginInput] = useState<number>(currentMargin)
+    const [inputType, setInputType] = useState<'price' | 'margin'>(initialInputType)
+    const [marginInput, setMarginInput] = useState<number>(currentMargin || 20)
 
     const [comboboxOpen, setComboboxOpen] = useState(false)
-    const [productName, setProductName] = useState(initialProductName)
-    const [selectedSku, setSelectedSku] = useState<string | null>(initialSku)
+    const [productName, setProductName] = useState(initialProductName || "")
+    const [selectedSku, setSelectedSku] = useState<string | null>(initialSku || null)
+    const reducedMotion = usePrefersReducedMotion()
 
     const { data: inventory = [], isLoading } = useInventory(200)
     const { data: catalogData = [] } = useProductProfileCatalog('', true)
     const configs = useFinancialConfigs()
     const { marketplaceConfigs } = useMarketplaceConfigs()
-
-    // Reseta o estado quando abre o modal com um novo produto
-    useEffect(() => {
-        if (isOpen) {
-            setProductName(initialProductName || "")
-            setSelectedSku(initialSku || null)
-            setVolume(volumeGoal > 0 ? volumeGoal : 100)
-            setCmv(initialCost || 0)
-            setTaxCredit(initialTaxCredit || 0)
-            setTaxCreditOverride(null)
-            setMarginInput(currentMargin || 20)
-            setInputType(initialInputType)
-            if (initialInputType === 'price' && initialPrice !== undefined && initialPrice > 0) {
-                setPrice(initialPrice)
-            }
-            setMarketplace(initialMkt)
-            setAds(0)
-            setOtherCosts(0)
-            setIsCompareMode(false)
-        }
-    }, [isOpen, initialProductName, initialSku, volumeGoal, initialCost, initialTaxCredit, currentMargin, initialMkt, initialPrice, initialInputType])
 
     const inventoryByMaterialId = useMemo(() => {
         const map = new Map<string, (typeof inventory)[number]>()
@@ -587,17 +794,29 @@ export function GoalMarginSimulator({
                                             styles.metricBadge,
                                             simulation.netProfit >= 0 ? styles.metricBadgePositive : styles.metricBadgeNegative
                                         )}>
-                                            {simulation.marginPct.toFixed(1)}% margem
+                                            <AnimatedValue
+                                                value={simulation.marginPct}
+                                                reduced={reducedMotion}
+                                                format={(v) => `${v.toFixed(1)}% margem`}
+                                            />
                                         </span>
                                     </div>
                                     <div className={cn(
                                         styles.kpiValue,
                                         simulation.netProfit >= 0 ? styles.kpiValuePositive : styles.kpiValueNegative
                                     )}>
-                                        {formatCurrency(simulation.netProfit)}
+                                        <AnimatedValue
+                                            value={simulation.netProfit}
+                                            reduced={reducedMotion}
+                                            format={(v) => formatCurrency(v)}
+                                        />
                                     </div>
                                     <p className={styles.kpiSub}>
-                                        Receita: {formatCurrency(simulation.grossRevenue)}
+                                        Receita: <AnimatedValue
+                                            value={simulation.grossRevenue}
+                                            reduced={reducedMotion}
+                                            format={(v) => formatCurrency(v)}
+                                        />
                                     </p>
                                 </div>
 
@@ -610,10 +829,18 @@ export function GoalMarginSimulator({
                                         styles.kpiValue,
                                         simulation.profitPerUnit >= 0 ? styles.kpiValuePositive : styles.kpiValueNegative
                                     )}>
-                                        {formatCurrency(simulation.profitPerUnit)}
+                                        <AnimatedValue
+                                            value={simulation.profitPerUnit}
+                                            reduced={reducedMotion}
+                                            format={(v) => formatCurrency(v)}
+                                        />
                                     </div>
                                     <p className={styles.kpiSub}>
-                                        Custo total: {formatCurrency(simulation.costPerUnit)}/un
+                                        Custo total: <AnimatedValue
+                                            value={simulation.costPerUnit}
+                                            reduced={reducedMotion}
+                                            format={(v) => `${formatCurrency(v)}/un`}
+                                        />
                                     </p>
                                 </div>
 
@@ -623,7 +850,11 @@ export function GoalMarginSimulator({
                                         <span className={styles.kpiLabel}>Break-Even Point</span>
                                     </div>
                                     <div className={styles.kpiValue}>
-                                        {simulation.breakEven} <span className={styles.kpiUnit}>unidades</span>
+                                        <AnimatedValue
+                                            value={simulation.breakEven}
+                                            reduced={reducedMotion}
+                                            format={(v) => Math.round(v).toString()}
+                                        /> <span className={styles.kpiUnit}>unidades</span>
                                     </div>
                                     <p className={styles.kpiSub}>
                                         Mínimo para zerar custos
@@ -636,10 +867,18 @@ export function GoalMarginSimulator({
                                         <span className={styles.kpiLabel}>Receita Anualizada</span>
                                     </div>
                                     <div className={styles.kpiValue}>
-                                        {formatCurrency(simulation.annualRevenue)}
+                                        <AnimatedValue
+                                            value={simulation.annualRevenue}
+                                            reduced={reducedMotion}
+                                            format={(v) => formatCurrency(v)}
+                                        />
                                     </div>
                                     <p className={styles.kpiSub}>
-                                        Projeção 12m ({simulation.volume * 12} un)
+                                        Projeção 12m (<AnimatedValue
+                                            value={simulation.volume * 12}
+                                            reduced={reducedMotion}
+                                            format={(v) => Math.round(v).toString()}
+                                        /> un)
                                     </p>
                                 </div>
 
@@ -713,58 +952,41 @@ export function GoalMarginSimulator({
                                 </div>
 
                                 {/* Comparador Expandido */}
-                                {isCompareMode && (
-                                    <div className={styles.compareBox}>
-                                        <div className={styles.compareHead}>
-                                            <h4 className={styles.compareTitle}>Matriz Comparativa de Lucratividade</h4>
-                                            <span className={styles.compareMeta}>
-                                                Preço: {formatCurrency(simulation.activePrice)} ({volume} un)
-                                            </span>
-                                        </div>
+                                <AnimatePresence initial={false}>
+                                    {isCompareMode && (
+                                        <motion.div
+                                            key="compare-box"
+                                            className={styles.compareBox}
+                                            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.985 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.99 }}
+                                            transition={reducedMotion ? { duration: 0 } : { duration: 0.34, ease: SIM_EASE }}
+                                        >
+                                            <div className={styles.compareHead}>
+                                                <h4 className={styles.compareTitle}>Matriz Comparativa de Lucratividade</h4>
+                                                <span className={styles.compareMeta}>
+                                                    Preço: <AnimatedValue
+                                                        value={simulation.activePrice}
+                                                        reduced={reducedMotion}
+                                                        format={(v) => formatCurrency(v)}
+                                                    /> ({volume} un)
+                                                </span>
+                                            </div>
 
-                                        <div className={styles.compareGrid}>
-                                            {compareSimulations.map(({ id: mkt, simulation: mktSim }) => {
-                                                const mktComm = mktSim.resolvedComm
-                                                const mktFreight = mktSim.resolvedFreight
-                                                const nProfit = mktSim.netProfit
-                                                const mPct = mktSim.marginPct
-
-                                                return (
-                                                    <div
+                                            <div className={styles.compareGrid}>
+                                                {compareSimulations.map(({ id: mkt, simulation: mktSim }) => (
+                                                    <CompareCell
                                                         key={mkt}
-                                                        className={cn(
-                                                            styles.compareCell,
-                                                            marketplace === mkt && styles.compareCellActive
-                                                        )}
-                                                    >
-                                                        <div className={styles.compareTop}>
-                                                            <span>{mkt}</span>
-                                                            <span className={cn(
-                                                                styles.comparePct,
-                                                                mPct >= 15
-                                                                    ? styles.comparePctGood
-                                                                    : mPct >= 0
-                                                                        ? styles.comparePctMid
-                                                                        : styles.comparePctBad
-                                                            )}>
-                                                                {mPct.toFixed(1)}%
-                                                            </span>
-                                                        </div>
-                                                        <div className={cn(
-                                                            styles.compareProfit,
-                                                            nProfit >= 0 ? styles.compareProfitPositive : styles.compareProfitNegative
-                                                        )}>
-                                                            {formatCurrency(nProfit)}
-                                                        </div>
-                                                        <div className={styles.compareTax}>
-                                                            Taxas: {(mktComm.effectiveRatePercent + mktFreight.effectivePercent).toFixed(0)}%
-                                                        </div>
-                                                    </div>
-                                                )
-                                            })}
-                                        </div>
-                                    </div>
-                                )}
+                                                        mkt={mkt}
+                                                        simulation={mktSim}
+                                                        active={marketplace === mkt}
+                                                        reduced={reducedMotion}
+                                                    />
+                                                ))}
+                                            </div>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
                             </section>
 
                             {/* 3. Detalhamento de Custos (Waterfall Progress Breakdown) */}
@@ -775,47 +997,28 @@ export function GoalMarginSimulator({
                                         <span>Composição e Detalhamento da Receita</span>
                                     </h3>
                                     <span className={styles.totalCosts}>
-                                        Total Custos: <strong>{formatCurrency(simulation.totalCosts)}</strong>
+                                        Total Custos: <strong>
+                                            <AnimatedValue
+                                                value={simulation.totalCosts}
+                                                reduced={reducedMotion}
+                                                format={(v) => formatCurrency(v)}
+                                            />
+                                        </strong>
                                     </span>
                                 </div>
 
                                 <div className={styles.breakdownList}>
-                                    {breakdownItems.map((item, idx) => {
-                                        const percentOfRevenue = simulation.grossRevenue > 0 ? (Math.abs(item.value) / simulation.grossRevenue) * 100 : 0
-
-                                        return (
-                                            <div key={idx} className={styles.breakdownRow}>
-                                                <div className={styles.breakdownRowTop}>
-                                                    <span className={cn(
-                                                        styles.breakdownLabel,
-                                                        item.isCredit && styles.breakdownLabelCredit
-                                                    )}>
-                                                        {item.label}
-                                                    </span>
-                                                    <div className={styles.breakdownFigures}>
-                                                        <span className={styles.breakdownPct}>({percentOfRevenue.toFixed(1)}%)</span>
-                                                        <span className={cn(
-                                                            styles.breakdownValue,
-                                                            item.isCredit && styles.breakdownValueCredit
-                                                        )}>
-                                                            {item.isCredit ? "+" : "-"}{formatCurrency(item.value)}
-                                                        </span>
-                                                    </div>
-                                                </div>
-
-                                                {!item.isCredit && (
-                                                    <div className={styles.progressTrack}>
-                                                        <motion.div
-                                                            initial={{ width: 0 }}
-                                                            animate={{ width: `${Math.min(100, percentOfRevenue)}%` }}
-                                                            transition={{ duration: 0.4, ease: 'easeOut' }}
-                                                            className={cn(styles.progressFill, item.fillClassName)}
-                                                        />
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )
-                                    })}
+                                    {breakdownItems.map((item, idx) => (
+                                        <BreakdownRow
+                                            key={idx}
+                                            label={item.label}
+                                            value={item.value}
+                                            fillClassName={item.fillClassName}
+                                            isCredit={item.isCredit}
+                                            grossRevenue={simulation.grossRevenue}
+                                            reduced={reducedMotion}
+                                        />
+                                    ))}
 
                                     <div className={styles.resultRow}>
                                         <span className={styles.resultLabel}>Margem Líquida Final (Resultado)</span>
@@ -823,7 +1026,15 @@ export function GoalMarginSimulator({
                                             styles.resultValue,
                                             simulation.netProfit >= 0 ? styles.resultPositive : styles.resultNegative
                                         )}>
-                                            {formatCurrency(simulation.netProfit)} ({simulation.marginPct.toFixed(1)}%)
+                                            <AnimatedValue
+                                                value={simulation.netProfit}
+                                                reduced={reducedMotion}
+                                                format={(v) => formatCurrency(v)}
+                                            /> (<AnimatedValue
+                                                value={simulation.marginPct}
+                                                reduced={reducedMotion}
+                                                format={(v) => `${v.toFixed(1)}%`}
+                                            />)
                                         </span>
                                     </div>
                                 </div>

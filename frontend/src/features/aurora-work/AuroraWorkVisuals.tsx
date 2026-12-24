@@ -3,6 +3,7 @@
 import { memo, useId, useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { useAuroraFocusTimer } from "./focus-session-store";
+import styles from "./AuroraWorkBanner.module.css";
 
 /* --------------------------------------------------------------------------
  * 1. FocusDeskIllustration
@@ -120,7 +121,12 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
   return (
     <svg
       viewBox="0 0 500 235"
-      className={cn("block w-full h-auto select-none", className)}
+      className={cn(
+        "block w-full h-auto select-none",
+        styles.deskScene,
+        running && styles.deskRunning,
+        className,
+      )}
       aria-hidden="true"
     >
       <defs>
@@ -178,12 +184,20 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
 
       {/* Sun (day) vs Stars + Crescent Moon (night) */}
       <g className="dark:hidden">
-        <ellipse cx="305" cy="63" rx="134" ry="91" fill={`url(#${ids.sun})`} />
+        <ellipse
+          cx="305"
+          cy="63"
+          rx="134"
+          ry="91"
+          fill={`url(#${ids.sun})`}
+          className={styles.deskSunGlow}
+        />
         <circle cx="305" cy="63" r="31" fill="#fff7cd" />
         <path
           d="M45 27h71l-14-3-18 1-16-5-11 3ZM244 70h98l-13-4-11 1-29-4-12 3-18-1ZM388 55h86l-19-8-30 4-10-2ZM119 63h53l-21-7-12 1Z"
           fill="#ffeace"
           opacity="0.64"
+          className={styles.deskClouds}
         />
       </g>
       <g className="hidden dark:block">
@@ -194,6 +208,7 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
             cy={star.cy}
             r={star.r}
             fill="#ffeec5"
+            className={styles.deskStar}
           />
         ))}
         <path
@@ -204,6 +219,7 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
           d="M45 27h71l-14-3-18 1-16-5-11 3ZM244 70h98l-13-4-11 1-29-4-12 3-18-1ZM388 55h86l-19-8-30 4-10-2ZM119 63h53l-21-7-12 1Z"
           fill="#ffeace"
           opacity="0.1"
+          className={styles.deskClouds}
         />
       </g>
 
@@ -244,7 +260,7 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
         fill="#49436d"
         className="hidden dark:block"
       />
-      <g opacity="0.6" className="dark:hidden">
+      <g opacity="0.6" className={cn("dark:hidden", styles.deskWater)}>
         {DESK_RIPPLES.map((r, idx) => (
           <rect
             key={idx}
@@ -256,7 +272,10 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
           />
         ))}
       </g>
-      <g opacity="0.6" className="hidden dark:block">
+      <g
+        opacity="0.6"
+        className={cn("hidden dark:block", styles.deskWater)}
+      >
         {DESK_RIPPLES.map((r, idx) => (
           <rect
             key={idx}
@@ -275,14 +294,14 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
         fill="none"
         stroke="#743f61"
         strokeWidth="1.65"
-        className="dark:hidden"
+        className={cn("dark:hidden", styles.deskBirds)}
       />
       <path
         d="M125 41q6-2 10 4 4-5 9-5M155 33q3 0 7 3 3-4 7-4M183 47q4-1 8 3 2-4 6-4"
         fill="none"
         stroke="#cba8b9"
         strokeWidth="1.65"
-        className="hidden dark:block"
+        className={cn("hidden dark:block", styles.deskBirds)}
       />
 
       {/* Right treeline */}
@@ -366,21 +385,26 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
       {DESK_STALKS.map((stalk, idx) => (
         <g
           key={idx}
-          transform={`translate(${stalk.x} ${stalk.y}) rotate(${stalk.angle}) scale(${stalk.size})`}
+          className={styles.deskLeaf}
+          style={{ animationDelay: `${-0.7 * idx}s` }}
         >
-          <path
-            d="M0 0Q-2-25 0-48"
-            fill="none"
-            stroke="#38695f"
-            strokeWidth="2.3"
-          />
-          <path d="M0-27C-21-38-24-57 0-77Q24-56 0-27" fill={stalk.color} />
-          <path
-            d="M0-27L0-69"
-            stroke="#c3d885"
-            strokeWidth="1.2"
-            opacity="0.78"
-          />
+          <g
+            transform={`translate(${stalk.x} ${stalk.y}) rotate(${stalk.angle}) scale(${stalk.size})`}
+          >
+            <path
+              d="M0 0Q-2-25 0-48"
+              fill="none"
+              stroke="#38695f"
+              strokeWidth="2.3"
+            />
+            <path d="M0-27C-21-38-24-57 0-77Q24-56 0-27" fill={stalk.color} />
+            <path
+              d="M0-27L0-69"
+              stroke="#c3d885"
+              strokeWidth="1.2"
+              opacity="0.78"
+            />
+          </g>
         </g>
       ))}
       <path d="M51 137H116L109 175Q91 185 61 178Z" fill="#b35250" />
@@ -437,7 +461,7 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
         <FlipClockDigits minutes={minutes} seconds={seconds} />
       )}
       <path d="M150 142H350" stroke="#191525" strokeWidth="2.1" opacity="0.8" />
-      <g fill="#ffd78a" className={running ? "animate-pulse" : undefined}>
+      <g fill="#ffd78a" className={running ? styles.deskColonLive : undefined}>
         <circle cx="250" cy="134" r="2.7" />
         <circle cx="250" cy="150" r="2.7" />
       </g>
@@ -472,6 +496,7 @@ export const FocusDeskIllustration = memo(function FocusDeskIllustration({
         strokeLinecap="round"
         opacity={running ? "0.95" : "0.78"}
         fill="none"
+        className={styles.deskSteam}
       />
       <path d="M406 158a9 9 0 1 0 13 12a10 10 0 1 1-13-12" fill="#ae5e53" />
 
@@ -572,7 +597,11 @@ export const TaskCoverIllustration = memo(function TaskCoverIllustration({
     <svg
       viewBox="0 0 380 100"
       preserveAspectRatio="xMidYMid slice"
-      className={cn("block w-full h-full select-none", className)}
+      className={cn(
+        "block w-full h-full select-none",
+        styles.coverScene,
+        className,
+      )}
       aria-hidden="true"
     >
       {variant === "sop" ? (
@@ -589,6 +618,8 @@ export const TaskCoverIllustration = memo(function TaskCoverIllustration({
               width="13"
               rx="2"
               fill="#a587e0"
+              className={styles.coverBar}
+              style={{ animationDelay: `${60 + i * 45}ms` }}
             />
           ))}
           <path
@@ -609,10 +640,18 @@ export const TaskCoverIllustration = memo(function TaskCoverIllustration({
               strokeWidth="2"
             />
           ))}
-          <IsometricParcel x={108} y={44} scale={1} colors={BOX_COLORS[2]} />
-          <IsometricParcel x={108} y={16} scale={1} colors={BOX_COLORS[1]} />
-          <IsometricParcel x={74} y={54} scale={0.86} colors={BOX_COLORS[0]} />
-          <IsometricParcel x={139} y={54} scale={0.95} colors={BOX_COLORS[1]} />
+          <g className={styles.coverBob} style={{ animationDelay: "-0.2s" }}>
+            <IsometricParcel x={108} y={44} scale={1} colors={BOX_COLORS[2]} />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-1.3s" }}>
+            <IsometricParcel x={108} y={16} scale={1} colors={BOX_COLORS[1]} />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-2.1s" }}>
+            <IsometricParcel x={74} y={54} scale={0.86} colors={BOX_COLORS[0]} />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-0.8s" }}>
+            <IsometricParcel x={139} y={54} scale={0.95} colors={BOX_COLORS[1]} />
+          </g>
         </>
       ) : null}
 
@@ -624,46 +663,62 @@ export const TaskCoverIllustration = memo(function TaskCoverIllustration({
             d="M0 76L169 0H228L66 100H0ZM258 100L380 40V100Z"
           />
           <ellipse cx="184" cy="85" rx="115" ry="9" fill="#8acbc1" />
-          <g transform="rotate(-9 158 52)">
-            <path d="M99 19H210V81H99Z" fill="#309589" />
-            <path
-              d="M104 24H205V76H104Z"
-              stroke="#94ddc5"
-              strokeWidth="2"
-              fill="none"
-            />
-            <circle cx="156" cy="50" r="19" fill="#80d7b1" />
-            <text
-              x="156"
-              y="57"
-              fontSize="20"
-              textAnchor="middle"
-              fill="#19776b"
-              fontWeight="700"
-            >
-              $
-            </text>
+          <g className={styles.coverBob} style={{ animationDelay: "-0.8s" }}>
+            <g transform="rotate(-9 158 52)">
+              <path d="M99 19H210V81H99Z" fill="#309589" />
+              <path
+                d="M104 24H205V76H104Z"
+                stroke="#94ddc5"
+                strokeWidth="2"
+                fill="none"
+              />
+              <circle cx="156" cy="50" r="19" fill="#80d7b1" />
+              <text
+                x="156"
+                y="57"
+                fontSize="20"
+                textAnchor="middle"
+                fill="#19776b"
+                fontWeight="700"
+              >
+                $
+              </text>
+            </g>
           </g>
-          <g transform="rotate(8 138 65)">
-            <rect x="91" y="46" width="107" height="39" rx="5" fill="#513f7c" />
-            <path d="M93 54H197V65H93Z" fill="#8067bc" />
-            <path
-              d="M101 74H143"
-              stroke="#ffdc80"
-              strokeWidth="4"
-              strokeDasharray="7 3"
-            />
+          <g className={styles.coverBob} style={{ animationDelay: "-2.4s" }}>
+            <g transform="rotate(8 138 65)">
+              <rect x="91" y="46" width="107" height="39" rx="5" fill="#513f7c" />
+              <path d="M93 54H197V65H93Z" fill="#8067bc" />
+              <path
+                d="M101 74H143"
+                stroke="#ffdc80"
+                strokeWidth="4"
+                strokeDasharray="7 3"
+              />
+            </g>
           </g>
-          <CoinStack x={233} y={75} count={8} />
-          <CoinStack x={265} y={84} count={4} />
-          <CoinStack x={201} y={85} count={3} />
+          <g className={styles.coverBob} style={{ animationDelay: "-0.3s" }}>
+            <CoinStack x={233} y={75} count={8} />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-1.8s" }}>
+            <CoinStack x={265} y={84} count={4} />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-1.1s" }}>
+            <CoinStack x={201} y={85} count={3} />
+          </g>
         </>
       ) : null}
 
       {variant === "importacoes" ? (
         <>
           <path fill="#ffd3ae" d="M0 0H380V100H0Z" />
-          <circle cx="223" cy="49" r="39" fill="#fff4c3" />
+          <circle
+            cx="223"
+            cy="49"
+            r="39"
+            fill="#fff4c3"
+            className={styles.coverPulse}
+          />
           <path
             d="M0 63L32 36L83 52L127 42L166 61L223 52L249 62L297 31L351 54L380 39V100H0Z"
             fill="#cf8690"
@@ -673,17 +728,24 @@ export const TaskCoverIllustration = memo(function TaskCoverIllustration({
             d="M0 100L96 76L168 79L258 75L380 86V100Z"
             fill="#5c84a7"
           />
-          {Array.from({ length: 12 }, (_, i) => (
-            <rect
-              key={i}
-              x={96 + (i % 6) * 22}
-              y={41 + Math.floor(i / 6) * 11}
-              width="21"
-              height="10"
-              fill={SHIP_CONTAINER_COLORS[i % SHIP_CONTAINER_COLORS.length]}
-            />
-          ))}
-          <path d="M235 65V29H253V65Z" fill="#fff6ce" />
+          <g className={styles.coverBob} style={{ animationDelay: "-1.2s" }}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <rect
+                key={i}
+                x={96 + (i % 6) * 22}
+                y={41 + Math.floor(i / 6) * 11}
+                width="21"
+                height="10"
+                fill={SHIP_CONTAINER_COLORS[i % SHIP_CONTAINER_COLORS.length]}
+              />
+            ))}
+          </g>
+          <path
+            d="M235 65V29H253V65Z"
+            fill="#fff6ce"
+            className={styles.coverPulse}
+            style={{ animationDelay: "-1.6s" }}
+          />
           <path
             d="M231 32h27M235 40h18M244 30V15"
             stroke="#4b395c"
@@ -708,14 +770,24 @@ export const TaskCoverIllustration = memo(function TaskCoverIllustration({
           <path fill="#f7e7f0" d="M0 0H380V100H0Z" />
           <path d="M0 100L280 0H380V100Z" fill="#eed6e4" />
           <ellipse cx="192" cy="86" rx="116" ry="9" fill="#d9b4cb" />
-          <IsometricParcel x={144} y={40} scale={1.06} colors={BOX_COLORS[3]} />
-          <IsometricParcel x={144} y={12} scale={1.02} colors={BOX_COLORS[1]} />
-          <IsometricParcel x={100} y={50} scale={0.92} colors={BOX_COLORS[2]} />
-          <IsometricParcel x={188} y={50} scale={0.94} colors={BOX_COLORS[0]} />
-          <g transform="translate(262 24)">
-            <rect width="46" height="54" rx="7" fill="#ffffff" stroke="#c889ae" strokeWidth="2" />
-            <path d="M11 17l5 5 11-11" fill="none" stroke="#309589" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-            <path d="M11 33h24M11 42h17" stroke="#b987a7" strokeWidth="3" strokeLinecap="round" />
+          <g className={styles.coverBob} style={{ animationDelay: "-0.5s" }}>
+            <IsometricParcel x={144} y={40} scale={1.06} colors={BOX_COLORS[3]} />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-1.6s" }}>
+            <IsometricParcel x={144} y={12} scale={1.02} colors={BOX_COLORS[1]} />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-2.3s" }}>
+            <IsometricParcel x={100} y={50} scale={0.92} colors={BOX_COLORS[2]} />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-0.9s" }}>
+            <IsometricParcel x={188} y={50} scale={0.94} colors={BOX_COLORS[0]} />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-1.9s" }}>
+            <g transform="translate(262 24)">
+              <rect width="46" height="54" rx="7" fill="#ffffff" stroke="#c889ae" strokeWidth="2" />
+              <path d="M11 17l5 5 11-11" fill="none" stroke="#309589" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M11 33h24M11 42h17" stroke="#b987a7" strokeWidth="3" strokeLinecap="round" />
+            </g>
           </g>
         </>
       ) : null}
@@ -740,27 +812,33 @@ export const TaskCoverIllustration = memo(function TaskCoverIllustration({
               height={bar.h}
               rx="4"
               fill={bar.fill}
+              className={styles.coverBar}
+              style={{ animationDelay: `${60 + idx * 55}ms` }}
             />
           ))}
-          <path
-            d="M118 46L146 37L174 28L202 19L230 12"
-            fill="none"
-            stroke="#e87a53"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <circle cx="230" cy="12" r="5" fill="#fff5d6" stroke="#e87a53" strokeWidth="2.5" />
-          <g transform="translate(268 38)">
-            <rect width="38" height="38" rx="10" fill="#118366" />
+          <g className={styles.coverBob} style={{ animationDelay: "-0.7s" }}>
             <path
-              d="M11 23l5-5 4 4 8-9"
+              d="M118 46L146 37L174 28L202 19L230 12"
               fill="none"
-              stroke="#e6f6ef"
-              strokeWidth="2.8"
+              stroke="#e87a53"
+              strokeWidth="3"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
+            <circle cx="230" cy="12" r="5" fill="#fff5d6" stroke="#e87a53" strokeWidth="2.5" />
+          </g>
+          <g className={styles.coverBob} style={{ animationDelay: "-1.8s" }}>
+            <g transform="translate(268 38)">
+              <rect width="38" height="38" rx="10" fill="#118366" />
+              <path
+                d="M11 23l5-5 4 4 8-9"
+                fill="none"
+                stroke="#e6f6ef"
+                strokeWidth="2.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </g>
           </g>
         </>
       ) : null}
@@ -784,20 +862,24 @@ export const TaskCoverIllustration = memo(function TaskCoverIllustration({
               height={bar.h}
               rx="3.5"
               fill={bar.fill}
+              className={styles.coverBar}
+              style={{ animationDelay: `${80 + idx * 60}ms` }}
             />
           ))}
           {/* Megaphone */}
-          <g transform="translate(106 24) rotate(-10)">
-            <path d="M10 26L56 10V52L10 36Z" fill="#7753d9" />
-            <path d="M56 10L64 8V54L56 52Z" fill="#ffca7a" />
-            <rect x="0" y="24" width="12" height="14" rx="4" fill="#4c357c" />
-            <path d="M14 37L20 55H29L22 39Z" fill="#4c357c" />
-            <path
-              d="M72 20L84 14M74 31H88M72 42L84 48"
-              stroke="#ed8a67"
-              strokeWidth="3.2"
-              strokeLinecap="round"
-            />
+          <g className={styles.coverSway} style={{ animationDelay: "-1.4s" }}>
+            <g transform="translate(106 24) rotate(-10)">
+              <path d="M10 26L56 10V52L10 36Z" fill="#7753d9" />
+              <path d="M56 10L64 8V54L56 52Z" fill="#ffca7a" />
+              <rect x="0" y="24" width="12" height="14" rx="4" fill="#4c357c" />
+              <path d="M14 37L20 55H29L22 39Z" fill="#4c357c" />
+              <path
+                d="M72 20L84 14M74 31H88M72 42L84 48"
+                stroke="#ed8a67"
+                strokeWidth="3.2"
+                strokeLinecap="round"
+              />
+            </g>
           </g>
         </>
       ) : null}
@@ -1129,6 +1211,7 @@ export const FocusPortNightScene = memo(function FocusPortNightScene({ className
       preserveAspectRatio="xMidYMax slice"
       className={cn(
         "block w-full h-full pointer-events-none select-none",
+        styles.portScene,
         className,
       )}
       aria-hidden="true"
@@ -1178,7 +1261,7 @@ export const FocusPortNightScene = memo(function FocusPortNightScene({ className
       <rect x="0" y="0" width="1160" height="300" fill={`url(#${ids.sky})`} />
 
       {/* High night stars */}
-      <g fill="#ece4ff">
+      <g fill="#ece4ff" className={styles.portStarField}>
         {geo.zenithStars.map((star, idx) => (
           <circle
             key={idx}
@@ -1192,10 +1275,18 @@ export const FocusPortNightScene = memo(function FocusPortNightScene({ className
 
       {/* Crescent moon + moonlight halo + lower stars */}
       <g transform="translate(254 -192)">
-        <circle cx="738" cy="104" r="155" fill={`url(#${ids.moonlight})`} />
-        {geo.lowerStars.map((star, idx) => (
-          <circle key={idx} cx={star.cx} cy={star.cy} r={star.r} fill="#fff5e5" />
-        ))}
+        <circle
+          cx="738"
+          cy="104"
+          r="155"
+          fill={`url(#${ids.moonlight})`}
+          className={styles.portMoonGlow}
+        />
+        <g className={styles.portStarField} style={{ animationDelay: "-2.4s" }}>
+          {geo.lowerStars.map((star, idx) => (
+            <circle key={idx} cx={star.cx} cy={star.cy} r={star.r} fill="#fff5e5" />
+          ))}
+        </g>
         <path
           d="M747 57a39 39 0 1 0 29 59 42 42 0 0 1-29-59Z"
           fill="#fff3cb"
@@ -1203,7 +1294,7 @@ export const FocusPortNightScene = memo(function FocusPortNightScene({ className
       </g>
 
       {/* Faint night clouds */}
-      <g opacity="0.1">
+      <g opacity="0.1" className={styles.portClouds}>
         <path
           fill="#ffdac0"
           d="M455 61h159l-35-3-14-4-18 1-8-2-25 3-10 3-18-1Z M578 83h95l-13-2-17 1-11-4-8 2-23 1Z M695 46h46l11-2 16-1 8-3 10 1 21-4 29 6 38 3Z M825 107l44-6 7-4 29-2 9-4 20-1 18-6 25 2 45-2 8-4 22-2 48 10 18 4 40 1v5Z"
@@ -1246,21 +1337,23 @@ export const FocusPortNightScene = memo(function FocusPortNightScene({ className
         ))}
         <path d="M520 208v-25h4v-7h2v7h6v25h10v-21h9v21zM963 210v-23h2v-9h2v9h3v23Z" />
         <path d="M556 216v-34h1v34m-5-25h9v1h-9zM532 209v-17h4v17z" />
-        {geo.cityWindows.map((win, idx) => (
-          <rect
-            key={idx}
-            x={win.x}
-            y={win.y}
-            width={win.w}
-            height="1.5"
-            fill="#ffb277"
-          />
-        ))}
+        <g className={styles.portLights} style={{ animationDelay: "-1.2s" }}>
+          {geo.cityWindows.map((win, idx) => (
+            <rect
+              key={idx}
+              x={win.x}
+              y={win.y}
+              width={win.w}
+              height="1.5"
+              fill="#ffb277"
+            />
+          ))}
+        </g>
       </g>
 
       {/* Sea & shimmering water reflections */}
       <rect x="0" y="215" width="1160" height="85" fill={`url(#${ids.sea})`} />
-      <g opacity="0.38">
+      <g opacity="0.38" className={styles.portRipples}>
         {geo.ripples.map((r, idx) => (
           <rect
             key={idx}
@@ -1291,16 +1384,18 @@ export const FocusPortNightScene = memo(function FocusPortNightScene({ className
         fill={PORT_INK}
         d="M946 211h33v-12h15v10h15v-14h17v12h7v-11h21v-16h10v8h23v13h7v-18h43v14h43v37H970l-8-13h-16Z"
       />
-      {geo.pierWindows.map((win, idx) => (
-        <rect
-          key={idx}
-          x={win.x}
-          y={win.y}
-          width={win.w}
-          height="2"
-          fill="#ffb373"
-        />
-      ))}
+      <g className={styles.portLights} style={{ animationDelay: "-2.6s" }}>
+        {geo.pierWindows.map((win, idx) => (
+          <rect
+            key={idx}
+            x={win.x}
+            y={win.y}
+            width={win.w}
+            height="2"
+            fill="#ffb373"
+          />
+        ))}
+      </g>
       <path
         fill="#50375c"
         opacity="0.58"
@@ -1308,7 +1403,7 @@ export const FocusPortNightScene = memo(function FocusPortNightScene({ className
       />
 
       {/* Container ship */}
-      <g style={{ filter: "brightness(0.78)" }}>
+      <g className={styles.portShip} style={{ filter: "brightness(0.78)" }}>
         <path d="M625 249h329l33 3-277 2Z" fill="#ffe7b6" />
         <path
           d="M645 215v-21h1v21m2-17h9v.8h-9M656 215v-9h2v9M890 173v-21h1.4v21m-6-14h13v1h-13m-2 4h14v1h-14m17 17v-26h1v26m-5-22h10v1h-10"

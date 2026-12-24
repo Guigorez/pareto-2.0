@@ -55,10 +55,12 @@ const FIELD_LABEL_CLASS =
   "grid min-w-0 gap-[7px] text-[12.5px] font-medium text-[var(--aurora-muted,#736f7e)] dark:text-white/55";
 
 const BOX_CLASS =
-  "flex h-[39px] items-center rounded-[8px] border border-[var(--aurora-line,#eae8ee)] bg-white px-3 transition-[border-color,box-shadow] focus-within:border-[#7753d9] focus-within:ring-1 focus-within:ring-[#7753d9] dark:border-white/10 dark:bg-white/[0.03]";
+  "flex h-[39px] items-center rounded-[8px] border border-[var(--aurora-line,#eae8ee)] bg-white px-3 transition-[border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[#d8d2e8] focus-within:border-[#7753d9] focus-within:shadow-[0_0_0_3px_rgba(119,83,217,0.12)] focus-within:ring-1 focus-within:ring-[#7753d9] dark:border-white/10 dark:bg-white/[0.03] dark:hover:border-white/20";
 
 const INT_INPUT_CLASS =
-  "h-[39px] w-full min-w-0 rounded-[8px] border border-[var(--aurora-line,#eae8ee)] bg-white px-3 text-right text-[13.5px] font-normal text-[#24212e] tabular-nums outline-none transition-[border-color,box-shadow] placeholder:text-[#aaa6b3] focus:border-[#7753d9] focus:ring-1 focus:ring-[#7753d9] dark:border-white/10 dark:bg-white/[0.03] dark:text-white dark:placeholder:text-white/30";
+  "h-[39px] w-full min-w-0 rounded-[8px] border border-[var(--aurora-line,#eae8ee)] bg-white px-3 text-right text-[13.5px] font-normal text-[#24212e] tabular-nums outline-none transition-[border-color,box-shadow,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] placeholder:text-[#aaa6b3] hover:border-[#d8d2e8] focus:border-[#7753d9] focus:shadow-[0_0_0_3px_rgba(119,83,217,0.12)] focus:ring-1 focus:ring-[#7753d9] dark:border-white/10 dark:bg-white/[0.03] dark:text-white dark:placeholder:text-white/30 dark:hover:border-white/20";
+
+const EASE_SMOOTH = "ease-[cubic-bezier(0.22,1,0.36,1)]";
 
 function foldText(value: string): string {
   return value
@@ -304,21 +306,21 @@ function AdsEditDayForm({
 
   return (
     <form noValidate className="flex flex-col gap-4 md:gap-[17px]" onSubmit={handleSubmit}>
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3 motion-safe:animate-enter-smooth motion-reduce:animate-none">
         <DialogTitle className="text-[20px] leading-none font-semibold tracking-[-0.025em] text-[#24212e] dark:text-white">
           Editar dia · {formatShortDate(date)}
         </DialogTitle>
         <button
           type="button"
           onClick={onClose}
-          className="-mt-1 -mr-1 flex size-8 items-center justify-center rounded-full text-[20px] leading-none text-[#8b8794] transition-colors hover:bg-black/[0.05] hover:text-[#24212e] focus-visible:ring-1 focus-visible:ring-[#7753d9] focus-visible:outline-none dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white"
+          className="-mt-1 -mr-1 flex size-8 items-center justify-center rounded-full text-[20px] leading-none text-[#8b8794] transition-[background-color,color,rotate,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-black/[0.05] hover:text-[#24212e] focus-visible:ring-1 focus-visible:ring-[#7753d9] focus-visible:outline-none motion-safe:hover:rotate-90 motion-safe:active:scale-90 motion-reduce:transform-none dark:text-white/50 dark:hover:bg-white/10 dark:hover:text-white"
           aria-label="Fechar"
         >
           ×
         </button>
       </div>
 
-      <div className="flex items-center gap-2.5 border-b border-[var(--aurora-line,#eae8ee)] pb-4">
+      <div className="flex items-center gap-2.5 border-b border-[var(--aurora-line,#eae8ee)] pb-4 [animation-delay:40ms] motion-safe:animate-enter-smooth motion-reduce:animate-none">
         <ProductThumbnail
           size="sm"
           src={campaign.imageUrl}
@@ -341,7 +343,7 @@ function AdsEditDayForm({
         <ChannelLogo meta={channelMeta} />
       </div>
 
-      <div className="grid grid-cols-2 gap-x-3 gap-y-3.5 md:grid-cols-4 md:gap-x-3.5 md:gap-y-4">
+      <div className="grid grid-cols-2 gap-x-3 gap-y-3.5 [animation-delay:75ms] motion-safe:animate-enter-smooth motion-reduce:animate-none md:grid-cols-4 md:gap-x-3.5 md:gap-y-4">
         <MoneyField
           label="Orçamento"
           name="budget"
@@ -423,32 +425,35 @@ function AdsEditDayForm({
       {error ? (
         <p
           role="alert"
-          className="text-[12px] leading-snug font-medium text-red-600 dark:text-red-400"
+          className="text-[12px] leading-snug font-medium text-red-600 [animation-delay:110ms] motion-safe:animate-enter-smooth motion-reduce:animate-none dark:text-red-400"
         >
           {error}
         </p>
       ) : (
-        <p className="text-[12px] text-[var(--aurora-muted,#736f7e)] dark:text-white/55">
+        <p className="text-[12px] text-[var(--aurora-muted,#736f7e)] [animation-delay:110ms] motion-safe:animate-enter-smooth motion-reduce:animate-none dark:text-white/55">
           Alterações salvas diretamente para {formatFullDate(date)} no canal{" "}
           {channelMeta.label}.
         </p>
       )}
 
-      <div className="flex items-center gap-2.5 pt-2 md:justify-end">
+      <div className="flex items-center gap-2.5 pt-2 [animation-delay:145ms] motion-safe:animate-enter-smooth motion-reduce:animate-none md:justify-end">
         <button
           type="button"
           onClick={onClose}
           disabled={busy}
-          className="h-10 flex-1 rounded-[8px] border border-[#e5e3ea] bg-white px-4 text-[12.5px] font-medium text-[#24212e] transition-colors hover:bg-[#f7f6fa] focus-visible:ring-1 focus-visible:ring-[#7753d9] focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 md:h-9 md:flex-none dark:border-white/10 dark:bg-transparent dark:text-white/80 dark:hover:bg-white/[0.06]"
+          className="h-10 flex-1 rounded-[8px] border border-[#e5e3ea] bg-white px-4 text-[12.5px] font-medium text-[#24212e] transition-[background-color,border-color,color,box-shadow,scale] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#f7f6fa] focus-visible:ring-1 focus-visible:ring-[#7753d9] focus-visible:outline-none motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transform-none md:h-9 md:flex-none dark:border-white/10 dark:bg-transparent dark:text-white/80 dark:hover:bg-white/[0.06]"
         >
           Cancelar
         </button>
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[8px] bg-[#7753d9] px-4 text-[12.5px] font-semibold text-white transition-colors hover:bg-[#6642c7] focus-visible:ring-2 focus-visible:ring-[#7753d9]/40 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 md:h-9 md:flex-none"
+          className={`group inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[8px] bg-[#7753d9] px-4 text-[12.5px] font-semibold text-white transition-[background-color,box-shadow,scale] duration-200 ${EASE_SMOOTH} hover:bg-[#6642c7] hover:shadow-[0_6px_18px_-6px_rgba(119,83,217,0.65)] focus-visible:ring-2 focus-visible:ring-[#7753d9]/40 focus-visible:outline-none motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none motion-reduce:transform-none md:h-9 md:flex-none`}
         >
-          <Check className="size-[15px]" aria-hidden="true" />
+          <Check
+            className={`size-[15px] transition-transform duration-200 ${EASE_SMOOTH} motion-safe:group-hover:scale-110 motion-safe:group-active:scale-90`}
+            aria-hidden="true"
+          />
           Salvar dia
         </button>
       </div>
@@ -473,9 +478,9 @@ export function AdsEditDayDialog({
       <DialogContent
         showCloseButton={false}
         aria-describedby={undefined}
-        overlayClassName="bg-[#1c1828]/35 backdrop-blur-[3px]"
+        overlayClassName={`bg-[#1c1828]/35 backdrop-blur-[3px] duration-300 ${EASE_SMOOTH} motion-reduce:duration-0`}
         style={auroraZoom && auroraZoom !== 1 ? { zoom: auroraZoom } : undefined}
-        className="max-w-[600px] gap-0 overflow-y-auto overscroll-contain rounded-[16px] border border-black/5 bg-white p-4 text-[#24212e] shadow-2xl shadow-black/20 outline-none dark:border-white/10 dark:bg-[#231f33] dark:text-white md:max-w-[600px] md:px-7 md:py-6"
+        className={`max-w-[600px] gap-0 overflow-y-auto overscroll-contain rounded-[16px] border border-black/5 bg-white p-4 text-[#24212e] shadow-2xl shadow-black/20 outline-none duration-300 ${EASE_SMOOTH} data-[state=open]:slide-in-from-bottom-1 data-[state=closed]:slide-out-to-bottom-1 motion-reduce:duration-0 dark:border-white/10 dark:bg-[#231f33] dark:text-white md:max-w-[600px] md:px-7 md:py-6`}
       >
         {open && target ? (
           <AdsEditDayForm

@@ -24,6 +24,12 @@
   --cal-src-campaign: #b84e61;
   --cal-src-decision: #118366;
 
+  /* Motion — mesma curva assinatura do Aurora Work */
+  --cal-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --cal-dur-fast: 150ms;
+  --cal-dur: 240ms;
+  --cal-dur-slow: 420ms;
+
   font-size: 14px;
   line-height: 1.45;
   letter-spacing: -0.012em;
@@ -31,6 +37,50 @@
   width: 100%;
   min-height: 100%;
   color: var(--cal-ink);
+}
+
+@keyframes calTitleIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes calSurfaceEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes calCellEnter {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes calRowEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 :global(.dark) .page,
@@ -112,6 +162,7 @@
   letter-spacing: -0.022em;
   line-height: 1.25;
   color: var(--cal-ink);
+  animation: calTitleIn 320ms var(--cal-ease) backwards;
 }
 
 .periodPair {
@@ -131,12 +182,21 @@
   border-radius: 6px;
   background: transparent;
   color: var(--cal-muted);
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .periodTool:hover {
   background: var(--cal-hover);
   color: var(--cal-purple-deep);
+  transform: translateY(-1px);
+}
+
+.periodTool:active {
+  transform: scale(0.92);
 }
 
 .todayButton {
@@ -152,12 +212,21 @@
   font-size: 12px;
   font-weight: 480;
   box-shadow: 0 1px 2px rgb(33 30 48 / 6%);
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .todayButton:hover {
   background: var(--cal-hover);
   color: var(--cal-purple-deep);
+  transform: translateY(-1px);
+}
+
+.todayButton:active {
+  transform: scale(0.96);
 }
 
 :global(.dark) .todayButton,
@@ -202,11 +271,20 @@
   line-height: 1.35;
   color: var(--cal-muted);
   white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    color var(--cal-dur-fast) var(--cal-ease),
+    box-shadow var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .viewSwitchBtn:hover {
   color: var(--cal-purple-deep);
+}
+
+.viewSwitchBtn:active {
+  transform: scale(0.96);
 }
 
 .viewSwitchBtnActive {
@@ -230,6 +308,7 @@
   border: 1px solid var(--cal-line);
   border-radius: 13px;
   overflow: hidden;
+  animation: calSurfaceEnter var(--cal-dur-slow) var(--cal-ease) backwards;
 }
 
 .columnLabel {
@@ -253,7 +332,10 @@
   gap: 3px;
   background: var(--cal-canvas);
   text-align: left;
-  transition: background-color 130ms ease, box-shadow 130ms ease;
+  transition:
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    box-shadow var(--cal-dur-fast) var(--cal-ease);
+  animation: calCellEnter 380ms var(--cal-ease) backwards;
 }
 
 .dateTile:hover {
@@ -350,11 +432,20 @@
   z-index: 1;
   pointer-events: auto;
   cursor: pointer;
-  transition: box-shadow 130ms ease;
+  transition:
+    box-shadow var(--cal-dur-fast) var(--cal-ease),
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .dateChip:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cal-event) 55%, transparent);
+  transform: translateY(-1px);
+}
+
+.dateChip:active {
+  transform: scale(0.97);
 }
 
 .dateOverflow {
@@ -393,11 +484,19 @@
   font-weight: 500;
   color: var(--cal-muted);
   padding: 3px 0;
-  transition: color 130ms ease, opacity 130ms ease;
+  transition:
+    color var(--cal-dur-fast) var(--cal-ease),
+    opacity var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .legendButton:hover {
   color: var(--cal-event);
+}
+
+.legendButton:active {
+  transform: scale(0.96);
 }
 
 .legendButtonDim {
@@ -415,6 +514,13 @@
   border-radius: 9999px;
   background: var(--cal-event);
   flex: none;
+  transition:
+    transform var(--cal-dur-fast) var(--cal-ease),
+    background-color var(--cal-dur-fast) var(--cal-ease);
+}
+
+.legendButton:hover .legendDot {
+  transform: scale(1.18);
 }
 
 /* Week planner grid */
@@ -426,6 +532,7 @@
   border: 1px solid var(--cal-line);
   border-radius: 13px;
   overflow: hidden;
+  animation: calSurfaceEnter var(--cal-dur-slow) var(--cal-ease) backwards;
 }
 
 .weekCol {
@@ -437,6 +544,10 @@
   min-height: 355px;
   gap: 7px;
   min-width: 0;
+  transition:
+    background-color var(--cal-dur) var(--cal-ease),
+    box-shadow var(--cal-dur) var(--cal-ease);
+  animation: calCellEnter 380ms var(--cal-ease) backwards;
 }
 
 .weekColActive {
@@ -454,11 +565,18 @@
   font-size: 13px;
   font-weight: 515;
   color: var(--cal-muted);
-  transition: color 130ms ease;
+  transition:
+    color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .weekHeading:hover {
   color: var(--cal-purple-deep);
+}
+
+.weekHeading:active {
+  transform: scale(0.96);
 }
 
 .weekHeading .dateNumber {
@@ -501,11 +619,20 @@
   color: var(--cal-event);
   text-align: left;
   overflow-wrap: anywhere;
-  transition: box-shadow 130ms ease, background-color 130ms ease;
+  transition:
+    box-shadow var(--cal-dur-fast) var(--cal-ease),
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .weekBlock:hover {
   box-shadow: inset 0 0 0 1px var(--cal-event);
+  transform: translateY(-1px);
+}
+
+.weekBlock:active {
+  transform: scale(0.98);
 }
 
 .weekBlockMeta {
@@ -532,12 +659,20 @@
   border-radius: 6px;
   background: transparent;
   color: var(--cal-soft);
-  transition: background-color 130ms ease, color 130ms ease;
+  transition:
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .addSlot:hover {
   background: var(--cal-hover);
   color: var(--cal-purple-deep);
+}
+
+.addSlot:active {
+  transform: scale(0.92);
 }
 
 /* Right Agenda Panel & Day view list */
@@ -551,6 +686,39 @@
   gap: 6px;
   margin-bottom: 9px;
   min-height: 30px;
+  animation: calSurfaceEnter 340ms var(--cal-ease) backwards;
+}
+
+.agendaList {
+  animation: calSurfaceEnter 360ms var(--cal-ease) backwards;
+}
+
+.agendaList > * {
+  animation: calRowEnter 380ms var(--cal-ease) backwards;
+}
+
+.agendaList > *:nth-child(1) {
+  animation-delay: 20ms;
+}
+
+.agendaList > *:nth-child(2) {
+  animation-delay: 45ms;
+}
+
+.agendaList > *:nth-child(3) {
+  animation-delay: 70ms;
+}
+
+.agendaList > *:nth-child(4) {
+  animation-delay: 95ms;
+}
+
+.agendaList > *:nth-child(5) {
+  animation-delay: 120ms;
+}
+
+.agendaList > *:nth-child(n + 6) {
+  animation-delay: 145ms;
 }
 
 .agendaPush {
@@ -595,12 +763,20 @@
   border-radius: 6px;
   background: transparent;
   color: var(--cal-muted);
-  transition: background-color 130ms ease, color 130ms ease;
+  transition:
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .agendaAddBtn:hover {
   background: var(--cal-neutral);
   color: var(--cal-ink);
+}
+
+.agendaAddBtn:active {
+  transform: scale(0.92);
 }
 
 .agendaLinkBtn {
@@ -616,25 +792,46 @@
   font-weight: 525;
   color: var(--cal-purple-deep);
   white-space: nowrap;
-  transition: background-color 130ms ease, color 130ms ease;
+  transition:
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .agendaLinkBtn:hover {
   background: var(--cal-hover);
 }
 
+.agendaLinkBtn:active {
+  transform: scale(0.96);
+}
+
 .agendaEntry {
-  width: 100%;
+  width: calc(100% + 12px);
+  margin-inline: -6px;
   display: flex;
   justify-content: flex-start;
   align-items: center;
   gap: 12px;
-  padding: 11px 0;
+  padding: 11px 6px;
   border: none;
   border-bottom: 1px solid var(--cal-line);
-  border-radius: 0;
+  border-radius: 10px;
   background: transparent;
   text-align: left;
+  transition:
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.agendaEntry:hover {
+  background: var(--cal-hover);
+}
+
+.agendaEntry:active {
+  transform: scale(0.985);
 }
 
 .agendaEntry:last-child {
@@ -650,6 +847,11 @@
   flex: none;
   background: color-mix(in srgb, var(--cal-event) 10%, var(--cal-canvas));
   color: var(--cal-event);
+  transition: transform var(--cal-dur) var(--cal-ease);
+}
+
+.agendaEntry:hover .agendaIcon {
+  transform: scale(1.06);
 }
 
 .agendaPerson {
@@ -660,6 +862,11 @@
   border-radius: 9999px;
   flex: none;
   background: color-mix(in srgb, var(--cal-event) 10%, var(--cal-canvas));
+  transition: transform var(--cal-dur) var(--cal-ease);
+}
+
+.agendaEntry:hover .agendaPerson {
+  transform: scale(1.06);
 }
 
 .agendaAvatar {
@@ -699,6 +906,7 @@
   color: var(--cal-ink);
   line-height: inherit;
   overflow-wrap: anywhere;
+  transition: color var(--cal-dur-fast) var(--cal-ease);
 }
 
 .agendaEntry:hover .agendaEntryTitle {
@@ -716,11 +924,14 @@
   margin-left: auto;
   color: var(--cal-soft);
   flex: none;
-  transition: color 130ms ease;
+  transition:
+    color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
 }
 
 .agendaEntry:hover .agendaChevron {
   color: var(--cal-purple-deep);
+  transform: translateX(2px);
 }
 
 .emptyState {
@@ -734,10 +945,12 @@
   padding: 0;
   color: var(--cal-muted);
   font-size: 13px;
+  animation: calSurfaceEnter 380ms var(--cal-ease) backwards;
 }
 
 .emptyStateIcon {
   color: var(--cal-purple);
+  animation: calRowEnter 460ms var(--cal-ease) backwards;
 }
 
 .emptyStateTitle {
@@ -759,12 +972,21 @@
   font-size: 13px;
   font-weight: 480;
   box-shadow: 0 1px 2px rgb(33 30 48 / 6%);
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color var(--cal-dur-fast) var(--cal-ease),
+    color var(--cal-dur-fast) var(--cal-ease),
+    transform var(--cal-dur-fast) var(--cal-ease);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .emptyAction:hover {
   background: var(--cal-hover);
   color: var(--cal-purple-deep);
+  transform: translateY(-1px);
+}
+
+.emptyAction:active {
+  transform: scale(0.96);
 }
 
 :global(.dark) .emptyAction,
@@ -778,6 +1000,7 @@
   background: transparent;
   padding: 0;
   min-width: 0;
+  animation: calSurfaceEnter 360ms var(--cal-ease) backwards;
 }
 
 @container (max-width: 960px) {
@@ -1171,7 +1394,7 @@
   .agendaEntry {
     gap: 12px;
     min-height: 58px;
-    padding: 12px 0;
+    padding: 12px 6px;
   }
 
   .agendaIcon,
@@ -1258,5 +1481,30 @@
 
   .todayButton {
     padding: 0 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page *,
+  .page *::before,
+  .page *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .page button:active,
+  .page button:hover {
+    transform: none !important;
+  }
+
+  .agendaEntry:hover .agendaIcon,
+  .agendaEntry:hover .agendaPerson,
+  .agendaEntry:hover .agendaChevron,
+  .legendButton:hover .legendDot {
+    transform: none !important;
   }
 }

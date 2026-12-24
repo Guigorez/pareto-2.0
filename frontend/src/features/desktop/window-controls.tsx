@@ -3,6 +3,22 @@
 import { useEffect, useState } from "react";
 import { Minus, X } from "lucide-react";
 
+import { cn } from "@/lib/utils";
+
+const captionButtonClass =
+  "group relative overflow-hidden outline-none transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:active:scale-[0.95] motion-safe:active:duration-75 motion-reduce:transition-none motion-reduce:active:scale-100";
+
+const captionGlyphClass =
+  "relative z-10 grid place-items-center transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-[1.06] motion-safe:group-active:scale-[0.86] motion-reduce:transition-none";
+
+const captionSheenClass =
+  "pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:opacity-100 motion-reduce:transition-none";
+
+const captionSheenStyle = {
+  background:
+    "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0) 70%)",
+};
+
 function invokeWindow(command: string) {
   const native = (window as Window & {
     __TAURI_INTERNALS__?: { invoke: <T>(command: string, args: object) => Promise<T> };
@@ -76,18 +92,32 @@ export function WindowControls({ tone = "theme" }: {
   return (
     <div className="pareto-window-bar" data-tone={tone === "dark" ? "dark" : undefined}>
       <div className="pareto-window-controls" role="group" aria-label="Controles da janela">
-        <button type="button" className="pareto-win-min" title="Minimizar" aria-label="Minimizar"
+        <button type="button" className={cn("pareto-win-min", captionButtonClass)} title="Minimizar" aria-label="Minimizar"
           onClick={() => void invokeWindow("minimize").catch(console.error)}>
-          <Minus aria-hidden="true" />
+          <span aria-hidden="true" className={captionSheenClass} style={captionSheenStyle} />
+          <span aria-hidden="true" className={captionGlyphClass}>
+            <Minus aria-hidden="true" />
+          </span>
         </button>
-        <button type="button" className="pareto-win-max" title={maximizeLabel}
+        <button type="button" className={cn("pareto-win-max", captionButtonClass)} title={maximizeLabel}
           aria-label={maximizeLabel} aria-pressed={maximized}
           data-maximized={maximized ? "true" : undefined} onClick={toggleMaximize}>
-          <MaximizeGlyph restored={maximized} />
+          <span aria-hidden="true" className={captionSheenClass} style={captionSheenStyle} />
+          <span aria-hidden="true" className={captionGlyphClass}>
+            <span
+              key={maximized ? "restore" : "maximize"}
+              className="grid place-items-center motion-safe:animate-pop-in"
+            >
+              <MaximizeGlyph restored={maximized} />
+            </span>
+          </span>
         </button>
-        <button type="button" className="pareto-win-close" title="Fechar janela" aria-label="Fechar janela"
+        <button type="button" className={cn("pareto-win-close", captionButtonClass)} title="Fechar janela" aria-label="Fechar janela"
           onClick={() => void invokeWindow("close").catch(console.error)}>
-          <X aria-hidden="true" />
+          <span aria-hidden="true" className={captionSheenClass} style={captionSheenStyle} />
+          <span aria-hidden="true" className={captionGlyphClass}>
+            <X aria-hidden="true" />
+          </span>
         </button>
       </div>
     </div>

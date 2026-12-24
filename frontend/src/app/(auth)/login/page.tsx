@@ -31,7 +31,9 @@ const clerkAppearance = {
     dividerText: styles.clerkDividerText,
     formFieldLabel: styles.clerkLabel,
     formFieldInput: styles.clerkInput,
+    formFieldErrorText: styles.clerkErrorText,
     formButtonPrimary: styles.clerkPrimaryButton,
+    alert: styles.clerkAlert,
     footer: styles.clerkFooter,
     footerAction: styles.clerkFooterAction,
     footerActionText: styles.clerkFooterActionText,
@@ -100,7 +102,7 @@ export default function LoginPage() {
           <div className={styles.formArea}>
             <div className={styles.authBlock}>
               <p className={styles.formEyebrow}>Acesso ao workspace</p>
-              <AuroraPageTransition className={styles.cardWrap}>
+              <AuroraPageTransition className={styles.cardWrap} delay={0.08}>
                 <SignIn
                   routing="hash"
                   forceRedirectUrl={mobile ? "/home" : "/vendas"}

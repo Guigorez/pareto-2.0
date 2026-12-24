@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useState, useMemo, useEffect, useDeferredValue } from "react";
+import { Suspense, useState, useMemo, useEffect, useDeferredValue, type CSSProperties } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -1030,7 +1030,7 @@ function FinancePostingsContent() {
                                 </div>
 
                                 <div role="rowgroup">
-                                    {paginatedPostings.map((posting) => {
+                                    {paginatedPostings.map((posting, rowIndex) => {
                                         const status = getStatusSemantic(posting);
                                         const derived = derivedById.get(posting.id);
                                         const due = derived?.formattedDueDate ?? formatDueDate(posting.due_date);
@@ -1048,6 +1048,7 @@ function FinancePostingsContent() {
                                                 tabIndex={0}
                                                 aria-selected={isSelected}
                                                 className={cn(styles.row, isSelected && styles.rowSelected)}
+                                                style={{ "--row-index": Math.min(rowIndex, 10) } as CSSProperties}
                                                 onClick={() => handleSelectPosting(posting)}
                                                 onKeyDown={(e) => {
                                                     if (e.target !== e.currentTarget) return;
@@ -1160,7 +1161,7 @@ function FinancePostingsContent() {
 
                             {/* Cartões móveis */}
                             <div className={styles.cardList}>
-                                {paginatedPostings.map((posting) => {
+                                {paginatedPostings.map((posting, rowIndex) => {
                                     const status = getStatusSemantic(posting);
                                     const derived = derivedById.get(posting.id);
                                     const due = derived?.formattedDueDate ?? formatDueDate(posting.due_date);
@@ -1177,6 +1178,7 @@ function FinancePostingsContent() {
                                             key={`mob-posting-${posting.id}`}
                                             tabIndex={0}
                                             className={cn(styles.card, isSelected && styles.cardSelected)}
+                                            style={{ "--row-index": Math.min(rowIndex, 10) } as CSSProperties}
                                             onClick={() => handleSelectPosting(posting)}
                                             onKeyDown={(e) => {
                                                 if (e.target !== e.currentTarget) return;

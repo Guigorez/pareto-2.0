@@ -71,6 +71,10 @@ const fmtBrl = (v: number) =>
 const fmtUsd = (v: number) =>
     new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' }).format(v);
 
+const TACTILE_TRANSITION = {
+    transition: 'transform 180ms cubic-bezier(0.22,1,0.36,1), background-color 180ms cubic-bezier(0.22,1,0.36,1), color 180ms cubic-bezier(0.22,1,0.36,1), border-color 180ms cubic-bezier(0.22,1,0.36,1), box-shadow 180ms cubic-bezier(0.22,1,0.36,1), opacity 180ms cubic-bezier(0.22,1,0.36,1)',
+} as const;
+
 function clampPercentInput(raw: string): number {
     let value = Number(raw);
     if (!Number.isFinite(value) || value < 0) value = 0;
@@ -367,7 +371,7 @@ export function OperationFinanceiro({
     const remainingBrl = totalBrl - paidBrl;
 
     return (
-        <div className="mx-auto w-full max-w-[1480px] font-sans animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div className="mx-auto w-full max-w-[1480px] font-sans animate-in fade-in slide-in-from-bottom-2 duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
             <div className={styles.financeLayout}>
                 <section className="min-w-0">
                     <div className={cn(styles.sectionTop, 'flex-wrap')}>
@@ -381,9 +385,10 @@ export function OperationFinanceiro({
                                 <button
                                     type="button"
                                     onClick={onOpenVoyage}
-                                    className={styles.inlineLink}
+                                    style={TACTILE_TRANSITION}
+                                    className={cn(styles.inlineLink, 'group motion-safe:active:scale-[0.97]')}
                                 >
-                                    Embarque <span aria-hidden="true">↗</span>
+                                    Embarque <span aria-hidden="true" className="inline-block transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5 motion-reduce:transform-none">↗</span>
                                 </button>
                             )}
                             {onSaveFinanceiro && isDirty && (
@@ -391,7 +396,7 @@ export function OperationFinanceiro({
                                     type="button"
                                     onClick={onSaveFinanceiro}
                                     disabled={savingFinanceiro}
-                                    className="inline-flex h-8 max-sm:h-10 items-center gap-1.5 rounded-lg bg-[#7753d9] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#6845c4] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#8b6ee6] dark:hover:bg-[#9b82ee]"
+                                    className="inline-flex h-8 max-sm:h-10 items-center gap-1.5 rounded-lg bg-[#7753d9] px-3 text-xs font-semibold text-white transition-[background-color,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-[#6845c4] motion-safe:animate-enter-smooth motion-safe:active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#8b6ee6] dark:hover:bg-[#9b82ee] motion-reduce:animate-none motion-reduce:transform-none"
                                 >
                                     {savingFinanceiro ? (
                                         <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -419,14 +424,15 @@ export function OperationFinanceiro({
                                         aria-expanded={isOpen}
                                         aria-controls={editorId}
                                         onClick={() => setExpandedPayment(isOpen ? null : row.id)}
-                                        className={styles.paymentRow}
+                                        style={TACTILE_TRANSITION}
+                                        className={cn(styles.paymentRow, 'group motion-safe:active:scale-[0.997]')}
                                     >
-                                        <span className={cn(styles.paymentIcon, row.toneClass)}>
+                                        <span className={cn(styles.paymentIcon, row.toneClass, 'transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-safe:group-hover:scale-105 motion-reduce:transform-none')}>
                                             <Icon size={19} aria-hidden="true" />
                                         </span>
 
                                         <span className={styles.paymentMeta}>
-                                            <b>{row.title}</b>
+                                            <b className="transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">{row.title}</b>
                                             <small>
                                                 {weekDateLabel
                                                     ? `Semana de ${weekDateLabel}`
@@ -437,6 +443,7 @@ export function OperationFinanceiro({
                                         <span
                                             className={cn(
                                                 styles.paymentStatus,
+                                                'transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]',
                                                 isPaid
                                                     ? styles.paymentStatusPaid
                                                     : styles.paymentStatusScheduled,
@@ -446,7 +453,7 @@ export function OperationFinanceiro({
                                         </span>
 
                                         <span className={styles.paymentRight}>
-                                            <b>{fmtBrl(row.installment.amountBrl)}</b>
+                                            <b className="transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]">{fmtBrl(row.installment.amountBrl)}</b>
                                             <small>
                                                 {row.installment.amountUsd != null
                                                     ? fmtUsd(row.installment.amountUsd)
@@ -456,64 +463,71 @@ export function OperationFinanceiro({
 
                                         <ChevronRight
                                             className={cn(
-                                                'size-4 shrink-0 text-[#a29db0] transition-transform dark:text-[#8f88a6]',
+                                                'size-4 shrink-0 text-[#a29db0] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:text-[#8f88a6]',
                                                 isOpen && 'rotate-90',
                                             )}
                                             aria-hidden="true"
                                         />
                                     </button>
 
-                                    {isOpen && (
-                                        <div
-                                            id={editorId}
-                                            className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-[#eae8ee] bg-[#fcfbfd] p-3 dark:border-[#2a2736] dark:bg-white/[0.02] sm:ml-[54px] sm:grid-cols-2"
-                                        >
-                                            {row.percentValue != null && row.onPercentChange && (
+                                    <div
+                                        id={editorId}
+                                        aria-hidden={!isOpen}
+                                        inert={!isOpen}
+                                        className={cn(
+                                            'grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+                                            isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
+                                        )}
+                                    >
+                                        <div className="min-h-0 overflow-hidden">
+                                            <div className="mb-4 grid grid-cols-1 gap-3 rounded-xl border border-[#eae8ee] bg-[#fcfbfd] p-3 dark:border-[#2a2736] dark:bg-white/[0.02] sm:ml-[54px] sm:grid-cols-2">
+                                                {row.percentValue != null && row.onPercentChange && (
+                                                    <label className="grid gap-1.5">
+                                                        <span className="text-[11px] font-medium text-[#736f7e] dark:text-[#b1abc0]">
+                                                            Percentual
+                                                            {row.percentLabel ? ` · ${row.percentLabel}` : ''}
+                                                        </span>
+                                                        <span className="relative flex items-center">
+                                                            <Input
+                                                                type="number"
+                                                                min="0"
+                                                                max="100"
+                                                                step="0.1"
+                                                                value={row.percentValue}
+                                                                onChange={(e) =>
+                                                                    row.onPercentChange?.(e.target.value)
+                                                                }
+                                                                className="h-9 w-full rounded-lg border-[#eae8ee] bg-white px-3 pr-8 text-xs font-mono tabular-nums text-[#24212e] transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:border-[#2a2736] dark:bg-white/[0.03] dark:text-[#f1edf9]"
+                                                            />
+                                                            <span className="pointer-events-none absolute right-3 text-[11px] font-medium text-[#8a8696] dark:text-[#a099b4]">
+                                                                %
+                                                            </span>
+                                                        </span>
+                                                    </label>
+                                                )}
+
                                                 <label className="grid gap-1.5">
                                                     <span className="text-[11px] font-medium text-[#736f7e] dark:text-[#b1abc0]">
-                                                        Percentual
-                                                        {row.percentLabel ? ` · ${row.percentLabel}` : ''}
+                                                        Data prevista
                                                     </span>
-                                                    <span className="relative flex items-center">
-                                                        <Input
-                                                            type="number"
-                                                            min="0"
-                                                            max="100"
-                                                            step="0.1"
-                                                            value={row.percentValue}
-                                                            onChange={(e) =>
-                                                                row.onPercentChange?.(e.target.value)
-                                                            }
-                                                            className="h-9 w-full rounded-lg border-[#eae8ee] bg-white px-3 pr-8 text-xs font-mono tabular-nums text-[#24212e] dark:border-[#2a2736] dark:bg-white/[0.03] dark:text-[#f1edf9]"
-                                                        />
-                                                        <span className="pointer-events-none absolute right-3 text-[11px] font-medium text-[#8a8696] dark:text-[#a099b4]">
-                                                            %
-                                                        </span>
-                                                    </span>
+                                                    <Input
+                                                        type="date"
+                                                        value={row.dateValue}
+                                                        onChange={(e) => row.onDateChange(e.target.value)}
+                                                        className="h-9 w-full rounded-lg border-[#eae8ee] bg-white px-3 text-xs font-mono tabular-nums text-[#24212e] transition-[border-color,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none dark:border-[#2a2736] dark:bg-white/[0.03] dark:text-[#f1edf9]"
+                                                    />
                                                 </label>
-                                            )}
 
-                                            <label className="grid gap-1.5">
-                                                <span className="text-[11px] font-medium text-[#736f7e] dark:text-[#b1abc0]">
-                                                    Data prevista
-                                                </span>
-                                                <Input
-                                                    type="date"
-                                                    value={row.dateValue}
-                                                    onChange={(e) => row.onDateChange(e.target.value)}
-                                                    className="h-9 w-full rounded-lg border-[#eae8ee] bg-white px-3 text-xs font-mono tabular-nums text-[#24212e] dark:border-[#2a2736] dark:bg-white/[0.03] dark:text-[#f1edf9]"
-                                                />
-                                            </label>
-
-                                            <p className="text-[11px] leading-relaxed text-[#8a8696] dark:text-[#a099b4] sm:col-span-2">
-                                                Base: {row.installment.basisLabel} · Semana do caixa:{' '}
-                                                {row.installment.cashWeek != null
-                                                    ? `Semana ${row.installment.cashWeek}`
-                                                    : 'sem data'}{' '}
-                                                · {LOCAL_ASSUMPTION_BADGE}
-                                            </p>
+                                                <p className="text-[11px] leading-relaxed text-[#8a8696] dark:text-[#a099b4] sm:col-span-2">
+                                                    Base: {row.installment.basisLabel} · Semana do caixa:{' '}
+                                                    {row.installment.cashWeek != null
+                                                        ? `Semana ${row.installment.cashWeek}`
+                                                        : 'sem data'}{' '}
+                                                    · {LOCAL_ASSUMPTION_BADGE}
+                                                </p>
+                                            </div>
                                         </div>
-                                    )}
+                                    </div>
                                 </div>
                             );
                         })}

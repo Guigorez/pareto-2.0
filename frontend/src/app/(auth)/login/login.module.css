@@ -1,4 +1,7 @@
 .page {
+  /* Curva de entrada/estado do login: saída rápida e acomodação longa. */
+  --login-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --login-ease-press: cubic-bezier(0.4, 0, 0.2, 1);
   position: relative;
   box-sizing: border-box;
   width: 100%;
@@ -187,9 +190,16 @@
   line-height: 1;
   cursor: pointer;
   transition:
-    background-color 160ms var(--aurora-ease, ease),
-    color 160ms var(--aurora-ease, ease),
-    box-shadow 160ms var(--aurora-ease, ease);
+    background-color 220ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    color 220ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 260ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 180ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.themeOption:active {
+  transform: scale(0.94);
+  transition-duration: 90ms;
+  transition-timing-function: var(--login-ease-press, cubic-bezier(0.4, 0, 0.2, 1));
 }
 
 .themeOption svg {
@@ -206,6 +216,11 @@
   background: var(--aurora-tint, #f0ebff);
   color: var(--aurora-deep, #6842c2);
   box-shadow: 0 1px 2px rgba(39, 35, 54, 0.08);
+  transform: scale(1.02);
+}
+
+.themeOption[aria-pressed="true"]:active {
+  transform: scale(0.95);
 }
 
 .themeOption:focus-visible {
@@ -328,13 +343,29 @@
   font-weight: 500 !important;
   box-shadow: none !important;
   transition:
-    background-color 160ms var(--aurora-ease, ease),
-    border-color 160ms var(--aurora-ease, ease) !important;
+    background-color 220ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    border-color 220ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 280ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 200ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) !important;
 }
 
 .clerkSocialButton:hover {
   background: var(--aurora-hover, #f6f5fa) !important;
   border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 32%, var(--aurora-line, #eae8ee)) !important;
+  box-shadow: 0 8px 18px -14px rgba(39, 35, 54, 0.42) !important;
+  transform: translateY(-1px);
+}
+
+.clerkSocialButton:active {
+  transform: translateY(0) scale(0.985);
+  box-shadow: 0 1px 2px rgba(39, 35, 54, 0.08) !important;
+  transition-duration: 90ms !important;
+  transition-timing-function: var(--login-ease-press, cubic-bezier(0.4, 0, 0.2, 1)) !important;
+}
+
+.clerkSocialButton:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aurora-purple, #7753d9) 60%, transparent);
+  outline-offset: 2px;
 }
 
 .clerkSocialText {
@@ -390,19 +421,74 @@
   font-size: 14px !important;
   box-shadow: none !important;
   transition:
-    border-color 160ms var(--aurora-ease, ease),
-    box-shadow 160ms var(--aurora-ease, ease) !important;
+    border-color 220ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    background-color 220ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 280ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 200ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) !important;
 }
 
 .clerkInput::placeholder {
   color: var(--aurora-soft, #8a8696) !important;
+  transition: color 200ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) !important;
+}
+
+.clerkInput:hover {
+  border-color: color-mix(in srgb, var(--aurora-purple, #7753d9) 30%, var(--aurora-line, #eae8ee)) !important;
+}
+
+.clerkInput:hover:not(:focus) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px -10px rgba(39, 35, 54, 0.35) !important;
 }
 
 .clerkInput:focus,
 .clerkInput:focus-visible {
   border-color: var(--aurora-purple, #7753d9) !important;
   outline: none !important;
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--aurora-purple, #7753d9) 20%, transparent) !important;
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--aurora-purple, #7753d9) 20%, transparent),
+    0 10px 22px -16px color-mix(in srgb, var(--aurora-purple, #7753d9) 55%, transparent) !important;
+}
+
+.clerkInput:focus::placeholder {
+  color: color-mix(in srgb, var(--aurora-soft, #8a8696) 70%, transparent) !important;
+}
+
+.clerkInput[aria-invalid="true"] {
+  border-color: color-mix(in srgb, #d0455a 70%, var(--aurora-line, #eae8ee)) !important;
+}
+
+.clerkInput[aria-invalid="true"]:focus,
+.clerkInput[aria-invalid="true"]:focus-visible {
+  border-color: #d0455a !important;
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, #d0455a 22%, transparent),
+    0 10px 22px -16px color-mix(in srgb, #d0455a 50%, transparent) !important;
+}
+
+.clerkErrorText,
+.clerkAlert {
+  color: #c23a50 !important;
+  font-size: 12.5px !important;
+  line-height: 1.4 !important;
+}
+
+.clerkAlert {
+  border: 1px solid color-mix(in srgb, #d0455a 28%, transparent) !important;
+  border-radius: 10px !important;
+  background: color-mix(in srgb, #d0455a 9%, var(--aurora-canvas, #fff)) !important;
+  padding: 10px 12px !important;
+}
+
+:global(.dark) .clerkErrorText {
+  color: #ff9aa9 !important;
+}
+
+:global(.dark) .clerkAlert {
+  color: #ffb3bf !important;
+  border-color: color-mix(in srgb, #ff8a9b 30%, transparent) !important;
+  background: color-mix(in srgb, #ff8a9b 12%, var(--aurora-canvas, #242132)) !important;
 }
 
 .clerkPrimaryButton {
@@ -414,15 +500,31 @@
   font-family: inherit !important;
   font-size: 14px !important;
   font-weight: 500 !important;
-  box-shadow: 0 1px 2px rgba(39, 35, 54, 0.14) !important;
+  box-shadow:
+    0 1px 2px rgba(39, 35, 54, 0.14),
+    0 10px 22px -14px color-mix(in srgb, var(--aurora-deep, #6842c2) 65%, transparent) !important;
   transition:
-    filter 160ms var(--aurora-ease, ease),
-    box-shadow 160ms var(--aurora-ease, ease) !important;
+    filter 220ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    box-shadow 280ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    transform 200ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) !important;
 }
 
 .clerkPrimaryButton:hover {
+  filter: brightness(1.03);
+  transform: translateY(-1px);
+  box-shadow:
+    0 2px 4px rgba(39, 35, 54, 0.16),
+    0 14px 26px -14px color-mix(in srgb, var(--aurora-deep, #6842c2) 70%, transparent) !important;
+}
+
+.clerkPrimaryButton:active {
   filter: brightness(0.97);
-  box-shadow: 0 2px 8px rgba(39, 35, 54, 0.18) !important;
+  transform: translateY(0) scale(0.985);
+  box-shadow:
+    0 1px 2px rgba(39, 35, 54, 0.16),
+    0 4px 10px -8px color-mix(in srgb, var(--aurora-deep, #6842c2) 60%, transparent) !important;
+  transition-duration: 90ms !important;
+  transition-timing-function: var(--login-ease-press, cubic-bezier(0.4, 0, 0.2, 1)) !important;
 }
 
 .clerkPrimaryButton:focus-visible {
@@ -442,11 +544,21 @@
   color: var(--aurora-deep, #6842c2) !important;
   font-weight: 500 !important;
   text-decoration: none !important;
+  text-underline-offset: 3px;
+  transition:
+    color 200ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+    text-decoration-color 200ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) !important;
 }
 
 .clerkLink:hover {
   text-decoration: underline !important;
   text-underline-offset: 3px;
+}
+
+.clerkLink:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--aurora-purple, #7753d9) 60%, transparent);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 .clerkFooter {
@@ -529,10 +641,184 @@
   }
 }
 
+@keyframes loginSceneSettle {
+  from {
+    opacity: 0;
+    transform: scale(1.045);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes loginRise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes loginRiseSoft {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes loginFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes loginPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 4px, 0) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes loginErrorIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes loginBadgePulse {
+  0%,
+  100% {
+    opacity: 0.72;
+    box-shadow: 0 0 6px rgba(255, 184, 116, 0.55);
+  }
+  50% {
+    opacity: 1;
+    box-shadow: 0 0 12px rgba(255, 184, 116, 0.9);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .page,
   .shell {
-    transition: background-color 300ms var(--aurora-ease, ease);
+    transition: background-color 340ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+
+  .authPanel {
+    transition:
+      background-color 340ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)),
+      color 340ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1));
+  }
+
+  /* Paisagem: assentamento lento + entrada escalonada do texto editorial. */
+  .scene {
+    animation: loginSceneSettle 1200ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  }
+
+  .sceneBadge {
+    animation: loginRiseSoft 650ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) 140ms backwards;
+  }
+
+  .sceneBadgeDot {
+    animation: loginBadgePulse 2800ms ease-in-out 800ms infinite;
+  }
+
+  .sceneEyebrow {
+    animation: loginRise 650ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) 200ms backwards;
+  }
+
+  .sceneTitle {
+    animation: loginRise 800ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) 290ms backwards;
+  }
+
+  .sceneCopy {
+    animation: loginRise 800ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) 410ms backwards;
+  }
+
+  /* Coluna de acesso: cabeçalho, eyebrow, card e rodapé em cascata. */
+  .authHeader {
+    animation: loginRiseSoft 650ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) 60ms backwards;
+  }
+
+  .formEyebrow {
+    animation: loginRiseSoft 650ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) 170ms backwards;
+  }
+
+  .footer {
+    animation: loginFade 700ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) 520ms backwards;
+  }
+
+  /* Blocos internos do Clerk entram em sequência, sem tocar no cardWrap. */
+  .clerkMain > * {
+    animation: loginRiseSoft 640ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  }
+
+  .clerkMain > :nth-child(1) {
+    animation-delay: 140ms;
+  }
+
+  .clerkMain > :nth-child(2) {
+    animation-delay: 200ms;
+  }
+
+  .clerkMain > :nth-child(3) {
+    animation-delay: 260ms;
+  }
+
+  .clerkMain > :nth-child(4) {
+    animation-delay: 320ms;
+  }
+
+  .clerkMain > :nth-child(5) {
+    animation-delay: 380ms;
+  }
+
+  .clerkMain > :nth-child(6) {
+    animation-delay: 440ms;
+  }
+
+  .clerkMain > :nth-child(n + 7) {
+    animation-delay: 500ms;
+  }
+
+  .clerkLastUsedBadge {
+    animation: loginPop 380ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) 460ms backwards;
+  }
+
+  /* Erros/alertas surgem suavemente sempre que o estado muda. */
+  .clerkErrorText,
+  .clerkAlert {
+    animation: loginErrorIn 280ms var(--login-ease, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page,
+  .page *,
+  .page *::before,
+  .page *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
 

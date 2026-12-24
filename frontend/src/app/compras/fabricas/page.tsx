@@ -3,6 +3,7 @@
 import React, { Suspense, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Boxes, DraftingCompass, Factory, MessageSquare, Plus } from 'lucide-react'
 import {
     FactoriesExplorer,
@@ -20,12 +21,16 @@ const FACTORIES_TABS = [
 type FactoriesTabId = (typeof FACTORIES_TABS)[number]['id']
 type Currency = 'brl' | 'usd'
 
+const EASE_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1]
+
 function FactoriesContent() {
     const router = useRouter()
     const searchParams = useSearchParams()
     const auroraScale = useAuroraViewportScale()
     const explorerRef = useRef<FactoriesExplorerHandle>(null)
     const [currency, setCurrency] = useState<Currency>('brl')
+    const reducedMotion = useReducedMotion() ?? false
+    const tapMotion = reducedMotion ? undefined : { scale: 0.97 }
 
     const rawTab = (searchParams.get('tab') || 'fabricas').toLowerCase()
     const currentTab: FactoriesTabId = rawTab === 'moldes' ? 'moldes' : 'fabricas'
@@ -50,7 +55,12 @@ function FactoriesContent() {
                 </div>
                 <div className={styles.coastScrim} aria-hidden="true" />
 
-                <div className={styles.coastCopy}>
+                <motion.div
+                    className={styles.coastCopy}
+                    initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: reducedMotion ? 0 : 0.45, ease: EASE_OUT }}
+                >
                     <div className={styles.coastTitle}>
                         <h1>Fábricas</h1>
                         <span className={styles.coastDivider} aria-hidden="true" />
@@ -77,8 +87,9 @@ function FactoriesContent() {
                                     role="group"
                                     aria-label="Moeda de exibição dos custos"
                                 >
-                                    <button
+                                    <motion.button
                                         type="button"
+                                        whileTap={tapMotion}
                                         className={cn(
                                             styles.currencyBtn,
                                             currency === 'brl' && styles.currencyBtnActive,
@@ -87,9 +98,10 @@ function FactoriesContent() {
                                         onClick={() => setCurrency('brl')}
                                     >
                                         R$
-                                    </button>
-                                    <button
+                                    </motion.button>
+                                    <motion.button
                                         type="button"
+                                        whileTap={tapMotion}
                                         className={cn(
                                             styles.currencyBtn,
                                             currency === 'usd' && styles.currencyBtnActive,
@@ -98,21 +110,22 @@ function FactoriesContent() {
                                         onClick={() => setCurrency('usd')}
                                     >
                                         US$
-                                    </button>
+                                    </motion.button>
                                 </div>
 
-                                <button
+                                <motion.button
                                     type="button"
+                                    whileTap={tapMotion}
                                     onClick={() => explorerRef.current?.openCreate()}
                                     className={cn(styles.coastButton, styles.coastButtonPrimary)}
                                 >
                                     <Plus className="size-[15px]" aria-hidden="true" />
                                     <span>Nova Fábrica</span>
-                                </button>
+                                </motion.button>
                             </>
                         )}
                     </div>
-                </div>
+                </motion.div>
             </header>
 
             <div className={styles.impBody}>
@@ -126,55 +139,67 @@ function FactoriesContent() {
                             const Icon = tab.icon
                             const isActive = currentTab === tab.id
                             return (
-                                <button
+                                <motion.button
                                     key={tab.id}
                                     type="button"
                                     role="tab"
                                     id={`factories-tab-${tab.id}`}
                                     aria-selected={isActive}
                                     aria-controls={`factories-panel-${tab.id}`}
+                                    whileTap={tapMotion}
                                     className={cn(styles.inlineTab, isActive && styles.inlineTabActive)}
                                     onClick={() => handleTabChange(tab.id)}
                                 >
                                     <Icon className="size-4 shrink-0" aria-hidden="true" />
                                     <span>{tab.label}</span>
-                                </button>
+                                </motion.button>
                             )
                         })}
                     </div>
                 </div>
 
-                {currentTab === 'fabricas' ? (
-                    <div
+                <AnimatePresence mode="wait" initial={false}>
+                    <motion.div
+                        key={currentTab}
                         role="tabpanel"
-                        id="factories-panel-fabricas"
-                        aria-labelledby="factories-tab-fabricas"
-                        className="animate-page-enter min-w-0"
+                        id={`factories-panel-${currentTab}`}
+                        aria-labelledby={`factories-tab-${currentTab}`}
+                        className={cn('min-w-0', currentTab === 'moldes' && 'pt-5')}
+                        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={
+                            reducedMotion
+                                ? { opacity: 0, transition: { duration: 0 } }
+                                : {
+                                      opacity: 0,
+                                      y: -6,
+                                      transition: { duration: 0.14, ease: EASE_OUT },
+                                  }
+                        }
+                        transition={{
+                            duration: reducedMotion ? 0 : 0.36,
+                            ease: EASE_OUT,
+                        }}
                     >
-                        <FactoriesExplorer
-                            key="fabricas"
-                            ref={explorerRef}
-                            initialTab="products"
-                            hideHeader
-                            currency={currency}
-                        />
-                    </div>
-                ) : (
-                    <div
-                        role="tabpanel"
-                        id="factories-panel-moldes"
-                        aria-labelledby="factories-tab-moldes"
-                        className="animate-page-enter min-w-0 pt-5"
-                    >
-                        <FactoriesExplorer
-                            key="moldes"
-                            ref={explorerRef}
-                            initialTab="molds"
-                            hideHeader
-                            currency={currency}
-                        />
-                    </div>
-                )}
+                        {currentTab === 'fabricas' ? (
+                            <FactoriesExplorer
+                                key="fabricas"
+                                ref={explorerRef}
+                                initialTab="products"
+                                hideHeader
+                                currency={currency}
+                            />
+                        ) : (
+                            <FactoriesExplorer
+                                key="moldes"
+                                ref={explorerRef}
+                                initialTab="molds"
+                                hideHeader
+                                currency={currency}
+                            />
+                        )}
+                    </motion.div>
+                </AnimatePresence>
             </div>
         </div>
     )

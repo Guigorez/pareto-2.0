@@ -981,7 +981,9 @@ export function AuroraCalendar() {
 
       <div className={styles.body}>
         <div className={styles.calendarTop}>
-          <h2 className={styles.periodTitle}>{periodTitle}</h2>
+          <h2 key={`${view}-${periodTitle}`} className={styles.periodTitle}>
+            {periodTitle}
+          </h2>
           <div className={styles.periodPair}>
             <button
               type="button"
@@ -1048,13 +1050,17 @@ export function AuroraCalendar() {
 
         {view === "week" ? (
           <section aria-label="Planejamento semanal">
-            <div className={styles.plannerWeek}>
-              {weekDays.map((day) => {
+            <div
+              key={`week-${weekDays[0]?.key ?? selectedDateKey}`}
+              className={styles.plannerWeek}
+            >
+              {weekDays.map((day, index) => {
                 const dayItems = itemsByDay.get(day.key) ?? []
                 return (
                   <div
                     key={day.key}
                     className={cn(styles.weekCol, day.isSelected && styles.weekColActive)}
+                    style={{ animationDelay: `${Math.min(index * 12, 84)}ms` }}
                   >
                     <button
                       type="button"
@@ -1107,14 +1113,17 @@ export function AuroraCalendar() {
             {/* Left Column: Month Grid OR Focused Day Schedule */}
             {view === "month" ? (
               <section aria-label="Grade mensal">
-                <div className={styles.plannerGrid}>
+                <div
+                  key={`${selectedDate.getFullYear()}-${selectedDate.getMonth()}`}
+                  className={styles.plannerGrid}
+                >
                   {WEEKDAYS_MON_FIRST.map((dayLabel) => (
                     <div key={dayLabel} className={styles.columnLabel}>
                       {dayLabel}
                     </div>
                   ))}
 
-                  {monthCells.map((cell) => {
+                  {monthCells.map((cell, index) => {
                     const dayItems = itemsByDay.get(cell.key) ?? []
                     const grouped = SOURCE_ORDER.map((key) => ({
                       key,
@@ -1133,6 +1142,7 @@ export function AuroraCalendar() {
                           !cell.inMonth && styles.dateTileSpill,
                           cell.isSelected && styles.dateTileSelected,
                         )}
+                        style={{ animationDelay: `${Math.min(index * 12, 180)}ms` }}
                       >
                         <button
                           type="button"
@@ -1211,7 +1221,11 @@ export function AuroraCalendar() {
                 {renderSourceLegend()}
               </section>
             ) : (
-              <section className={styles.dayScheduleCard} aria-label="Agenda do dia">
+              <section
+                key={`day-${selectedDateKey}`}
+                className={styles.dayScheduleCard}
+                aria-label="Agenda do dia"
+              >
                 <div className={styles.agendaHeader}>
                   <h3 className={styles.agendaTitle}>Agenda do dia</h3>
                   <span className={styles.agendaPush} aria-hidden="true" />
@@ -1227,7 +1241,9 @@ export function AuroraCalendar() {
                 </div>
 
                 {selectedDayItems.length > 0 ? (
-                  <div>{selectedDayItems.map((item) => renderAgendaEntry(item, false))}</div>
+                  <div key={selectedDateKey} className={styles.agendaList}>
+                    {selectedDayItems.map((item) => renderAgendaEntry(item, false))}
+                  </div>
                 ) : (
                   <div className={styles.emptyState}>
                     <CalendarCheck size={27} className={styles.emptyStateIcon} aria-hidden="true" />
@@ -1264,7 +1280,9 @@ export function AuroraCalendar() {
                   </div>
 
                   {selectedDayItems.length > 0 ? (
-                    <div>{selectedDayItems.map((item) => renderAgendaEntry(item, false))}</div>
+                    <div key={selectedDateKey} className={styles.agendaList}>
+                      {selectedDayItems.map((item) => renderAgendaEntry(item, false))}
+                    </div>
                   ) : (
                     <div className={styles.emptyState}>
                       <CalendarCheck
@@ -1291,7 +1309,9 @@ export function AuroraCalendar() {
                   </div>
 
                   {upcomingItems.length > 0 ? (
-                    <div>{upcomingItems.map((item) => renderAgendaEntry(item, true))}</div>
+                    <div key={`upcoming-${selectedDateKey}`} className={styles.agendaList}>
+                      {upcomingItems.map((item) => renderAgendaEntry(item, true))}
+                    </div>
                   ) : (
                     <div className={styles.emptyState}>
                       <CalendarCheck

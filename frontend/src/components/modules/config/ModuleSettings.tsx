@@ -19,6 +19,10 @@ import {
 } from '@/components/modules/config/settings-status'
 import mobile from './admin-mobile.module.css'
 
+const PARETO_EASE_CLASS = 'ease-[cubic-bezier(0.22,1,0.36,1)]'
+const tactilePressClass = `transition-[background-color,color,border-color,box-shadow,transform,opacity] duration-200 ${PARETO_EASE_CLASS} active:scale-[0.97]`
+const cardEntranceClass = `transition-shadow duration-300 ${PARETO_EASE_CLASS} hover:shadow-sm motion-safe:animate-slide-up`
+
 export function ModuleSettings() {
     const { t } = useTranslation()
     const { data: configs, isLoading } = useAppConfigs()
@@ -79,7 +83,7 @@ export function ModuleSettings() {
 
     if (isLoading) {
         return (
-            <div className="flex flex-col items-center justify-center p-16 gap-3">
+            <div className="flex flex-col items-center justify-center p-16 gap-3 motion-safe:animate-enter-smooth">
                 <Spinner size="lg" variant="muted" />
                 <p className="text-xs text-muted-foreground">Carregando parâmetros dos módulos...</p>
             </div>
@@ -93,7 +97,7 @@ export function ModuleSettings() {
     return (
         <div className={cn("space-y-6", mobile.root)}>
             {/* Vendas */}
-            <Card className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs", mobile.moduleCard)}>
+            <Card className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs", cardEntranceClass, mobile.moduleCard)}>
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -108,9 +112,11 @@ export function ModuleSettings() {
                             size="sm"
                             onClick={handleSaveSales}
                             disabled={isSavingSales}
-                            className={cn("gap-2 shrink-0 h-8", mobile.actionButton)}
+                            className={cn("group/btn gap-2 shrink-0 h-8", tactilePressClass, mobile.actionButton)}
                         >
-                            {isSavingSales ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
+                            {isSavingSales
+                                ? <Spinner size="sm" variant="current" className="motion-safe:animate-pop-in" />
+                                : <Save className={cn("h-3.5 w-3.5 transition-transform duration-300", PARETO_EASE_CLASS, "group-hover/btn:scale-110")} />}
                             Salvar Vendas
                         </Button>
                     </div>
@@ -143,7 +149,7 @@ export function ModuleSettings() {
                                 <Label htmlFor="goalType" className="text-xs font-medium text-foreground">
                                     {t('settingsModules.module.defaultGoal')}
                                 </Label>
-                                <Badge variant="secondary" size="xs" className="font-mono">
+                                <Badge variant="secondary" size="xs" className={cn("font-mono transition-colors duration-200", PARETO_EASE_CLASS)}>
                                     Ativo
                                 </Badge>
                             </div>
@@ -162,7 +168,7 @@ export function ModuleSettings() {
             </Card>
 
             {/* Suprimentos */}
-            <Card className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs", mobile.moduleCard)}>
+            <Card className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs", cardEntranceClass, "[animation-delay:70ms]", mobile.moduleCard)}>
                 <CardHeader className="pb-4">
                     <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div>
@@ -177,9 +183,11 @@ export function ModuleSettings() {
                             size="sm"
                             onClick={handleSaveProcurement}
                             disabled={isSavingProcurement}
-                            className={cn("gap-2 shrink-0 h-8", mobile.actionButton)}
+                            className={cn("group/btn gap-2 shrink-0 h-8", tactilePressClass, mobile.actionButton)}
                         >
-                            {isSavingProcurement ? <Spinner size="sm" variant="current" /> : <Save className="h-3.5 w-3.5" />}
+                            {isSavingProcurement
+                                ? <Spinner size="sm" variant="current" className="motion-safe:animate-pop-in" />
+                                : <Save className={cn("h-3.5 w-3.5 transition-transform duration-300", PARETO_EASE_CLASS, "group-hover/btn:scale-110")} />}
                             Salvar Suprimentos
                         </Button>
                     </div>
@@ -232,7 +240,7 @@ export function ModuleSettings() {
             </Card>
 
             {/* Simulador de Preço */}
-            <Card className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs", mobile.moduleCard)}>
+            <Card className={cn("rounded-xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#131316] shadow-xs", cardEntranceClass, "[animation-delay:140ms]", mobile.moduleCard)}>
                 <CardHeader className="pb-3">
                     <CardTitle className="text-sm font-semibold text-foreground">
                         Taxas Aplicadas ao Simulador de Preço
@@ -251,14 +259,18 @@ export function ModuleSettings() {
                             <Badge
                                 variant={hasStoredRates ? 'secondary' : 'zinc'}
                                 size="xs"
-                                className="font-mono"
+                                className={cn("font-mono transition-colors duration-300", PARETO_EASE_CLASS)}
                             >
                                 {hasStoredRates ? 'Lido da empresa ativa' : 'Sem valores salvos'}
                             </Badge>
                         </div>
                         <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                            {rateSummary.map((rate) => (
-                                <div key={rate.key} className="space-y-0.5">
+                            {rateSummary.map((rate, index) => (
+                                <div
+                                    key={rate.key}
+                                    style={{ animationDelay: `${200 + index * 55}ms` }}
+                                    className={cn("space-y-0.5 motion-safe:animate-enter-smooth")}
+                                >
                                     <dt className="text-[11px] text-muted-foreground">{rate.label}</dt>
                                     <dd className="font-mono text-xs font-semibold tabular-nums text-foreground">
                                         {rate.value !== null ? `${rate.value}%` : 'Não configurado'}

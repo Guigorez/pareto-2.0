@@ -98,7 +98,7 @@
   background: var(--aurora-canvas, #ffffff);
   box-shadow: 0 1px 2px #25164008;
   font-variant-numeric: tabular-nums;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .rateInputBox:focus-within {
@@ -177,7 +177,7 @@
   border: 1px solid var(--aurora-line, #e4e1ec);
   border-radius: 10px;
   background: var(--aurora-paper, #fff);
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .costInputBox:focus-within {
@@ -361,7 +361,11 @@
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition:
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .primaryBtn:hover {
@@ -409,7 +413,12 @@
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .secondaryBtn:hover {
@@ -460,7 +469,10 @@
   text-decoration: none;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .ghostAction:hover {
@@ -587,6 +599,9 @@
   text-decoration: none;
   overflow-wrap: anywhere;
   cursor: pointer;
+  transition:
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .closingRow > :first-child:hover {
@@ -614,7 +629,7 @@
   font-variant-numeric: tabular-nums;
   text-align: right;
   outline: none;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .closingRow input:focus-visible {
@@ -633,7 +648,10 @@
   background: transparent;
   color: var(--aurora-muted, #736f7e);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .closingRow > :last-child:hover {
@@ -831,7 +849,11 @@
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition:
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .paymentRow:hover b {
@@ -852,6 +874,9 @@
   border-radius: 13px;
   background: var(--aurora-tint, #f0ebff);
   color: var(--aurora-deep, #6842c2);
+  transition:
+    transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .paymentIconPurple {
@@ -1080,7 +1105,10 @@
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 140ms ease, background-color 140ms ease;
+  transition:
+    color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .inlineLink:hover {
@@ -1892,5 +1920,79 @@
   .financeLine {
     padding: 8px 0;
     font-size: 12.5px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Microinterações — curva padrão, feedback tátil e reduced-motion
+   --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: no-preference) {
+  .primaryBtn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 18px -12px rgba(88, 55, 80, 0.55);
+  }
+
+  .primaryBtn:active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .secondaryBtn:hover {
+    transform: translateY(-1px);
+  }
+
+  .secondaryBtn:active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .ghostAction:active {
+    transform: scale(0.97);
+  }
+
+  .paymentRow:hover .paymentIcon {
+    transform: scale(1.06);
+  }
+
+  .paymentRow:active {
+    transform: scale(0.997);
+  }
+
+  .closingRow > :first-child:hover {
+    transform: translateX(2px);
+  }
+
+  .closingRow > :first-child:active {
+    transform: translateX(1px) scale(0.995);
+  }
+
+  .closingRow > :last-child:hover {
+    transform: scale(1.06);
+  }
+
+  .closingRow > :last-child:active {
+    transform: scale(0.92);
+  }
+
+  .inlineLink:hover {
+    transform: translateX(1px);
+  }
+
+  .inlineLink:active {
+    transform: translateX(0) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primaryBtn,
+  .secondaryBtn,
+  .ghostAction,
+  .paymentRow,
+  .paymentIcon,
+  .inlineLink,
+  .closingRow > :first-child,
+  .closingRow > :last-child,
+  .rateInputBox,
+  .costInputBox,
+  .closingRow input {
+    transition-property: background-color, border-color, color, box-shadow, outline-color;
   }
 }

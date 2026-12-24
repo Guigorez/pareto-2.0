@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   ArrowDown,
   ArrowDownRight,
@@ -21,6 +22,7 @@ import {
 } from "lucide-react";
 import type * as ExcelJSType from "exceljs";
 import { toast } from "sonner";
+import { AURORA_EASE } from "@/components/aurora/AuroraMotion";
 import type { AdSpendWeeklyGrid } from "@/hooks/use-ads";
 import type { AdsEditDayTarget } from "@/components/modules/marketing/aurora/AdsEditDayDialog";
 import {
@@ -91,6 +93,10 @@ type ViewMode = "list" | "week";
 type ActionFilter = CampaignActionStatus | "all";
 
 const DEFAULT_ACTION: CampaignActionStatus = CAMPAIGN_ACTION_OPTIONS[0]?.id ?? "keep";
+
+function rowDelay(index: number, step = 0.035, max = 0.24): number {
+  return Math.min(Math.max(index, 0) * step, max);
+}
 
 const ACTION_LABEL: Record<CampaignActionStatus, string> = {
   keep: "Manter",
@@ -241,21 +247,41 @@ function CampaignActionMenu({
   onActionChange: (campaignId: string, action: CampaignActionStatus) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const reducedMotion = useReducedMotion();
   const label = `Ação de ${campaign.campaignName}: ${actionLabel(status)}`;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <button
+        <motion.button
           type="button"
           className={cn(styles.adAction, actionClass(status))}
           title={`${label} (alterar)`}
           aria-label={`${label}. Alterar ação`}
+          whileTap={
+            reducedMotion
+              ? undefined
+              : { scale: 0.95, transition: { duration: 0.12, ease: AURORA_EASE } }
+          }
           onClick={(event) => event.stopPropagation()}
         >
-          <ActionChipContent action={status} />
+          <motion.span
+            key={status}
+            className="inline-flex items-center gap-1"
+            initial={
+              reducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.92, y: 2 }
+            }
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.24, ease: AURORA_EASE }
+            }
+          >
+            <ActionChipContent action={status} />
+          </motion.span>
           <ChevronDown className="size-3" aria-hidden="true" />
-        </button>
+        </motion.button>
       </PopoverTrigger>
       <PopoverContent
         align="end"
@@ -267,10 +293,10 @@ function CampaignActionMenu({
           role="menu"
           aria-label={`Ações para ${campaign.campaignName}`}
         >
-          {CAMPAIGN_ACTION_OPTIONS.map((option) => {
+          {CAMPAIGN_ACTION_OPTIONS.map((option, index) => {
             const selected = option.id === status;
             return (
-              <button
+              <motion.button
                 key={option.id}
                 type="button"
                 role="menuitemradio"
@@ -279,6 +305,22 @@ function CampaignActionMenu({
                   "flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors hover:bg-muted",
                   selected && "bg-muted/70 text-foreground",
                 )}
+                initial={reducedMotion ? { opacity: 0 } : { opacity: 0, x: 6 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : {
+                        duration: 0.24,
+                        ease: AURORA_EASE,
+                        delay: Math.min(index * 0.035, 0.16),
+                      }
+                }
+                whileTap={
+                  reducedMotion
+                    ? undefined
+                    : { scale: 0.98, transition: { duration: 0.1, ease: AURORA_EASE } }
+                }
                 onClick={(event) => {
                   event.stopPropagation();
                   onActionChange(campaign.id, option.id);
@@ -296,7 +338,7 @@ function CampaignActionMenu({
                 </span>
                 <span className="flex-1">{option.label}</span>
                 {selected ? <span aria-hidden="true">•</span> : null}
-              </button>
+              </motion.button>
             );
           })}
         </div>
@@ -331,6 +373,7 @@ export function AdsCampaignsSection({
   onRequestedViewModeHandled,
 }: AdsCampaignsSectionProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("list");
+  const reducedMotion = useReducedMotion();
 
   useEffect(() => {
     if (!requestedViewMode) return;
@@ -1057,7 +1100,14 @@ export function AdsCampaignsSection({
   const budgetUsage = stats.budget > 0 ? Math.min(100, (stats.spend / stats.budget) * 100) : 0;
 
   const heading = !compact ? (
-    <div className={styles.campaignHeading}>
+    <motion.div
+      className={styles.campaignHeading}
+      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={
+        reducedMotion ? { duration: 0 } : { duration: 0.4, ease: AURORA_EASE }
+      }
+    >
       <div>
         <small>Verba planejada</small>
         <b>{stats.hasPlan ? fmtMoney(stats.budget) : "—"}</b>
@@ -1068,35 +1118,63 @@ export function AdsCampaignsSection({
           <b>{stats.hasPlan && stats.budget > 0 ? fmtPct1((stats.spend / stats.budget) * 100) : "—"}</b>
         </div>
         <span className={styles.rankBar}>
-          <i className={styles.rankBarFill} style={{ width: `${budgetUsage}%` }} />
+          <motion.i
+            className={styles.rankBarFill}
+            initial={{ width: reducedMotion ? `${budgetUsage}%` : "0%" }}
+            animate={{ width: `${budgetUsage}%` }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { duration: 0.56, ease: AURORA_EASE, delay: 0.08 }
+            }
+          />
         </span>
       </div>
       <span className={styles.push} />
       <div className={styles.choice} role="group" aria-label="Modo de visualização">
-        <button
+        <motion.button
           type="button"
           className={cn(styles.choiceButton, viewMode === "list" && styles.chosen)}
           aria-pressed={viewMode === "list"}
           onClick={() => setViewMode("list")}
+          whileTap={
+            reducedMotion
+              ? undefined
+              : { scale: 0.95, transition: { duration: 0.12, ease: AURORA_EASE } }
+          }
         >
           <List className="size-4" aria-hidden="true" />
           Lista
-        </button>
-        <button
+        </motion.button>
+        <motion.button
           type="button"
           className={cn(styles.choiceButton, viewMode === "week" && styles.chosen)}
           aria-pressed={viewMode === "week"}
           onClick={() => setViewMode("week")}
+          whileTap={
+            reducedMotion
+              ? undefined
+              : { scale: 0.95, transition: { duration: 0.12, ease: AURORA_EASE } }
+          }
         >
           <Columns3 className="size-4" aria-hidden="true" />
           Semana
-        </button>
+        </motion.button>
       </div>
-      <button type="button" className={styles.primaryButton} onClick={onOpenNewPlan}>
+      <motion.button
+        type="button"
+        className={styles.primaryButton}
+        onClick={onOpenNewPlan}
+        whileTap={
+          reducedMotion
+            ? undefined
+            : { scale: 0.96, transition: { duration: 0.12, ease: AURORA_EASE } }
+        }
+      >
         <Plus className="size-4" aria-hidden="true" />
         Novo plano
-      </button>
-    </div>
+      </motion.button>
+    </motion.div>
   ) : null;
 
   const sortIndicator = (key: SortKey) => {
@@ -1141,24 +1219,36 @@ export function AdsCampaignsSection({
     if (selectedChannel !== "ALL") onSelectChannel("ALL");
   };
 
-  const renderCampaignRow = (campaign: ConsolidatedAdCampaign, indented = false) => {
+  const renderCampaignRow = (
+    campaign: ConsolidatedAdCampaign,
+    indented = false,
+    motionIndex = 0,
+  ) => {
     const usage =
       campaign.budget > 0
         ? Math.min(100, Math.max(0, (campaign.spend / campaign.budget) * 100))
         : 0;
     const exceeded = campaign.spend > campaign.budget;
+    const entryDelay = rowDelay(motionIndex, indented ? 0.045 : 0.035, 0.26);
     return (
-      <div
+      <motion.div
         key={campaign.id}
         className={styles.campaignRow}
         role="row"
         data-record={campaign.id}
+        initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={
+          reducedMotion
+            ? { duration: 0 }
+            : { duration: 0.34, ease: AURORA_EASE, delay: entryDelay }
+        }
         onClick={(event) => {
           if ((event.target as HTMLElement).closest("button")) return;
           onSelectCampaign(campaign);
         }}
       >
-        <button
+        <motion.button
           type="button"
           className={styles.productLabel}
           style={
@@ -1168,6 +1258,11 @@ export function AdsCampaignsSection({
           }
           onClick={() => onSelectCampaign(campaign)}
           title={campaign.productName}
+          whileTap={
+            reducedMotion
+              ? undefined
+              : { scale: 0.99, transition: { duration: 0.1, ease: AURORA_EASE } }
+          }
         >
           <ProductThumbnail
             size="sm"
@@ -1180,9 +1275,9 @@ export function AdsCampaignsSection({
               {campaignSubtitle(campaign)}
             </small>
           </span>
-        </button>
+        </motion.button>
 
-        <button
+        <motion.button
           type="button"
           className={styles.adChannelBtn}
           onClick={(event) => {
@@ -1192,9 +1287,14 @@ export function AdsCampaignsSection({
           title={`Filtrar por ${campaign.channelLabel}`}
           aria-label={`Canal ${campaign.channelLabel}`}
           aria-pressed={selectedChannel === campaign.channelId}
+          whileTap={
+            reducedMotion
+              ? undefined
+              : { scale: 0.9, transition: { duration: 0.1, ease: AURORA_EASE } }
+          }
         >
           <ChannelMark channelId={campaign.channelId} />
-        </button>
+        </motion.button>
 
         <div className={styles.spentCell}>
           <span>{campaign.hasData ? fmtMoney(campaign.spend) : "—"}</span>
@@ -1205,7 +1305,20 @@ export function AdsCampaignsSection({
             )}
             title={`Orçamento de ${fmtMoney(campaign.budget)}`}
           >
-            <i className={styles.rankBarFill} style={{ width: `${usage}%` }} />
+            <motion.i
+              className={styles.rankBarFill}
+              initial={{ width: reducedMotion ? `${usage}%` : "0%" }}
+              animate={{ width: `${usage}%` }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : {
+                      duration: 0.52,
+                      ease: AURORA_EASE,
+                      delay: entryDelay + 0.06,
+                    }
+              }
+            />
           </span>
         </div>
 
@@ -1220,31 +1333,41 @@ export function AdsCampaignsSection({
           onActionChange={onActionChange}
         />
 
-        <button
+        <motion.button
           type="button"
           className={styles.adOpen}
           onClick={() => onSelectCampaign(campaign)}
           aria-label={`Ver detalhes de ${campaign.campaignName}`}
+          whileTap={
+            reducedMotion
+              ? undefined
+              : { scale: 0.9, transition: { duration: 0.1, ease: AURORA_EASE } }
+          }
         >
           <ChevronRight className="size-4" aria-hidden="true" />
-        </button>
-      </div>
+        </motion.button>
+      </motion.div>
     );
   };
 
   const sectionHead = (
       <div className={styles.sectionHead}>
         {compact ? (
-          <button
+          <motion.button
             type="button"
             className={styles.sectionTitleButton}
             onClick={onOpenCampaignsView}
             title="Abrir campanhas"
+            whileTap={
+              reducedMotion
+                ? undefined
+                : { scale: 0.97, transition: { duration: 0.12, ease: AURORA_EASE } }
+            }
           >
             Campanhas
             <span className={styles.count}>{productGroups.length}</span>
             <ChevronRight className="size-4" aria-hidden="true" />
-          </button>
+          </motion.button>
         ) : isWeekView ? (
           <h2 className={styles.sectionTitle}>
             Orçamento diário <span className={styles.count}>{filteredRows.length}</span>
@@ -1271,7 +1394,7 @@ export function AdsCampaignsSection({
 
         <Popover open={filterOpen} onOpenChange={setFilterOpen}>
           <PopoverTrigger asChild>
-            <button
+            <motion.button
               type="button"
               className={cn(
                 styles.plainButton,
@@ -1281,9 +1404,14 @@ export function AdsCampaignsSection({
               title="Filtrar por ação"
               aria-label="Filtrar por ação"
               aria-pressed={actionFilter !== "all"}
+              whileTap={
+                reducedMotion
+                  ? undefined
+                  : { scale: 0.93, transition: { duration: 0.12, ease: AURORA_EASE } }
+              }
             >
               <ListFilter className="size-4" aria-hidden="true" />
-            </button>
+            </motion.button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-60 p-1.5">
             <div className="flex flex-col gap-0.5">
@@ -1337,10 +1465,19 @@ export function AdsCampaignsSection({
 
         <Popover open={importOpen} onOpenChange={setImportOpen}>
           <PopoverTrigger asChild>
-            <button type="button" className={styles.plainButton} title="Importar anúncios">
+            <motion.button
+              type="button"
+              className={styles.plainButton}
+              title="Importar anúncios"
+              whileTap={
+                reducedMotion
+                  ? undefined
+                  : { scale: 0.96, transition: { duration: 0.12, ease: AURORA_EASE } }
+              }
+            >
               <Upload className="size-4" aria-hidden="true" />
               <span>Importar</span>
-            </button>
+            </motion.button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 p-1.5">
             <div className="flex flex-col gap-0.5">
@@ -1404,12 +1541,21 @@ export function AdsCampaignsSection({
         </Popover>
 
         {compact ? (
-          <button type="button" className={styles.primaryButton} onClick={onOpenNewPlan}>
+          <motion.button
+            type="button"
+            className={styles.primaryButton}
+            onClick={onOpenNewPlan}
+            whileTap={
+              reducedMotion
+                ? undefined
+                : { scale: 0.96, transition: { duration: 0.12, ease: AURORA_EASE } }
+            }
+          >
             <Plus className="size-4" aria-hidden="true" />
             Novo plano
-          </button>
+          </motion.button>
         ) : (
-          <button
+          <motion.button
             type="button"
             className={cn(styles.plainButton, styles.squareButton)}
             title="Exportar planilha"
@@ -1419,157 +1565,287 @@ export function AdsCampaignsSection({
             onClick={() => {
               void handleExportSpreadsheet();
             }}
+            whileTap={
+              reducedMotion
+                ? undefined
+                : { scale: 0.93, transition: { duration: 0.12, ease: AURORA_EASE } }
+            }
           >
             {isExporting ? (
               <Spinner size="xs" variant="primary" />
             ) : (
               <Download className="size-4" aria-hidden="true" />
             )}
-          </button>
+          </motion.button>
         )}
       </div>
   );
 
+  const viewMotion = {
+    initial: reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10 },
+    animate: { opacity: 1, y: 0 },
+    exit: reducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 },
+    transition: reducedMotion
+      ? { duration: 0 }
+      : { duration: 0.32, ease: AURORA_EASE },
+  };
+
   if (isWeekView) {
     return (
-      <section className={styles.campaignList}>
-        {heading}
-        {sectionHead}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.section
+          key="week"
+          className={styles.campaignList}
+          {...viewMotion}
+        >
+          {heading}
+          {sectionHead}
 
-        {isLoading ? (
-          <div className={styles.noResults}>
-            <Spinner size="sm" variant="primary" /> Carregando campanhas…
-          </div>
-        ) : filteredRows.length === 0 ? (
-          <div className={styles.noResults}>
-            <span>
-              {hasActiveFilters
-                ? "Nenhuma campanha encontrada com os filtros aplicados."
-                : "Nenhuma campanha encontrada."}
-            </span>
-            {hasActiveFilters ? (
-              <button type="button" className={styles.linkAction} onClick={clearFilters}>
-                Limpar filtros
-              </button>
-            ) : null}
-          </div>
-        ) : (
-          <>
-            <div className={styles.adWeekGrid} role="table" aria-label="Orçamento diário">
-              <div
-                className={cn(styles.adWeekRow, styles.adTableHeader)}
-                role="row"
-              >
-                <span>Produto e campanha</span>
-                {weekDates.map((date) => (
-                  <span key={date}>
-                    {formatWeekdayShort(date)} {date.slice(-2)}
-                  </span>
-                ))}
-                <span>Total</span>
-              </div>
+          {isLoading ? (
+            <motion.div
+              className={styles.noResults}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.3, ease: AURORA_EASE }
+              }
+            >
+              <Spinner size="sm" variant="primary" /> Carregando campanhas…
+            </motion.div>
+          ) : filteredRows.length === 0 ? (
+            <motion.div
+              className={styles.noResults}
+              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={
+                reducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.32, ease: AURORA_EASE }
+              }
+            >
+              <span>
+                {hasActiveFilters
+                  ? "Nenhuma campanha encontrada com os filtros aplicados."
+                  : "Nenhuma campanha encontrada."}
+              </span>
+              {hasActiveFilters ? (
+                <motion.button
+                  type="button"
+                  className={styles.linkAction}
+                  onClick={clearFilters}
+                  whileTap={
+                    reducedMotion
+                      ? undefined
+                      : {
+                          scale: 0.96,
+                          transition: { duration: 0.12, ease: AURORA_EASE },
+                        }
+                  }
+                >
+                  Limpar filtros
+                </motion.button>
+              ) : null}
+            </motion.div>
+          ) : (
+            <>
+              <div className={styles.adWeekGrid} role="table" aria-label="Orçamento diário">
+                <div
+                  className={cn(styles.adWeekRow, styles.adTableHeader)}
+                  role="row"
+                >
+                  <span>Produto e campanha</span>
+                  {weekDates.map((date) => (
+                    <span key={date}>
+                      {formatWeekdayShort(date)} {date.slice(-2)}
+                    </span>
+                  ))}
+                  <span>Total</span>
+                </div>
 
-              {filteredRows.map((row) => {
-                const totalWeekAmount = weekDates.reduce((sum, date) => {
-                  const day = row.days.find((entry) => entry.date === date);
-                  const dayBudget = day?.budget ?? 0;
-                  const daySpent = day?.spent ?? 0;
-                  return sum + (dayBudget > 0 ? dayBudget : daySpent);
-                }, 0);
-                const subtitle = weekCampaignSubtitle(row);
-                return (
-                  <div key={row.id} className={styles.adWeekRow} role="row">
-                    <button
-                      type="button"
-                      className={styles.productLabel}
-                      onClick={() => onSelectCampaign(row)}
-                      title={row.productName}
+                {filteredRows.map((row, rowIndex) => {
+                  const totalWeekAmount = weekDates.reduce((sum, date) => {
+                    const day = row.days.find((entry) => entry.date === date);
+                    const dayBudget = day?.budget ?? 0;
+                    const daySpent = day?.spent ?? 0;
+                    return sum + (dayBudget > 0 ? dayBudget : daySpent);
+                  }, 0);
+                  const subtitle = weekCampaignSubtitle(row);
+                  const delay = rowDelay(rowIndex);
+                  return (
+                    <motion.div
+                      key={row.id}
+                      className={styles.adWeekRow}
+                      role="row"
+                      initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={
+                        reducedMotion
+                          ? { duration: 0 }
+                          : { duration: 0.34, ease: AURORA_EASE, delay }
+                      }
                     >
-                      <ProductThumbnail
-                        size="sm"
-                        src={row.imageUrl}
-                        alt={row.productName}
-                      />
-                      <span>
-                        <b>{row.productName}</b>
-                        <small title={subtitle}>{subtitle}</small>
-                      </span>
-                    </button>
+                      <motion.button
+                        type="button"
+                        className={styles.productLabel}
+                        onClick={() => onSelectCampaign(row)}
+                        title={row.productName}
+                        whileTap={
+                          reducedMotion
+                            ? undefined
+                            : {
+                                scale: 0.99,
+                                transition: { duration: 0.1, ease: AURORA_EASE },
+                              }
+                        }
+                      >
+                        <ProductThumbnail
+                          size="sm"
+                          src={row.imageUrl}
+                          alt={row.productName}
+                        />
+                        <span>
+                          <b>{row.productName}</b>
+                          <small title={subtitle}>{subtitle}</small>
+                        </span>
+                      </motion.button>
 
-                    {weekDates.map((date) => {
-                      const day = row.days.find((entry) => entry.date === date);
-                      const dayBudget = day?.budget ?? 0;
-                      const daySpent = day?.spent ?? 0;
-                      const displayAmount = dayBudget > 0 ? dayBudget : daySpent;
-                      const hasAmount = displayAmount > 0;
-                      const isToday = date === todayIso;
-                      const dayLabel = `${formatWeekdayShort(date)} ${date.slice(-2)}`;
-                      const amountDetails = `Orçamento: ${fmtMoney(dayBudget)} · Investido: ${fmtMoney(daySpent)}`;
-                      return (
-                        <button
-                          key={date}
-                          type="button"
-                          className={cn(
-                            hasAmount ? styles.plannedCell : styles.unplannedCell,
-                            isToday && styles.todayCell,
-                          )}
-                          title={
-                            hasAmount
-                              ? `${row.productName} em ${dayLabel} · ${amountDetails}`
-                              : `Planejar ${row.productName} em ${dayLabel}`
-                          }
-                          aria-label={
-                            hasAmount
-                              ? `Editar ${row.productName} em ${dayLabel} · ${amountDetails}`
-                              : `Planejar ${row.productName} em ${dayLabel}`
-                          }
-                          onClick={() => handleOpenDay(row, date, dayBudget)}
-                        >
-                          {hasAmount ? (
-                            formatPlainMoney(displayAmount)
-                          ) : (
-                            <Plus size={14} aria-hidden="true" />
-                          )}
-                        </button>
-                      );
-                    })}
+                      {weekDates.map((date) => {
+                        const day = row.days.find((entry) => entry.date === date);
+                        const dayBudget = day?.budget ?? 0;
+                        const daySpent = day?.spent ?? 0;
+                        const displayAmount = dayBudget > 0 ? dayBudget : daySpent;
+                        const hasAmount = displayAmount > 0;
+                        const isToday = date === todayIso;
+                        const dayLabel = `${formatWeekdayShort(date)} ${date.slice(-2)}`;
+                        const amountDetails = `Orçamento: ${fmtMoney(dayBudget)} · Investido: ${fmtMoney(daySpent)}`;
+                        return (
+                          <motion.button
+                            key={date}
+                            type="button"
+                            className={cn(
+                              hasAmount ? styles.plannedCell : styles.unplannedCell,
+                              isToday && styles.todayCell,
+                            )}
+                            title={
+                              hasAmount
+                                ? `${row.productName} em ${dayLabel} · ${amountDetails}`
+                                : `Planejar ${row.productName} em ${dayLabel}`
+                            }
+                            aria-label={
+                              hasAmount
+                                ? `Editar ${row.productName} em ${dayLabel} · ${amountDetails}`
+                                : `Planejar ${row.productName} em ${dayLabel}`
+                            }
+                            onClick={() => handleOpenDay(row, date, dayBudget)}
+                            whileHover={
+                              reducedMotion
+                                ? undefined
+                                : {
+                                    y: -1,
+                                    transition: { duration: 0.16, ease: AURORA_EASE },
+                                  }
+                            }
+                            whileTap={
+                              reducedMotion
+                                ? undefined
+                                : {
+                                    scale: 0.94,
+                                    transition: { duration: 0.1, ease: AURORA_EASE },
+                                  }
+                            }
+                          >
+                            {hasAmount ? (
+                              formatPlainMoney(displayAmount)
+                            ) : (
+                              <Plus size={14} aria-hidden="true" />
+                            )}
+                          </motion.button>
+                        );
+                      })}
 
-                    <b>{totalWeekAmount > 0 ? formatPlainMoney(totalWeekAmount) : "—"}</b>
-                  </div>
-                );
-              })}
-            </div>
-            <p className={styles.weekNote}>
-              Orçamentos em reais. Selecione um dia para planejar ou editar o valor do produto.
-            </p>
-          </>
-        )}
-      </section>
+                      <b>{totalWeekAmount > 0 ? formatPlainMoney(totalWeekAmount) : "—"}</b>
+                    </motion.div>
+                  );
+                })}
+              </div>
+              <motion.p
+                className={styles.weekNote}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={
+                  reducedMotion
+                    ? { duration: 0 }
+                    : { duration: 0.34, ease: AURORA_EASE, delay: 0.1 }
+                }
+              >
+                Orçamentos em reais. Selecione um dia para planejar ou editar o valor do produto.
+              </motion.p>
+            </>
+          )}
+        </motion.section>
+      </AnimatePresence>
     );
   }
 
   return (
-    <section className={styles.campaignList}>
+    <AnimatePresence mode="wait" initial={false}>
+      <motion.section
+        key="list"
+        className={styles.campaignList}
+        {...viewMotion}
+      >
       {heading}
       {sectionHead}
 
       {isLoading ? (
-        <div className={styles.noResults}>
+        <motion.div
+          className={styles.noResults}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={
+            reducedMotion
+              ? { duration: 0 }
+              : { duration: 0.3, ease: AURORA_EASE }
+          }
+        >
           <Spinner size="sm" variant="primary" /> Carregando campanhas…
-        </div>
+        </motion.div>
       ) : sortedCampaigns.length === 0 ? (
-        <div className={styles.noResults}>
+        <motion.div
+          className={styles.noResults}
+          initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={
+            reducedMotion
+              ? { duration: 0 }
+              : { duration: 0.32, ease: AURORA_EASE }
+          }
+        >
           <span>
             {hasActiveFilters
               ? "Nenhuma campanha encontrada com os filtros aplicados."
               : "Nenhuma campanha encontrada."}
           </span>
           {hasActiveFilters ? (
-            <button type="button" className={styles.linkAction} onClick={clearFilters}>
+            <motion.button
+              type="button"
+              className={styles.linkAction}
+              onClick={clearFilters}
+              whileTap={
+                reducedMotion
+                  ? undefined
+                  : {
+                      scale: 0.96,
+                      transition: { duration: 0.12, ease: AURORA_EASE },
+                    }
+              }
+            >
               Limpar filtros
-            </button>
+            </motion.button>
           ) : null}
-        </div>
+        </motion.div>
       ) : (
         <div role="table" aria-label="Campanhas de Ads">
           <div
@@ -1587,9 +1863,9 @@ export function AdsCampaignsSection({
             <span aria-hidden="true" />
           </div>
 
-          {productGroups.map((group) => {
+          {productGroups.map((group, groupIndex) => {
             if (group.rows.length === 1) {
-              return renderCampaignRow(group.rows[0]);
+              return renderCampaignRow(group.rows[0], false, groupIndex);
             }
             const isExpanded = expandedSkus.has(group.key);
             const usage =
@@ -1597,24 +1873,40 @@ export function AdsCampaignsSection({
                 ? Math.min(100, Math.max(0, (group.spend / group.budget) * 100))
                 : 0;
             const exceeded = group.spend > group.budget;
+            const groupDelay = rowDelay(groupIndex);
             return (
               <Fragment key={group.key}>
-                <div
+                <motion.div
                   className={styles.campaignRow}
                   role="row"
                   data-record={group.key}
                   aria-expanded={isExpanded}
+                  initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={
+                    reducedMotion
+                      ? { duration: 0 }
+                      : { duration: 0.34, ease: AURORA_EASE, delay: groupDelay }
+                  }
                   onClick={(event) => {
                     if ((event.target as HTMLElement).closest("button")) return;
                     toggleExpand(group.key);
                   }}
                 >
-                  <button
+                  <motion.button
                     type="button"
                     className={styles.productLabel}
                     onClick={() => toggleExpand(group.key)}
                     title={group.productName}
                     aria-expanded={isExpanded}
+                    whileTap={
+                      reducedMotion
+                        ? undefined
+                        : {
+                            scale: 0.99,
+                            transition: { duration: 0.1, ease: AURORA_EASE },
+                          }
+                    }
                   >
                     <ProductThumbnail
                       size="sm"
@@ -1629,7 +1921,7 @@ export function AdsCampaignsSection({
                           .join(" · ")}
                       </small>
                     </span>
-                  </button>
+                  </motion.button>
 
                   <span
                     className={styles.adStores}
@@ -1650,7 +1942,20 @@ export function AdsCampaignsSection({
                       )}
                       title={`Orçamento de ${fmtMoney(group.budget)}`}
                     >
-                      <i className={styles.rankBarFill} style={{ width: `${usage}%` }} />
+                      <motion.i
+                        className={styles.rankBarFill}
+                        initial={{ width: reducedMotion ? `${usage}%` : "0%" }}
+                        animate={{ width: `${usage}%` }}
+                        transition={
+                          reducedMotion
+                            ? { duration: 0 }
+                            : {
+                                duration: 0.52,
+                                ease: AURORA_EASE,
+                                delay: groupDelay + 0.06,
+                              }
+                        }
+                      />
                     </span>
                   </div>
 
@@ -1669,7 +1974,7 @@ export function AdsCampaignsSection({
                     <span className={styles.productMeta}>{group.rows.length} canais</span>
                   )}
 
-                  <button
+                  <motion.button
                     type="button"
                     className={styles.adOpen}
                     onClick={() => toggleExpand(group.key)}
@@ -1677,23 +1982,39 @@ export function AdsCampaignsSection({
                     aria-label={`${
                       isExpanded ? "Recolher" : "Expandir"
                     } canais de ${group.productName}`}
+                    whileTap={
+                      reducedMotion
+                        ? undefined
+                        : {
+                            scale: 0.9,
+                            transition: { duration: 0.1, ease: AURORA_EASE },
+                          }
+                    }
                   >
-                    {isExpanded ? (
-                      <ChevronDown className="size-4" aria-hidden="true" />
-                    ) : (
+                    <motion.span
+                      className="inline-flex"
+                      animate={{ rotate: isExpanded ? 90 : 0 }}
+                      transition={
+                        reducedMotion
+                          ? { duration: 0 }
+                          : { duration: 0.24, ease: AURORA_EASE }
+                      }
+                    >
                       <ChevronRight className="size-4" aria-hidden="true" />
-                    )}
-                  </button>
-                </div>
+                    </motion.span>
+                  </motion.button>
+                </motion.div>
                 {isExpanded
-                  ? group.rows.map((campaign) => renderCampaignRow(campaign, true))
+                  ? group.rows.map((campaign, rowIndex) =>
+                      renderCampaignRow(campaign, true, rowIndex),
+                    )
                   : null}
               </Fragment>
             );
           })}
         </div>
       )}
-
-    </section>
+      </motion.section>
+    </AnimatePresence>
   );
 }

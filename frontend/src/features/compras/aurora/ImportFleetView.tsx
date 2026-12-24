@@ -62,6 +62,104 @@ const FILTER_OPTIONS: ReadonlyArray<{
   { value: "past", label: "ETA passada" },
 ];
 
+const FLEET_STYLES = `
+  .import-fleet-bar,
+  .import-fleet-today {
+    transform-origin: left center;
+  }
+  .import-fleet-today {
+    transform-origin: center center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button.import-fleet-kpi {
+      animation: import-fleet-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-fleet-kpi:active {
+      transform: scale(0.985);
+    }
+    button.import-fleet-pill {
+      transition:
+        background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-fleet-pill:active {
+      transform: scale(0.97);
+    }
+    button.import-fleet-row {
+      transition:
+        background-color 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1),
+        box-shadow 260ms cubic-bezier(0.22, 1, 0.36, 1),
+        transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      animation: import-fleet-rise 440ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    button.import-fleet-row:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px -18px rgba(33, 20, 68, 0.55);
+    }
+    button.import-fleet-row:active {
+      transform: translateY(0) scale(0.996);
+    }
+    button.import-fleet-row .import-fleet-chevron {
+      transition:
+        transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+        color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-fleet-row:hover .import-fleet-chevron,
+    button.import-fleet-row:focus-visible .import-fleet-chevron {
+      transform: translateX(2px);
+    }
+    .import-fleet-bar {
+      animation: import-fleet-bar-grow 620ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+      transition:
+        background-color 320ms cubic-bezier(0.22, 1, 0.36, 1),
+        filter 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    button.import-fleet-row:hover .import-fleet-bar {
+      filter: saturate(1.14) brightness(1.03);
+    }
+    .import-fleet-today {
+      animation: import-fleet-today-in 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+    .import-fleet-empty {
+      animation: import-fleet-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+  }
+  @keyframes import-fleet-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  @keyframes import-fleet-bar-grow {
+    from {
+      opacity: 0.35;
+      transform: scaleX(0);
+    }
+    to {
+      opacity: 1;
+      transform: scaleX(1);
+    }
+  }
+  @keyframes import-fleet-today-in {
+    from {
+      opacity: 0;
+      transform: scaleY(0.7);
+    }
+    to {
+      opacity: 1;
+      transform: scaleY(1);
+    }
+  }
+`;
+
 const PT_MONTHS_SHORT = [
   "jan.",
   "fev.",
@@ -383,12 +481,14 @@ export function ImportFleetView({
 
   return (
     <section aria-label="Embarques e cronograma">
+      <style>{FLEET_STYLES}</style>
       <div className={styles.kpiStrip} aria-label="Resumo de embarques">
         <button
           type="button"
-          className={styles.kpiItem}
+          className={cx(styles.kpiItem, "import-fleet-kpi")}
           aria-pressed={filter === "all"}
           onClick={() => setFilter("all")}
+          style={{ animationDelay: "0ms" }}
         >
           <span>Embarques</span>
           <strong>{kpis.total}</strong>
@@ -396,9 +496,10 @@ export function ImportFleetView({
         </button>
         <button
           type="button"
-          className={styles.kpiItem}
+          className={cx(styles.kpiItem, "import-fleet-kpi")}
           aria-pressed={filter === "transit"}
           onClick={() => setFilter("transit")}
+          style={{ animationDelay: "55ms" }}
         >
           <span>Em trânsito</span>
           <strong>{kpis.transit.count}</strong>
@@ -406,9 +507,10 @@ export function ImportFleetView({
         </button>
         <button
           type="button"
-          className={styles.kpiItem}
+          className={cx(styles.kpiItem, "import-fleet-kpi")}
           aria-pressed={filter === "planned"}
           onClick={() => setFilter("planned")}
+          style={{ animationDelay: "110ms" }}
         >
           <span>Planejado</span>
           <strong>{kpis.planned.count}</strong>
@@ -416,9 +518,10 @@ export function ImportFleetView({
         </button>
         <button
           type="button"
-          className={styles.kpiItem}
+          className={cx(styles.kpiItem, "import-fleet-kpi")}
           aria-pressed={filter === "past"}
           onClick={() => setFilter("past")}
+          style={{ animationDelay: "165ms" }}
         >
           <span>ETA passada</span>
           <strong>{kpis.past.count}</strong>
@@ -448,6 +551,7 @@ export function ImportFleetView({
                   type="button"
                   className={cx(
                     styles.filterPill,
+                    "import-fleet-pill",
                     active && styles.filterPillActive,
                   )}
                   aria-pressed={active}
@@ -484,13 +588,14 @@ export function ImportFleetView({
         <span aria-hidden="true" />
       </div>
 
-      <div>
+      <div key={filter}>
         {filteredRows.length === 0 ? (
-          <div className={styles.emptyBlock}>
+          <div className={cx(styles.emptyBlock, "import-fleet-empty")}>
             <p>Nenhum embarque encontrado.</p>
           </div>
         ) : (
-          filteredRows.map((row) => {
+          filteredRows.map((row, index) => {
+            const rowDelay = Math.min(index * 38, 240);
             const left = clampPercent(
               ((row.etdMs - axis.startMs) / axisSpan) * 100,
             );
@@ -510,8 +615,15 @@ export function ImportFleetView({
               <button
                 key={row.id}
                 type="button"
-                className={cx(styles.hubRow, styles.fleetGrid)}
-                style={{ textAlign: "left" }}
+                className={cx(
+                  styles.hubRow,
+                  styles.fleetGrid,
+                  "import-fleet-row",
+                )}
+                style={{
+                  textAlign: "left",
+                  animationDelay: `${rowDelay}ms`,
+                }}
                 onClick={() => onSelectOperation(row.id)}
                 aria-label={`${row.name} · ${row.subtitle} · ${statusLabel} · ${row.etaLabel} · ${formatCost(row.cost)}`}
               >
@@ -522,15 +634,23 @@ export function ImportFleetView({
 
                 <span className={styles.fleetBarWrap}>
                   <i
-                    className={cx(styles.fleetBar, barClass)}
+                    className={cx(
+                      styles.fleetBar,
+                      barClass,
+                      "import-fleet-bar",
+                    )}
                     style={{
                       left: `${left}%`,
                       width: `${width}%`,
+                      animationDelay: `${rowDelay + 80}ms`,
                     }}
                   />
                   <em
-                    className={styles.fleetTodayLine}
-                    style={{ left: `${todayPercent}%` }}
+                    className={cx(styles.fleetTodayLine, "import-fleet-today")}
+                    style={{
+                      left: `${todayPercent}%`,
+                      animationDelay: `${rowDelay + 120}ms`,
+                    }}
                     aria-hidden="true"
                   />
                 </span>
@@ -544,7 +664,7 @@ export function ImportFleetView({
                 <ChevronRight
                   size={15}
                   aria-hidden="true"
-                  className={styles.hubChevron}
+                  className={cx(styles.hubChevron, "import-fleet-chevron")}
                 />
               </button>
             );

@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   Check,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
 import { BareButton } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ProductThumbnail } from '@/components/ui/product-thumbnail'
+import { AURORA_EASE } from '@/components/aurora/AuroraMotion'
 import { cn } from '@/lib/utils'
 import type {
   QuickMarginInputMode,
@@ -107,6 +109,98 @@ function parseLocalizedNumber(raw: string): number {
     return Number(raw.replace(/\./g, '').replace(',', '.'))
   }
   return Number(raw)
+}
+
+const VALUE_ANIMATION_MS = 520
+
+const TAP_SPRING = {
+  type: 'spring',
+  stiffness: 520,
+  damping: 32,
+  mass: 0.7,
+} as const
+
+const MotionBareButton = motion.create(BareButton)
+
+/**
+ * Interpola um número em cubic ease-out (520 ms), no mesmo ritmo do GoalDial.
+ * `resetKey` (ex.: modo de cálculo) faz o valor saltar sem interpolar entre
+ * grandezas diferentes (percentual x moeda).
+ */
+function useAnimatedNumber(
+  value: number | null,
+  resetKey: string,
+  duration = VALUE_ANIMATION_MS,
+): number | null {
+  const reduced = useReducedMotion() ?? false
+  const safeTarget =
+    value !== null && Number.isFinite(value) ? value : null
+  const [display, setDisplay] = useState<number | null>(safeTarget)
+  const displayRef = useRef<number | null>(safeTarget)
+  const frameRef = useRef<number | null>(null)
+  const resetKeyRef = useRef(resetKey)
+
+  useEffect(() => {
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current)
+      frameRef.current = null
+    }
+
+    const target = safeTarget
+    const from = displayRef.current
+    const keyChanged = resetKeyRef.current !== resetKey
+    resetKeyRef.current = resetKey
+
+    if (reduced) {
+      return
+    }
+
+    if (target === null || from === null || keyChanged) {
+      if (from === target) return
+      displayRef.current = target
+      frameRef.current = requestAnimationFrame(() => {
+        frameRef.current = null
+        setDisplay(target)
+      })
+      return () => {
+        if (frameRef.current !== null) {
+          cancelAnimationFrame(frameRef.current)
+          frameRef.current = null
+        }
+      }
+    }
+
+    if (from === target) return
+
+    const start = performance.now()
+    const step = (now: number) => {
+      const elapsed = Math.min(1, (now - start) / duration)
+      if (elapsed >= 1) {
+        displayRef.current = target
+        setDisplay(target)
+        frameRef.current = null
+        return
+      }
+      const eased = 1 - Math.pow(1 - elapsed, 3)
+      const next = from + (target - from) * eased
+      displayRef.current = next
+      setDisplay(next)
+      frameRef.current = requestAnimationFrame(step)
+    }
+
+    frameRef.current = requestAnimationFrame(step)
+
+    return () => {
+      if (frameRef.current !== null) {
+        cancelAnimationFrame(frameRef.current)
+        frameRef.current = null
+      }
+    }
+  }, [safeTarget, resetKey, reduced, duration])
+
+  if (reduced) return safeTarget
+  if (safeTarget === null) return null
+  return display
 }
 
 interface NumberBoxProps {
@@ -207,6 +301,9 @@ export function QuickMarginSimulator({
   const [pickerOpen, setPickerOpen] = useState(false)
   const [query, setQuery] = useState('')
   const searchInputRef = useRef<HTMLInputElement>(null)
+  const reduced = useReducedMotion() ?? false
+  const tap = reduced ? undefined : { scale: 0.96 }
+  const tapTransition = reduced ? undefined : TAP_SPRING
 
   const selectedProductKey = selectedProduct ? getProductKey(selectedProduct) : null
 
@@ -219,36 +316,40 @@ export function QuickMarginSimulator({
     })
   }, [products, query])
 
+  const derivedTarget = inputMode === 'price' ? derivedMarginPct : derivedPrice
+  const animatedDerived = useAnimatedNumber(derivedTarget, inputMode)
   const derivedDisplay =
-    inputMode === 'price'
-      ? derivedMarginPct !== null
-        ? formatPct1(derivedMarginPct)
-        : '—'
-      : derivedPrice !== null
-        ? formatCurrency(derivedPrice)
-        : '—'
+    animatedDerived === null
+      ? '—'
+      : inputMode === 'price'
+        ? formatPct1(animatedDerived)
+        : formatCurrency(animatedDerived)
 
   return (
     <section className={styles.parameters}>
       <div className={styles.sectionHead}>
         <h2 className={styles.sectionTitle}>Simulador</h2>
         <div className={styles.choice} role="group" aria-label="Modo de cálculo">
-          <BareButton
+          <MotionBareButton
             type="button"
             className={cn(styles.choiceButton, inputMode === 'price' && styles.chosen)}
             aria-pressed={inputMode === 'price'}
             onClick={() => onInputModeChange('price')}
+            whileTap={tap}
+            transition={tapTransition}
           >
             Por preço
-          </BareButton>
-          <BareButton
+          </MotionBareButton>
+          <MotionBareButton
             type="button"
             className={cn(styles.choiceButton, inputMode === 'margin' && styles.chosen)}
             aria-pressed={inputMode === 'margin'}
             onClick={() => onInputModeChange('margin')}
+            whileTap={tap}
+            transition={tapTransition}
           >
             Por margem
-          </BareButton>
+          </MotionBareButton>
         </div>
       </div>
 
@@ -261,46 +362,59 @@ export function QuickMarginSimulator({
           }}
         >
           <PopoverTrigger asChild>
-            <BareButton
+            <MotionBareButton
               type="button"
               className={styles.selectSku}
               title="Escolher produto do catálogo"
               aria-label="Selecionar produto"
               aria-haspopup="listbox"
               aria-expanded={pickerOpen}
+              whileTap={reduced ? undefined : { scale: 0.992 }}
+              transition={tapTransition}
             >
-              {selectedProduct ? (
-                <>
-                  <ProductThumbnail
-                    src={getProductImage(selectedProduct)}
-                    alt={selectedProduct.name}
-                    size="sm"
-                    fallbackIcon={<Package className="size-4 text-[var(--aurora-muted)]" />}
-                  />
-                  <span className={styles.selectSkuMeta}>
-                    <b>{selectedProduct.name}</b>
-                    <small>{selectedProduct.sku}</small>
-                  </span>
-                  <ChevronDown
-                    className={cn(
-                      'size-4 shrink-0 transition-transform',
-                      pickerOpen && 'rotate-180'
-                    )}
-                  />
-                </>
-              ) : (
-                <>
-                  <Package className="size-[18px] shrink-0" />
-                  <span>{isLoadingProducts ? 'Carregando produtos...' : 'Selecionar produto'}</span>
-                  <ChevronDown
-                    className={cn(
-                      'size-4 shrink-0 transition-transform',
-                      pickerOpen && 'rotate-180'
-                    )}
-                  />
-                </>
-              )}
-            </BareButton>
+              <motion.span
+                key={selectedProduct ? `product:${selectedProductKey}` : 'empty'}
+                initial={reduced ? { opacity: 0 } : { opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{
+                  duration: reduced ? 0 : 0.2,
+                  ease: AURORA_EASE,
+                }}
+                style={{
+                  display: 'flex',
+                  flex: 1,
+                  alignItems: 'center',
+                  gap: 'inherit',
+                  minWidth: 0,
+                }}
+              >
+                {selectedProduct ? (
+                  <>
+                    <ProductThumbnail
+                      src={getProductImage(selectedProduct)}
+                      alt={selectedProduct.name}
+                      size="sm"
+                      fallbackIcon={<Package className="size-4 text-[var(--aurora-muted)]" />}
+                    />
+                    <span className={styles.selectSkuMeta}>
+                      <b>{selectedProduct.name}</b>
+                      <small>{selectedProduct.sku}</small>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <Package className="size-[18px] shrink-0" />
+                    <span>{isLoadingProducts ? 'Carregando produtos...' : 'Selecionar produto'}</span>
+                  </>
+                )}
+              </motion.span>
+              <ChevronDown
+                className={cn(
+                  'size-4 shrink-0 transition-transform duration-200',
+                  pickerOpen && 'rotate-180'
+                )}
+              />
+            </MotionBareButton>
           </PopoverTrigger>
 
           <PopoverContent
@@ -328,7 +442,7 @@ export function QuickMarginSimulator({
                 className="h-11 w-full min-w-0 border-0 bg-transparent text-[13px] text-[var(--aurora-ink)] outline-none placeholder:text-[var(--aurora-muted)]"
               />
               {query && (
-                <BareButton
+                <MotionBareButton
                   type="button"
                   className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-[var(--aurora-muted)] transition-colors hover:bg-[var(--aurora-hover)] hover:text-[var(--aurora-ink)]"
                   onClick={() => {
@@ -336,9 +450,11 @@ export function QuickMarginSimulator({
                     searchInputRef.current?.focus()
                   }}
                   aria-label="Limpar busca"
+                  whileTap={reduced ? undefined : { scale: 0.88 }}
+                  transition={tapTransition}
                 >
                   <X className="size-3.5" />
-                </BareButton>
+                </MotionBareButton>
               )}
             </div>
 
@@ -360,7 +476,7 @@ export function QuickMarginSimulator({
                   const productKey = getProductKey(product)
                   const isSelected = selectedProductKey === productKey
                   return (
-                    <button
+                    <MotionBareButton
                       key={productKey}
                       type="button"
                       role="option"
@@ -371,6 +487,8 @@ export function QuickMarginSimulator({
                         setPickerOpen(false)
                         setQuery('')
                       }}
+                      whileTap={reduced ? undefined : { scale: 0.988 }}
+                      transition={tapTransition}
                     >
                       <ProductThumbnail
                         src={getProductImage(product)}
@@ -397,7 +515,7 @@ export function QuickMarginSimulator({
                           aria-hidden="true"
                         />
                       )}
-                    </button>
+                    </MotionBareButton>
                   )
                 })
               )}
@@ -405,50 +523,90 @@ export function QuickMarginSimulator({
           </PopoverContent>
         </Popover>
 
-        {selectedProduct && (
-          <BareButton
-            type="button"
-            className={styles.selectSkuClear}
-            onClick={onClearProduct}
-            title="Desvincular produto"
-            aria-label="Desvincular produto"
-          >
-            <X className="size-4" />
-          </BareButton>
-        )}
+        <AnimatePresence initial={false}>
+          {selectedProduct && (
+            <MotionBareButton
+              key="clear-product"
+              type="button"
+              className={styles.selectSkuClear}
+              onClick={onClearProduct}
+              title="Desvincular produto"
+              aria-label="Desvincular produto"
+              initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.8 }}
+              transition={{
+                duration: reduced ? 0 : 0.16,
+                ease: AURORA_EASE,
+              }}
+              whileTap={reduced ? undefined : { scale: 0.9 }}
+            >
+              <X className="size-4" />
+            </MotionBareButton>
+          )}
+        </AnimatePresence>
       </div>
 
-      {skuLinkStatus === 'missing' && (
-        <p className={styles.skuWarning} role="status">
-          O SKU “{requestedSku}” do link não está no inventário carregado. Selecione o
-          produto manualmente; custo e crédito não foram preenchidos.
-        </p>
-      )}
+      <AnimatePresence initial={false}>
+        {skuLinkStatus === 'missing' && (
+          <motion.p
+            key="sku-warning"
+            className={styles.skuWarning}
+            role="status"
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduced ? { opacity: 0 } : { opacity: 0, y: -4 }}
+            transition={{
+              duration: reduced ? 0 : 0.2,
+              ease: AURORA_EASE,
+            }}
+          >
+            O SKU “{requestedSku}” do link não está no inventário carregado. Selecione o
+            produto manualmente; custo e crédito não foram preenchidos.
+          </motion.p>
+        )}
+      </AnimatePresence>
 
       <div className={styles.formGrid}>
         <div className={cn(styles.quoteField, styles.quoteFieldPrimary)}>
-          <span>{inputMode === 'price' ? 'Preço de venda' : 'Margem desejada'}</span>
-          {inputMode === 'price' ? (
-            <NumberBox
-              key="price"
-              value={price}
-              onChange={onPriceChange}
-              unit="R$"
-              ariaLabel="Preço de venda"
-              step={0.01}
-              digits={2}
-            />
-          ) : (
-            <NumberBox
-              key="margin"
-              value={marginInput}
-              onChange={onMarginInputChange}
-              unit="%"
-              ariaLabel="Margem desejada"
-              step={0.1}
-              digits={2}
-            />
-          )}
+          <span>
+            <motion.span
+              key={inputMode}
+              initial={reduced ? { opacity: 0 } : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: reduced ? 0 : 0.18, ease: AURORA_EASE }}
+              style={{ display: 'inline-block' }}
+            >
+              {inputMode === 'price' ? 'Preço de venda' : 'Margem desejada'}
+            </motion.span>
+          </span>
+          <motion.div
+            key={inputMode}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduced ? 0 : 0.22, ease: AURORA_EASE }}
+            style={{ width: '100%', minWidth: 0 }}
+          >
+            {inputMode === 'price' ? (
+              <NumberBox
+                value={price}
+                onChange={onPriceChange}
+                unit="R$"
+                ariaLabel="Preço de venda"
+                step={0.01}
+                digits={2}
+              />
+            ) : (
+              <NumberBox
+                value={marginInput}
+                onChange={onMarginInputChange}
+                unit="%"
+                ariaLabel="Margem desejada"
+                step={0.1}
+                digits={2}
+              />
+            )}
+          </motion.div>
         </div>
 
         <div className={styles.quoteField}>
@@ -491,27 +649,40 @@ export function QuickMarginSimulator({
           <div className={styles.quoteFieldLabelRow}>
             <span>Frete por unidade</span>
             <span className="ml-auto flex items-center gap-1.5">
-              <BareButton
+              <MotionBareButton
                 type="button"
                 className={styles.freightTrigger}
                 onClick={onOpenShippingCalculator}
                 title="Calcular frete nos Correios"
+                whileTap={reduced ? undefined : { scale: 0.94 }}
+                transition={tapTransition}
               >
                 <Truck className="size-3.5" />
                 Correios
-              </BareButton>
-              {isCustomFreight && (
-                <BareButton
-                  type="button"
-                  className={styles.freightPill}
-                  onClick={onResetFreight}
-                  title="Restaurar frete padrão do canal"
-                  aria-label="Restaurar frete padrão do canal"
-                >
-                  <X className="size-3" />
-                  Padrão
-                </BareButton>
-              )}
+              </MotionBareButton>
+              <AnimatePresence initial={false}>
+                {isCustomFreight && (
+                  <MotionBareButton
+                    key="freight-pill"
+                    type="button"
+                    className={styles.freightPill}
+                    onClick={onResetFreight}
+                    title="Restaurar frete padrão do canal"
+                    aria-label="Restaurar frete padrão do canal"
+                    initial={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={reduced ? { opacity: 0 } : { opacity: 0, scale: 0.85 }}
+                    transition={{
+                      duration: reduced ? 0 : 0.16,
+                      ease: AURORA_EASE,
+                    }}
+                    whileTap={reduced ? undefined : { scale: 0.93 }}
+                  >
+                    <X className="size-3" />
+                    Padrão
+                  </MotionBareButton>
+                )}
+              </AnimatePresence>
             </span>
           </div>
           <NumberBox
@@ -554,6 +725,11 @@ export function QuickMarginSimulator({
           <output
             className={cn(styles.derivedOutput, isLoss && styles.derivedNegative)}
             aria-live="polite"
+            style={{
+              transition: reduced
+                ? undefined
+                : 'background-color 240ms ease, color 240ms ease',
+            }}
           >
             {derivedDisplay}
           </output>

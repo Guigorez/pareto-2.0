@@ -41,7 +41,7 @@ function SelectTrigger({
       data-size={size}
       asChild={asChild}
       className={cn(
-        "border-border bg-card text-foreground shadow-none data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground data-[state=open]:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 aria-invalid:ring-destructive/20 aria-invalid:border-destructive flex w-fit min-w-0 items-center justify-between gap-1.5 rounded-lg border px-3 py-2 text-xs transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+        "group border-border hover:border-ring/35 aria-invalid:hover:border-destructive bg-card text-foreground shadow-none data-[placeholder]:text-muted-foreground [&_svg:not([class*='text-'])]:text-muted-foreground data-[state=open]:bg-muted/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/20 aria-invalid:ring-destructive/20 aria-invalid:border-destructive flex w-fit min-w-0 items-center justify-between gap-1.5 rounded-lg border px-3 py-2 text-xs transition-[border-color,background-color,color,box-shadow,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none outline-none disabled:cursor-not-allowed disabled:opacity-50 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-1.5 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         size === "sm" ? "h-8 min-h-8" : "h-10 min-h-10 max-sm:h-11 max-sm:min-h-11",
         className
       )}
@@ -52,7 +52,7 @@ function SelectTrigger({
           {children}
           {!hideChevron && (
             <SelectPrimitive.Icon asChild>
-              <ChevronDownIcon className="size-4 text-muted-foreground/60 shrink-0" />
+              <ChevronDownIcon className="size-4 text-muted-foreground/60 shrink-0 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
             </SelectPrimitive.Icon>
           )}
         </>
@@ -78,7 +78,12 @@ function SelectContent({
       data-slot="select-content"
       className={cn(
         "bg-popover text-popover-foreground relative z-[9999] max-h-(--radix-select-content-available-height) w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-xl border border-border shadow-lg shadow-black/[0.06] dark:shadow-black/30 p-1",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        "data-[state=open]:animate-in data-[state=closed]:animate-out",
+        "data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0",
+        "data-[state=open]:zoom-in-96 data-[state=closed]:zoom-out-96",
+        "data-[side=bottom]:slide-in-from-top-1 data-[side=left]:slide-in-from-right-1 data-[side=right]:slide-in-from-left-1 data-[side=top]:slide-in-from-bottom-1",
+        "data-[side=bottom]:slide-out-to-top-1 data-[side=left]:slide-out-to-right-1 data-[side=right]:slide-out-to-left-1 data-[side=top]:slide-out-to-bottom-1",
+        "data-[state=open]:duration-200 data-[state=closed]:duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none motion-reduce:transition-none",
         className
       )}
       position={position}
@@ -132,7 +137,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg py-1.5 px-2.5 text-xs outline-none select-none transition-colors data-[disabled]:pointer-events-none data-[disabled]:opacity-40 hover:bg-zinc-100/90 dark:hover:bg-white/[0.07] focus:bg-zinc-100/90 dark:focus:bg-white/[0.07] focus:text-zinc-950 dark:focus:text-zinc-50 data-[state=checked]:font-medium",
+        "relative flex min-h-8 w-full cursor-pointer items-center justify-between gap-2 rounded-lg py-1.5 px-2.5 text-xs outline-none select-none transition-[background-color,color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none data-[disabled]:pointer-events-none data-[disabled]:opacity-40 hover:bg-zinc-100/90 dark:hover:bg-white/[0.07] focus:bg-zinc-100/90 dark:focus:bg-white/[0.07] focus:text-zinc-950 dark:focus:text-zinc-50 data-[state=checked]:font-medium",
         className
       )}
       {...props}
