@@ -365,7 +365,7 @@ export default function SalesPage() {
             return {
                 name: c.channel_name,
                 revenue: c.revenue,
-                orders: c.volume || 0,
+                items: c.volume || 0,
                 share,
                 color,
             }

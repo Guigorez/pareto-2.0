@@ -79,7 +79,8 @@ export interface VisibleChartsState {
 export interface ChannelPipelineItem {
     name: string
     revenue: number
-    orders: number
+    /** Itens vendidos no canal (campo `volume` da API, soma de `items_count` das vendas). */
+    items: number
     share: number
     color: string
 }
@@ -89,6 +90,7 @@ export interface StateSegmentItem {
     uf: string
     revenue: number
     orders: number
+    items: number
     share: number
     color: string
 }
@@ -98,6 +100,7 @@ export interface CityPipelineItem {
     rawName: string
     revenue: number
     orders: number
+    items: number
     share: number
     color: string
     uf: string

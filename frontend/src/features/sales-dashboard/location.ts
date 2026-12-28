@@ -69,6 +69,7 @@ export function buildLocationPipelineData(
             rawName: c.city_name,
             revenue: c.revenue || 0,
             orders: c.orders_count || 0,
+            items: c.items_count || 0,
             share,
             color,
             uf: rawUf,
@@ -94,6 +95,7 @@ export function buildLocationPipelineData(
                 uf: st.uf,
                 revenue: st.total_revenue || 0,
                 orders: st.orders_count || 0,
+                items: st.items_count || 0,
                 share,
                 color,
             }

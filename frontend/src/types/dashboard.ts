@@ -134,6 +134,7 @@ export interface CityPerformance {
     uf?: string | null
     revenue: number
     orders_count: number
+    items_count?: number
 }
 
 export interface DashboardComparison {
@@ -161,6 +162,7 @@ export interface StatePerformance {
     uf: string
     total_revenue: number
     orders_count: number
+    items_count?: number
     share_percent: number
 }
 

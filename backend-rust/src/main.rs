@@ -227,12 +227,14 @@ struct City {
     uf: Option<String>,
     revenue: f64,
     orders_count: i64,
+    items_count: i64,
 }
 #[derive(Serialize, Clone)]
 struct StatePerf {
     uf: String,
     total_revenue: f64,
     orders_count: i64,
+    items_count: i64,
     share_percent: f64,
 }
 #[derive(Serialize, Clone)]
@@ -1700,8 +1702,8 @@ fn products(rows: &[Sale]) -> Vec<Product> {
     out
 }
 fn geo(rows: &[Sale]) -> (Vec<City>, Vec<StatePerf>) {
-    let mut states: HashMap<String, (f64, i64, usize)> = HashMap::new();
-    let mut cities: HashMap<(String, String), (f64, i64, usize)> = HashMap::new();
+    let mut states: HashMap<String, (f64, i64, i64, usize)> = HashMap::new();
+    let mut cities: HashMap<(String, String), (f64, i64, i64, usize)> = HashMap::new();
     for (index, s) in rows.iter().enumerate() {
         let uf = s.uf.clone().unwrap_or_default().trim().to_uppercase();
         let uf = if uf.is_empty() {
@@ -1709,9 +1711,10 @@ fn geo(rows: &[Sale]) -> (Vec<City>, Vec<StatePerf>) {
         } else {
             uf
         };
-        let st = states.entry(uf.clone()).or_insert((0.0, 0, index));
+        let st = states.entry(uf.clone()).or_insert((0.0, 0, 0, index));
         st.0 += s.revenue;
         st.1 += 1;
+        st.2 += s.items;
         let city = s.city.as_deref().unwrap_or("").trim();
         let city_label = if !city.is_empty() && uf != "NÃƒÆ’Ã†â€™O INFORMADO" {
             format!("{city}, {uf}")
@@ -1724,31 +1727,34 @@ fn geo(rows: &[Sale]) -> (Vec<City>, Vec<StatePerf>) {
         };
         let e = cities
             .entry((city_label, uf.clone()))
-            .or_insert((0.0, 0, index));
+            .or_insert((0.0, 0, 0, index));
         e.0 += s.revenue;
         e.1 += 1;
+        e.2 += s.items;
     }
     let total: f64 = states.values().map(|x| x.0).sum();
     let mut state_rows: Vec<_> = states.into_iter().collect();
-    state_rows.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0).then(a.1 .2.cmp(&b.1 .2)));
+    state_rows.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0).then(a.1 .3.cmp(&b.1 .3)));
     let sp: Vec<_> = state_rows
         .into_iter()
-        .map(|(uf, (r, n, _))| StatePerf {
+        .map(|(uf, (r, n, items, _))| StatePerf {
             uf,
             total_revenue: round(r),
             orders_count: n,
+            items_count: items,
             share_percent: round(if total > 0. { r / total * 100. } else { 0. }),
         })
         .collect();
     let mut city_rows: Vec<_> = cities.into_iter().collect();
-    city_rows.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0).then(a.1 .2.cmp(&b.1 .2)));
+    city_rows.sort_by(|a, b| b.1 .0.total_cmp(&a.1 .0).then(a.1 .3.cmp(&b.1 .3)));
     let mut cp: Vec<_> = city_rows
         .into_iter()
-        .map(|((name, uf), (r, n, _))| City {
+        .map(|((name, uf), (r, n, items, _))| City {
             city_name: name,
             uf: Some(uf),
             revenue: round(r),
             orders_count: n,
+            items_count: items,
         })
         .collect();
     cp.truncate(10);
@@ -3036,11 +3042,19 @@ mod tests {
         assert_eq!(perf[0].volume, 1);
         assert_eq!(perf[1].channel_name, "MERCADO LIVRE");
         assert_eq!(perf[1].revenue, 120.);
+        assert_eq!(perf[1].volume, 2);
         assert_eq!(products(&rows)[0].product_sku.as_deref(), Some("SKU-B"));
         let (cities, states) = geo(&rows);
         assert_eq!(cities[0].city_name, "Rio de Janeiro, RJ");
+        assert_eq!(cities[0].orders_count, 1);
+        assert_eq!(cities[0].items_count, 1);
         assert_eq!(states[0].uf, "RJ");
+        assert_eq!(states[0].orders_count, 1);
+        assert_eq!(states[0].items_count, 1);
         assert_eq!(states[0].share_percent, 66.67);
+        assert_eq!(states[1].uf, "SP");
+        assert_eq!(states[1].orders_count, 1);
+        assert_eq!(states[1].items_count, 2);
     }
     #[tokio::test]
     async fn http_dashboard_without_session_is_rejected_before_database_access() {

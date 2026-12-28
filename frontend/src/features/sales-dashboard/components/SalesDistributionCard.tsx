@@ -41,12 +41,14 @@ interface RankRow {
     tooltip: string
     uf?: string
     revenue: number
-    orders: number
+    orders?: number
+    items: number
     share: number
     strength: number
     revenueLabel: string
     shareLabel: string
-    ordersLabel: string
+    ordersLabel?: string
+    itemsLabel: string
     brand?: ChannelBrand
     rawName?: string
 }
@@ -140,6 +142,16 @@ function strengthFor(revenue: number, maxRevenue: number): number {
 
 function ordersLabel(orders: number): string {
     return `${formatNumber(orders)} ${orders === 1 ? "pedido" : "pedidos"}`
+}
+
+function formatItemsLabel(items: number): string {
+    return `${formatNumber(items)} ${items === 1 ? "item" : "itens"}`
+}
+
+function rowTooltip(row: RankRow): string {
+    const parts = [row.tooltip, row.revenueLabel, row.itemsLabel]
+    if (row.ordersLabel) parts.push(row.ordersLabel)
+    return parts.join(" · ")
 }
 
 function byRevenueDesc<T extends { revenue: number }>(a: T, b: T) {
@@ -240,11 +252,13 @@ function DistributionRankItem({
     onPointerLeave,
 }: DistributionRankItemProps) {
     const animatedRevenue = useAnimatedNumber(row.revenue, reduced)
+    const animatedItems = useAnimatedNumber(row.items, reduced)
     const animatedShare = useAnimatedNumber(row.share, reduced)
     const animatedStrength = useAnimatedNumber(strength, reduced)
     const animatedBarPct = useAnimatedNumber(showBar ? barPct : 0, reduced)
     const safeBarPct = Math.max(0, Math.min(100, animatedBarPct))
     const revenueText = formatCurrencyWithCents(animatedRevenue)
+    const itemsText = formatItemsLabel(Math.round(animatedItems))
     const shareText = formatPercent(animatedShare)
 
     return (
@@ -253,6 +267,7 @@ function DistributionRankItem({
                 type="button"
                 className={cn(
                     styles.rankItem,
+                    !showBar && styles.rankItemStacked,
                     active && styles.rankItemActive,
                     hovered && styles.rankItemHovered,
                 )}
@@ -274,13 +289,19 @@ function DistributionRankItem({
                 )}
                 <span className={cn(styles.rankName, showBar && styles.rankNameFixed)}>{row.name}</span>
                 {showBar ? (
-                    <>
-                        <span className={styles.rankBar} aria-hidden="true">
-                            <span className={styles.rankBarFill} style={{ width: `${safeBarPct}%` }} />
-                        </span>
-                        <span className={styles.rankValue}>{revenueText}</span>
-                    </>
+                    <span className={styles.rankBar} aria-hidden="true">
+                        <span className={styles.rankBarFill} style={{ width: `${safeBarPct}%` }} />
+                    </span>
                 ) : null}
+                <span
+                    className={cn(
+                        styles.rankMetrics,
+                        showBar ? styles.rankMetricsStacked : styles.rankMetricsInline,
+                    )}
+                >
+                    <span className={styles.rankValue}>{revenueText}</span>
+                    <span className={styles.rankItems}>{itemsText}</span>
+                </span>
                 <b className={styles.rankShare}>{shareText}</b>
             </button>
         </li>
@@ -317,10 +338,10 @@ const StatesPanel = memo(function StatesPanel({
                     item,
                     strength: item ? strengthFor(item.revenue, stateMaxRevenue) : 0,
                     ariaLabel: item
-                        ? `${state.name}: ${item.revenueLabel} (${item.shareLabel})`
+                        ? `${state.name}: ${item.revenueLabel} · ${item.itemsLabel} (${item.shareLabel})`
                         : `${state.name}: sem vendas no período`,
                     title: item
-                        ? `${state.name} · ${item.revenueLabel} (${item.shareLabel})`
+                        ? `${state.name} · ${item.revenueLabel} · ${item.itemsLabel} (${item.shareLabel})`
                         : "Sem vendas no período",
                 }
             }),
@@ -387,7 +408,7 @@ const StatesPanel = memo(function StatesPanel({
                             index={index}
                             hovered={row.uf ? hoveredUf === row.uf : false}
                             active={row.uf ? selectedUf === row.uf : false}
-                            title={`${row.name} · ${row.revenueLabel} · ${row.ordersLabel}`}
+                            title={rowTooltip(row)}
                             onSelect={() => {
                                 if (row.uf) onSelectState(row.uf)
                             }}
@@ -456,8 +477,8 @@ export function SalesDistributionCard({
             : []),
     ]
 
-    // A tela de referência abre em "Estados" quando há dados oficiais por UF.
-    const preferredView: DistributionView = showLocation && hasStates ? "states" : showChannels ? "channels" : "cities"
+    // A tela abre em "Canais" por padrão; "Estados" só é escolhido quando os canais não estão visíveis.
+    const preferredView: DistributionView = showChannels ? "channels" : showLocation && hasStates ? "states" : "cities"
     const enabledTabs = tabs.filter((tab) => !tab.disabled)
     const effectiveView: DistributionView | undefined = selectedView && enabledTabs.some((tab) => tab.value === selectedView)
         ? selectedView
@@ -471,11 +492,13 @@ export function SalesDistributionCard({
             uf: state.uf,
             revenue: state.revenue,
             orders: state.orders,
+            items: state.items,
             share: state.share,
             strength: 0,
             revenueLabel: formatCurrencyWithCents(state.revenue),
             shareLabel: formatPercent(state.share),
             ordersLabel: ordersLabel(state.orders),
+            itemsLabel: formatItemsLabel(state.items),
         })),
         [location.stateSegments],
     )
@@ -488,12 +511,12 @@ export function SalesDistributionCard({
                 name,
                 tooltip: name,
                 revenue: channel.revenue,
-                orders: channel.orders,
+                items: channel.items,
                 share: channel.share,
                 strength: 0,
                 revenueLabel: formatCurrencyWithCents(channel.revenue),
                 shareLabel: formatPercent(channel.share),
-                ordersLabel: ordersLabel(channel.orders),
+                itemsLabel: formatItemsLabel(channel.items),
                 brand: channelBrand(channel.name),
                 rawName: channel.name,
             }
@@ -512,11 +535,13 @@ export function SalesDistributionCard({
                 uf,
                 revenue: city.revenue,
                 orders: city.orders,
+                items: city.items,
                 share: city.share,
                 strength: 0,
                 revenueLabel: formatCurrencyWithCents(city.revenue),
                 shareLabel: formatPercent(city.share),
                 ordersLabel: ordersLabel(city.orders),
+                itemsLabel: formatItemsLabel(city.items),
             }
         }),
         [location.cityItems],
@@ -643,7 +668,7 @@ export function SalesDistributionCard({
                                         showBar
                                         barPct={sharePct}
                                         disabled={isCitiesView && !row.uf}
-                                        title={`${row.tooltip} · ${row.revenueLabel} · ${row.ordersLabel}`}
+                                        title={rowTooltip(row)}
                                         onSelect={handleClick}
                                     />
                                 )

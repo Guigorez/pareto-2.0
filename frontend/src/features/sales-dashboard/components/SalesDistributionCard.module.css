@@ -264,6 +264,40 @@
     transform: scale(0.992);
 }
 
+/* Ranking de Estados (sem barra): nome + % na primeira linha, faturamento + itens na segunda. */
+.rankItemStacked {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "mark name share"
+        "mark meta meta";
+    align-content: center;
+    align-items: center;
+    column-gap: 8px;
+    row-gap: 1px;
+    height: auto;
+    min-height: calc(var(--graph) / 5.25);
+    padding: 3px 0;
+}
+
+.rankItemStacked > :first-child {
+    grid-area: mark;
+    align-self: center;
+}
+
+.rankItemStacked .rankName {
+    grid-area: name;
+}
+
+.rankItemStacked .rankShare {
+    grid-area: share;
+    align-self: center;
+}
+
+.rankItemStacked .rankMetrics {
+    grid-area: meta;
+}
+
 .rankItemActive,
 .rankItemActive:hover:not(:disabled) {
     background: var(--aurora-tint, #f0ebff);
@@ -386,6 +420,30 @@
     filter: brightness(1.06);
 }
 
+.rankMetrics {
+    display: flex;
+    flex: none;
+    min-width: 0;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rankMetricsStacked {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 1px;
+    line-height: 1.08;
+}
+
+.rankMetricsInline {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 1px 6px;
+    line-height: 1.25;
+}
+
 .rankValue {
     flex: none;
     font-size: 12px;
@@ -396,9 +454,25 @@
     transition: color var(--dist-dur-fast) var(--dist-ease);
 }
 
+.rankItems {
+    flex: none;
+    font-size: 10.5px;
+    font-weight: 460;
+    line-height: 1.18;
+    color: var(--aurora-soft, #8a8696);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    transition: color var(--dist-dur-fast) var(--dist-ease);
+}
+
 .rankItem:hover:not(:disabled) .rankValue,
 .rankItemActive .rankValue {
     color: var(--aurora-ink, #24212e);
+}
+
+.rankItem:hover:not(:disabled) .rankItems,
+.rankItemActive .rankItems {
+    color: var(--aurora-muted, #736f7e);
 }
 
 .rankShare {
@@ -560,6 +634,12 @@
         font-size: 13px;
     }
 
+    .rankItemStacked {
+        column-gap: 8px;
+        row-gap: 2px;
+        padding: 7px 2px;
+    }
+
     .rankingScroll {
         max-height: none;
         overflow: visible;
@@ -591,8 +671,12 @@
         height: 4px;
         margin-right: 0;
     }
-    .rankingScroll .rankValue {
+    .rankingScroll .rankMetrics {
         grid-area: value;
+        align-items: flex-end;
+        justify-self: end;
+    }
+    .rankingScroll .rankValue {
         font-size: 11.5px;
     }
     .rankingScroll .rankShare {
@@ -693,6 +777,7 @@
     .rankBar,
     .rankBarFill,
     .rankValue,
+    .rankItems,
     .rankShare {
         transition: none;
     }

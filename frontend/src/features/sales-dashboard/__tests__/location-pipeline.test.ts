@@ -4,12 +4,12 @@ import type { CityPerformance, StatePerformance } from "../types"
 
 describe("buildLocationPipelineData - Integridade e Fallback de Estados", () => {
     const mockCities: CityPerformance[] = [
-        { city_name: "São Paulo, SP", revenue: 50000, orders_count: 200, uf: "SP" },
-        { city_name: "Campinas, SP", revenue: 30000, orders_count: 120, uf: "SP" },
-        { city_name: "Curitiba, PR", revenue: 20000, orders_count: 80, uf: "PR" },
-        { city_name: "Belo Horizonte, MG", revenue: 15000, orders_count: 60, uf: "MG" },
-        { city_name: "Rio de Janeiro, RJ", revenue: 10000, orders_count: 40, uf: "RJ" },
-        { city_name: "Porto Alegre, RS", revenue: 8000, orders_count: 35, uf: "RS" },
+        { city_name: "São Paulo, SP", revenue: 50000, orders_count: 200, items_count: 260, uf: "SP" },
+        { city_name: "Campinas, SP", revenue: 30000, orders_count: 120, items_count: 150, uf: "SP" },
+        { city_name: "Curitiba, PR", revenue: 20000, orders_count: 80, items_count: 95, uf: "PR" },
+        { city_name: "Belo Horizonte, MG", revenue: 15000, orders_count: 60, items_count: 72, uf: "MG" },
+        { city_name: "Rio de Janeiro, RJ", revenue: 10000, orders_count: 40, items_count: 48, uf: "RJ" },
+        { city_name: "Porto Alegre, RS", revenue: 8000, orders_count: 35, items_count: 41, uf: "RS" },
     ]
 
     const totalRealRevenue = 200000 // Receita total real do período (muito superior à soma de 10 cidades)
@@ -36,6 +36,8 @@ describe("buildLocationPipelineData - Integridade e Fallback de Estados", () => 
 
             expect(result.cityItems).toHaveLength(5)
             expect(result.cityItems[0].rawName).toBe("São Paulo, SP")
+            expect(result.cityItems[0].orders).toBe(200)
+            expect(result.cityItems[0].items).toBe(260)
             // 50.000 / 200.000 = 25% (e não 50.000 / 133.000)
             expect(result.cityItems[0].share).toBe(25)
             // 30.000 / 200.000 = 15%
@@ -45,11 +47,11 @@ describe("buildLocationPipelineData - Integridade e Fallback de Estados", () => 
 
     describe("Quando state_performance é fornecido pelo backend (Base Completa)", () => {
         const mockStates: StatePerformance[] = [
-            { uf: "SP", total_revenue: 100000, orders_count: 450, share_percent: 50 },
-            { uf: "RJ", total_revenue: 40000, orders_count: 180, share_percent: 20 },
-            { uf: "MG", total_revenue: 30000, orders_count: 130, share_percent: 15 },
-            { uf: "PR", total_revenue: 20000, orders_count: 90, share_percent: 10 },
-            { uf: "RS", total_revenue: 10000, orders_count: 40, share_percent: 5 },
+            { uf: "SP", total_revenue: 100000, orders_count: 450, items_count: 590, share_percent: 50 },
+            { uf: "RJ", total_revenue: 40000, orders_count: 180, items_count: 230, share_percent: 20 },
+            { uf: "MG", total_revenue: 30000, orders_count: 130, items_count: 165, share_percent: 15 },
+            { uf: "PR", total_revenue: 20000, orders_count: 90, items_count: 110, share_percent: 10 },
+            { uf: "RS", total_revenue: 10000, orders_count: 40, items_count: 48, share_percent: 5 },
         ]
 
         it("retorna hasStateData true e preserva o ranking e share oficiais dos estados", () => {
@@ -60,9 +62,20 @@ describe("buildLocationPipelineData - Integridade e Fallback de Estados", () => 
             expect(result.stateSegments[0].uf).toBe("SP")
             expect(result.stateSegments[0].name).toBe("São Paulo")
             expect(result.stateSegments[0].revenue).toBe(100000)
+            expect(result.stateSegments[0].orders).toBe(450)
+            expect(result.stateSegments[0].items).toBe(590)
             expect(result.stateSegments[0].share).toBe(50)
             expect(result.stateSegments[1].uf).toBe("RJ")
             expect(result.stateSegments[1].name).toBe("Rio de Janeiro")
+        })
+
+        it("trata items_count ausente como zero sem afetar o ranking", () => {
+            const statesWithoutItems: StatePerformance[] = [
+                { uf: "SP", total_revenue: 100000, orders_count: 450, share_percent: 50 },
+            ]
+
+            const result = buildLocationPipelineData(mockCities, statesWithoutItems, totalRealRevenue)
+            expect(result.stateSegments[0].items).toBe(0)
         })
 
         it("calcula o share sobre totalRealRevenue caso share_percent venha ausente no item", () => {
